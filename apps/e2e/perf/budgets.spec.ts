@@ -2,7 +2,14 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
+import {
+  type BrowserContext,
+  chromium,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import lighthouse from "lighthouse";
 import { pageFunctions } from "lighthouse/core/lib/page-functions.js";
 import { apiEnv, landingOrigin, webOrigin } from "../local-env";
@@ -227,33 +234,74 @@ async function expectInpWithinBudget(name: string, measureRun: () => Promise<Int
   ).toBeLessThan(maxRunMs);
 }
 
-/**
- * Loads trends, clicks every category, direction and status chip and both sort buttons twice, and returns the slowest
- * interaction.
- *
- * @remarks
- * With fewer than 50 interactions on a page, INP is the slowest one. Each click waits for the paint of the one before, as a person does.
- */
-async function slowestInteraction() {
-  await page.goto(`${webOrigin}/trends`);
-  const chips = page.locator('[data-testid^="trend-category-"]');
-  await expect(chips.first()).toBeVisible();
-  const controls = [
-    ...(await chips.all()),
-    ...(await page
-      .locator('[data-testid^="trend-direction-"], [data-testid^="trend-status-"]')
-      .all()),
-    page.getByTestId("trend-sort-name"),
-    page.getByTestId("trend-sort-change"),
-  ];
-  for (const control of [...controls, ...controls, page.getByTestId("trend-category-all")]) {
+/** Clicks each control in turn and waits for the paint after each click, as a person does. */
+async function clickInTurn(controls: Locator[]) {
+  for (const control of controls) {
     await control.click();
     await afterNextPaint(page);
   }
-  const slow = await page.evaluate(
-    () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
-  );
-  return slow.reduce((a, b) => (b.duration > a.duration ? b : a), {
+}
+
+/**
+ * Clicks every category, direction and status chip and both sort buttons twice, then closes the sheet.
+ *
+ * @remarks
+ * From the `md` width the category chips sit in a row on the page and the modal Sort and filter sheet holds the rest,
+ * so the row goes first.
+ *
+ * @param full - Clicks each direction and status chip twice in a row, so the full list returns after each chip.
+ */
+async function filterPass(full = false) {
+  const filters = page.getByTestId("trend-filters");
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  const chips = page.locator('[data-testid^="trend-category-"]');
+  const allChip = page.getByTestId("trend-category-all");
+  if (wide) {
+    const row = await chips.all();
+    await clickInTurn([...row, ...row, allChip]);
+  }
+  await filters.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await afterNextPaint(page);
+  const categories = wide ? [] : await chips.all();
+  const toggles = await page
+    .locator('[data-testid^="trend-direction-"], [data-testid^="trend-status-"]')
+    .all();
+  const sorts = [page.getByTestId("trend-sort-name"), page.getByTestId("trend-sort-change")];
+  const once = [...categories, ...toggles, ...sorts];
+  const order = full
+    ? [...categories, ...categories, ...toggles.flatMap((chip) => [chip, chip]), ...sorts, ...sorts]
+    : [...once, ...once];
+  await clickInTurn([...order, ...(wide ? [] : [allChip])]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/**
+ * Returns the slowest Trends interaction over one filter pass on the capped list and one on the full list.
+ *
+ * @remarks
+ * With fewer than 50 interactions on a page, INP is the slowest one.
+ */
+async function slowestInteraction() {
+  const recorded = () =>
+    page.evaluate(
+      () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
+    );
+  await page.goto(`${webOrigin}/trends`);
+  await expect(page.getByTestId("trend-filters")).toBeVisible();
+  await filterPass();
+  const capped = await recorded();
+  await page.goto(`${webOrigin}/trends`);
+  await expect(page.getByTestId("trend-filters")).toBeVisible();
+  const more = page
+    .getByRole("region", { name: "All markers" })
+    .getByRole("button", { name: /^Show all/ });
+  await expect(more).toBeVisible();
+  await clickInTurn([more]);
+  await expect.poll(() => page.getByTestId("trend-row").count()).toBeGreaterThan(10);
+  await filterPass(true);
+  return [...capped, ...(await recorded())].reduce((a, b) => (b.duration > a.duration ? b : a), {
     duration: 0,
     event: "none",
     target: "none",
@@ -282,7 +330,7 @@ async function slowestTabTap() {
   const bar = page.getByTestId("mobile-tab-bar");
   for (const [tab, ready] of [
     ["Reports", page.locator('main li a[href^="/reports/"]').first()],
-    ["Trends", page.locator('[data-testid^="trend-category-"]').first()],
+    ["Trends", page.getByTestId("trend-filters").or(page.getByTestId("trend-row")).first()],
     ["Home", page.getByTestId("latest-report-link")],
   ] as const) {
     await bar.getByRole("link", { name: tab, exact: true }).click();

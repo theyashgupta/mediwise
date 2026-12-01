@@ -1,7 +1,10 @@
+import { formatCount } from "../locales";
+
 export const common = {
   retry: "Try again",
   newVersion: "MediWise has a new version.",
   loading: "Loading",
+  showAll: (n: number) => `Show all ${formatCount("en", n)}`,
   disclaimer: "MediWise is for information, not diagnosis. It does not replace a doctor.",
   status: { optimal: "Optimal", watch: "Watch", risk: "Risk", unknown: "Unknown" },
   range: {

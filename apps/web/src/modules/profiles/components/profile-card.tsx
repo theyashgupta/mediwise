@@ -72,7 +72,7 @@ export function ProfileCard({
           </IconButton>
           {!profile.isSelf && (
             <IconButton
-              className="ml-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={onRemove}
               label={text.remove(profile.name)}
             >

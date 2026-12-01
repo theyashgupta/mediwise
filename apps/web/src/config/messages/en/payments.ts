@@ -12,7 +12,8 @@ export const payments = {
     lastChange: (date: string) => `Last change: ${date}.`,
     version: (version: string) => `Version ${version}.`,
     washingtonLink: "Washington state consumer health data",
-    nav: "Policies",
+    copyright: (year: number, company: string) =>
+      `© ${year} MediWise. MediWise is a brand of ${company}.`,
   },
   buy: {
     title: "Buy report credits",

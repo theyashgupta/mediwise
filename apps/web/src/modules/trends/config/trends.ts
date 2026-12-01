@@ -20,11 +20,11 @@ export const directionStyles: Record<Direction, { text: string; badge: string }>
 };
 
 export const verdictStyles: Record<CompareRow["verdictChange"], string> = {
-  improved: "bg-optimal-soft text-optimal",
-  worsened: "bg-risk-soft text-risk",
-  same: "bg-muted text-muted-foreground",
-  new: "bg-muted text-foreground",
-  gone: "bg-muted text-muted-foreground",
+  improved: "text-optimal",
+  worsened: "text-risk",
+  same: "text-muted-foreground",
+  new: "text-foreground",
+  gone: "text-muted-foreground",
 };
 
 /** Returns the unit to print, or nothing for a ratio. */
@@ -68,16 +68,33 @@ export function sortTrends(items: TrendItem[], sort: TrendSort) {
  * Places values on a sparkline inside a width by height box.
  *
  * @remarks
- * A flat series sits in the middle of the box, so it does not draw on the edge.
+ * The vertical span is at least half the largest value, so a small change on a stable marker draws a gentle slope, not
+ * a full-height one. A flat series sits in the middle of the box.
  */
 export function sparklinePoints(values: number[], width: number, height: number) {
   const min = Math.min(...values);
   const max = Math.max(...values);
+  const span = Math.max(max - min, Math.max(Math.abs(min), Math.abs(max)) / 2);
+  const top = (max + min) / 2 + span / 2;
   const pad = 2;
   const step = values.length > 1 ? (width - pad * 2) / (values.length - 1) : 0;
   const y = (value: number) =>
-    max === min ? height / 2 : pad + ((max - value) / (max - min)) * (height - pad * 2);
+    span === 0 ? height / 2 : pad + ((top - value) / span) * (height - pad * 2);
   return values.map((value, i) => ({ x: pad + i * step, y: y(value) }));
+}
+
+/** Writes a change as its percent when it has one, else as the full change. */
+export function formatShortChange(change: Change, precision: number, unit: string | null) {
+  if (!change || change.percent === null || Number(change.percent.toFixed(1)) === 0) {
+    return formatChange(change, precision, unit);
+  }
+  const sign = change.percent > 0 ? "+" : "−";
+  return `${sign}${formatValue(Math.abs(change.percent), 1)}%`;
+}
+
+/** Counts the active Trends filters, without the category when the category row is on screen. */
+export function activeFilterCount(search: TrendSearch, withCategory: boolean) {
+  return [withCategory && search.category, search.direction, search.status].filter(Boolean).length;
 }
 
 /** Writes the one-line count of how markers changed between two reports. */

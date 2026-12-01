@@ -72,7 +72,7 @@ export function ProfilesContainer() {
       )}
       {profiles.data && (
         <div className="space-y-6">
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {profiles.data.map((profile) => (
               <li key={profile.id}>
                 <ProfileCard

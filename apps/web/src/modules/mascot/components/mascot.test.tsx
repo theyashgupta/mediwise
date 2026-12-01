@@ -15,13 +15,36 @@ test("the mascot draws at the size it is given and stays hidden from screen read
   expect(svg?.getAttribute("aria-hidden")).toBe("true");
 });
 
-test.each(states)("the %s state moves only when the user allows motion", (state) => {
+/** Returns the motion classes the mascot renders in one state. */
+function motionClasses(state: MascotState) {
   const { container } = render(<Mascot state={state} />);
   expect(container.querySelector("svg")?.dataset.state).toBe(state);
   const classes = [...container.querySelectorAll("[class]")].flatMap((el) =>
     (el.getAttribute("class") ?? "").split(" "),
   );
-  const motion = classes.filter((c) => /(^|:)(animate|transition)-/.test(c));
+  return classes.filter((c) => /(^|:)(animate|transition)-/.test(c));
+}
+
+test.each(states)("the %s state moves only when the user allows motion", (state) => {
+  const motion = motionClasses(state);
   expect(motion.length).toBeGreaterThan(0);
   expect(motion.filter((c) => !c.startsWith("motion-safe:"))).toEqual([]);
+  expect(motion.filter((c) => c.endsWith("transition-all"))).toEqual([]);
 });
+
+test("the idle state runs no loop, only the enter animation", () => {
+  const loops = motionClasses("idle").filter(
+    (c) => c.includes("animate-") && !c.endsWith("animate-mascot-enter"),
+  );
+  expect(loops).toEqual([]);
+});
+
+test.each(["listening", "thinking", "talking"] as const)(
+  "the %s state keeps a loop because it is live",
+  (state) => {
+    const loops = motionClasses(state).filter(
+      (c) => c.includes("animate-") && !c.endsWith("animate-mascot-enter"),
+    );
+    expect(loops.length).toBeGreaterThan(0);
+  },
+);

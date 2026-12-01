@@ -79,7 +79,6 @@ export const reports = {
   },
   export: {
     title: "Report summary",
-    print: "Print",
     downloadPdf: "Download PDF",
     pdfHint: "In the print window, select Save as PDF. On a phone, select Share.",
     pageLabs: (labs: string) => `Labs: ${labs}`,
@@ -125,6 +124,7 @@ export const reports = {
     sequencesNote: "Each block shows one result and the later report that repeats it.",
     questions: "Questions for the doctor",
     markers: "Markers",
+    showAllMarkers: (count: number) => `Show all ${formatCount("en", count)} markers`,
     studies: "Studies",
     studiesNote:
       "Copied from the printed reports. MediWise does not read scan images or ECG traces.",

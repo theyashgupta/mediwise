@@ -10,7 +10,7 @@ export function SettledList({ items }: SettledListProps) {
       {items.map((item) => (
         <li key={item.title}>
           <article className="flex h-full flex-col gap-3 rounded-xl border bg-card p-5">
-            <h3 className="font-semibold text-balance">{item.title}</h3>
+            <h4 className="font-semibold text-balance">{item.title}</h4>
             <SequenceSteps sequence={item} />
           </article>
         </li>

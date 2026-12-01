@@ -208,6 +208,10 @@ test("a click on a user id shows only that user's events", async () => {
   const kinds = history.reportCredits.events.map((event) => event.kind);
   expect(kinds).toEqual(expect.arrayContaining(["grant", "upload", "refund"]));
   expect(history.reportCredits.events.every((event) => event.userId === ownerId)).toBe(true);
+  const more = adminPage
+    .getByRole("region", { name: "Report credits" })
+    .getByRole("button", { name: /^Show all/ });
+  if (history.reportCredits.events.length > 10) await more.click();
   await expect(
     adminPage.getByTestId("admin-report-credits-events").locator("tbody tr"),
   ).toHaveCount(history.reportCredits.events.length);

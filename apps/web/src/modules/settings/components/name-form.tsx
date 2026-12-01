@@ -12,7 +12,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Field } from "@/common/components/controls/field";
 import { Input } from "@/common/components/controls/input";
 
 /**
@@ -30,14 +29,13 @@ const nameSchema = updateMeSchema.extend({
 });
 
 type NameFormProps = {
-  email: string;
   name: string;
   submitting: boolean;
   error?: string;
   onSubmit: (values: UpdateMeInput) => void;
 };
 
-export function NameForm({ email, name, submitting, error, onSubmit }: NameFormProps) {
+export function NameForm({ name, submitting, error, onSubmit }: NameFormProps) {
   const t = useT();
   const copy = t.settings.nameForm;
   const form = useForm<UpdateMeInput>({
@@ -53,7 +51,7 @@ export function NameForm({ email, name, submitting, error, onSubmit }: NameFormP
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{copy.name}</FormLabel>
+              <FormLabel className="sr-only">{copy.name}</FormLabel>
               <FormControl>
                 <Input autoComplete="name" {...field} />
               </FormControl>
@@ -61,9 +59,6 @@ export function NameForm({ email, name, submitting, error, onSubmit }: NameFormP
             </FormItem>
           )}
         />
-        <Field label={copy.email}>
-          <Input id="account-email" value={email} readOnly disabled />
-        </Field>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

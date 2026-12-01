@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report, before and after (MEDI-203)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="frames.css">
+<style>
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sec-head { display: flex; align-items: baseline; gap: 8px; }
+  .sec-head h2 { font: 500 20px/28px var(--font-sans); }
+  .sec-head .link { margin-left: auto; }
+  .lead { display: grid; gap: 8px; }
+  .meta-row { display: flex; align-items: center; gap: 12px; }
+  .tools { display: flex; gap: 4px; margin-left: auto; }
+  .tools span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); }
+  .verdict { display: flex; gap: 20px; align-items: flex-start; }
+  .verdict .say { flex: 1; display: grid; gap: 8px; }
+  .verdict .say p:first-child { font: 400 20px/28px var(--font-sans); text-wrap: pretty; }
+  .verdict .score { display: grid; justify-items: center; gap: 2px; flex: none; }
+  .ring text { font-family: var(--font-sans); }
+  .cover { display: inline-flex; align-items: center; gap: 6px; }
+
+  .mrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; }
+  .mrow .n { font: 400 13px/20px var(--font-mono); color: var(--muted-foreground); width: 12px; flex: none; }
+  .mrow .name { font-weight: 500; }
+  .mrow .txt { flex: 1; min-width: 0; }
+  .mrow .meta { display: block; font-size: 13px; line-height: 20px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .val { margin-left: auto; text-align: right; display: grid; justify-items: end; gap: 2px; flex: none; }
+  .mrow .val b { font: 500 15px/20px var(--font-mono); white-space: nowrap; }
+  .mrow .val b small { font-size: 12px; color: var(--muted-foreground); font-weight: 400; }
+  .mrow .dval { font: 500 15px/20px var(--font-mono); white-space: nowrap; margin-left: 16px; }
+  .mrow .dval small { font-size: 12px; color: var(--muted-foreground); font-weight: 400; }
+  .mrow .chev { display: grid; color: var(--muted-foreground); }
+
+  .srow { display: grid; grid-template-columns: 1fr 16px; gap: 2px 12px; align-items: center; padding: 12px 16px; min-height: 56px; }
+  .srow .t { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
+  .srow .t i { font: 400 13px/20px var(--font-mono); font-style: normal; color: var(--muted-foreground); }
+  .srow .meta { grid-column: 1; font-size: 13px; line-height: 20px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted-foreground); }
+  .srow .counts { display: flex; gap: 12px; }
+  .srow .counts span { display: inline-flex; align-items: center; gap: 6px; }
+  .srow .counts b { font: 400 13px/20px var(--font-mono); color: var(--foreground); }
+  .find { display: grid; gap: 4px; padding: 12px 16px 16px; }
+  .find .top { display: flex; align-items: center; gap: 8px; }
+  .find .top span:first-child { font-weight: 500; font-size: 15px; }
+  .find .top .badge { margin-left: auto; }
+  .find p { font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+  .find p .mono { color: var(--foreground); }
+</style>
+</head>
+<body>
+<div class="page" data-screen="report" data-path="/reports/…" data-nav="reports" data-title="29 Mar 2025 · blood panel (109 markers), ultrasound" data-crumb="Reports">
+<header>
+  <h1>Report</h1>
+  <p>Before: 4,201 px on a phone. The score ring sits under the tab bar on the first screen, six finding cards come before the other sections, and each finding title repeats its body. After: the verdict answers "how did this report go" first, with the score ring beside it (choice C4 B). Every section is still here, as one list of collapsed rows with counts. Data is the demo account (made-up profile Arjun Mehta, Sunrise Diagnostics, report of 29 Mar 2025).</p>
+</header>
+
+<template id="phone">
+  <div class="lead">
+    <h1 class="display" style="font-size:32px;line-height:38px;text-wrap:balance">29 Mar 2025 · blood panel (109 markers), ultrasound</h1>
+    <div class="meta-row"><span class="sm muted">Lab: Sunrise Diagnostics</span>
+      <span class="tools"><span title="Compare reports">{{compare}}</span><span title="Export for doctor">{{export}}</span><span title="Share">{{share}}</span><span title="More">{{more}}</span></span></div>
+  </div>
+
+  <section class="verdict" style="margin-top:28px">
+    <div class="say">
+      <p>67 of 81 markers sit in your calibrated ranges. Urine albumin is the one to move first.</p>
+      <p class="sm muted cover">Comprehensive panel, 14 of 16 core markers {{info}}</p>
+    </div>
+    <div class="score">
+      <svg class="ring" width="64" height="64" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--muted)" stroke-width="10"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--primary)" stroke-width="10" stroke-linecap="round" stroke-dasharray="279.6 314.2" transform="rotate(-90 60 60)"/><text x="60" y="71" text-anchor="middle" font-size="34" font-weight="500" fill="var(--foreground)">89</text></svg>
+      <span class="xs muted">Platinum</span>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>Move first</h2></div>
+    <div class="card rows">
+      <div class="mrow"><span class="n">1</span><span class="txt"><span class="name">Urine albumin</span><span class="meta">Small amounts of albumin leaking into urine.</span></span><span class="val"><b>273 <small>mg/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></span></div>
+      <div class="mrow"><span class="n">2</span><span class="txt"><span class="name">Homocysteine</span><span class="meta">An amino acid that rises when B12 or folate is low.</span></span><span class="val"><b>24.9 <small>µmol/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></span></div>
+      <div class="mrow"><span class="n">3</span><span class="txt"><span class="name">Potassium</span><span class="meta">A salt that keeps your heart rhythm and muscles working.</span></span><span class="val"><b>5.8 <small>mmol/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></span></div>
+      <a class="mrow link" style="min-height:48px">2 more<span style="margin-left:auto">{{down}}</span></a>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>Report sections</h2></div>
+    <div class="card rows">
+      <div class="srow"><span class="t">Findings <i>6</i></span><span class="meta">What changed since your last report, and which results go together.</span><span class="chev" style="rotate:180deg">{{down}}</span></div>
+      <div class="find"><div class="top"><span>LDL cholesterol worsening</span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></div><p>Rose from <span class="mono">136</span> mg/dL in Mar 2024 to <span class="mono">150</span> mg/dL in Mar 2025. It stays in risk status.</p></div>
+      <div class="find"><div class="top"><span>Homocysteine worsening</span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></div><p>Rose from <span class="mono">24.2</span> µmol/L in Mar 2024 to <span class="mono">24.9</span> µmol/L in Mar 2025. It stays in risk status.</p></div>
+      <a class="mrow link" style="min-height:48px">Show all 6 findings<span style="margin-left:auto">{{down}}</span></a>
+      <div class="srow"><span class="t">Studies <i>1</i></span><span class="meta">Ultrasound</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Markers <i>107</i></span><span class="meta counts"><span><i class="dot risk"></i><b>6</b> risk</span><span><i class="dot watch"></i><b>9</b> watch</span></span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Patterns <i>2</i></span><span class="meta counts"><span><i class="dot risk"></i><b>1</b> risk</span><span><i class="dot watch"></i><b>1</b> watch</span></span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">What your report says</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Follow-ups <i>10</i></span><span class="meta">Ask your doctor about a supplement for low Vitamin D (25-OH)</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Questions for your doctor <i>6</i></span><span class="meta">My LDL cholesterol went from 136 mg/dL to 150 mg/dL. What could explain this change?</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Unmeasured <i>2</i></span><span class="meta">Fasting insulin, Lipoprotein(a)</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Linked reports</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Notes for this visit</span><span class="meta">Felt tired for two weeks before this test. Started walking daily after it.</span><span class="chev">{{down}}</span></div>
+      <div class="srow"><span class="t">Episode</span><span class="meta">Add this report to an episode</span><span class="chev">{{down}}</span></div>
+    </div>
+  </section>
+</template>
+
+<template id="desk">
+  <div class="lead">
+    <div class="meta-row" style="align-items:flex-start"><h1 class="display">29 Mar 2025 · blood panel (109 markers), ultrasound</h1>
+      <span class="tools" style="padding-top:2px"><span title="Compare reports">{{compare}}</span><span title="Export for doctor">{{export}}</span><span title="Share">{{share}}</span><span title="More">{{more}}</span></span></div>
+    <span class="muted">Lab: Sunrise Diagnostics</span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 320px;gap:32px;align-items:start;margin-top:32px">
+    <div style="display:grid;gap:40px">
+      <section class="verdict" style="gap:32px">
+        <div class="say">
+          <p style="font-size:24px;line-height:32px;max-width:28ch">67 of 81 markers sit in your calibrated ranges. Urine albumin is the one to move first.</p>
+          <p class="sm muted cover">Comprehensive panel, 14 of 16 core markers {{info}}</p>
+        </div>
+        <div class="score">
+          <svg class="ring" width="88" height="88" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--muted)" stroke-width="9"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--primary)" stroke-width="9" stroke-linecap="round" stroke-dasharray="279.6 314.2" transform="rotate(-90 60 60)"/><text x="60" y="71" text-anchor="middle" font-size="32" font-weight="500" fill="var(--foreground)">89</text></svg>
+          <span class="xs muted">Platinum</span>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head"><h2>Move first</h2></div>
+        <div class="card rows">
+          <div class="mrow"><span class="n">1</span><span class="txt"><span class="name">Urine albumin</span><span class="meta">Small amounts of albumin leaking into urine.</span></span><b class="dval">273 <small>mg/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="muted chev">{{right}}</span></div>
+          <div class="mrow"><span class="n">2</span><span class="txt"><span class="name">Homocysteine</span><span class="meta">An amino acid that rises when B12 or folate is low.</span></span><b class="dval">24.9 <small>µmol/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="muted chev">{{right}}</span></div>
+          <div class="mrow"><span class="n">3</span><span class="txt"><span class="name">Potassium</span><span class="meta">A salt that keeps your heart rhythm and muscles working.</span></span><b class="dval">5.8 <small>mmol/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="muted chev">{{right}}</span></div>
+          <a class="mrow link" style="min-height:48px">2 more<span style="margin-left:auto">{{down}}</span></a>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head"><h2>Findings</h2><span class="mono sm muted">6</span><a class="link">Show all 6</a></div>
+        <p class="sm muted" style="margin-top:-4px">What changed since your last report, and which results go together.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="card find" style="padding:16px 20px 20px"><div class="top"><span>LDL cholesterol worsening</span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></div><p>Rose from <span class="mono">136</span> mg/dL in Mar 2024 to <span class="mono">150</span> mg/dL in Mar 2025. It stays in risk status.</p></div>
+          <div class="card find" style="padding:16px 20px 20px"><div class="top"><span>Homocysteine worsening</span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></div><p>Rose from <span class="mono">24.2</span> µmol/L in Mar 2024 to <span class="mono">24.9</span> µmol/L in Mar 2025. It stays in risk status.</p></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="sec" style="padding-top:4px">
+      <div class="sec-head"><h2 style="font-size:17px;line-height:24px">Report sections</h2></div>
+      <div class="card rows">
+        <div class="srow"><span class="t">Studies <i>1</i></span><span class="meta">Ultrasound</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Markers <i>107</i></span><span class="meta counts"><span><i class="dot risk"></i><b>6</b> risk</span><span><i class="dot watch"></i><b>9</b> watch</span></span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Patterns <i>2</i></span><span class="meta counts"><span><i class="dot risk"></i><b>1</b> risk</span><span><i class="dot watch"></i><b>1</b> watch</span></span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">What your report says</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Follow-ups <i>10</i></span><span class="meta">Ask your doctor about a supplement for low Vitamin D (25-OH)</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Questions for your doctor <i>6</i></span><span class="meta">My LDL cholesterol went from 136 mg/dL to 150 mg/dL. What could explain this change?</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Unmeasured <i>2</i></span><span class="meta">Fasting insulin, Lipoprotein(a)</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Linked reports</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Notes for this visit</span><span class="meta">Felt tired for two weeks before this test. Started walking daily after it.</span><span class="chev">{{right}}</span></div>
+        <div class="srow"><span class="t">Episode</span><span class="meta">Add this report to an episode</span><span class="chev">{{right}}</span></div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<section id="notes" class="pair">
+  <h2>What changed and why</h2>
+  <ul class="note" style="display:grid;gap:6px;padding-left:20px">
+    <li><b>Verdict leads.</b> "67 of 81 markers sit in your calibrated ranges. Urine albumin is the one to move first." is the first thing under the title. The score ring stays, small and on the right, with its tier under it (choice C4 B). The Platinum badge goes, the ring label carries it.</li>
+    <li><b>Quiet chrome.</b> The title and the lab line leave their card and become the page heading. Compare, export, share and more stay as four icon buttons next to the lab line. Rename moves into the more menu.</li>
+    <li><b>Remove a repeat.</b> "The markers to work on first, in order." under Move first goes, the numbers show the order. The descriptions stay as one line each.</li>
+    <li><b>Merge.</b> Findings, Studies, Markers, Patterns, What your report says, Follow-ups, Questions for your doctor, Unmeasured, Linked reports, Notes for this visit and Episode become one list of collapsed rows with counts. The list is also the section index, so the "Go to" menu merges into it. On desktop the list sits in the right column.</li>
+    <li><b>Move behind a tap.</b> Findings shows its first 2 cards, then "Show all 6". The Episode form moves into its collapsed row.</li>
+    <li><b>Remove a repeat.</b> Each finding title repeated its body ("LDL cholesterol worsening: 136 mg/dL in Mar 2024, 150 mg/dL in Mar 2025" over "LDL cholesterol rose from 136 to 150 mg/dL"). Now the title names the change and the body gives the values and dates once. The cited-marker chip that repeated the title goes when a finding cites one marker. The card links to it.</li>
+    <li><b>Remove a repeat.</b> The What your report says preview repeated the verdict word for word. The row keeps its title only.</li>
+    <li><b>Disclaimer once.</b> The footer carries it. No section repeats it.</li>
+  </ul>
+</section>
+</div>
+<script src="shell.js"></script>
+</body>
+</html>

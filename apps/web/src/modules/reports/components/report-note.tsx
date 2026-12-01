@@ -41,7 +41,7 @@ export function ReportNote({ note, saving, saved, failed, onSave }: ReportNotePr
         }}
         className="min-h-20"
       />
-      <div className="flex justify-between gap-4 text-sm">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
         <p
           id="report-note-status"
           aria-live="polite"
@@ -49,7 +49,7 @@ export function ReportNote({ note, saving, saved, failed, onSave }: ReportNotePr
         >
           {status}
         </p>
-        <p className="shrink-0 text-muted-foreground tabular-nums">
+        <p className="ml-auto shrink-0 text-muted-foreground tabular-nums">
           {t.report.note.characters(
             draft.length.toLocaleString(getIntlTag()),
             maxReportNoteLength.toLocaleString(getIntlTag()),

@@ -1,31 +1,38 @@
-import { Download, Trash2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { useT } from "@/common/hooks/use-locale";
-import { Button } from "@/common/components/controls/button";
+import { SettingActionRow } from "./setting-row";
 
 type DataActionsProps = {
   downloading: boolean;
   files: { name: string; url: string }[];
   error?: string;
   onDownload: () => void;
-  onDelete: () => void;
+  csv?: { caption: string; downloading: boolean; error?: string; onDownload: () => void };
 };
 
-export function DataActions({ downloading, files, error, onDownload, onDelete }: DataActionsProps) {
+function ErrorLine({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="px-4 py-3 text-sm text-destructive">
+      {message}
+    </p>
+  );
+}
+
+export function DataActions({ downloading, files, error, onDownload, csv }: DataActionsProps) {
   const t = useT();
   return (
-    <div className="space-y-4">
-      <Button
-        variant="outline"
-        className="w-full sm:w-fit"
+    <>
+      <SettingActionRow
+        label={downloading ? t.settings.data.preparing : t.settings.data.download}
+        hint={t.settings.data.downloadHint}
+        icon={<Download aria-hidden />}
         onClick={onDownload}
         disabled={downloading}
         data-testid="export-download"
-      >
-        <Download aria-hidden />
-        {downloading ? t.settings.data.preparing : t.settings.data.download}
-      </Button>
+      />
       {files.length > 0 && (
-        <div className="space-y-2" data-testid="export-files">
+        <div className="space-y-2 px-4 py-3" data-testid="export-files">
           <p className="text-sm font-medium">{t.settings.data.files}</p>
           <ul className="space-y-1 text-sm">
             {files.map((file) => (
@@ -44,17 +51,20 @@ export function DataActions({ downloading, files, error, onDownload, onDelete }:
           <p className="text-xs text-muted-foreground">{t.settings.data.filesExpire}</p>
         </div>
       )}
-      <div className="border-t pt-4">
-        <Button variant="destructive" className="w-full sm:w-fit" onClick={onDelete}>
-          <Trash2 aria-hidden />
-          {t.settings.data.delete}
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+      <ErrorLine message={error} />
+      {csv && (
+        <>
+          <SettingActionRow
+            label={csv.downloading ? t.profiles.csv.preparing : t.profiles.csv.download}
+            hint={csv.caption}
+            icon={<Download aria-hidden />}
+            onClick={csv.onDownload}
+            disabled={csv.downloading}
+            data-testid="profile-csv"
+          />
+          <ErrorLine message={csv.error} />
+        </>
       )}
-    </div>
+    </>
   );
 }

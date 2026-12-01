@@ -10,13 +10,12 @@ export const dashboard: Messages["dashboard"] = {
     changed: (marker: string) => `मेरा ${marker} कैसे बदला है?`,
     finding: (title: string) => review(`मेरी रिपोर्ट "${title}" के बारे में क्या कहती है?`),
     retest: (marker: string) => `मुझे ${marker} की दोबारा जांच कब करानी चाहिए?`,
-    open: "सवाल पूछें",
+    suggestions: review("सुझाए गए सवाल"),
   },
-  greeting: {
-    morning: "सुप्रभात",
-    afternoon: "नमस्ते",
-    evening: "शुभ संध्या",
-    named: (greeting: string, name: string) => `${greeting}, ${name}`,
+  title: "होम",
+  lead: {
+    latest: (date: string) => `सबसे नई रिपोर्ट ${date}`,
+    named: (name: string, date: string) => `${name}, सबसे नई रिपोर्ट ${date}`,
   },
   upload: "रिपोर्ट अपलोड करें",
   incomplete: {
@@ -66,7 +65,7 @@ export const dashboard: Messages["dashboard"] = {
   latest: {
     coverage: (percent: number) => review(`मुख्य मार्कर में से ${percent}% मापे गए`),
     fallbackTitle: "आपकी सबसे नई रिपोर्ट",
-    since: (date: string) => `${date} की रिपोर्ट के बाद से`,
+    change: (value: string, date: string) => `${date} की रिपोर्ट के बाद से ${value}`,
     noChange: "कोई बदलाव नहीं",
     byStatus: review("स्थिति के हिसाब से मार्कर"),
     open: "रिपोर्ट खोलें",
@@ -87,12 +86,14 @@ export const dashboard: Messages["dashboard"] = {
       watch: review("ध्यान दें"),
     },
     noneInFilter: review("इस समूह में कुछ नहीं है।"),
-    worsening: review("बिगड़ रहा है"),
     change: (delta: string, date: string) => review(`${date} से ${delta}`),
+    worsening: (change: string) => review(`बिगड़ रहा है, ${change}`),
     study: review("स्टडी रिपोर्ट"),
     source: review("आपकी सभी रिपोर्ट में हर मार्कर की सबसे नई वैल्यू से।"),
   },
   trendsLink: review("ट्रेंड खोलें"),
+  nextSteps: review("अगले कदम"),
+  more: "और",
   doctor: {
     title: review("डॉक्टर से मिलें"),
     source: review(
@@ -104,6 +105,9 @@ export const dashboard: Messages["dashboard"] = {
   suggestion: {
     markers: review("इस सुझाव के पीछे के मार्कर"),
     openStudy: review("स्टडी रिपोर्ट खोलें"),
+    disclaimer: review(
+      "MediWise जानकारी के लिए है। इस पर कुछ भी करने से पहले अपने डॉक्टर से पूछें।",
+    ),
   },
   patterns: {
     title: review("सभी रिपोर्ट के पैटर्न"),
@@ -120,7 +124,6 @@ export const dashboard: Messages["dashboard"] = {
     },
   },
   habits: {
-    title: review("आदतें और डॉक्टर के लिए सवाल"),
     source: review("आपकी सभी रिपोर्ट में कैलिब्रेटेड रेंज से बाहर के मार्कर से।"),
     habits: review("आदतें"),
     questions: review("डॉक्टर के लिए सवाल"),
@@ -129,6 +132,7 @@ export const dashboard: Messages["dashboard"] = {
     title: "हाल की रिपोर्ट",
     all: "सभी रिपोर्ट",
     fallbackTitle: "रिपोर्ट",
+    summary: (n: number, date: string) => `${formatCount("hi", n)} रिपोर्ट, सबसे नई ${date}`,
     files: (n: number) =>
       plural("hi", n, {
         one: `${formatCount("hi", n)} फ़ाइल`,

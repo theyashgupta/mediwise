@@ -59,6 +59,17 @@ function StatusDot({ cx, cy, payload }: DotProps) {
   const r = payload.current ? 7 : 5;
   return (
     <g>
+      {payload.current && (
+        <rect
+          x={cx - 1}
+          y={cy + r + 3}
+          width={2}
+          height={10}
+          rx={1}
+          className="fill-primary"
+          data-testid="chart-tick"
+        />
+      )}
       {payload.lab?.change && (
         <circle
           cx={cx}
@@ -153,7 +164,10 @@ export function ValueChart({ points, band, bandLabel, unit, precision, today }: 
         </div>
       )}
       <div role="img" aria-label={label} data-testid="value-chart">
-        <ChartContainer config={config} className="aspect-auto h-56 w-full">
+        <ChartContainer
+          config={config}
+          className="aspect-auto h-56 w-full [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground"
+        >
           <LineChart
             data={data}
             margin={{ top: 28, right: 20, bottom: 0, left: 4 }}

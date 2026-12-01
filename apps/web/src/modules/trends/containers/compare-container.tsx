@@ -21,7 +21,7 @@ function Content() {
   const navigate = useNavigate();
   const { profile } = useActiveProfile();
   const comparison = useComparison({ a, b, profileId: b ? undefined : profile?.id });
-  const [changedOnly, setChangedOnly] = useState(false);
+  const [changedOnly, setChangedOnly] = useState(true);
   const t = useT();
 
   if (comparison.isPending) return <LoadingState variant="list" />;
@@ -62,6 +62,7 @@ function Content() {
     );
   }
 
+  const total = data.groups.reduce((sum, group) => sum + group.rows.length, 0);
   const groups = changedOnly
     ? data.groups
         .map((group) => ({
@@ -88,12 +89,12 @@ function Content() {
             </p>
             <Button
               size="sm"
-              variant={changedOnly ? "secondary" : "ghost"}
-              aria-pressed={changedOnly}
-              className="self-start"
+              variant="outline"
+              data-testid="compare-show"
+              className="self-start max-md:h-11"
               onClick={() => setChangedOnly(!changedOnly)}
             >
-              {t.trends.compare.changedOnly}
+              {changedOnly ? t.common.showAll(total) : t.trends.compare.changedOnly}
             </Button>
           </div>
           {groups.length === 0 ? (

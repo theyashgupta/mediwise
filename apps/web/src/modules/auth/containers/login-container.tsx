@@ -20,7 +20,6 @@ export function LoginContainer() {
     <>
       <AuthCard
         title={t.auth.login.title}
-        description={t.auth.login.description}
         footer={
           <p>
             {t.auth.login.noAccount}{" "}

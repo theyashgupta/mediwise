@@ -37,7 +37,6 @@ export const shell = {
   upload: "Upload a report",
   skipToContent: "Skip to content",
   mainNav: "Main",
-  menu: "Menu",
   moreActions: "More actions",
   expandSidebar: "Expand the sidebar",
   collapseSidebar: "Collapse the sidebar",
@@ -53,8 +52,6 @@ export const shell = {
   footer: {
     nav: "About and policies",
     about: "About MediWise",
-    legal: (year: number, company: string) =>
-      `© ${year} MediWise. MediWise is a brand of ${company}.`,
   },
   notFound: {
     title: "We could not find this page",

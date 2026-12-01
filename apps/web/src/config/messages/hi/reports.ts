@@ -85,7 +85,6 @@ export const reports: Messages["reports"] = {
   },
   export: {
     title: "रिपोर्ट का सारांश",
-    print: "प्रिंट करें",
     downloadPdf: "PDF डाउनलोड करें",
     pdfHint: "प्रिंट विंडो में Save as PDF चुनें। फ़ोन पर Share चुनें।",
     pageLabs: (labs: string) => `लैब: ${labs}`,
@@ -127,6 +126,7 @@ export const reports: Messages["reports"] = {
     sequencesNote: review("हर हिस्से में एक नतीजा और उसे दोहराने वाली बाद की रिपोर्ट है।"),
     questions: "डॉक्टर से पूछने के सवाल",
     markers: "मार्कर",
+    showAllMarkers: (count: number) => review(`सभी ${formatCount("hi", count)} मार्कर दिखाएँ`),
     studies: "स्टडी",
     studiesNote: review(
       "छपी रिपोर्ट से कॉपी किया गया। MediWise स्कैन की फ़ोटो या ECG ट्रेस नहीं पढ़ता।",

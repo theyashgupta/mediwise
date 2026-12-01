@@ -39,10 +39,10 @@ function StudyCard({ study, alert }: { study: Study; alert: boolean }) {
     >
       <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl p-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 space-y-1.5">
-          <h3 className="text-sm font-medium text-muted-foreground">
+          <h4 className="text-sm font-medium text-muted-foreground">
             {studyTitle(study)}
             <span> · {impressionLabels[study.kind] ?? t.report.studies.impression}</span>
-          </h3>
+          </h4>
           {impression.length > 0 ? (
             impression.map((line) => (
               <p key={line} className="text-lg font-semibold text-balance">
@@ -144,10 +144,10 @@ export function StudyList({ studies, images, alertIds }: StudyListProps) {
       {images.map((name) => (
         <li key={name}>
           <article className="flex h-full flex-col gap-2 rounded-xl border border-dashed bg-card p-5">
-            <h3 className="flex items-center gap-2 font-semibold">
+            <h4 className="flex items-center gap-2 font-semibold">
               <FileImage className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 truncate">{name}</span>
-            </h3>
+            </h4>
             <p className="text-sm text-muted-foreground">{t.report.studies.imageOnly}</p>
           </article>
         </li>

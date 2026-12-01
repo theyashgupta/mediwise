@@ -1,5 +1,8 @@
+/** @vitest-environment jsdom */
+import { cleanup, render as renderDom, screen as dom, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { EarlierValue, ExportReport, MarkerRow } from "../types";
 import { ReportExport } from "./report-export";
@@ -38,6 +41,8 @@ function render(exported: ExportReport, earlier?: EarlierValue[]) {
     </TooltipProvider>,
   );
 }
+
+afterEach(cleanup);
 
 const marker = (markerKey: string, name: string, value: number): MarkerRow => ({
   markerKey,
@@ -158,4 +163,124 @@ test("earlier values from one report print one line and no date in the rows", ()
 
 test("an export without earlier values prints no previous column", () => {
   expect(render(withMarkers, [])).not.toContain("Previous");
+});
+
+test("the export has one Download PDF button and no second print button", () => {
+  const html = render(report);
+  expect(html).toContain('data-testid="export-download-pdf"');
+  expect(html).not.toContain("export-print");
+});
+
+test("an export without a reported date prints no Reported on field", () => {
+  expect(render(report)).toContain("Reported on");
+  expect(render({ ...report, header: { ...report.header, reportedAt: null } })).not.toContain(
+    "Reported on",
+  );
+});
+
+test("a finding prints its status once and drops the body sentence that repeats its title", () => {
+  const html = render({
+    ...report,
+    findings: [
+      {
+        kind: "risk",
+        severity: "risk",
+        title: "Vitamin D (25-OH) 13 ng/mL has risk status",
+        body: "Vitamin D is 13 ng/mL at this visit. Ask your doctor about it.",
+      },
+    ] as ExportReport["findings"],
+  });
+  expect(html).toContain("Vitamin D (25-OH) 13 ng/mL has risk status</p>");
+  expect(html).not.toContain("(Risk)");
+  expect(html).not.toContain("at this visit");
+  expect(html).toContain("Ask your doctor about it.");
+});
+
+test("on screen the markers table shows 10 rows and a Show all button, and the paged copy keeps every row", () => {
+  const categories = (["metabolic", "lipids", "kidney"] as const).map((key) => ({
+    key,
+    label: `Category ${key}`,
+    labNames: ["Made-up Labs"],
+    markers: Array.from({ length: 4 }, (_, index) =>
+      marker(`${key}_${index}`, `Marker ${key} ${index}`, 1),
+    ),
+  }));
+  const html = render({ ...report, categories });
+  const screen = html.slice(0, html.indexOf("</article>"));
+  const paged = html.slice(html.indexOf("</article>"));
+  expect(screen).toContain("Marker kidney 1</th>");
+  expect(screen).not.toContain("Marker kidney 2</th>");
+  expect(screen).toContain("Show all 12 markers");
+  expect(paged).toContain("Marker kidney 3</th>");
+  expect(paged).not.toContain("Show all");
+});
+
+test("on screen Findings shows 3 entries and a Show all button, and the paged copy keeps every finding", () => {
+  const findings = Array.from({ length: 5 }, (_, index) => ({
+    kind: "risk",
+    severity: "risk",
+    title: `Finding ${index} has risk status`,
+    body: "",
+  })) as ExportReport["findings"];
+  const html = render({ ...report, findings });
+  const screen = html.slice(0, html.indexOf("</article>"));
+  const paged = html.slice(html.indexOf("</article>"));
+  expect(screen).toContain("Finding 2 has risk status");
+  expect(screen).not.toContain("Finding 3 has risk status");
+  expect(screen).toContain("Show all 5");
+  for (const index of [0, 1, 2, 3, 4]) expect(paged).toContain(`Finding ${index} has risk status`);
+});
+
+test("Show all on screen moves focus to the first revealed marker row and finding", async () => {
+  const markers = Array.from({ length: 12 }, (_, index) =>
+    marker(`marker_${index}`, `Marker ${index}`, 1),
+  );
+  const findings = Array.from({ length: 5 }, (_, index) => ({
+    kind: "risk",
+    severity: "risk",
+    title: `Finding ${index} has risk status`,
+    body: "",
+  })) as ExportReport["findings"];
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { ready: new Promise(() => {}) },
+  });
+  renderDom(
+    <TooltipProvider>
+      <ReportExport
+        report={{
+          ...report,
+          findings,
+          categories: [{ key: "metabolic", label: "Metabolic", labNames: [], markers }],
+        }}
+        person={[]}
+        generatedOn="1 Mar 2025"
+        onPrint={() => {}}
+      />
+    </TooltipProvider>,
+  );
+  const article = dom.getAllByRole("article")[0]!;
+
+  await userEvent.click(within(article).getByRole("button", { name: "Show all 12 markers" }));
+  expect(document.activeElement?.textContent).toContain("Marker 10");
+  expect(document.activeElement?.tagName).toBe("TR");
+
+  await userEvent.click(within(article).getByRole("button", { name: "Show all 5" }));
+  expect(document.activeElement?.textContent).toBe("Finding 3 has risk status");
+});
+
+test("a share notice sits in the document header next to the actions", () => {
+  const html = renderToStaticMarkup(
+    <TooltipProvider>
+      <ReportExport
+        report={report}
+        person={[]}
+        generatedOn="1 Mar 2025"
+        onPrint={() => {}}
+        notice="This link ends on 8 Mar 2025."
+      />
+    </TooltipProvider>,
+  );
+  const header = html.slice(0, html.indexOf("</header>"));
+  expect(header).toContain("This link ends on 8 Mar 2025.");
 });

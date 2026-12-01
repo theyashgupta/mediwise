@@ -51,14 +51,8 @@ export const episodes = {
     },
     repeated: {
       title: "Repeated markers",
-      description: "Markers with two values or more in this episode.",
       empty: "No marker has two values in this episode.",
-      values: (n: number) => `${formatCount("en", n)} values`,
-    },
-    since: {
-      title: "Since the episode started",
-      description: "The first value and the last value of each repeated marker.",
-      to: "to",
+      from: (status: string) => `${status} to`,
     },
     studies: {
       title: "Studies",
@@ -67,8 +61,7 @@ export const episodes = {
     },
     outstanding: {
       title: "Measured once",
-      description:
-        "These results have watch or risk status and one value in this episode. Talk to your doctor about them.",
+      description: "These results have watch or risk status and one value in this episode.",
       empty: "No result has watch or risk status with one value only.",
     },
     direction: { improving: "Improving", worsening: "Worsening", stable: "Stable" },
@@ -96,7 +89,7 @@ export const episodes = {
       "Add this report to an episode to see it with the other reports of the same tests.",
     partOf: "This report is part of",
     remove: "Remove from the episode",
-    episode: "Episode",
+    episode: "Choose an episode",
     newEpisode: "New episode",
     add: "Add to the episode",
     adding: "Adding",

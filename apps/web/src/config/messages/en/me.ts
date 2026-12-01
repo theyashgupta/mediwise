@@ -22,7 +22,6 @@ export const me = {
     healthAfter: " describes.",
     required: "Tick this box to continue.",
     gateTitle: "Give your consent before you upload a report",
-    gateDescription: "MediWise needs your consent before it reads a report.",
     gateChanged: "The privacy policy changed. Give your consent again before you upload a report.",
     agree: "Continue",
     agreeing: "Saving",

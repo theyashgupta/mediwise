@@ -17,6 +17,7 @@ type ReportEpisodeProps = {
   onAdd: (episodeId: string) => void;
   onCreate: (name: string) => void;
   onRemove: () => void;
+  bare?: boolean;
 };
 
 const newEpisode = "new";
@@ -29,6 +30,7 @@ export function ReportEpisode({
   onAdd,
   onCreate,
   onRemove,
+  bare = false,
 }: ReportEpisodeProps) {
   const t = useT().episodes;
   const text = t.report;
@@ -36,12 +38,8 @@ export function ReportEpisode({
   const [name, setName] = useState("");
   const creating = choice === newEpisode;
 
-  return (
-    <Section
-      id="report-episode"
-      title={text.title}
-      description={current ? undefined : text.description}
-    >
+  const body = (
+    <>
       {current ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
           <p className="flex flex-wrap items-center gap-2">
@@ -111,6 +109,17 @@ export function ReportEpisode({
           {text.failed}
         </p>
       )}
+    </>
+  );
+
+  if (bare) return <div className="space-y-4">{body}</div>;
+  return (
+    <Section
+      id="report-episode"
+      title={text.title}
+      description={current ? undefined : text.description}
+    >
+      {body}
     </Section>
   );
 }

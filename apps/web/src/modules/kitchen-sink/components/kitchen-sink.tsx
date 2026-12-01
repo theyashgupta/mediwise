@@ -499,8 +499,8 @@ export function KitchenSink() {
             aria-label={`${theme} theme`}
             className="min-w-0 space-y-8 rounded-xl border p-4 sm:p-6"
           >
-            <h2 className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
-              {theme}
+            <h2 className="text-sm font-medium text-muted-foreground">
+              {theme === "light" ? "Light" : "Dark"}
             </h2>
             <Specimens />
           </section>

@@ -52,12 +52,7 @@ function Specimen({ title, children }: { title: string; children: ReactNode }) {
 
 function Backdrop({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-xl border bg-[radial-gradient(28rem_14rem_at_10%_0%,var(--ambient-1),transparent_70%),radial-gradient(24rem_14rem_at_90%_10%,var(--ambient-2),transparent_70%)] p-4",
-        className,
-      )}
-    >
+    <div className={cn("relative overflow-hidden rounded-xl border bg-background p-4", className)}>
       <div className="pointer-events-none absolute inset-x-4 top-6 space-y-2" aria-hidden>
         <div className="h-8 w-40 rounded-md bg-primary" />
         <p className="text-sm">Content under the glass shows through the blur.</p>
@@ -245,8 +240,8 @@ export function DesignSystem() {
             aria-label={`${theme} theme`}
             className="min-w-0 space-y-8 rounded-xl border p-4 sm:p-6"
           >
-            <h2 className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
-              {theme}
+            <h2 className="text-sm font-medium text-muted-foreground">
+              {theme === "light" ? "Light" : "Dark"}
             </h2>
             <Specimens />
           </section>

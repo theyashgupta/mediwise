@@ -26,7 +26,6 @@ export const me: Messages["me"] = {
     healthAfter: review(" में बताया गया है।"),
     required: review("आगे बढ़ने के लिए इस बॉक्स पर टिक करें।"),
     gateTitle: review("रिपोर्ट अपलोड करने से पहले अपनी सहमति दें"),
-    gateDescription: review("कोई रिपोर्ट पढ़ने से पहले MediWise को आपकी सहमति चाहिए।"),
     gateChanged: review("निजता नीति बदल गई है। रिपोर्ट अपलोड करने से पहले फिर से सहमति दें।"),
     agree: review("आगे बढ़ें"),
     agreeing: review("सेव हो रहा है"),

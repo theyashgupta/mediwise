@@ -96,6 +96,49 @@ test("the admin sees report credits and question packs apart, every amount in ru
   expect(within(main()).queryByText(selfProfile.name)).toBeNull();
 });
 
+test("an event table shows the 10 newest rows and a Show all button that shows the rest", async () => {
+  const many = Array.from({ length: 25 }, (_, index) => event(`m${index}`, userA, "upload", -1));
+  fakeNetwork({
+    ...admin,
+    "GET /admin/credits": () => ({
+      ...history,
+      reportCredits: { ...history.reportCredits, events: many },
+    }),
+  });
+  await renderApp("/admin");
+
+  const rows = async () =>
+    within(await screen.findByTestId("admin-report-credits-events")).getAllByRole("row");
+  expect(await rows()).toHaveLength(11);
+  expect(within(main()).getAllByText("The 200 newest events.")).toHaveLength(1);
+  await userEvent.click(within(main()).getByRole("button", { name: "Show all 25" }));
+  expect(await rows()).toHaveLength(26);
+  expect(document.activeElement).toBe(within((await rows())[11]!).getByRole("button"));
+});
+
+test("a click on a user caps the event table at 10 rows again and keeps focus on that user", async () => {
+  const many = Array.from({ length: 25 }, (_, index) => event(`m${index}`, userA, "upload", -1));
+  fakeNetwork({
+    ...admin,
+    "GET /admin/credits": () => ({
+      ...history,
+      reportCredits: { ...history.reportCredits, events: many },
+    }),
+  });
+  await renderApp("/admin");
+
+  const rows = async () =>
+    within(await screen.findByTestId("admin-report-credits-events")).getAllByRole("row");
+  await userEvent.click(await within(main()).findByRole("button", { name: "Show all 25" }));
+  expect(await rows()).toHaveLength(26);
+  const user = within(main()).getAllByTitle(userA)[0]!;
+  await userEvent.click(user);
+
+  await screen.findByTestId("admin-user-filter");
+  expect(await rows()).toHaveLength(11);
+  expect(document.activeElement).toBe(within(main()).getAllByTitle(userA)[0]);
+});
+
 test("the date filters and a click on a user ask for that range and that user", async () => {
   const requests = fakeNetwork(admin);
   await renderApp("/admin");

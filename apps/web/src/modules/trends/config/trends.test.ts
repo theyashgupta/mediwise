@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import type { ReportHeader, TrendItem } from "../types";
 import {
+  activeFilterCount,
   formatChange,
+  formatShortChange,
   matchesTrend,
   reportLabels,
   sortTrends,
@@ -35,6 +37,26 @@ test("a sparkline puts the highest value at the top and a flat series in the mid
     { x: 18, y: 2 },
   ]);
   expect(sparklinePoints([5, 5], 20, 10).map((point) => point.y)).toEqual([5, 5]);
+});
+
+test("a sparkline of a small change on a large value stays nearly flat", () => {
+  const [first, last] = sparklinePoints([100, 104], 64, 24).map((point) => point.y);
+  expect(Math.abs(first! - last!)).toBeLessThan(2);
+  const [low, high] = sparklinePoints([0, 50], 64, 24).map((point) => point.y);
+  expect(low! - high!).toBe(20);
+});
+
+test("a short change prints the percent, or the full change when there is no percent", () => {
+  expect(formatShortChange({ absolute: -1, percent: -20 }, 0, "g/dL")).toBe("−20%");
+  expect(formatShortChange({ absolute: 0.3, percent: null }, 1, "ratio")).toBe("+0.3");
+  expect(formatShortChange({ absolute: 0, percent: 0 }, 0, "mg/dL")).toBe("No change");
+});
+
+test("the filter count leaves out the category when the category row is on screen", () => {
+  const search = { category: "lipids", direction: "worsening", status: "risk" } as const;
+  expect(activeFilterCount(search, true)).toBe(3);
+  expect(activeFilterCount(search, false)).toBe(2);
+  expect(activeFilterCount({ sort: "name" }, true)).toBe(0);
 });
 
 test("the summary names a marker that was not retested only when there is one", () => {

@@ -3,11 +3,11 @@ import { review } from "../review";
 
 export const settings: Messages["settings"] = {
   title: "सेटिंग",
-  description: "आपका खाता और आपकी अपनी प्रोफ़ाइल।",
-  identity: { title: "पहचान", description: "यह नाम पूरे MediWise में दिखता है।" },
+  identity: { title: "पहचान" },
   loadError: "हम आपका खाता लोड नहीं कर सके।",
   nameSaved: "हमने आपका नाम सेव कर दिया।",
   accountDeleted: review("हमने आपका खाता हटा दिया।"),
+  notSet: review("नहीं डाला गया"),
   profile: {
     title: "आपकी प्रोफ़ाइल",
     description: review(
@@ -19,32 +19,30 @@ export const settings: Messages["settings"] = {
     description: review("MediWise हर रिपोर्ट पढ़ने के लिए एक रिपोर्ट क्रेडिट लेता है।"),
     more: "और क्रेडिट कैसे पाएँ",
   },
-  security: { title: "सुरक्षा", description: "आपका पासवर्ड और आप कैसे साइन इन करते हैं।" },
-  appearance: { title: "दिखावट", description: "MediWise यह पसंद इसी डिवाइस पर सेव करता है।" },
-  language: {
-    title: "भाषा",
-    description: "MediWise यह पसंद इस डिवाइस पर और आपके खाते में सेव करता है।",
+  security: { title: "सुरक्षा", linked: review("जुड़ा है"), notLinked: review("जुड़ा नहीं है") },
+  display: {
+    title: review("थीम और भाषा"),
+    themeHint: review("इसी डिवाइस पर सेव होता है"),
+    language: "भाषा",
+    languageHint: review("इस डिवाइस पर और आपके खाते में सेव होता है"),
   },
   about: {
     title: "जानकारी",
-    description: (company: string) => review(`MediWise, ${company} का एक ब्रांड है।`),
     brand: "ब्रांड",
     company: "कंपनी",
     email: "ईमेल",
-    policies: "नीतियाँ",
   },
   data: {
     title: "आपका डेटा",
-    description: review(
-      "अपनी प्रोफ़ाइल, रिपोर्ट, मार्कर और अपलोड की गई फ़ाइलों की कॉपी डाउनलोड करें, या यह सब हटाएँ।",
-    ),
     preparing: "डाउनलोड तैयार हो रहा है",
     download: "मेरा डेटा डाउनलोड करें",
+    downloadHint: review("प्रोफ़ाइल, रिपोर्ट, मार्कर और अपलोड की गई फ़ाइलें"),
     files: review("आपकी अपलोड की गई फ़ाइलें"),
     filesExpire: review(
       "हर फ़ाइल लिंक 5 मिनट तक काम करता है। नए लिंक के लिए अपना डेटा फिर से डाउनलोड करें।",
     ),
     delete: "खाता हटाएँ",
+    deleteHint: review("इससे हर प्रोफ़ाइल, रिपोर्ट और अपलोड की गई फ़ाइल हट जाएगी।"),
   },
   deleteDialog: {
     title: "अपना खाता हटाना है?",
