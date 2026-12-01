@@ -1,17 +1,21 @@
 import { policyVersion } from "@mediwise/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { type MouseEvent, useEffect } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { Logo } from "@/common/components/brand/logo";
 import { Disclaimer } from "@/common/components/disclaimer";
 import { PageHeader } from "@/common/components/page-header";
 import { getIntlTag, useT } from "@/common/hooks/use-locale";
 import { env } from "@/config/env";
+import { cn } from "@/lib/utils";
 import {
+  contact,
   policies,
   policyLinks,
   type PolicyPage as Page,
   type PolicySection,
+  sectionsHolding,
   washingtonSectionId,
 } from "../config/policies";
 
@@ -27,55 +31,145 @@ const footerLink =
 
 const openPages: Page[] = ["refunds", "contact"];
 
-/**
- * Opens every collapsed section and notice that holds the element with this id, so an in-page link can reach it.
- *
- * @returns The element, or undefined when the page has no element with this id.
- */
-function revealTarget(id: string) {
-  const target = id ? document.getElementById(id) : null;
-  let details = target?.closest("details");
-  while (details) {
-    details.open = true;
-    details = details.parentElement?.closest("details");
+/** Decodes a raw `#fragment` from an href, and keeps the text as it is when it is not valid percent-encoding. */
+function decodeFragment(fragment: string) {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
   }
-  return target ?? undefined;
 }
 
-/** Opens the collapsed section before the browser follows a link to an anchor inside it. */
-function revealOnClick(event: MouseEvent) {
-  const href = (event.target as Element).closest("a")?.getAttribute("href");
-  if (href?.startsWith("#")) revealTarget(decodeURIComponent(href.slice(1)));
+type Disclosure = { isOpen: (id: string) => boolean; toggle: (id: string) => void };
+
+type DisclosureSectionProps = {
+  id: string;
+  heading: string;
+  level: "h2" | "h3";
+  disclosure: Disclosure;
+  buttonClassName: string;
+  panelClassName: string;
+  children: ReactNode;
+};
+
+function DisclosureSection({
+  id,
+  heading,
+  level: Heading,
+  disclosure,
+  buttonClassName,
+  panelClassName,
+  children,
+}: DisclosureSectionProps) {
+  const open = disclosure.isOpen(id);
+  return (
+    <div id={id} data-disclosure className="scroll-mt-6">
+      <Heading className="[&_[id]]:scroll-mt-6">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-panel`}
+          onClick={() => disclosure.toggle(id)}
+          className={cn(
+            "flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            buttonClassName,
+          )}
+        >
+          <span dangerouslySetInnerHTML={{ __html: heading }} />
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+      </Heading>
+      <div id={`${id}-panel`} hidden={!open} className={panelClassName}>
+        {children}
+      </div>
+    </div>
+  );
 }
 
-function SectionBody({ section }: { section: PolicySection }) {
+function SectionBody({ section, disclosure }: { section: PolicySection; disclosure: Disclosure }) {
   return (
     <>
       <div className={prose} dangerouslySetInnerHTML={{ __html: section.body }} />
       {section.regions.length > 0 && (
         <div className="divide-y rounded-xl border bg-card">
           {section.regions.map((region) => (
-            <details key={region.id} id={region.id} className="group/region scroll-mt-6">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                <h3
-                  className="font-medium [&_[id]]:scroll-mt-6"
-                  dangerouslySetInnerHTML={{ __html: region.heading }}
-                />
-                <ChevronDown
-                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open/region:rotate-180"
-                  aria-hidden
-                />
-              </summary>
-              <div
-                className={`${prose} px-5 pb-5`}
-                dangerouslySetInnerHTML={{ __html: region.body }}
-              />
-            </details>
+            <DisclosureSection
+              key={region.id}
+              id={region.id}
+              heading={region.heading}
+              level="h3"
+              disclosure={disclosure}
+              buttonClassName="rounded-xl px-5 font-medium"
+              panelClassName="px-5 pb-5"
+            >
+              <div className={prose} dangerouslySetInnerHTML={{ __html: region.body }} />
+            </DisclosureSection>
           ))}
         </div>
       )}
     </>
   );
+}
+
+/**
+ * Holds which policy sections are open, opens them all while the page prints, and opens the ones that hold a link target.
+ *
+ * @remarks
+ * A browser prints only what it shows, so a closed section would drop legal text from the printout. The print
+ * flag flushes at once because the browser lays out the printout right after `beforeprint`.
+ */
+function useDisclosure(sections: PolicySection[], hash: string) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(
+    () => new Set(sectionsHolding(sections, hash)),
+  );
+  const [openedFor, setOpenedFor] = useState(hash);
+  const [printing, setPrinting] = useState(false);
+  const reveal = (id: string) =>
+    setOpen((current) => new Set([...current, ...sectionsHolding(sections, id)]));
+
+  if (hash !== openedFor) {
+    setOpenedFor(hash);
+    reveal(hash);
+  }
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash)?.scrollIntoView();
+  }, [hash]);
+
+  useEffect(() => {
+    const start = () => flushSync(() => setPrinting(true));
+    const end = () => setPrinting(false);
+    window.addEventListener("beforeprint", start);
+    window.addEventListener("afterprint", end);
+    return () => {
+      window.removeEventListener("beforeprint", start);
+      window.removeEventListener("afterprint", end);
+    };
+  }, []);
+
+  const disclosure: Disclosure = {
+    isOpen: (id) => printing || open.has(id),
+    toggle: (id) =>
+      setOpen((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  };
+
+  /** Opens the collapsed section before the browser follows a link to an anchor inside it. */
+  const revealOnClick = (event: MouseEvent) => {
+    const href = (event.target as Element).closest("a")?.getAttribute("href");
+    if (href?.startsWith("#")) flushSync(() => reveal(decodeFragment(href.slice(1))));
+  };
+
+  return { disclosure, revealOnClick };
 }
 
 export function PolicyPage({ page }: PolicyPageProps) {
@@ -90,9 +184,7 @@ export function PolicyPage({ page }: PolicyPageProps) {
 
   const hash = useLocation({ select: (location) => location.hash });
 
-  useEffect(() => {
-    revealTarget(decodeURIComponent(hash))?.scrollIntoView();
-  }, [hash]);
+  const { disclosure, revealOnClick } = useDisclosure(policy.sections, hash);
 
   return (
     <div className="mx-auto flex min-h-svh max-w-measure flex-col gap-10 px-4 py-12 md:px-8">
@@ -128,7 +220,7 @@ export function PolicyPage({ page }: PolicyPageProps) {
                     dangerouslySetInnerHTML={{ __html: section.heading }}
                   />
                 )}
-                <SectionBody section={section} />
+                <SectionBody section={section} disclosure={disclosure} />
               </section>
             ))}
           </div>
@@ -136,24 +228,20 @@ export function PolicyPage({ page }: PolicyPageProps) {
           <div className="divide-y border-y">
             {policy.sections.map((section) =>
               section.heading ? (
-                <details key={section.id} id={section.id} className="group/section scroll-mt-6">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                    <h2
-                      className="text-lg font-medium"
-                      dangerouslySetInnerHTML={{ __html: section.heading }}
-                    />
-                    <ChevronDown
-                      className="size-4 shrink-0 text-muted-foreground transition-transform group-open/section:rotate-180"
-                      aria-hidden
-                    />
-                  </summary>
-                  <div className="space-y-3 pb-6">
-                    <SectionBody section={section} />
-                  </div>
-                </details>
+                <DisclosureSection
+                  key={section.id}
+                  id={section.id}
+                  heading={section.heading}
+                  level="h2"
+                  disclosure={disclosure}
+                  buttonClassName="rounded-sm text-lg font-medium"
+                  panelClassName="space-y-3 pb-6"
+                >
+                  <SectionBody section={section} disclosure={disclosure} />
+                </DisclosureSection>
               ) : (
                 <div key={section.id} className="space-y-3 py-6">
-                  <SectionBody section={section} />
+                  <SectionBody section={section} disclosure={disclosure} />
                 </div>
               ),
             )}
@@ -179,7 +267,7 @@ export function PolicyPage({ page }: PolicyPageProps) {
           </ul>
         </nav>
         <p className="text-xs text-muted-foreground">
-          {t.payments.policy.copyright(new Date().getFullYear())}
+          {t.payments.policy.copyright(new Date().getFullYear(), contact.businessName)}
         </p>
       </footer>
     </div>

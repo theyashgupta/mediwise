@@ -1,10 +1,19 @@
 /** @vitest-environment jsdom */
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { formatPlainDate } from "@/common/utils/date";
+import { queryClient } from "@/config/query-client";
 import { messages } from "@/config/messages";
-import { fakeNetwork, me, renderApp, resetApp, selfProfile } from "@/test/render-app";
+import {
+  fakeNetwork,
+  memberProfile,
+  me,
+  renderApp,
+  resetApp,
+  selfProfile,
+  switchProfile,
+} from "@/test/render-app";
 
 /** Each test renders the whole app, and the first one loads its route, which can pass 5 s on a loaded 8 GB Mac. */
 vi.setConfig({ testTimeout: 15_000 });
@@ -432,7 +441,7 @@ describe.each(["en", "hi"] as const)("the health overview on Home in %s", (local
     expect(requests.filter((r) => r.method !== "GET")).toEqual([]);
   });
 
-  test("next steps has one tab per group with its count, and no block repeats the disclaimer", async () => {
+  test("next steps has one tab per group with its count, and each panel ends with one disclaimer line", async () => {
     overviewNetwork(overview);
     await renderApp("/", { locale });
 
@@ -448,8 +457,46 @@ describe.each(["en", "hi"] as const)("the health overview on Home in %s", (local
       `${t.dashboard.habits.questions}1`,
       `${t.dashboard.retest.title}2`,
     ]);
-    expect(screen.queryByText(disclaimer)).toBeNull();
     expect(screen.getAllByRole("link", { name: t.dashboard.trendsLink })).toHaveLength(1);
+
+    const notes = [
+      [t.dashboard.doctor.title, t.dashboard.suggestion.disclaimer],
+      [t.dashboard.patterns.title, t.dashboard.suggestion.disclaimer],
+      [t.dashboard.habits.habits, t.dashboard.suggestion.disclaimer],
+      [t.dashboard.habits.questions, t.dashboard.suggestion.disclaimer],
+      [t.dashboard.retest.title, t.dashboard.retest.askDoctor],
+    ];
+    for (const [name, note] of notes) {
+      await userEvent.click(tab(name!));
+      const panel = within(steps).getByRole("tabpanel");
+      expect(within(panel).getAllByText(note!)).toHaveLength(1);
+      expect(panel.lastElementChild?.textContent).toBe(note);
+    }
+  });
+
+  test("on a large screen the tab list is vertical and the down arrow moves to the next tab", async () => {
+    largeScreen();
+    overviewNetwork(overview);
+    await renderApp("/", { locale });
+
+    const steps = await screen.findByRole("region", { name: t.dashboard.nextSteps });
+    expect(within(steps).getByRole("tablist").getAttribute("aria-orientation")).toBe("vertical");
+    await userEvent.click(tab(t.dashboard.doctor.title));
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(tab(t.dashboard.patterns.title));
+    expect(tab(t.dashboard.patterns.title).getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("on a large screen Needs attention comes before the summary in the page order", async () => {
+    largeScreen();
+    overviewNetwork(overview);
+    await renderApp("/", { locale });
+    await screen.findByRole("region", { name: t.dashboard.nextSteps });
+
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf(t.dashboard.attention.title)).toBeLessThan(
+      headings.indexOf(t.dashboard.latest.fallbackTitle),
+    );
   });
 
   test("see a doctor shows today in red with its study link and soon in amber with its markers", async () => {
@@ -520,5 +567,99 @@ describe.each(["en", "hi"] as const)("the health overview on Home in %s", (local
       screen.getByRole("region", { name: new RegExp(t.dashboard.attention.title) }),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: t.dashboard.family.title })).toBeTruthy();
+  });
+});
+
+/** Serves two profiles, picked by the `profileId` query, and reads the self dashboard on each request. */
+function twoProfileNetwork(self: () => object, member: object) {
+  return fakeNetwork({
+    "GET /me": () => me,
+    "GET /profiles": () => [selfProfile, memberProfile],
+    "GET /dashboard": ({ path }) => (path.includes(memberProfile.id) ? member : self()),
+    "GET /dashboard/family": () => [],
+    [`GET /profiles/${selfProfile.id}/questions`]: () => [],
+    [`GET /profiles/${memberProfile.id}/questions`]: () => [],
+  });
+}
+
+/** Makes `window.matchMedia` controllable, and returns a function that moves the window across `lg`. */
+function resizableScreen() {
+  let large = false;
+  const listeners = new Set<() => void>();
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        get matches() {
+          return large && query.includes("64rem");
+        },
+        media: query,
+        addEventListener: (_: string, listener: () => void) => {
+          if (query.includes("64rem")) listeners.add(listener);
+        },
+        removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      }) as unknown as MediaQueryList,
+  );
+  return (next: boolean) =>
+    act(() => {
+      large = next;
+      listeners.forEach((listener) => listener());
+    });
+}
+
+describe("state that outlives the data on Home", () => {
+  const t = messages.en.dashboard;
+  const attention = [...dashboard.attention, watchMarker(1)];
+  const rows = () =>
+    within(screen.getByRole("region", { name: new RegExp(t.attention.title) })).getAllByTestId(
+      "attention-row",
+    );
+
+  test("a tab that a refetch no longer shows falls back to the first shown tab", async () => {
+    let home: object = overview;
+    twoProfileNetwork(() => home, overview);
+    await renderApp("/");
+    await screen.findByRole("region", { name: t.nextSteps });
+
+    await userEvent.click(screen.getByRole("tab", { name: new RegExp(`^${t.patterns.title}`) }));
+    home = { ...overview, patterns: [] };
+    await act(() => queryClient.invalidateQueries({ queryKey: ["dashboard"] }));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(4));
+
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText(t.doctor.source)).toBeTruthy();
+    expect(
+      screen
+        .getByRole("tab", { name: new RegExp(`^${t.doctor.title}`) })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  test("a profile switch resets the attention filter to All", async () => {
+    twoProfileNetwork(() => ({ ...dashboard, attention }), { ...dashboard, attention });
+    await renderApp("/");
+    await screen.findByRole("region", { name: new RegExp(t.attention.title) });
+
+    await userEvent.click(screen.getByTestId("attention-filter-worsening"));
+    expect(rows()).toHaveLength(1);
+    await switchProfile(/Ravi Rao/);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("attention-filter-all").getAttribute("aria-pressed")).toBe("true"),
+    );
+    expect(rows()).toHaveLength(3);
+  });
+
+  test("when the filter chips hide because the list fits its cap, the list shows every row", async () => {
+    const resize = resizableScreen();
+    network(me, { ...dashboard, attention });
+    await renderApp("/");
+    await screen.findByRole("region", { name: new RegExp(t.attention.title) });
+
+    await userEvent.click(screen.getByTestId("attention-filter-worsening"));
+    expect(rows()).toHaveLength(1);
+    resize(true);
+
+    expect(screen.queryByTestId("attention-filter-all")).toBeNull();
+    expect(rows()).toHaveLength(4);
   });
 });

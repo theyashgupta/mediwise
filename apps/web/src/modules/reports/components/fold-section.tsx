@@ -34,12 +34,12 @@ export function FoldSection({
     >
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 space-y-0.5">
-          <h2 className="flex items-baseline gap-2 font-medium">
+          <h3 className="flex items-baseline gap-2 font-medium">
             {title}
             {count !== undefined && (
               <span className="font-mono text-sm font-normal text-muted-foreground">{count}</span>
             )}
-          </h2>
+          </h3>
           {summary && (
             <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
               {typeof summary === "string" ? (

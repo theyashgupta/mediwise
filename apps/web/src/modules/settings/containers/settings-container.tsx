@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Select, SelectItem } from "@/common/components/controls/select";
 import { ErrorState } from "@/common/components/error-state";
@@ -33,7 +33,10 @@ import {
 import { SettingsGroup } from "../components/settings-group";
 import { ThemeChoice } from "../components/theme-choice";
 
-type OpenField = "name" | "profile" | "password";
+type ProfileField = "dateOfBirth" | "sex" | "ancestry";
+type OpenField = "name" | "password" | ProfileField;
+
+const profileFields: readonly OpenField[] = ["dateOfBirth", "sex", "ancestry"];
 
 export function SettingsContainer() {
   const me = useMe();
@@ -53,8 +56,31 @@ export function SettingsContainer() {
   const self = profiles.data?.find((profile) => profile.isSelf);
   const googleLinked = session?.user.identities?.some((identity) => identity.provider === "google");
 
-  const toggle = (field: OpenField) => () => setOpen(open === field ? undefined : field);
-  const panel = (field: OpenField) => `${panelId}-${field}`;
+  const toggles = useRef<Partial<Record<OpenField, HTMLButtonElement | null>>>({});
+  const profileOpen = open !== undefined && profileFields.includes(open);
+  const panel = (field: "name" | "password" | "profile") => `${panelId}-${field}`;
+
+  /**
+   * Opens or closes the panel of one row.
+   *
+   * @remarks
+   * Date of birth, Sex and Ancestry share one panel, so a tap on another of those rows keeps the panel open
+   * and moves the open state to the tapped row.
+   */
+  const toggle = (field: OpenField) => () => {
+    if (open === field) {
+      setOpen(undefined);
+      return;
+    }
+    if (field === "name") update.reset();
+    setOpen(field);
+  };
+
+  /** Closes the open panel after a save and gives focus back to the row that opened it. */
+  const closeSaved = () => {
+    if (open) toggles.current[open]?.focus();
+    setOpen(undefined);
+  };
 
   function confirmDelete() {
     remove.mutate(undefined, {
@@ -81,6 +107,9 @@ export function SettingsContainer() {
                 open={open === "name"}
                 controls={panel("name")}
                 onToggle={toggle("name")}
+                ref={(node) => {
+                  toggles.current.name = node;
+                }}
               />
               {open === "name" && (
                 <SettingPanel id={panel("name")}>
@@ -92,7 +121,7 @@ export function SettingsContainer() {
                       update.mutate(input, {
                         onSuccess: () => {
                           toast.success(copy.nameSaved);
-                          setOpen(undefined);
+                          closeSaved();
                         },
                       })
                     }
@@ -114,26 +143,30 @@ export function SettingsContainer() {
               {(
                 [
                   [
+                    "dateOfBirth",
                     t.profiles.form.dateOfBirth,
                     self.dateOfBirth &&
                       `${formatPlainDate(self.dateOfBirth, { day: "numeric", month: "short", year: "numeric" })}${self.dateOfBirthApproximate ? ` (${t.profiles.approximate})` : ""}`,
                   ],
-                  [t.profiles.form.sex, self.sex && t.profiles.sex[self.sex]],
-                  [t.profiles.form.ancestry, t.profiles.ancestry[self.ancestry]],
+                  ["sex", t.profiles.form.sex, self.sex && t.profiles.sex[self.sex]],
+                  ["ancestry", t.profiles.form.ancestry, t.profiles.ancestry[self.ancestry]],
                 ] as const
-              ).map(([label, value]) => (
+              ).map(([field, label, value]) => (
                 <SettingToggleRow
-                  key={label}
+                  key={field}
                   label={label}
                   value={value || copy.notSet}
-                  open={open === "profile"}
+                  open={open === field}
                   controls={panel("profile")}
-                  onToggle={toggle("profile")}
+                  onToggle={toggle(field)}
+                  ref={(node) => {
+                    toggles.current[field] = node;
+                  }}
                 />
               ))}
-              {open === "profile" && (
+              {profileOpen && (
                 <SettingPanel id={panel("profile")}>
-                  <SelfProfileContainer onSaved={() => setOpen(undefined)} />
+                  <SelfProfileContainer onSaved={closeSaved} />
                 </SettingPanel>
               )}
             </>
@@ -177,11 +210,25 @@ export function SettingsContainer() {
         </SettingsGroup>
 
         <SettingsGroup title={copy.display.title}>
-          <SettingControlRow label={copy.theme.label} hint={copy.display.themeHint} stack>
-            <ThemeChoice theme={theme} onThemeChange={setTheme} />
+          <SettingControlRow
+            label={copy.theme.label}
+            hint={copy.display.themeHint}
+            hintId={`${panelId}-theme-hint`}
+            stack
+          >
+            <ThemeChoice
+              theme={theme}
+              onThemeChange={setTheme}
+              describedBy={`${panelId}-theme-hint`}
+            />
           </SettingControlRow>
-          <SettingControlRow label={copy.display.language} hint={copy.display.languageHint}>
+          <SettingControlRow
+            label={copy.display.language}
+            hint={copy.display.languageHint}
+            hintId={`${panelId}-language-hint`}
+          >
             <Select
+              aria-describedby={`${panelId}-language-hint`}
               value={locale}
               onValueChange={(value) => isLocale(value) && void setLocale(value)}
               aria-label={copy.display.language}
@@ -224,6 +271,7 @@ export function SettingsContainer() {
           <SettingValueRow label={copy.about.company} value={contact.businessName} />
           <SettingValueRow
             label={copy.about.email}
+            wrap
             value={
               <a
                 href={`mailto:${contact.email}`}

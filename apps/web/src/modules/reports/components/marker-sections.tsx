@@ -41,10 +41,10 @@ function Group({ id, title, count, statuses, labs = [], open, filter, children }
     >
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
-          <h3 id={`section-${id}`} className="flex items-baseline gap-2 font-semibold">
+          <h4 id={`section-${id}`} className="flex items-baseline gap-2 font-semibold">
             {title}
             <span className="font-mono text-sm font-normal text-muted-foreground">{count}</span>
-          </h3>
+          </h4>
           {labs.length > 0 && (
             <span className="text-sm text-muted-foreground">{t.report.labs(labs)}</span>
           )}

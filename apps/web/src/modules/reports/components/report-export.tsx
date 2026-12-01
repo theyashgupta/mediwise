@@ -1,6 +1,7 @@
 import { ChevronDown, FileDown } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Logo } from "@/common/components/brand/logo";
+import { focusRevealedRow, revealedRow } from "@/common/components/capped-list";
 import { Disclaimer } from "@/common/components/disclaimer";
 import { useT } from "@/common/hooks/use-locale";
 import { formatPlainDate } from "@/common/utils/date";
@@ -120,7 +121,12 @@ function MarkerTable({ groups, numbered = false, previous }: MarkerTableProps) {
               </tr>
             )}
             {group.rows.map((row, index) => (
-              <tr key={row.markerKey} data-atom className="break-inside-avoid">
+              <tr
+                key={row.markerKey}
+                data-atom
+                tabIndex={-1}
+                className={cn("break-inside-avoid", revealedRow)}
+              >
                 <th scope="row" className={cn(cell, "font-normal")}>
                   {numbered && `${index + 1}. `}
                   {row.name}
@@ -192,6 +198,18 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
   const id = useId();
   const [allMarkers, setAllMarkers] = useState(false);
   const [allFindings, setAllFindings] = useState(false);
+  const markersRef = useRef<HTMLElement>(null);
+  const findingsRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (allMarkers)
+      focusRevealedRow(markersRef.current?.querySelectorAll("tr[tabindex]")[shownRows]);
+  }, [allMarkers]);
+
+  useEffect(() => {
+    if (allFindings)
+      focusRevealedRow(findingsRef.current?.querySelectorAll("li[tabindex]")[shownFindings]);
+  }, [allFindings]);
   const { header } = report;
   const details: ExportDetail[] = [
     ...person,
@@ -322,7 +340,12 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
       )}
 
       {report.findings.length > 0 && (
-        <section data-group aria-labelledby={`${id}export-findings`} className="space-y-2">
+        <section
+          ref={findingsRef}
+          data-group
+          aria-labelledby={`${id}export-findings`}
+          className="space-y-2"
+        >
           <h2
             data-atom
             data-keep-next
@@ -336,7 +359,12 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
               (finding) => {
                 const { title, body } = findingText(finding, t.common.status[finding.severity]);
                 return (
-                  <li key={finding.title} data-atom className="break-inside-avoid">
+                  <li
+                    key={finding.title}
+                    data-atom
+                    tabIndex={-1}
+                    className={cn("break-inside-avoid", revealedRow)}
+                  >
                     <p className="font-medium">{title}</p>
                     {body && <p>{body}</p>}
                   </li>
@@ -345,7 +373,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             )}
           </ul>
           {findingsCapped && (
-            <Button variant="outline" onClick={() => setAllFindings(true)}>
+            <Button variant="outline" className="max-md:h-11" onClick={() => setAllFindings(true)}>
               {t.common.showAll(report.findings.length)}
               <ChevronDown aria-hidden />
             </Button>
@@ -397,7 +425,12 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
         </section>
       )}
 
-      <section data-group aria-labelledby={`${id}export-markers`} className="space-y-2">
+      <section
+        ref={markersRef}
+        data-group
+        aria-labelledby={`${id}export-markers`}
+        className="space-y-2"
+      >
         <h2
           data-atom
           data-keep-next
@@ -408,7 +441,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
         </h2>
         <MarkerTable groups={capped ? firstRows(groups, shownRows) : groups} previous={previous} />
         {capped && (
-          <Button variant="outline" onClick={() => setAllMarkers(true)}>
+          <Button variant="outline" className="max-md:h-11" onClick={() => setAllMarkers(true)}>
             {text.showAllMarkers(markerTotal)}
             <ChevronDown aria-hidden />
           </Button>

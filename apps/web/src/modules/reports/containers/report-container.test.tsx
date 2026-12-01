@@ -286,3 +286,63 @@ test("Findings shows its first 2 cards in the sections list, and Show all reveal
   expect(screen.getAllByRole("heading", { name: /^Marker \d worsening$/ })).toHaveLength(4);
   expect(screen.queryByRole("button", { name: messages.en.common.showAll(4) })).toBeNull();
 });
+
+test("the fold titles sit as level 3 headings under the Report sections heading", async () => {
+  network(me);
+  await renderApp(`/reports/${report.id}`);
+
+  expect(
+    await screen.findByRole(
+      "heading",
+      { level: 2, name: messages.en.report.sections.nav },
+      { timeout: 10_000 },
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { level: 3, name: messages.en.report.note.label }),
+  ).toBeTruthy();
+});
+
+test("an open title field closes when the reader moves to another report", async () => {
+  const otherId = "00000000-0000-4000-8000-0000000000c2";
+  fakeNetwork({
+    "GET /me": () => me,
+    "GET /profiles": () => [selfProfile, memberProfile],
+    [`GET /reports/${report.id}`]: () => ({
+      ...report,
+      links: [
+        {
+          id: "00000000-0000-4000-8000-0000000000d1",
+          kind: "repeat",
+          state: "confirmed",
+          createdBy: "user",
+          role: "later",
+          other: { id: otherId, title: "Second panel", date: "2026-07-01" },
+        },
+      ],
+    }),
+    [`GET /reports/${otherId}`]: () => ({
+      ...report,
+      id: otherId,
+      header: { ...report.header, title: "Second panel" },
+    }),
+    "GET /reports": () => ({ items: [], nextCursor: null }),
+  });
+  await renderApp(`/reports/${report.id}`);
+  const text = messages.en.report;
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: messages.en.shell.moreActions }, { timeout: 10_000 }),
+  );
+  await userEvent.click(await screen.findByRole("menuitem", { name: text.rename.open }));
+  expect(await screen.findByRole("textbox", { name: text.rename.label })).toBeTruthy();
+
+  await userEvent.click(
+    await screen.findByRole("link", { name: text.links.repeatOf("Second panel") }),
+  );
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Second panel" }, { timeout: 10_000 }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("textbox", { name: text.rename.label })).toBeNull();
+});

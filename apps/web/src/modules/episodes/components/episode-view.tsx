@@ -102,6 +102,7 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
           <div className="rounded-xl border bg-card" data-testid="episode-repeated">
             <CappedList items={repeated} first={6} itemKey={(marker) => marker.markerKey}>
               {(marker) => {
+                const first = marker.points[0];
                 const last = marker.points.at(-1);
                 return (
                   <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] sm:items-center sm:gap-4">
@@ -113,7 +114,14 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
                           .join(" → ")}
                         {marker.unit && marker.unit !== "ratio" ? ` ${marker.unit}` : ""}
                       </span>
-                      {last && <StatusBadge status={statusOf(last.status)} />}
+                      {first && last && (
+                        <span className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">
+                            {text.repeated.from(t.common.status[statusOf(first.status)])}
+                          </span>
+                          <StatusBadge status={statusOf(last.status)} />
+                        </span>
+                      )}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {text.direction[marker.direction]}

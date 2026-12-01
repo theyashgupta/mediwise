@@ -86,6 +86,7 @@ export const dashboard = {
   suggestion: {
     markers: "Markers behind this suggestion",
     openStudy: "Open the study report",
+    disclaimer: "MediWise is for information. Ask your doctor before you act on this.",
   },
   patterns: {
     title: "Patterns across reports",

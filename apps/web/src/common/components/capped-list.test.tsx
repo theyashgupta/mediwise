@@ -9,10 +9,10 @@ afterEach(cleanup);
 
 const names = ["Marker 1", "Marker 2", "Marker 3", "Marker 4", "Marker 5"];
 
-function renderList(items: string[]) {
+function renderList(items: string[], withLink = true) {
   return render(
     <CappedList items={items} itemKey={(name) => name}>
-      {(name) => <a href={`#${name}`}>{name}</a>}
+      {(name) => (withLink ? <a href={`#${name}`}>{name}</a> : <span>{name}</span>)}
     </CappedList>,
   );
 }
@@ -27,7 +27,16 @@ test("a long list shows its first 3 rows and a Show all button that shows the re
 
   expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual(names);
   expect(screen.queryByRole("button")).toBeNull();
-  expect(document.activeElement?.textContent).toBe("Marker 4");
+  expect(document.activeElement).toBe(screen.getByRole("link", { name: "Marker 4" }));
+});
+
+test("Show all moves focus to the first revealed row when the row has no control", async () => {
+  renderList(names, false);
+
+  await userEvent.click(screen.getByRole("button", { name: messages.en.common.showAll(5) }));
+
+  expect(document.activeElement).toBe(screen.getAllByRole("listitem")[3]);
+  expect(document.activeElement?.className).toContain("focus-visible:ring");
 });
 
 test("a list of 3 rows or fewer shows every row and no button", () => {

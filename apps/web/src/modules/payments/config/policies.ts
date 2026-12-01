@@ -60,3 +60,19 @@ export const policies = Object.fromEntries(
     return [page, { title, html: clean, updatedAt, sections: toSections(clean) }];
   }),
 ) as Record<PolicyPage, Policy>;
+
+/**
+ * Lists the ids of the section and the regional notice that hold the element with this id.
+ *
+ * @returns An empty list when no section holds the id.
+ */
+export function sectionsHolding(sections: PolicySection[], id: string) {
+  const holds = (section: PolicySection) =>
+    section.id === id || `${section.heading}${section.body}`.includes(`id="${id}"`);
+  for (const section of sections) {
+    const region = section.regions.find(holds);
+    if (region) return [section.id, region.id];
+    if (holds(section)) return [section.id];
+  }
+  return [];
+}

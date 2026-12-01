@@ -13,7 +13,7 @@ import { TrendControls } from "../components/trend-controls";
 import { TrendList } from "../components/trend-list";
 import { WatchList } from "../components/watch-list";
 import { matchesTrend, sortTrends } from "../config/trends";
-import { useMediumScreen } from "../hooks/use-medium-screen";
+import { useMediaQuery } from "@/common/hooks/use-media-query";
 import { useTrends } from "../hooks/use-trends";
 import type { TrendSearch } from "../types";
 
@@ -25,7 +25,7 @@ type ContentProps = {
 };
 
 function Content({ ready, trends }: ContentProps) {
-  const wide = useMediumScreen();
+  const wide = useMediaQuery("(width >= 48rem)");
   const search = route.useSearch();
   const listSearch = useDeferredValue(search);
   const navigate = route.useNavigate();
@@ -82,7 +82,7 @@ function Content({ ready, trends }: ContentProps) {
         title={t.trends.list.all}
         count={visible?.length}
         action={
-          <span className="text-sm text-muted-foreground">
+          <span className="inline-block max-w-[40vw] text-right text-sm text-muted-foreground">
             {t.trends.controls.sorted[search.sort ?? "change"]}
           </span>
         }

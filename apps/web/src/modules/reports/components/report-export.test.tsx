@@ -1,5 +1,8 @@
+/** @vitest-environment jsdom */
+import { cleanup, render as renderDom, screen as dom, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { EarlierValue, ExportReport, MarkerRow } from "../types";
 import { ReportExport } from "./report-export";
@@ -38,6 +41,8 @@ function render(exported: ExportReport, earlier?: EarlierValue[]) {
     </TooltipProvider>,
   );
 }
+
+afterEach(cleanup);
 
 const marker = (markerKey: string, name: string, value: number): MarkerRow => ({
   markerKey,
@@ -224,6 +229,44 @@ test("on screen Findings shows 3 entries and a Show all button, and the paged co
   expect(screen).not.toContain("Finding 3 has risk status");
   expect(screen).toContain("Show all 5");
   for (const index of [0, 1, 2, 3, 4]) expect(paged).toContain(`Finding ${index} has risk status`);
+});
+
+test("Show all on screen moves focus to the first revealed marker row and finding", async () => {
+  const markers = Array.from({ length: 12 }, (_, index) =>
+    marker(`marker_${index}`, `Marker ${index}`, 1),
+  );
+  const findings = Array.from({ length: 5 }, (_, index) => ({
+    kind: "risk",
+    severity: "risk",
+    title: `Finding ${index} has risk status`,
+    body: "",
+  })) as ExportReport["findings"];
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { ready: new Promise(() => {}) },
+  });
+  renderDom(
+    <TooltipProvider>
+      <ReportExport
+        report={{
+          ...report,
+          findings,
+          categories: [{ key: "metabolic", label: "Metabolic", labNames: [], markers }],
+        }}
+        person={[]}
+        generatedOn="1 Mar 2025"
+        onPrint={() => {}}
+      />
+    </TooltipProvider>,
+  );
+  const article = dom.getAllByRole("article")[0]!;
+
+  await userEvent.click(within(article).getByRole("button", { name: "Show all 12 markers" }));
+  expect(document.activeElement?.textContent).toContain("Marker 10");
+  expect(document.activeElement?.tagName).toBe("TR");
+
+  await userEvent.click(within(article).getByRole("button", { name: "Show all 5" }));
+  expect(document.activeElement?.textContent).toBe("Finding 3 has risk status");
 });
 
 test("a share notice sits in the document header next to the actions", () => {

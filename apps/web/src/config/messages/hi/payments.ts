@@ -14,7 +14,8 @@ export const payments: Messages["payments"] = {
     lastChange: (date: string) => `पिछला बदलाव: ${date}।`,
     version: (version: string) => review(`नीति का वर्शन ${version}।`),
     washingtonLink: review("वॉशिंगटन राज्य के उपभोक्ताओं का हेल्थ डेटा"),
-    copyright: (year: number) => `© ${year} MediWise।`,
+    copyright: (year: number, company: string) =>
+      review(`© ${year} MediWise. MediWise, ${company} का एक ब्रांड है।`),
   },
   buy: {
     title: "रिपोर्ट क्रेडिट खरीदें",

@@ -13,9 +13,11 @@ test("each status gets one sentence, with the side taken from the deviation", ()
   );
   expect(statusSentence("LDL", "watch", 0.2, true)).toMatch(/above the optimal range/);
   expect(statusSentence("Vitamin D", "risk", -0.5, true)).toBe(
-    "Your vitamin D is below the watch range.",
+    "Your vitamin D is below the watch range. Speak with a doctor about this value.",
   );
-  expect(statusSentence("Vitamin D", "risk", -0.5, false)).toMatch(/below the lab range\.$/);
+  expect(statusSentence("Vitamin D", "risk", -0.5, false)).toMatch(
+    /below the lab range\. Speak with a doctor about this value\.$/,
+  );
   expect(statusSentence("X", "unknown", null, false)).toMatch(/did not score/);
 });
 

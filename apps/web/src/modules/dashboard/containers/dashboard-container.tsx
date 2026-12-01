@@ -35,7 +35,7 @@ import { mergeRetests } from "../config/merge-retests";
 import { useDashboard } from "../hooks/use-dashboard";
 import { useDismissedForSession } from "../hooks/use-dismissed-for-session";
 import { useFamily } from "../hooks/use-family";
-import { useLargeScreen } from "../hooks/use-large-screen";
+import { useMediaQuery } from "@/common/hooks/use-media-query";
 import { useInstallOffer } from "@/common/hooks/use-install-prompt";
 import type { RetestDate, Suggestion } from "../types";
 
@@ -72,7 +72,7 @@ export function DashboardContainer() {
   const family = useFamily();
   const retry = useRetryReport();
   const install = useInstallOffer();
-  const large = useLargeScreen();
+  const large = useMediaQuery("(width >= 64rem)");
   const data = dashboard.data;
   const latest = data?.latest;
   const isEmpty = data?.recent.length === 0;
@@ -143,12 +143,9 @@ export function DashboardContainer() {
         )}
         {latest && (
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
-            <LatestReportCard report={latest} />
-            <AttentionList
-              items={data.attention}
-              first={large ? 5 : 3}
-              className="lg:col-start-1 lg:row-start-1"
-            />
+            {!large && <LatestReportCard report={latest} />}
+            <AttentionList key={profile?.id} items={data.attention} first={large ? 5 : 3} />
+            {large && <LatestReportCard report={latest} />}
           </div>
         )}
         {latest && (
@@ -160,6 +157,7 @@ export function DashboardContainer() {
                 label: text.doctor.title,
                 count: doctor.length,
                 source: text.doctor.source,
+                note: text.suggestion.disclaimer,
                 body: <DoctorList suggestions={doctor} />,
               },
               {
@@ -167,6 +165,7 @@ export function DashboardContainer() {
                 label: text.patterns.title,
                 count: data.patterns.length,
                 source: text.patterns.source,
+                note: text.suggestion.disclaimer,
                 body: <PatternTrendList patterns={data.patterns} />,
               },
               {
@@ -174,6 +173,7 @@ export function DashboardContainer() {
                 label: text.habits.habits,
                 count: habits.length,
                 source: text.habits.source,
+                note: text.suggestion.disclaimer,
                 body: <SuggestionList suggestions={habits} />,
               },
               {
@@ -181,6 +181,7 @@ export function DashboardContainer() {
                 label: text.habits.questions,
                 count: questions.length,
                 source: text.habits.source,
+                note: text.suggestion.disclaimer,
                 body: <SuggestionList suggestions={questions} />,
               },
               {
@@ -188,17 +189,13 @@ export function DashboardContainer() {
                 label: text.retest.title,
                 count: retests.length,
                 source: text.retest.source,
+                note: text.retest.askDoctor,
                 body: (
-                  <>
-                    <RetestList
-                      retests={retests}
-                      today={new Date()}
-                      onAddToCalendar={addToCalendar}
-                    />
-                    <p className="px-4 pb-3 text-sm text-muted-foreground">
-                      {text.retest.askDoctor}
-                    </p>
-                  </>
+                  <RetestList
+                    retests={retests}
+                    today={new Date()}
+                    onAddToCalendar={addToCalendar}
+                  />
                 ),
               },
             ]}

@@ -93,6 +93,88 @@ describe.each(["en", "hi"] as const)("settings in %s", (locale) => {
   });
 });
 
+describe("setting rows", () => {
+  const t = messages.en;
+  const row = (name: string) =>
+    within(region(t.settings.profile.title)).getByRole("button", { name: new RegExp(name) });
+
+  test("a tap on another profile row keeps the shared panel open and marks only that row open", async () => {
+    fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
+    await renderApp("/settings");
+    await within(region(t.settings.profile.title)).findByText(t.profiles.ancestry.south_asian);
+
+    await userEvent.click(row(t.profiles.form.dateOfBirth));
+    const date = await screen.findByLabelText(t.profiles.form.dateOfBirth);
+    await userEvent.click(row(t.profiles.form.sex));
+
+    expect(screen.getByLabelText(t.profiles.form.dateOfBirth)).toBe(date);
+    expect(row(t.profiles.form.sex).getAttribute("aria-expanded")).toBe("true");
+    expect(row(t.profiles.form.dateOfBirth).getAttribute("aria-expanded")).toBe("false");
+    expect(row(t.profiles.form.ancestry).getAttribute("aria-expanded")).toBe("false");
+
+    await userEvent.click(row(t.profiles.form.sex));
+    expect(screen.queryByLabelText(t.profiles.form.dateOfBirth)).toBeNull();
+  });
+
+  test("a saved name closes its panel and gives focus back to the name row", async () => {
+    fakeNetwork({
+      "GET /me": () => me,
+      "GET /profiles": () => [selfProfile],
+      "PATCH /me": (request) => ({ ...me, ...(request.body as object) }),
+    });
+    await renderApp("/settings");
+    const identity = () => region(t.settings.identity.title);
+    const nameRow = await within(identity()).findByRole("button", {
+      name: new RegExp(t.settings.nameForm.name),
+    });
+
+    await userEvent.click(nameRow);
+    await userEvent.click(
+      within(identity()).getByRole("button", { name: t.settings.nameForm.save }),
+    );
+
+    expect(await screen.findByText(t.settings.nameSaved)).toBeTruthy();
+    expect(nameRow.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(nameRow);
+  });
+
+  test("a failed name save shows the error, and the next open of the row starts without it", async () => {
+    fakeNetwork({
+      "GET /me": () => me,
+      "GET /profiles": () => [selfProfile],
+      "PATCH /me": () => problem(422, "We could not save your name"),
+    });
+    await renderApp("/settings");
+    const identity = () => region(t.settings.identity.title);
+    const nameRow = await within(identity()).findByRole("button", {
+      name: new RegExp(t.settings.nameForm.name),
+    });
+
+    await userEvent.click(nameRow);
+    await userEvent.click(
+      within(identity()).getByRole("button", { name: t.settings.nameForm.save }),
+    );
+    expect(await within(identity()).findByText("We could not save your name")).toBeTruthy();
+
+    await userEvent.click(nameRow);
+    await userEvent.click(nameRow);
+    expect(within(identity()).queryByText("We could not save your name")).toBeNull();
+  });
+
+  test("the theme and language hints describe their controls", async () => {
+    fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
+    await renderApp("/settings");
+
+    const display = region(t.settings.display.title);
+    const hint = (element: Element) =>
+      document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(hint(within(display).getByRole("group", { name: t.settings.theme.label }))).toBe(
+      t.settings.display.themeHint,
+    );
+    expect(hint(within(display).getByRole("combobox"))).toBe(t.settings.display.languageHint);
+  });
+});
+
 test("the change password row opens the password fields", async () => {
   const t = messages.en;
   fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
@@ -180,6 +262,7 @@ describe("approximate date of birth", () => {
     await userEvent.click(within(section).getByRole("button", { name: t.profiles.self.save }));
 
     expect(await screen.findByText(t.profiles.self.saved)).toBeTruthy();
+    expect(document.activeElement).toBe(row);
     await waitFor(() => expect(within(section).queryByText(/\(.*\)/)).toBeNull());
     expect(within(section).queryByText(t.profiles.approximateBirthNote)).toBeNull();
     expect(requests).toContainEqual<SentRequest>({

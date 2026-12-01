@@ -105,6 +105,7 @@ export const dashboard: Messages["dashboard"] = {
   suggestion: {
     markers: review("इस सुझाव के पीछे के मार्कर"),
     openStudy: review("स्टडी रिपोर्ट खोलें"),
+    disclaimer: review("MediWise जानकारी के लिए है। इस पर कुछ करने से पहले अपने डॉक्टर से पूछें।"),
   },
   patterns: {
     title: review("सभी रिपोर्ट के पैटर्न"),

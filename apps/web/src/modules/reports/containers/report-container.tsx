@@ -84,7 +84,8 @@ export function ReportContainer() {
   useEntityProfile(report.data?.profileId);
   const translation = useReportTranslation(reportId, report.data?.translation);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [renaming, setRenaming] = useState(false);
+  const [renamingId, setRenamingId] = useState<string>();
+  const renaming = renamingId === reportId;
   const focusTitle = useRef(false);
   const hash = useLocation({ select: (location) => location.hash });
 
@@ -318,7 +319,7 @@ export function ReportContainer() {
             data-testid="report-rename"
             onSelect={() => {
               focusTitle.current = true;
-              setRenaming(true);
+              setRenamingId(reportId);
             }}
           >
             <Pencil aria-hidden />
@@ -345,7 +346,7 @@ export function ReportContainer() {
 
   return (
     <>
-      <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:items-start">
+      <header className="@container mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:items-start">
         <div className="col-span-2 min-w-0 sm:col-span-1">
           <ReportTitle
             key={`${reportId}:${title}:${renaming}`}
@@ -355,16 +356,16 @@ export function ReportContainer() {
             failed={saveTitle.isError && saveTitle.variables.reportId === reportId}
             onSave={(next) => saveTitle.mutate({ reportId, title: next })}
             editing={renaming}
-            onEditingChange={setRenaming}
+            onEditingChange={(editing) => setRenamingId(editing ? reportId : undefined)}
           />
         </div>
         {description && (
-          <p className="min-w-0 text-sm text-muted-foreground sm:col-start-1 sm:row-start-2 sm:text-base">
+          <p className="min-w-0 text-sm text-muted-foreground @max-[17rem]:col-span-2 sm:col-start-1 sm:row-start-2 sm:text-base">
             {description}
           </p>
         )}
         <div
-          className="col-start-2 row-start-2 flex gap-1 justify-self-end sm:row-start-1"
+          className="col-start-2 row-start-2 flex flex-wrap gap-1 justify-self-end @max-[17rem]:col-span-2 @max-[17rem]:col-start-1 @max-[17rem]:row-start-auto @max-[17rem]:justify-self-start sm:row-start-1"
           data-testid="page-tools"
         >
           {tools}

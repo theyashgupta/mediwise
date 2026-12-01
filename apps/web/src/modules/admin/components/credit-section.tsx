@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { focusRevealedRow, revealedRow } from "@/common/components/capped-list";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
 import { formatPlainDate } from "@/common/utils/date";
@@ -22,6 +23,12 @@ export function CreditSection({ id, title, description, group, onUser }: CreditS
   const t = useT();
   const [all, setAll] = useState(false);
   const capped = !all && group.events.length > firstRows;
+  const firstRevealed = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => {
+    if (all) focusRevealedRow(firstRevealed.current);
+  }, [all]);
+
   return (
     <Section id={id} title={title} description={description}>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -65,8 +72,13 @@ export function CreditSection({ id, title, description, group, onUser }: CreditS
               </tr>
             </thead>
             <tbody className="divide-y">
-              {(capped ? group.events.slice(0, firstRows) : group.events).map((event) => (
-                <tr key={event.id}>
+              {(capped ? group.events.slice(0, firstRows) : group.events).map((event, index) => (
+                <tr
+                  key={event.id}
+                  ref={index === firstRows ? firstRevealed : undefined}
+                  tabIndex={index === firstRows ? -1 : undefined}
+                  className={revealedRow}
+                >
                   <td className={cell}>
                     {formatPlainDate(event.at, { day: "numeric", month: "short", year: "numeric" })}
                   </td>

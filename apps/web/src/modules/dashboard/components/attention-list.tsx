@@ -16,7 +16,6 @@ import { TrendsLink } from "./trends-link";
 type AttentionListProps = {
   items: AttentionItem[];
   first: number;
-  className?: string;
 };
 
 const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
@@ -66,24 +65,20 @@ function AttentionRow({ item }: { item: AttentionItem }) {
   );
 }
 
-export function AttentionList({ items, first, className }: AttentionListProps) {
+export function AttentionList({ items, first }: AttentionListProps) {
   const t = useT();
   const text = t.dashboard.attention;
-  const [filter, setFilter] = useState<AttentionFilter>("all");
+  const [picked, setFilter] = useState<AttentionFilter>("all");
+  const filterable = items.length > first;
+  const filter = filterable ? picked : "all";
   const shown = items.filter((item) => matchesFilter(item, filter));
   return (
-    <Section
-      id="needs-attention"
-      title={text.title}
-      count={items.length}
-      action={<TrendsLink />}
-      className={className}
-    >
+    <Section id="needs-attention" title={text.title} count={items.length} action={<TrendsLink />}>
       {items.length === 0 ? (
         <p className="rounded-xl border bg-card p-4 text-muted-foreground">{text.none}</p>
       ) : (
         <div className="space-y-3">
-          {items.length > first && (
+          {filterable && (
             <div role="group" aria-label={text.filter} className="flex flex-wrap gap-2">
               {attentionFilters.map((key) => (
                 <Button

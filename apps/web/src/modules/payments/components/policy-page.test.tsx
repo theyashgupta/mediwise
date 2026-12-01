@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { messages } from "@/config/messages";
+import { contact } from "../config/policies";
 import { fakeNetwork, renderApp, resetApp } from "@/test/render-app";
 
 /** Each test renders the whole app, and the first one loads its route, which can pass 5 s on a loaded 8 GB Mac. */
@@ -12,20 +13,41 @@ afterEach(resetApp);
 
 const t = messages.en;
 
-test("the privacy policy opens as its section headings, with every section and regional notice collapsed", async () => {
+const toggle = (name: string) => screen.getByRole("button", { name, hidden: true });
+const expanded = (name: string) => toggle(name).getAttribute("aria-expanded");
+
+test("the privacy policy opens as heading buttons, with every section and regional notice collapsed", async () => {
   fakeNetwork({});
   await renderApp("/privacy");
 
-  await screen.findByRole("heading", { level: 2, name: "Cookies" });
+  const heading = await screen.findByRole("heading", { level: 2, name: "Cookies" });
   expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull();
-  const cookies = document.getElementById("cookies");
-  expect(cookies?.tagName).toBe("DETAILS");
-  expect((cookies as HTMLDetailsElement).open).toBe(false);
-  expect(cookies?.textContent).toContain("third-party cookies");
+  const cookies = within(heading).getByRole("button", { name: "Cookies" });
+  expect(cookies.getAttribute("aria-expanded")).toBe("false");
+  const panel = document.getElementById(cookies.getAttribute("aria-controls")!);
+  expect(panel?.hidden).toBe(true);
+  expect(panel?.textContent).toContain("third-party cookies");
 
-  const unitedStates = screen.getByText("United States").closest("details");
-  expect(unitedStates?.open).toBe(false);
-  expect(unitedStates?.textContent).toContain("My Health My Data Act");
+  const unitedStates = within(
+    screen.getByRole("heading", { level: 3, name: "United States", hidden: true }),
+  ).getByRole("button", { hidden: true });
+  expect(unitedStates.getAttribute("aria-expanded")).toBe("false");
+  expect(
+    document.getElementById(unitedStates.getAttribute("aria-controls")!)?.textContent,
+  ).toContain("My Health My Data Act");
+  expect(document.querySelector("main details, main summary")).toBeNull();
+});
+
+test("a heading button opens and closes its section", async () => {
+  fakeNetwork({});
+  await renderApp("/privacy");
+
+  await userEvent.click(await screen.findByRole("button", { name: "Cookies" }));
+  expect(expanded("Cookies")).toBe("true");
+  expect(screen.getByText(/third-party cookies/).closest("[hidden]")).toBeNull();
+
+  await userEvent.click(toggle("Cookies"));
+  expect(expanded("Cookies")).toBe("false");
 });
 
 test("a URL hash opens the section that holds the target", async () => {
@@ -33,10 +55,37 @@ test("a URL hash opens the section that holds the target", async () => {
   await renderApp("/privacy#washington");
 
   await screen.findByRole("heading", { level: 2, name: "Cookies" });
-  const washington = document.getElementById("washington");
-  expect(washington?.closest("details")?.open).toBe(true);
-  expect(document.getElementById("where-you-live")).toHaveProperty("open", true);
-  expect(document.getElementById("cookies")).toHaveProperty("open", false);
+  expect(expanded("United States")).toBe("true");
+  expect(expanded("Where you live")).toBe("true");
+  expect(expanded("Cookies")).toBe("false");
+});
+
+test("a URL hash with a bare percent sign opens no section and does not break the page", async () => {
+  fakeNetwork({});
+  await renderApp("/privacy#50%");
+
+  expect(await screen.findByRole("heading", { level: 2, name: "Cookies" })).toBeTruthy();
+  expect(expanded("Cookies")).toBe("false");
+});
+
+test("every closed section and notice opens for print and closes again after it", async () => {
+  fakeNetwork({});
+  await renderApp("/privacy");
+  await screen.findByRole("heading", { level: 2, name: "Cookies" });
+  const hidden = () => document.querySelectorAll("main [hidden]").length;
+  expect(hidden()).toBeGreaterThan(0);
+
+  act(() => {
+    window.dispatchEvent(new Event("beforeprint"));
+  });
+  expect(hidden()).toBe(0);
+  expect(expanded("United States")).toBe("true");
+
+  act(() => {
+    window.dispatchEvent(new Event("afterprint"));
+  });
+  expect(expanded("United States")).toBe("false");
+  expect(hidden()).toBeGreaterThan(0);
 });
 
 test("the refund policy keeps its short sections open", async () => {
@@ -44,7 +93,8 @@ test("the refund policy keeps its short sections open", async () => {
   await renderApp("/refunds");
 
   await screen.findByRole("heading", { level: 2, name: "How to ask for a refund" });
-  expect(document.querySelector("main details")).toBeNull();
+  expect(screen.queryByRole("button", { expanded: false })).toBeNull();
+  expect(document.querySelector("main [hidden]")).toBeNull();
 });
 
 test("the Washington link opens the United States notice", async () => {
@@ -55,8 +105,8 @@ test("the Washington link opens the United States notice", async () => {
     await screen.findByRole("link", { name: t.payments.policy.washingtonLink }),
   );
 
-  expect(document.getElementById("washington")?.closest("details")?.open).toBe(true);
-  expect(document.getElementById("where-you-live")).toHaveProperty("open", true);
+  expect(expanded("United States")).toBe("true");
+  expect(expanded("Where you live")).toBe("true");
 });
 
 test("a policy page has one footer with the disclaimer, the policy links and the copyright line", async () => {
@@ -71,6 +121,9 @@ test("a policy page has one footer with the disclaimer, the policy links and the
       within(footers[0]!).getByRole("link", { name: t.payments.policyLinks[page] }),
     ).toBeTruthy();
   }
-  expect(within(footers[0]!).queryByText(/brand of/)).toBeNull();
-  expect(within(footers[0]!).getByText(`© ${new Date().getFullYear()} MediWise.`)).toBeTruthy();
+  expect(
+    within(footers[0]!).getByText(
+      `© ${new Date().getFullYear()} MediWise. MediWise is a brand of ${contact.businessName}.`,
+    ),
+  ).toBeTruthy();
 });

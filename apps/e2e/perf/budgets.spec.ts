@@ -243,17 +243,14 @@ async function clickInTurn(controls: Locator[]) {
 }
 
 /**
- * Loads trends, clicks every category, direction and status chip and both sort buttons twice, and returns the slowest
- * interaction.
+ * Clicks every category, direction and status chip and both sort buttons twice, then closes the sheet.
  *
  * @remarks
- * With fewer than 50 interactions on a page, INP is the slowest one. From the `md` width the category chips sit in a row
- * on the page and the modal Sort and filter sheet holds the rest, so the row goes first.
+ * From the `md` width the category chips sit in a row on the page and the modal Sort and filter sheet holds the rest,
+ * so the row goes first.
  */
-async function slowestInteraction() {
-  await page.goto(`${webOrigin}/trends`);
+async function filterPass() {
   const filters = page.getByTestId("trend-filters");
-  await expect(filters).toBeVisible();
   const wide = (page.viewportSize()?.width ?? 0) >= 768;
   const chips = page.locator('[data-testid^="trend-category-"]');
   const allChip = page.getByTestId("trend-category-all");
@@ -273,6 +270,26 @@ async function slowestInteraction() {
     page.getByTestId("trend-sort-change"),
   ];
   await clickInTurn([...inSheet, ...inSheet, ...(wide ? [] : [allChip])]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/**
+ * Loads trends, runs the filter pass on the capped list, opens the full list with Show all, runs the pass again and
+ * returns the slowest interaction.
+ *
+ * @remarks
+ * With fewer than 50 interactions on a page, INP is the slowest one. The second pass measures the filters on every row.
+ */
+async function slowestInteraction() {
+  await page.goto(`${webOrigin}/trends`);
+  await expect(page.getByTestId("trend-filters")).toBeVisible();
+  await filterPass();
+  const more = page
+    .getByRole("region", { name: "All markers" })
+    .getByRole("button", { name: /^Show all/ });
+  if (await more.isVisible()) await clickInTurn([more]);
+  await filterPass();
   const slow = await page.evaluate(
     () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
   );

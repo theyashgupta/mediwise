@@ -145,7 +145,11 @@ test("the retest card keeps its own sentences and leaves the catalog text to The
   expect(card?.textContent).toContain("Take both reports to your doctor.");
   expect(card?.textContent).not.toContain("Made-up why it matters.");
   expect(card?.textContent).not.toContain("Made-up what moves it.");
-  expect(screen.getByText("Your urine albumin is above the watch range.")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Your urine albumin is above the watch range. Speak with a doctor about this value.",
+    ),
+  ).toBeTruthy();
 });
 
 test("the range bar names each band and the calibrated source shows once, first in Sources", async () => {

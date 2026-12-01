@@ -123,3 +123,10 @@ test("an episode with no reports says how to add one", () => {
   expect(html).toContain("This episode has no reports.");
   expect(html).toContain("No marker has two values in this episode.");
 });
+
+test("each repeated marker row shows its starting status as text before the latest status badge", () => {
+  const html = renderToStaticMarkup(<EpisodeView episode={episode} />);
+  const row = html.slice(html.indexOf("4.6 → 3.9"));
+  expect(row).toContain("Risk to");
+  expect(row.indexOf("Risk to")).toBeLessThan(row.indexOf("Optimal"));
+});

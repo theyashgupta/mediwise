@@ -106,8 +106,12 @@ test("Home lists what needs attention across every report, and the risk chip kee
   await expect(rows).toHaveCount(all);
 });
 
-test("Home leads with what needs attention, puts the advice in one Next steps card and shows the disclaimer only in the footer", async () => {
+test("Home leads with what needs attention, puts the advice in one Next steps card and ends each panel with one disclaimer line", async () => {
   await page.goto("/");
+  await expect(page.getByTestId("attention-row").first()).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Next steps" }).getByRole("tab").first(),
+  ).toBeVisible();
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
   const order = ["Needs attention", "Next steps", "Your family", "More"].map((title) =>
     headings.indexOf(title),
@@ -127,7 +131,17 @@ test("Home leads with what needs attention, puts the advice in one Next steps ca
   await expect(
     patterns.getByTestId("pattern-row").filter({ hasText: "Prediabetes" }),
   ).toContainText("Cleared");
-  await expect(page.getByTestId("suggestion-disclaimer")).toHaveCount(0);
+
+  for (const tab of await steps.getByRole("tab").all()) {
+    await tab.click();
+    const name = (await tab.textContent()) ?? "";
+    const note = /^Due for retest/.test(name)
+      ? "Ask your doctor before you book a retest."
+      : "MediWise is for information. Ask your doctor before you act on this.";
+    const panel = steps.getByRole("tabpanel");
+    await expect(panel.getByTestId("next-steps-note"), name).toHaveCount(1);
+    await expect(panel.getByTestId("next-steps-note"), name).toHaveText(note);
+  }
 });
 
 test("Home at 1280 px puts Your family, Recent reports and More in one row", async () => {

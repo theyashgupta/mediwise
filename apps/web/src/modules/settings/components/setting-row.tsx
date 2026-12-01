@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { type ComponentProps, type ReactNode, type Ref, useId } from "react";
 import { cn } from "@/lib/utils";
 
 const rowClass = "flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left lg:min-h-12 lg:py-2";
@@ -24,13 +24,19 @@ function RowText({ label, hint, hintId, className }: RowTextProps) {
 type SettingValueRowProps = {
   label: string;
   value?: ReactNode;
+  wrap?: boolean;
 };
 
-export function SettingValueRow({ label, value }: SettingValueRowProps) {
+export function SettingValueRow({ label, value, wrap }: SettingValueRowProps) {
   return (
     <div className={rowClass}>
       <span className="min-w-0 flex-1 lg:w-50 lg:flex-none">{label}</span>
-      <span className="min-w-0 truncate text-right text-muted-foreground lg:flex-1 lg:text-left">
+      <span
+        className={cn(
+          "min-w-0 text-right text-muted-foreground lg:flex-1 lg:text-left",
+          wrap ? "wrap-anywhere" : "truncate",
+        )}
+      >
         {value}
       </span>
     </div>
@@ -40,14 +46,21 @@ export function SettingValueRow({ label, value }: SettingValueRowProps) {
 type SettingControlRowProps = {
   label: string;
   hint?: string;
+  hintId?: string;
   stack?: boolean;
   children: ReactNode;
 };
 
-export function SettingControlRow({ label, hint, stack, children }: SettingControlRowProps) {
+export function SettingControlRow({
+  label,
+  hint,
+  hintId,
+  stack,
+  children,
+}: SettingControlRowProps) {
   return (
     <div className={cn(rowClass, stack && "flex-col items-stretch lg:flex-row lg:items-center")}>
-      <RowText label={label} hint={hint} />
+      <RowText label={label} hint={hint} hintId={hintId} />
       {children}
     </div>
   );
@@ -59,6 +72,7 @@ type SettingToggleRowProps = {
   open: boolean;
   controls: string;
   onToggle: () => void;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 export function SettingToggleRow({
@@ -67,9 +81,11 @@ export function SettingToggleRow({
   open,
   controls,
   onToggle,
+  ref,
 }: SettingToggleRowProps) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-expanded={open}
       aria-controls={controls}

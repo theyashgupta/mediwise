@@ -81,7 +81,7 @@ export function TrendContainer() {
       <div className="space-y-8">
         {data.change && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="sr-only">{t.trends.direction[data.direction]}</span>
+            <span className="text-muted-foreground">{t.trends.direction[data.direction]}</span>
             <ChangeLabel
               change={data.change}
               precision={data.precision}
@@ -106,8 +106,9 @@ export function TrendContainer() {
         <div className="space-y-3 rounded-xl border bg-card p-5">
           <ValueChart
             key={data.markerKey}
-            points={points.map((point) => ({
+            points={points.map((point, index) => ({
               key: point.reportId,
+              current: index === points.length - 1,
               day: point.collectedAt ?? point.createdAt,
               date: point.date,
               value: point.value,

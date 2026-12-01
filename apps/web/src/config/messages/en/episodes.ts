@@ -52,6 +52,7 @@ export const episodes = {
     repeated: {
       title: "Repeated markers",
       empty: "No marker has two values in this episode.",
+      from: (status: string) => `${status} to`,
     },
     studies: {
       title: "Studies",

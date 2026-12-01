@@ -31,7 +31,7 @@ import {
   useFlagQuestion,
   useQuestions,
 } from "../hooks/use-questions";
-import { useWideScreen } from "../hooks/use-wide-screen";
+import { useMediaQuery } from "@/common/hooks/use-media-query";
 import type { FactTarget } from "../types";
 import { FactCardContainer } from "./fact-card-container";
 
@@ -62,7 +62,7 @@ export function AskThreadContainer({
   const consent = useReviewConsent();
   const locale = useLocale();
   const [clearing, setClearing] = useState(false);
-  const wide = useWideScreen() && variant === "page";
+  const wide = useMediaQuery("(width >= 80rem)") && variant === "page";
   const [draft, setDraft] = useState(prefill ?? "");
   const [shownPrefill, setShownPrefill] = useState(prefill);
   if (prefill !== shownPrefill) {

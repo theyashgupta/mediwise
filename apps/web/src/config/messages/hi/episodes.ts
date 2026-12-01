@@ -58,6 +58,7 @@ export const episodes: Messages["episodes"] = {
     repeated: {
       title: "दोहराए गए मार्कर",
       empty: "इस एपिसोड में किसी मार्कर के दो मान नहीं हैं।",
+      from: (status: string) => review(`${status} से`),
     },
     studies: {
       title: "स्टडी",

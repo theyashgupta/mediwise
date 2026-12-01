@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
@@ -38,20 +38,22 @@ export function AdminContainer() {
           <CreditFilters filter={filter} onChange={setFilter} />
           <p className="text-sm text-muted-foreground">{`The ${eventLimit} newest events.`}</p>
         </div>
-        <CreditSection
-          id="admin-report-credits"
-          title="Report credits"
-          description="One credit reads one report."
-          group={reportCredits}
-          onUser={showUser}
-        />
-        <CreditSection
-          id="admin-question-packs"
-          title="Question packs"
-          description="One credit buys a pack of questions for Ask."
-          group={questionPacks}
-          onUser={showUser}
-        />
+        <Fragment key={filter.userId ?? ""}>
+          <CreditSection
+            id="admin-report-credits"
+            title="Report credits"
+            description="One credit reads one report."
+            group={reportCredits}
+            onUser={showUser}
+          />
+          <CreditSection
+            id="admin-question-packs"
+            title="Question packs"
+            description="One credit buys a pack of questions for Ask."
+            group={questionPacks}
+            onUser={showUser}
+          />
+        </Fragment>
         {failed.isError ? (
           <ErrorState message="The failed reads did not load." onRetry={() => failed.refetch()} />
         ) : (
