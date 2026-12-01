@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload, before and after (MEDI-203)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="frames.css">
+<style>
+  .lead { display: grid; gap: 4px; }
+  .consent { padding: 20px; display: grid; gap: 16px; }
+  .consent h2 { font: 500 17px/24px var(--font-sans); }
+  .check { display: grid; grid-template-columns: 20px 1fr; gap: 12px; align-items: start; font-size: 15px; line-height: 24px; }
+  .check i { width: 20px; height: 20px; margin-top: 2px; border-radius: 6px; border: 1.5px solid var(--input); background: var(--field); }
+  .check a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border); }
+  .btn.off { background: var(--muted); color: var(--muted-foreground); }
+  .state { display: flex; align-items: center; gap: 12px; margin: 32px 0 20px; font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+  .state::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+  .drop { display: grid; justify-items: center; gap: 12px; padding: 40px 24px; text-align: center; border: 1.5px dashed var(--input); border-radius: var(--r-card); background: var(--card); }
+  .drop .ic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--muted); color: var(--foreground); }
+  .drop .t { font: 500 17px/24px var(--font-sans); }
+  .drop .mono { color: var(--foreground); }
+  .drop .sm { text-wrap: balance; }
+  .tips { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 20px; color: var(--muted-foreground); }
+  .tips .icon { margin-top: 2px; }
+  .who { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; }
+  .who .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 500 13px/1 var(--font-sans); background: var(--secondary); }
+  .act { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .act .btn { height: 48px; padding: 0 20px; font-size: 15px; }
+  .act a { font-size: 14px; color: var(--muted-foreground); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="page" data-screen="upload" data-path="/reports/upload" data-nav="reports" data-title="Upload a report" data-crumb="Reports">
+<header>
+  <h1>Upload</h1>
+  <p>Before: the demo account has not given consent on dev, so the page shows only the consent card, and its description repeats its title. After, on the phone: the consent card without the repeat, then the page after consent, with the drop zone, the photo tips in one muted line, the profile, the primary action and the credits. Desktop shows the page after consent. Data is the demo account (made-up profile Arjun Mehta).</p>
+</header>
+
+<template id="phone">
+  <div class="lead">
+    <h1 class="display">Upload a report</h1>
+    <p class="sm muted">We read every marker and explain it in plain English.</p>
+  </div>
+
+  <div class="card consent" style="margin-top:24px">
+    <h2>Give your consent before you upload a report</h2>
+    <label class="check"><i></i><span>I am 18 or older and I accept the <a>Terms</a></span></label>
+    <label class="check"><i></i><span>I agree MediWise stores my health reports and uses an AI service to read them, as the <a>Privacy policy</a> describes.</span></label>
+    <span><span class="btn off">Continue</span></span>
+  </div>
+
+  <div class="state">After consent</div>
+
+  <div style="display:grid;gap:16px">
+    <label class="drop">
+      <span class="ic">{{fileup}}</span>
+      <span class="t">Drop your report here, or choose files</span>
+      <span class="sm muted">Up to <span class="mono">20</span> PDFs or photos, <span class="mono">25</span>&nbsp;MB each and <span class="mono">100</span>&nbsp;MB in total</span>
+    </label>
+    <p class="tips">{{camera}}<span>Use daylight or a bright room. Fit one full page in each photo. Hold the phone flat above the page.</span></p>
+    <div class="card who"><span class="sm muted">This report is for</span><span class="av" style="margin-left:auto">A</span><span style="font-weight:500">Arjun Mehta</span><span class="muted">{{updown}}</span></div>
+    <div class="act" style="margin-top:8px"><span class="btn primary" style="flex:1;justify-content:center">Read my report</span></div>
+    <a class="sm muted" style="justify-self:center;text-decoration:none">25 reports left</a>
+  </div>
+</template>
+
+<template id="desk">
+  <div class="lead" style="margin-bottom:32px">
+    <h1 class="display">Upload a report</h1>
+    <p class="muted">We read every marker and explain it in plain English.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:minmax(0,640px) 1fr;gap:40px;align-items:start">
+    <div style="display:grid;gap:20px">
+      <label class="drop" style="padding:56px 32px">
+        <span class="ic">{{fileup}}</span>
+        <span class="t">Drop your report here, or choose files</span>
+        <span class="sm muted">Up to <span class="mono">20</span> PDFs or photos, <span class="mono">25</span>&nbsp;MB each and <span class="mono">100</span>&nbsp;MB in total</span>
+      </label>
+      <div class="card who"><span class="sm muted">This report is for</span><span class="av" style="margin-left:auto">A</span><span style="font-weight:500">Arjun Mehta</span><span class="muted">{{updown}}</span></div>
+      <div class="act"><span class="btn primary">Read my report</span><a>25 reports left</a></div>
+    </div>
+    <p class="tips" style="padding-top:8px;max-width:32ch">{{camera}}<span>Use daylight or a bright room. Fit one full page in each photo. Hold the phone flat above the page.</span></p>
+  </div>
+</template>
+
+<section id="notes" class="pair">
+  <h2>What changed and why</h2>
+  <ul class="note" style="display:grid;gap:6px;padding-left:20px">
+    <li><b>Remove a repeat.</b> "MediWise needs your consent before it reads a report." under "Give your consent before you upload a report" goes. The "policy changed" line stays, it adds a fact.</li>
+    <li><b>Spacing.</b> The two consent rows share one gap, whatever their line count. The disabled Continue button is a muted surface, not a pale teal fill, so it does not read as a weak primary.</li>
+    <li><b>Merge.</b> The three photo tips become one muted line under the drop zone, with the camera icon. On desktop the line sits beside the drop zone.</li>
+    <li><b>Order.</b> "This report is for" moves from above the consent card to just above Read my report. The profile is the last thing to check before you start. In the consent state it is not shown, it has no use there.</li>
+    <li><b>Quiet chrome.</b> The drop zone icon is neutral. Teal marks the one primary action, Read my report. "25 reports left" stays a quiet link to the credits page.</li>
+    <li><b>Kept, no change.</b> The selected files list, the shared files line and the error list show under the drop zone when they apply.</li>
+  </ul>
+</section>
+</div>
+<script src="shell.js"></script>
+</body>
+</html>

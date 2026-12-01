@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEDI-203 taste pass: review</title>
+<link rel="stylesheet" href="mockups/mockup.css">
+<style>
+  body { background: var(--background); color: var(--foreground); }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 32px 96px; display: grid; gap: 40px; }
+  h1 { font: 400 36px/40px var(--font-display); }
+  h2 { font: 500 20px/28px var(--font-sans); margin-bottom: 12px; }
+  p { max-width: 72ch; }
+  a { color: var(--primary); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .tile { display: grid; gap: 4px; padding: 16px; text-decoration: none; color: inherit; }
+  .tile b { font-weight: 500; color: var(--primary); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; padding: 10px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted-foreground); }
+  .opts { display: flex; gap: 12px; flex-wrap: wrap; }
+  .opts a { display: grid; gap: 4px; font-size: 13px; text-decoration: none; }
+  .opts img { height: 160px; border: 1px solid var(--border); border-radius: 12px; display: block; }
+  ol li { margin-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>MEDI-203 taste pass</h1>
+    <p class="muted">Phases 1 and 2: the audit, the direction and six before and after mockups. Phase 3 starts after Yash answers the choices below. All data is the demo account (made-up profile Arjun Mehta). Open each mockup in Chrome. A Light and a Dark button sit at the top of each one.</p>
+  </header>
+
+  <section>
+    <h2>Read first</h2>
+    <div class="grid">
+      <a class="card tile" href="direction.md"><b>Direction</b><span class="sm muted">Product, character, world, moments, signature, and the rules for every screen.</span></a>
+      <a class="card tile" href="audit.md"><b>Audit</b><span class="sm muted">Every route: the unslop signs with their location, the density verdict, and what to remove, merge or move.</span></a>
+      <a class="card tile" href="pages/"><b>Before screenshots</b><span class="sm muted">25 routes at 390 and 1280 px, light and dark, 100 files.</span></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Mockups</h2>
+    <div class="grid">
+      <a class="card tile" href="mockups/home.html"><b>Home</b><span class="sm muted">One job above the fold. Four advice sections become one Next steps card.</span></a>
+      <a class="card tile" href="mockups/report.html"><b>Report</b><span class="sm muted">The verdict leads. Sections fold into one list with counts.</span></a>
+      <a class="card tile" href="mockups/marker.html"><b>Marker</b><span class="sm muted">The range bar and the trend line carry the page.</span></a>
+      <a class="card tile" href="mockups/trends.html"><b>Trends</b><span class="sm muted">25 filter chips become one Filter control. The list starts short.</span></a>
+      <a class="card tile" href="mockups/upload.html"><b>Upload</b><span class="sm muted">The consent step and the drop zone, both tighter.</span></a>
+      <a class="card tile" href="mockups/settings.html"><b>Settings</b><span class="sm muted">Fewer descriptions, one save per group.</span></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Choices for Yash</h2>
+    <p class="sm muted" style="margin-bottom:16px">The mockups show the recommended option. Answer with the id and the letter, for example "C1 B, C2 A".</p>
+    <table>
+      <tr><th style="width:56px">Id</th><th>Choice</th><th>Options</th><th style="width:220px">Recommended</th></tr>
+      <tr><td class="mono">C1</td><td>Colour wash behind the shell and the auth pages</td><td><div class="opts"><a href="options/c1-a.png"><img src="options/c1-a.png" alt="Home top with the colour wash, light">A, keep</a><a href="options/c1-b.png"><img src="options/c1-b.png" alt="Home top on plain paper, light">B, plain</a><a href="options/c1-a-dark.png"><img src="options/c1-a-dark.png" alt="Home top with the colour wash, dark">A, dark</a><a href="options/c1-b-dark.png"><img src="options/c1-b-dark.png" alt="Home top on plain paper, dark">B, dark</a></div></td><td>B</td></tr>
+      <tr><td class="mono">C2</td><td>Home Needs attention list</td><td><div class="opts"><a href="options/c2-a.png"><img src="options/c2-a.png" alt="First three rows then Show all 14">A, 3 rows</a><a href="options/c2-b.png"><img src="options/c2-b.png" alt="Status line above three rows">B, status line</a><a href="options/c2-c.png"><img src="options/c2-c.png" alt="Grouped by status, collapsed">C, grouped</a></div></td><td>A</td></tr>
+      <tr><td class="mono">C3</td><td>Home title</td><td><div class="opts"><a href="options/c3-a.png"><img src="options/c3-a.png" alt="Title Home">A, Home</a><a href="options/c3-b.png"><img src="options/c3-b.png" alt="Title Arjun Mehta">B, profile name</a><a href="options/c3-c.png"><img src="options/c3-c.png" alt="Title Good evening, Arjun">C, greeting</a></div></td><td>A</td></tr>
+      <tr><td class="mono">C4</td><td>Top of the report page</td><td><div class="opts"><a href="options/c4-a.png"><img src="options/c4-a.png" alt="Ring and verdict side by side">A, side by side</a><a href="options/c4-b.png"><img src="options/c4-b.png" alt="Verdict leads, small ring">B, verdict leads</a></div></td><td>B</td></tr>
+      <tr><td class="mono">C5</td><td>Token option: dark page background one step deeper. Not applied before approval.</td><td><div class="opts"><a href="options/c5-a.png"><img src="options/c5-a.png" alt="Dark theme today">A, keep</a><a href="options/c5-b.png"><img src="options/c5-b.png" alt="Dark theme, deeper background">B, deeper</a></div></td><td>A</td></tr>
+      <tr><td class="mono">C6</td><td>Trends filters</td><td><div class="opts"><a href="options/c6-a.png"><img src="options/c6-a.png" alt="One Filter button and a sheet">A, one button</a><a href="options/c6-b.png"><img src="options/c6-b.png" alt="One scrolling row of body systems">B, one row</a></div></td><td>A on a phone, B on desktop</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>What phase 3 will do after the answer</h2>
+    <ol class="sm" style="padding-left:20px">
+      <li>Shared components and tokens first, in one change: the shell (wash per C1), row and section patterns, the disclaimer once in the footer.</li>
+      <li>Then one route at a time, in the nine unslop passes: spacing, color, icons, copy, type, layout, details, visuals, motion.</li>
+      <li>English and Hindi message files change together.</li>
+      <li>Phase 4: the sweep again into <span class="mono">pages/after-*</span>, a second audit with no route at "too dense", the three gates, the test suite, the check and the bundle size (web first load 283.9 kB today, at most 5 kB more).</li>
+    </ol>
+  </section>
+
+  <p class="xs muted">Mockups use the real tokens from <span class="mono">packages/design-tokens/build/tokens.css</span> and the fonts in <span class="mono">apps/web/public/fonts</span>. The audit and the direction use the unslop method by Damir Sokolovsky (@heydamir), CC BY 4.0.</p>
+</main>
+</body>
+</html>

@@ -164,7 +164,7 @@ Every page uses the controls in `apps/web/src/common/components/controls`. They 
 - **Lint.** `pnpm lint` fails when a file imports `@/components/ui/button`, `input`, `select` or `textarea`. Only the layer and `components/ui` may import them.
 - **Forms.** A react-hook-form field keeps `FormItem`, `FormLabel` and `FormMessage`. The layer control goes inside `FormControl`. A label and a control without react-hook-form use Field.
 - **Overlays.** `globals.css` sets the radius of shadcn dialog content (24 px), menus (16 px) and menu items (12 px). The CLI files stay as generated.
-- **Screenshots.** Every page is in `design/pages` at 390 and 1280 px, in both themes. The names start with `before-medi-191-` and `after-medi-191-`. [medi-191-pair-review.md](design/medi-191-pair-review.md) has the review of each pair. To take them again, run `SWEEP_LABEL=<label> pnpm --filter @mediwise/e2e sweep` against the dev server.
+- **Screenshots.** Every page is in `design/pages` at 390 and 1280 px, in both themes. The names start with `before-medi-191-` and `after-medi-191-`. [medi-191-pair-review.md](design/medi-191-pair-review.md) has the review of each pair. To take them again, run `SWEEP_LABEL=<label> pnpm --filter @mediwise/e2e sweep` against the dev server. `SWEEP_OUT=<folder>` writes them to another folder under the repo root, and `SWEEP_PAGES=<name,name>` takes only those pages. The sweep paints rows that use `content-visibility: auto` before each full-page shot.
 
 ## Primitives and libraries
 

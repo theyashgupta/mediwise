@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marker, before and after (MEDI-203)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="frames.css">
+<style>
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sec-head { display: flex; align-items: baseline; gap: 8px; }
+  .sec-head h2 { font: 500 20px/28px var(--font-sans); }
+  .lead { display: grid; gap: 4px; }
+  .value { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .value b { font: 500 32px/40px var(--font-mono); letter-spacing: -0.02em; }
+  .value b small { margin-left: 6px; font-size: 17px; font-weight: 400; color: var(--muted-foreground); letter-spacing: 0; }
+
+  .rb { position: relative; padding: 48px 0 0; }
+  .rb-mark { position: absolute; top: 0; translate: -50% 0; display: grid; justify-items: center; gap: 4px; }
+  .rb-mark b { font: 500 14px/20px var(--font-mono); }
+  .tick { display: block; width: 2px; height: 14px; border-radius: 1px; background: var(--primary); }
+  .rb-track { position: relative; display: flex; gap: 2px; height: 12px; }
+  .rb-track span { height: 12px; }
+  .rb-track span:first-child { border-radius: 6px 0 0 6px; }
+  .rb-track span:last-of-type { border-radius: 0 6px 6px 0; flex: 1; }
+  .seg-o { background: color-mix(in oklch, var(--optimal) 70%, var(--card)); }
+  .seg-w { background: color-mix(in oklch, var(--watch) 58%, var(--card)); }
+  .seg-r { background: color-mix(in oklch, var(--risk) 48%, var(--card)); }
+  .rb-dot { position: absolute; top: 50%; width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: var(--risk); box-shadow: 0 0 0 3px var(--card); }
+  .rb-bounds { position: relative; height: 24px; }
+  .rb-bounds span { position: absolute; top: 6px; translate: -50% 0; font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+  .rb-lab { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin-top: 8px; }
+  .rb-lab .line { position: relative; height: 4px; border-radius: 2px; background: var(--muted); }
+  .rb-lab .line i { position: absolute; left: 0; top: 0; height: 4px; width: 4px; border-radius: 2px; background: var(--muted-foreground); }
+  .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .legend span { display: grid; gap: 2px; font-size: 13px; line-height: 18px; }
+  .legend span em { font-style: normal; display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+  .legend span b { font-weight: 400; }
+  .legend span b i { font-style: normal; font-family: var(--font-mono); }
+  .legend .sw { width: 12px; height: 8px; border-radius: 2px; }
+
+  .trend text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted-foreground); }
+  .trend text.v { font-size: 12px; fill: var(--foreground); font-weight: 500; }
+  .trend text.band { font-family: var(--font-sans); }
+
+  .krow { display: grid; grid-template-columns: 1fr 16px; gap: 2px 12px; align-items: center; padding: 12px 16px; min-height: 56px; }
+  .krow .name { font-weight: 500; }
+  .krow .pre { grid-column: 1; font-size: 13px; line-height: 20px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .krow .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted-foreground); }
+  .kblock { display: grid; gap: 4px; }
+  .kblock h3 { font: 500 15px/24px var(--font-sans); }
+  .kblock p { font-size: 14px; line-height: 22px; color: var(--muted-foreground); }
+  .src { display: grid; gap: 8px; font-size: 13px; line-height: 20px; color: var(--muted-foreground); }
+  .src li { list-style: none; display: flex; gap: 8px; }
+  .pn { display: grid; grid-template-columns: 1fr 1fr; }
+  .pn a { display: flex; align-items: center; gap: 8px; padding: 12px 16px; min-height: 56px; color: inherit; text-decoration: none; }
+  .pn a + a { border-left: 1px solid var(--border); justify-content: flex-end; text-align: right; }
+  .pn.stack { grid-template-columns: 1fr; }
+  .pn.stack a + a { border-left: 0; border-top: 1px solid var(--border); justify-content: flex-start; text-align: left; padding-left: 40px; }
+  .pn.stack a + a > span:last-child { margin-left: auto; }
+  .pn small { display: block; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+  .pn span span { font-weight: 500; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="page" data-screen="marker" data-path="/reports/…/markers/urine-albumin" data-nav="reports" data-title="Urine albumin" data-crumb="29 Mar 2025 · blood panel">
+<header>
+  <h1>Marker</h1>
+  <p>Before: 2,847 px on a phone, the trend chart sits under the tab bar, and the retest card repeats Why it matters and What moves it word for word. After: one job, where urine albumin sits and where it is going. The range bar and the trend line are the two moments, with the teal tick on the value. Data is the demo account (made-up profile Arjun Mehta, report of 29 Mar 2025).</p>
+</header>
+
+<template id="phone">
+  <div class="lead">
+    <h1 class="display">Urine albumin</h1>
+    <p class="sm muted">Small amounts of albumin leaking into urine.</p>
+  </div>
+  <div class="value"><b>273<small>mg/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></div>
+  <p class="sm muted">Lab range: below 1.9 mg/L</p>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>Where you sit</h2></div>
+    <div class="card" style="padding:20px">
+      <div class="rb">
+        <span class="rb-mark" style="left:84.26%"><b>273</b><i class="tick"></i></span>
+        <div class="rb-track"><span class="seg-o" style="width:5.86%"></span><span class="seg-w" style="width:55.87%"></span><span class="seg-r"></span><i class="rb-dot" style="left:84.26%"></i></div>
+        <div class="rb-bounds"><span style="left:5.86%">19</span><span style="left:61.73%">200</span></div>
+      </div>
+      <div class="rb-lab"><span class="xs muted">Lab range</span><span class="line"><i></i></span></div>
+      <div class="legend">
+        <span><em><i class="sw seg-o"></i>Optimal</em><b>below <i>19</i></b></span>
+        <span><em><i class="sw seg-w"></i>Watch</em><b><i>19</i> to <i>200</i></b></span>
+        <span><em><i class="sw seg-r"></i>Risk</em><b>above <i>200</i></b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>Trajectory</h2></div>
+    <div class="card" style="padding:20px;display:grid;gap:12px">
+      <p class="sm"><span class="mono" style="font-weight:500">+27 mg/L</span> <span class="muted">since the report of 9 Mar 2024</span></p>
+      <svg class="trend" width="318" height="184" viewBox="0 0 318 184" style="display:block;max-width:100%;margin:0 -2px">
+        <rect x="24" y="142.7" width="284" height="7.3" rx="2" fill="var(--optimal-soft)"/>
+        <line x1="24" x2="308" y1="92.7" y2="92.7" stroke="var(--border)" stroke-dasharray="2 4"/>
+        <line x1="24" x2="308" y1="150" y2="150" stroke="var(--border)"/>
+        <text x="0" y="96">150</text><text x="10" y="154">0</text>
+        <text class="band" x="30" y="136">Optimal below 19</text>
+        <path d="M36 56 L296 45.7" fill="none" stroke="var(--foreground)" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="36" cy="56" r="3.5" fill="var(--card)" stroke="var(--muted-foreground)" stroke-width="1.5"/>
+        <text class="v" x="36" y="44" text-anchor="middle">246</text>
+        <rect x="295" y="23.7" width="2" height="14" rx="1" fill="var(--primary)"/>
+        <circle cx="296" cy="45.7" r="5" fill="var(--risk)" stroke="var(--card)" stroke-width="2"/>
+        <text class="v" x="296" y="17" text-anchor="middle">273</text>
+        <text x="36" y="176" text-anchor="middle">9 Mar 24</text><text x="296" y="176" text-anchor="end" dx="12">29 Mar 25</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>What this means for you</h2></div>
+    <p>Your urine albumin is above the watch range. Speak with a doctor about this value.</p>
+    <div class="card" style="padding:16px;display:grid;gap:8px">
+      <span style="font-weight:500">Retest in 8 to 12 weeks</span>
+      <p class="sm muted">Your urine albumin is well outside your calibrated range.</p>
+      <p class="sm"><span class="muted">Next:</span> Take both reports to your doctor.</p>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>The knowledge</h2></div>
+    <div class="card rows">
+      <div class="krow"><span class="name">What it is</span><span class="pre">Healthy kidneys keep albumin in the blood, so urine has very little.</span><span class="chev">{{down}}</span></div>
+      <div class="krow"><span class="name">Why it matters</span><span class="pre">Albumin in urine is one of the earliest signs of kidney damage.</span><span class="chev">{{down}}</span></div>
+      <div class="krow"><span class="name">What moves it</span><span class="pre">High sugar, high blood pressure, hard exercise, fever and urine infection raise it.</span><span class="chev">{{down}}</span></div>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2 style="font-size:17px;line-height:24px">Sources</h2></div>
+    <ul class="src" style="padding:0">
+      <li>Tietz Textbook of Laboratory Medicine, 7th edition. Rifai N (ed.), Elsevier (2022). Calibrated range source.</li>
+      <li><span>KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. Kidney Int 105 (4S) (2024)</span></li>
+    </ul>
+  </section>
+
+  <div role="navigation" class="card pn stack" style="margin-top:32px">
+    <a><span class="muted">{{left}}</span><span><small>Previous</small><span>Blood urea nitrogen</span></span></a>
+    <a><span><small>Next</small><span>Urine creatinine</span></span><span class="muted">{{right}}</span></a>
+  </div>
+</template>
+
+<template id="desk">
+  <div style="display:grid;grid-template-columns:7fr 5fr;gap:40px;align-items:start">
+    <div style="display:grid;gap:32px">
+      <div>
+        <div class="lead">
+          <h1 class="display">Urine albumin</h1>
+          <p class="muted">Small amounts of albumin leaking into urine.</p>
+        </div>
+        <div class="value"><b>273<small>mg/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="sm muted" style="margin-left:8px">Lab range: below 1.9 mg/L</span></div>
+      </div>
+
+      <section class="sec">
+        <div class="sec-head"><h2>Where you sit</h2></div>
+        <div class="card" style="padding:24px">
+          <div class="rb">
+            <span class="rb-mark" style="left:84.26%"><b>273</b><i class="tick"></i></span>
+            <div class="rb-track"><span class="seg-o" style="width:5.86%"></span><span class="seg-w" style="width:55.87%"></span><span class="seg-r"></span><i class="rb-dot" style="left:84.26%"></i></div>
+            <div class="rb-bounds"><span style="left:5.86%">19</span><span style="left:61.73%">200</span></div>
+          </div>
+          <div class="rb-lab"><span class="xs muted">Lab range</span><span class="line"><i></i></span></div>
+          <div class="legend">
+            <span><em><i class="sw seg-o"></i>Optimal</em><b>below <i>19</i></b></span>
+            <span><em><i class="sw seg-w"></i>Watch</em><b><i>19</i> to <i>200</i></b></span>
+            <span><em><i class="sw seg-r"></i>Risk</em><b>above <i>200</i></b></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head"><h2>Trajectory</h2><span class="sm" style="margin-left:auto"><span class="mono" style="font-weight:500">+27 mg/L</span> <span class="muted">since the report of 9 Mar 2024</span></span></div>
+        <div class="card" style="padding:24px">
+          <svg class="trend" width="502" height="200" viewBox="0 0 502 200" style="display:block;max-width:100%">
+            <rect x="28" y="159.5" width="470" height="8.5" rx="2" fill="var(--optimal-soft)"/>
+            <line x1="28" x2="498" y1="101.1" y2="101.1" stroke="var(--border)" stroke-dasharray="2 4"/>
+            <line x1="28" x2="498" y1="168" y2="168" stroke="var(--border)"/>
+            <text x="0" y="105">150</text><text x="14" y="172">0</text>
+            <text class="band" x="36" y="153">Optimal below 19</text>
+            <path d="M44 58.3 L478 46.3" fill="none" stroke="var(--foreground)" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="44" cy="58.3" r="3.5" fill="var(--card)" stroke="var(--muted-foreground)" stroke-width="1.5"/>
+            <text class="v" x="44" y="46" text-anchor="middle">246</text>
+            <rect x="477" y="24.3" width="2" height="14" rx="1" fill="var(--primary)"/>
+            <circle cx="478" cy="46.3" r="5" fill="var(--risk)" stroke="var(--card)" stroke-width="2"/>
+            <text class="v" x="478" y="18" text-anchor="middle">273</text>
+            <text x="44" y="192" text-anchor="middle">9 Mar 24</text><text x="498" y="192" text-anchor="end">29 Mar 25</text>
+          </svg>
+        </div>
+      </section>
+    </div>
+
+    <div style="display:grid;gap:32px;padding-top:8px">
+      <section class="sec">
+        <div class="sec-head"><h2>What this means for you</h2></div>
+        <p>Your urine albumin is above the watch range. Speak with a doctor about this value.</p>
+        <div class="card" style="padding:20px;display:grid;gap:8px">
+          <span style="font-weight:500">Retest in 8 to 12 weeks</span>
+          <p class="sm muted">Your urine albumin is well outside your calibrated range.</p>
+          <p class="sm"><span class="muted">Next:</span> Take both reports to your doctor.</p>
+        </div>
+      </section>
+
+      <section class="sec" style="gap:16px;padding-top:24px;border-top:1px solid var(--border)">
+        <div class="sec-head"><h2 style="font-size:17px;line-height:24px">The knowledge</h2></div>
+        <div class="kblock"><h3>What it is</h3><p>Healthy kidneys keep albumin in the blood, so urine has very little. This test measures the concentration of albumin in a urine sample.</p></div>
+        <div class="kblock"><h3>Why it matters</h3><p>Albumin in urine is one of the earliest signs of kidney damage from diabetes or high blood pressure. A concentration depends on how dilute the urine is, so the albumin to creatinine ratio is more reliable.</p></div>
+        <div class="kblock"><h3>What moves it</h3><p>High sugar, high blood pressure, hard exercise, fever and urine infection raise it. Controlling sugar and blood pressure lowers it.</p></div>
+      </section>
+
+      <section class="sec" style="padding-top:24px;border-top:1px solid var(--border)">
+        <div class="sec-head"><h2 style="font-size:17px;line-height:24px">Sources</h2></div>
+        <ul class="src" style="padding:0">
+          <li>Tietz Textbook of Laboratory Medicine, 7th edition. Rifai N (ed.), Elsevier (2022). Calibrated range source.</li>
+          <li>KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. Kidney Int 105 (4S) (2024)</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div role="navigation" class="card pn" style="margin-top:40px">
+    <a><span class="muted">{{left}}</span><span><small>Previous marker</small><span>Blood urea nitrogen</span></span></a>
+    <a><span><small>Next marker</small><span>Urine creatinine</span></span><span class="muted">{{right}}</span></a>
+  </div>
+</template>
+
+<section id="notes" class="pair">
+  <h2>What changed and why</h2>
+  <ul class="note" style="display:grid;gap:6px;padding-left:20px">
+    <li><b>Moment.</b> The range bar is drawn large. Each band carries its own range under the bar, so the four-swatch legend goes. The value sits on the bar as a dot, with the teal tick and the figure above it. The lab range stays as the thin bar.</li>
+    <li><b>Moment.</b> The trajectory line sits on its optimal band. The last point carries the teal tick. The band is labelled in the chart, so the legend line goes. The chart no longer sits under the tab bar on a phone.</li>
+    <li><b>Remove a repeat.</b> The retest card repeated Why it matters and What moves it word for word, and "Book a retest in 8 to 12 weeks" repeated its own title. It keeps the title, one sentence and the next step. The "Retest" label above the title goes, the title says it. This text comes from the follow-up writer, so the fix belongs there.</li>
+    <li><b>Remove a repeat.</b> "Calibrated range source: Tietz Textbook" under the bar was also the first line of Sources. It shows once, in Sources, marked as the calibrated range source.</li>
+    <li><b>Move behind a tap.</b> On a phone, The knowledge becomes three collapsed rows with a one-line preview. On desktop it stays open in the quieter right column, in smaller muted type.</li>
+    <li><b>Layout.</b> Desktop has two columns: the value, the bar and the trend on the left, the reading on the right. Previous and next marker become one row with two halves.</li>
+    <li><b>One status signal.</b> The value carries one Risk badge. The change since 9 Mar 2024 is quiet text.</li>
+  </ul>
+</section>
+</div>
+<script src="shell.js"></script>
+</body>
+</html>

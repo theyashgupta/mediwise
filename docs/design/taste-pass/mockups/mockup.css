@@ -1,0 +1,59 @@
+/* Mockup base. Colours come from the real token build. The @theme values (fonts, sizes, radius) are mirrored here because a browser ignores @theme. */
+@import url("../../../../packages/design-tokens/build/tokens.css");
+
+@font-face { font-family: "Inter"; font-weight: 400 700; src: url("../../../../apps/web/public/fonts/inter-latin.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 600; src: url("../../../../apps/web/public/fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-weight: 400; src: url("../../../../apps/web/public/fonts/instrument-serif-latin.woff2") format("woff2"); }
+
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --r-control: 12px; --r-card: 16px; --r-sheet: 24px;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 15px/24px var(--font-sans); background: #e9e7e3; color: #201c19; font-feature-settings: "tnum"; }
+.page { padding: 40px; display: grid; gap: 48px; }
+.page > header h1 { font: 400 36px/40px var(--font-display); }
+.page > header p { color: #68625e; max-width: 72ch; margin-top: 8px; }
+.pair { display: grid; gap: 16px; }
+.pair h2 { font: 500 20px/28px var(--font-sans); }
+.pair .note { color: #68625e; font-size: 14px; max-width: 72ch; }
+.row { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: grid; gap: 8px; justify-items: start; }
+.col > .cap { font-size: 13px; color: #68625e; font-family: var(--font-mono); }
+.shot { display: block; border-radius: 8px; border: 1px solid #d5d2ce; }
+.shot.phone { width: 300px; }
+.shot.desk { width: 760px; }
+.clip { overflow: hidden; border-radius: 8px; border: 1px solid #d5d2ce; }
+.clip.desk { width: 760px; height: 560px; }
+.clip.phone { width: 300px; height: 650px; }
+.clip img { width: 100%; display: block; }
+
+/* App surfaces, on tokens only */
+.app { background: var(--background); color: var(--foreground); font: 15px/24px var(--font-sans); font-feature-settings: "tnum"; }
+.app[data-theme="dark"] { color-scheme: dark; }
+.app[data-theme="light"] { color-scheme: light; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card); }
+.muted { color: var(--muted-foreground); }
+.mono { font-family: var(--font-mono); }
+.display { font: 400 36px/40px var(--font-display); letter-spacing: -0.01em; }
+.sm { font-size: 14px; line-height: 20px; }
+.xs { font-size: 12px; line-height: 16px; }
+.lg { font-size: 17px; line-height: 26px; }
+.xl { font-size: 20px; line-height: 28px; font-weight: 500; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--r-control); font: 500 14px/20px var(--font-sans); border: 1px solid transparent; white-space: nowrap; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); }
+.btn.outline { border-color: var(--border); background: var(--card); color: var(--foreground); }
+.btn.ghost { color: var(--foreground); }
+.btn.sm { height: 32px; padding: 0 12px; }
+.link { color: var(--primary); font-weight: 500; font-size: 14px; text-decoration: none; }
+.dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex: none; }
+.dot.optimal { background: var(--optimal); } .dot.watch { background: var(--watch); } .dot.risk { background: var(--risk); } .dot.unknown { background: var(--unknown); }
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+.badge.optimal { background: var(--optimal-soft); color: var(--optimal); }
+.badge.watch { background: var(--watch-soft); color: var(--watch); }
+.badge.risk { background: var(--risk-soft); color: var(--risk); }
+.rows > * + * { border-top: 1px solid var(--border); }
+.icon { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }

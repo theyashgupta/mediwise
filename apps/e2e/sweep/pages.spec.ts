@@ -5,7 +5,10 @@ import { type Browser, type Page, test } from "@playwright/test";
 const label = process.env.SWEEP_LABEL;
 const only = process.env.SWEEP_PAGES?.split(",");
 const widths = (process.env.SWEEP_WIDTHS ?? "390,1280").split(",").map(Number);
-const outDir = new URL("../../../docs/design/pages/", import.meta.url);
+const outDir = new URL(
+  `../../../${process.env.SWEEP_OUT ?? "docs/design/pages"}/`,
+  import.meta.url,
+);
 const resultsDir = new URL("../test-results/", import.meta.url);
 const themes = ["light", "dark"] as const;
 const email = "arjun.demo@example.com";
@@ -95,6 +98,7 @@ async function capture(browser: Browser, targets: Target[], storageState?: strin
         if (only && !only.includes(target.name)) continue;
         await page.goto(target.path);
         await settle(page);
+        await page.addStyleTag({ content: "* { content-visibility: visible !important; }" });
         await page.screenshot({
           path: fileURLToPath(new URL(`${label}-${target.name}-${theme}-${width}.jpg`, outDir)),
           fullPage: true,
