@@ -31,7 +31,9 @@ export const trends = {
   },
   list: {
     title: "Trends",
-    description: "How each marker changes from one report to the next.",
+    facts: (markers: number, reports: number) =>
+      `${plural("en", markers, { one: "1 marker", other: `${formatCount("en", markers)} markers` })}, ${formatCount("en", reports)} reports`,
+    all: "All markers",
     compare: "Compare reports",
     loadError: "We could not load your trends.",
     noTrendsTitle: "No trends yet",
@@ -46,18 +48,27 @@ export const trends = {
     title: "Keep an eye on",
     description: "Markers at risk or watch on the latest value, or worse than the value before.",
     none: "No marker is at risk, at watch or worse than before.",
-    more: (n: number) => `Show ${formatCount("en", n)} more`,
     change: (delta: string, date: string) => `${delta} since ${date}`,
+    worsening: (change: string) => `Worsening, ${change}`,
   },
   suggestion: "Suggestion",
   controls: {
     all: "All",
     filter: "Filter by category",
+    category: "Category",
     direction: "Direction",
     status: "Status",
-    sort: "Sort",
     sortBy: "Sort by",
     sorts: { change: "Biggest change", name: "Name" },
+    sorted: { change: "Biggest change first", name: "By name" },
+    open: "Filter",
+    openWide: "Sort and filter",
+    active: (n: number) => `${formatCount("en", n)} active`,
+    show: (n: number) =>
+      plural("en", n, {
+        one: "Show 1 marker",
+        other: `Show ${formatCount("en", n)} markers`,
+      }),
   },
   detail: {
     back: "All trends",
@@ -69,7 +80,7 @@ export const trends = {
         one: `${formatCount("en", n)} value for ${name}`,
         other: `${formatCount("en", n)} values for ${name}`,
       }),
-    sinceBefore: "since the report before.",
+    sinceBefore: "since the report before",
     band: "Optimal range for your profile",
     labNote: (n: number) =>
       `This chart has results from ${formatCount("en", n)} labs. Ranges can differ by lab.`,

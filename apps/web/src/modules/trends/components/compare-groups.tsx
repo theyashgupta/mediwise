@@ -18,12 +18,13 @@ type SideProps = {
   status: CompareRow["statusA"];
   unit: string | null;
   precision: number;
+  badge?: boolean;
 };
 
 const headCell =
   "sticky top-12 z-10 border-b bg-card px-3 py-2.5 text-left text-xs font-medium text-muted-foreground";
 
-function Side({ value, status, unit, precision }: SideProps) {
+function Side({ value, status, unit, precision, badge = true }: SideProps) {
   const t = useT();
   if (status === null) {
     return <span className="text-sm text-muted-foreground">{t.trends.compare.notMeasured}</span>;
@@ -37,7 +38,7 @@ function Side({ value, status, unit, precision }: SideProps) {
         precision={precision}
         className="text-sm wrap-anywhere whitespace-normal"
       />
-      <StatusBadge status={status} />
+      {badge && <StatusBadge status={status} />}
     </span>
   );
 }
@@ -46,11 +47,7 @@ function Verdict({ row, className }: { row: CompareRow; className?: string }) {
   const t = useT();
   return (
     <span
-      className={cn(
-        "inline-block rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
-        verdictStyles[row.verdictChange],
-        className,
-      )}
+      className={cn("block text-sm whitespace-nowrap", verdictStyles[row.verdictChange], className)}
     >
       {t.trends.verdict[row.verdictChange]}
     </span>
@@ -107,7 +104,7 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
                   <Link
                     to="/trends/$markerKey"
                     params={{ markerKey: row.markerKey }}
-                    className="font-medium hyphens-auto underline-offset-4 hover:underline"
+                    className="font-medium break-words underline-offset-4 hover:underline"
                   >
                     {row.name}
                   </Link>
@@ -127,6 +124,7 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
                     status={row.statusB}
                     unit={row.unit}
                     precision={row.precision}
+                    badge={row.statusB !== row.statusA}
                   />
                 </td>
                 <td className="hidden px-3 py-3 lg:table-cell">

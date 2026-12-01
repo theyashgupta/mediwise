@@ -5,6 +5,7 @@ import { EmptyState } from "@/common/components/empty-state";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
 import { PageHeader } from "@/common/components/page-header";
+import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import { useActiveProfile } from "@/modules/profiles";
@@ -12,14 +13,19 @@ import { TrendControls } from "../components/trend-controls";
 import { TrendList } from "../components/trend-list";
 import { WatchList } from "../components/watch-list";
 import { matchesTrend, sortTrends } from "../config/trends";
+import { useMediumScreen } from "../hooks/use-medium-screen";
 import { useTrends } from "../hooks/use-trends";
 import type { TrendSearch } from "../types";
 
 const route = getRouteApi("/_app/trends/");
 
-function Content() {
-  const { profile } = useActiveProfile();
-  const trends = useTrends(profile?.id);
+type ContentProps = {
+  ready: boolean;
+  trends: ReturnType<typeof useTrends>;
+};
+
+function Content({ ready, trends }: ContentProps) {
+  const wide = useMediumScreen();
   const search = route.useSearch();
   const listSearch = useDeferredValue(search);
   const navigate = route.useNavigate();
@@ -37,7 +43,7 @@ function Content() {
     [markers, listSearch],
   );
 
-  if (!profile || trends.isPending) return <LoadingState variant="list" />;
+  if (!ready || trends.isPending) return <LoadingState variant="list" />;
   if (trends.isError) {
     return <ErrorState message={t.trends.list.loadError} onRetry={() => trends.refetch()} />;
   }
@@ -69,12 +75,23 @@ function Content() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 md:space-y-10">
       <WatchList items={trends.data.attention} />
-      <div className="space-y-6">
+      <Section
+        id="all-markers"
+        title={t.trends.list.all}
+        count={visible?.length}
+        action={
+          <span className="text-sm text-muted-foreground">
+            {t.trends.controls.sorted[search.sort ?? "change"]}
+          </span>
+        }
+      >
         <TrendControls
           categories={trends.data.categories}
           search={search}
+          shown={visible?.length ?? 0}
+          wide={wide}
           onSearchChange={setSearch}
         />
         {!visible ? (
@@ -99,18 +116,25 @@ function Content() {
         ) : (
           <TrendList items={visible} />
         )}
-      </div>
+      </Section>
     </div>
   );
 }
 
 export function TrendsContainer() {
   const t = useT();
+  const { profile } = useActiveProfile();
+  const trends = useTrends(profile?.id);
+  const data = trends.data;
   return (
     <>
       <PageHeader
         title={t.trends.list.title}
-        description={t.trends.list.description}
+        description={
+          data && data.markers.length > 0
+            ? t.trends.list.facts(data.markers.length, data.reportCount)
+            : undefined
+        }
         actions={
           <Button asChild variant="outline">
             <Link to="/compare">
@@ -120,7 +144,7 @@ export function TrendsContainer() {
           </Button>
         }
       />
-      <Content />
+      <Content ready={!!profile} trends={trends} />
     </>
   );
 }

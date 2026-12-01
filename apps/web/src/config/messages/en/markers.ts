@@ -7,7 +7,7 @@ export const markers = {
     watch: (name: string, side: string) =>
       `Your ${name} is ${side} the optimal range, but in the watch range.`,
     risk: (name: string, side: string, range: string) =>
-      `Your ${name} is ${side} the ${range} range. Speak with a doctor about this value.`,
+      `Your ${name} is ${side} the ${range} range.`,
     unknown: "MediWise did not score this value. No calibrated range applies to your profile.",
   },
   header: {
@@ -27,13 +27,14 @@ export const markers = {
   trajectory: {
     first: "This is the first value. The next report shows the direction of change.",
     since: (date: string) => `since the report of ${date}.`,
-    band: "Optimal range for this report",
+    band: (range: string) => `Optimal ${range}`,
   },
   sit: {
     optimal: (range: string) => `Optimal ${range}.`,
     watch: (range: string) => `Watch ${range}.`,
-    labBar: "Lab range (thin bar)",
-    source: "Calibrated range source:",
+    risk: (range: string) => `Risk ${range}.`,
+    either: (first: string, second: string) => `${first} or ${second}`,
+    calibratedSource: "Calibrated range source",
     noCalibrated: "No calibrated range applies to your profile. MediWise uses the lab range.",
     noRange: "No range applies to your profile.",
   },

@@ -83,74 +83,67 @@ test("Home compares the full panel with the previous full panel, lists the narro
   await expect(row.getByTestId("family-stale")).toHaveCount(0);
 });
 
+/** Opens every row of the Home attention list when the list shows a Show all button. */
+async function showAllAttention() {
+  const more = page
+    .getByRole("region", { name: "Needs attention" })
+    .getByRole("button", { name: /^Show all/ });
+  if (await more.isVisible()) await more.click();
+}
+
 test("Home lists what needs attention across every report, and the risk chip keeps B12 and drops watch rows", async () => {
   const rows = page.getByTestId("attention-row");
+  await showAllAttention();
   await expect(rows.filter({ hasText: "Vitamin B12" })).toHaveCount(1);
   await expect(rows.filter({ hasText: /^HbA1c/ })).toHaveCount(0);
   const all = await rows.count();
   await page.getByTestId("attention-filter-risk").click();
+  await showAllAttention();
   await expect(rows.filter({ hasText: "Vitamin B12" })).toHaveCount(1);
   expect(await rows.count()).toBeLessThan(all);
   await page.getByTestId("attention-filter-all").click();
+  await showAllAttention();
   await expect(rows).toHaveCount(all);
 });
 
-test("Home leads with the overview blocks, each suggestion block ends with the disclaimer, and the year in review and family stay", async () => {
+test("Home leads with what needs attention, puts the advice in one Next steps card and shows the disclaimer only in the footer", async () => {
   await page.goto("/");
-  const patterns = page.getByRole("region", { name: "Patterns across reports" });
-  await expect(patterns.getByTestId("pattern-row").first()).toBeVisible();
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-  const order = [
-    "Needs attention",
-    "See a doctor",
-    "Patterns across reports",
-    "Habits and questions for your doctor",
-    "Your latest report",
-    "Year in review",
-    "Your family",
-    "Recent reports",
-  ].map((title) => headings.indexOf(title));
+  const order = ["Needs attention", "Next steps", "Your family", "More"].map((title) =>
+    headings.indexOf(title),
+  );
   expect(
     order.every((index) => index >= 0),
     headings.join(" | "),
   ).toBe(true);
   expect(order).toEqual(order.toSorted((a, b) => a - b));
 
+  const steps = page.getByRole("region", { name: "Next steps" });
+  await steps.getByRole("tab", { name: /^Patterns across reports/ }).click();
+  const patterns = steps.getByRole("tabpanel");
   await expect(
     patterns.getByTestId("pattern-row").filter({ hasText: "B12 deficiency" }),
   ).toHaveCount(1);
   await expect(
     patterns.getByTestId("pattern-row").filter({ hasText: "Prediabetes" }),
   ).toContainText("Cleared");
-  for (const name of [
-    "See a doctor",
-    "Patterns across reports",
-    "Habits and questions for your doctor",
-  ]) {
-    await expect(
-      page.getByRole("region", { name }).getByTestId("suggestion-disclaimer"),
-    ).toHaveText("MediWise is for information. Ask your doctor before you act on this.");
-  }
+  await expect(page.getByTestId("suggestion-disclaimer")).toHaveCount(0);
 });
 
-test("Home at 1280 px gives a block alone in its row the full width, so no column stays empty", async () => {
+test("Home at 1280 px puts Your family, Recent reports and More in one row", async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const habits = page.getByRole("region", { name: "Habits and questions for your doctor" });
-  await expect(habits).toBeVisible();
-  const rows = await habits.evaluate((region) => {
-    const grid = region.parentElement!;
-    const cells = [...grid.children].map((cell) => cell.getBoundingClientRect());
-    return cells.map((cell) => ({
-      width: cell.width,
-      gridWidth: grid.getBoundingClientRect().width,
-      alone: cells.filter((other) => Math.abs(other.top - cell.top) < 1).length === 1,
-    }));
-  });
-  expect(rows.length).toBeGreaterThan(1);
-  for (const row of rows.filter(({ alone }) => alone)) {
-    expect(row.width).toBeCloseTo(row.gridWidth, 0);
-  }
+  const tops = await Promise.all(
+    ["Your family", "Recent reports", "More"].map(async (name) => {
+      const box = await page.getByRole("region", { name }).boundingBox();
+      return box?.y;
+    }),
+  );
+  expect(
+    tops.every((top) => top !== undefined),
+    tops.join(", "),
+  ).toBe(true);
+  expect(new Set(tops).size, tops.join(", ")).toBe(1);
 });
 
 /** Sets the root text to 200 percent and returns the page width and the first elements past the right edge. */
@@ -223,12 +216,15 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   await page.setViewportSize({ width: 390, height: 844 });
   const reportId = await fullPanelId();
   await page.goto(`/reports/${reportId}`);
-  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByTestId("overflow-menu").click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
   await page
     .getByLabel("Report title")
     .fill("Fasting lipid thyroid vitamin and urine albumin panel");
   await page.getByRole("button", { name: "Save title" }).click();
-  await expect(page.getByRole("button", { name: "Rename" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Fasting lipid thyroid vitamin and urine albumin panel",
+  );
 
   for (const markerKey of ["urine_specific_gravity", "urine_epithelial_cells", "vitamin_b12"]) {
     await page.goto(`/reports/${reportId}/markers/${markerKey}`);
@@ -240,9 +236,10 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   }
 
   await page.goto(`/reports/${reportId}`);
-  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByTestId("overflow-menu").click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByRole("button", { name: "Use the title MediWise made" }).click();
-  await expect(page.getByRole("button", { name: "Rename" })).toBeVisible();
+  await expect(page.getByLabel("Report title")).toHaveCount(0);
 });
 
 test("Trends keeps an eye on B12, filters by direction and status through the URL and ends each suggestion with the doctor line", async () => {
@@ -283,7 +280,7 @@ test("a trend page shows the suggestion with the doctor line", async () => {
 });
 
 test("a report opened low on Home starts at the top, and back restores the Home scroll offset", async () => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const link = page.getByTestId("recent-report-link").last();
   await link.scrollIntoViewIfNeeded();
@@ -408,8 +405,8 @@ for (const width of [390, 1280]) {
   test(`at ${width} px no link or button sits under the Ask launcher at the bottom of Home and a report, and the footer links stay above it`, async () => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
-    await expect(page.getByTestId("recent-report-link").first()).toBeVisible();
-    const report = await page.getByTestId("recent-report-link").first().getAttribute("href");
+    await expect(page.getByTestId("latest-report-link")).toBeVisible();
+    const report = await page.getByTestId("latest-report-link").getAttribute("href");
     for (const path of ["/", report ?? ""]) {
       await page.goto(path);
       await expect(page.getByTestId("site-footer")).toBeVisible();
@@ -441,7 +438,7 @@ for (const width of [390, 1280]) {
 test("at 390 px the last footer link of every page sits clear of the tab bar and the Ask launcher", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const report = await page.getByTestId("recent-report-link").first().getAttribute("href");
+  const report = await page.getByTestId("latest-report-link").getAttribute("href");
   const paths = [
     "/",
     "/reports",

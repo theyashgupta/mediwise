@@ -1,12 +1,25 @@
-import type { ReactNode } from "react";
+import { ListFilter } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
-import { trendDirections, trendStatuses } from "../config/trends";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { activeFilterCount, trendDirections, trendStatuses } from "../config/trends";
 import type { TrendSearch, TrendSort, Trends } from "../types";
 
 type TrendControlsProps = {
   categories: Trends["categories"];
   search: TrendSearch;
+  shown: number;
+  wide: boolean;
   onSearchChange: (patch: TrendSearch) => void;
 };
 
@@ -15,11 +28,17 @@ type ChipProps = {
   testId: string;
   onClick: () => void;
   children: ReactNode;
+  className?: string;
+};
+
+type GroupProps = {
+  label: string;
+  children: ReactNode;
 };
 
 const sorts: TrendSort[] = ["change", "name"];
 
-function Chip({ pressed, testId, onClick, children }: ChipProps) {
+function Chip({ pressed, testId, onClick, children, className }: ChipProps) {
   return (
     <Button
       size="sm"
@@ -27,90 +46,177 @@ function Chip({ pressed, testId, onClick, children }: ChipProps) {
       aria-pressed={pressed}
       data-testid={testId}
       onClick={onClick}
+      className={className}
     >
       {children}
     </Button>
   );
 }
 
-export function TrendControls({ categories, search, onSearchChange }: TrendControlsProps) {
+function Group({ label, children }: GroupProps) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="space-y-2">
+      <span id={id} className="block text-sm font-medium">
+        {label}
+      </span>
+      <div className="flex flex-wrap gap-1">{children}</div>
+    </div>
+  );
+}
+
+function CategoryChips({
+  categories,
+  search,
+  onSearchChange,
+  className,
+}: Pick<TrendControlsProps, "categories" | "search" | "onSearchChange"> & { className?: string }) {
   const t = useT();
   const category = search.category ?? null;
+  return [{ key: null, label: t.trends.controls.all }, ...categories].map(({ key, label }) => (
+    <Chip
+      key={key ?? "all"}
+      pressed={category === key}
+      testId={`trend-category-${key ?? "all"}`}
+      onClick={() => onSearchChange({ category: key ?? undefined })}
+      className={className}
+    >
+      {label}
+    </Chip>
+  ));
+}
+
+export function TrendControls({
+  categories,
+  search,
+  shown,
+  wide,
+  onSearchChange,
+}: TrendControlsProps) {
+  const t = useT();
+  const text = t.trends.controls;
   const sort = search.sort ?? "change";
-  const chips = [{ key: null, label: t.trends.controls.all }, ...categories];
+  const active = activeFilterCount(search, !wide);
+  const chip = "border border-border aria-pressed:border-transparent max-md:h-11";
+  const sheet = (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="sm" data-testid="trend-filters" className="max-md:h-11">
+          <ListFilter aria-hidden />
+          {wide ? text.openWide : text.open}
+          {active > 0 && (
+            <>
+              <span
+                aria-hidden
+                className="rounded-md bg-secondary px-1.5 font-mono text-xs text-secondary-foreground"
+              >
+                {active}
+              </span>
+              <span className="sr-only">{text.active(active)}</span>
+            </>
+          )}
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side={wide ? "right" : "bottom"}
+        className={cn(
+          "overflow-y-auto",
+          wide ? "w-full" : "max-h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
+        )}
+      >
+        <SheetHeader>
+          <SheetTitle>{wide ? text.openWide : text.open}</SheetTitle>
+        </SheetHeader>
+        <div className="space-y-5 px-4">
+          <Group label={text.sortBy}>
+            {sorts.map((value) => (
+              <Chip
+                key={value}
+                pressed={sort === value}
+                testId={`trend-sort-${value}`}
+                onClick={() => onSearchChange({ sort: value === "name" ? "name" : undefined })}
+                className={chip}
+              >
+                {text.sorts[value]}
+              </Chip>
+            ))}
+          </Group>
+          {!wide && (
+            <Group label={text.category}>
+              <CategoryChips
+                categories={categories}
+                search={search}
+                onSearchChange={onSearchChange}
+                className={chip}
+              />
+            </Group>
+          )}
+          <Group label={text.direction}>
+            {trendDirections.map((value) => (
+              <Chip
+                key={value}
+                pressed={search.direction === value}
+                testId={`trend-direction-${value}`}
+                onClick={() =>
+                  onSearchChange({ direction: search.direction === value ? undefined : value })
+                }
+                className={chip}
+              >
+                {t.trends.direction[value]}
+              </Chip>
+            ))}
+          </Group>
+          <Group label={text.status}>
+            {trendStatuses.map((value) => (
+              <Chip
+                key={value}
+                pressed={search.status === value}
+                testId={`trend-status-${value}`}
+                onClick={() =>
+                  onSearchChange({ status: search.status === value ? undefined : value })
+                }
+                className={chip}
+              >
+                {t.common.status[value]}
+              </Chip>
+            ))}
+          </Group>
+        </div>
+        <SheetFooter className="flex-row">
+          {active > 0 && (
+            <Button
+              variant="ghost"
+              className="max-md:h-11"
+              onClick={() =>
+                onSearchChange({
+                  direction: undefined,
+                  status: undefined,
+                  ...(!wide && { category: undefined }),
+                })
+              }
+            >
+              {t.trends.list.clearFilters}
+            </Button>
+          )}
+          <SheetClose asChild>
+            <Button className="flex-1 max-md:h-11">{text.show(shown)}</Button>
+          </SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+
+  if (!wide) return sheet;
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div role="group" aria-label={t.trends.controls.filter} className="flex flex-wrap gap-2">
-          {chips.map(({ key, label }) => (
-            <Chip
-              key={key ?? "all"}
-              pressed={category === key}
-              testId={`trend-category-${key ?? "all"}`}
-              onClick={() => onSearchChange({ category: key ?? undefined })}
-            >
-              {label}
-            </Chip>
-          ))}
-        </div>
-        <div
-          role="group"
-          aria-label={t.trends.controls.sort}
-          className="flex max-w-full shrink-0 flex-wrap items-center gap-2"
-        >
-          <span className="text-sm text-muted-foreground">{t.trends.controls.sortBy}</span>
-          {sorts.map((value) => (
-            <Chip
-              key={value}
-              pressed={sort === value}
-              testId={`trend-sort-${value}`}
-              onClick={() => onSearchChange({ sort: value === "name" ? "name" : undefined })}
-            >
-              {t.trends.controls.sorts[value]}
-            </Chip>
-          ))}
-        </div>
+    <div className="flex items-center gap-4">
+      <div
+        role="group"
+        aria-label={text.filter}
+        className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] mask-r-from-[calc(100%-3rem)]"
+      >
+        <CategoryChips categories={categories} search={search} onSearchChange={onSearchChange} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div
-          role="group"
-          aria-label={t.trends.controls.direction}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="text-sm text-muted-foreground">{t.trends.controls.direction}</span>
-          {trendDirections.map((value) => (
-            <Chip
-              key={value}
-              pressed={search.direction === value}
-              testId={`trend-direction-${value}`}
-              onClick={() =>
-                onSearchChange({ direction: search.direction === value ? undefined : value })
-              }
-            >
-              {t.trends.direction[value]}
-            </Chip>
-          ))}
-        </div>
-        <div
-          role="group"
-          aria-label={t.trends.controls.status}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="text-sm text-muted-foreground">{t.trends.controls.status}</span>
-          {trendStatuses.map((value) => (
-            <Chip
-              key={value}
-              pressed={search.status === value}
-              testId={`trend-status-${value}`}
-              onClick={() =>
-                onSearchChange({ status: search.status === value ? undefined : value })
-              }
-            >
-              {t.common.status[value]}
-            </Chip>
-          ))}
-        </div>
-      </div>
+      {sheet}
     </div>
   );
 }

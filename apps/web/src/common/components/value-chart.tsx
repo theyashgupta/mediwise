@@ -59,6 +59,17 @@ function StatusDot({ cx, cy, payload }: DotProps) {
   const r = payload.current ? 7 : 5;
   return (
     <g>
+      {payload.current && (
+        <rect
+          x={cx - 1}
+          y={cy + r + 3}
+          width={2}
+          height={10}
+          rx={1}
+          className="fill-primary"
+          data-testid="chart-tick"
+        />
+      )}
       {payload.lab?.change && (
         <circle
           cx={cx}
