@@ -27,7 +27,7 @@ export function NextSteps({ tabs, vertical }: NextStepsProps) {
         orientation={vertical ? "vertical" : "horizontal"}
         className="flex-col gap-3 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-0 lg:rounded-xl lg:border lg:bg-card"
       >
-        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 lg:flex-col lg:items-stretch lg:self-stretch lg:rounded-none lg:border-r lg:bg-transparent lg:p-2">
+        <TabsList className="h-auto w-full flex-wrap group-data-horizontal/tabs:h-auto justify-start gap-1 rounded-lg bg-muted p-1 lg:flex-col lg:items-stretch lg:self-stretch lg:rounded-none lg:border-r lg:bg-transparent lg:p-2">
           {shown.map((tab) => (
             <TabsTrigger
               key={tab.value}

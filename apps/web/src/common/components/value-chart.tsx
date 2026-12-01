@@ -164,7 +164,10 @@ export function ValueChart({ points, band, bandLabel, unit, precision, today }: 
         </div>
       )}
       <div role="img" aria-label={label} data-testid="value-chart">
-        <ChartContainer config={config} className="aspect-auto h-56 w-full">
+        <ChartContainer
+          config={config}
+          className="aspect-auto h-56 w-full [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground"
+        >
           <LineChart
             data={data}
             margin={{ top: 28, right: 20, bottom: 0, left: 4 }}

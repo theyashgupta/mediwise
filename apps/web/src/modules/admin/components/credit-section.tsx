@@ -16,7 +16,7 @@ type CreditSectionProps = {
 };
 
 const cell = "px-3 py-2 whitespace-nowrap";
-const firstRows = 20;
+const firstRows = 10;
 
 export function CreditSection({ id, title, description, group, onUser }: CreditSectionProps) {
   const t = useT();

@@ -162,7 +162,19 @@ type ExportBodyProps = Pick<
   onPrint?: () => void;
 };
 
-const shownGroups = 3;
+const shownFindings = 3;
+const shownRows = 10;
+
+/** Keeps the groups in order until they hold this many rows, and cuts the last group to fit. */
+function firstRows(groups: MarkerGroup[], count: number): MarkerGroup[] {
+  let left = count;
+  return groups.flatMap((group) => {
+    if (left <= 0) return [];
+    const rows = group.rows.slice(0, left);
+    left -= rows.length;
+    return [{ ...group, rows }];
+  });
+}
 
 /** Writes a finding as its title and the body sentences that add to it, with the status once. */
 function findingText(
@@ -179,6 +191,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
   const text = t.reports.export;
   const id = useId();
   const [allMarkers, setAllMarkers] = useState(false);
+  const [allFindings, setAllFindings] = useState(false);
   const { header } = report;
   const details: ExportDetail[] = [
     ...person,
@@ -209,8 +222,10 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
       ? [{ key: "ratios", label: text.ratios, rows: report.derived }]
       : []),
   ];
-  const capped = onPrint !== undefined && !allMarkers && groups.length > shownGroups;
   const markerTotal = groups.reduce((total, group) => total + group.rows.length, 0);
+  const capped = onPrint !== undefined && !allMarkers && markerTotal > shownRows;
+  const findingsCapped =
+    onPrint !== undefined && !allFindings && report.findings.length > shownFindings;
 
   return (
     <>
@@ -317,16 +332,24 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             {text.findings}
           </h2>
           <ul data-group className="space-y-2 paged:space-y-1">
-            {report.findings.map((finding) => {
-              const { title, body } = findingText(finding, t.common.status[finding.severity]);
-              return (
-                <li key={finding.title} data-atom className="break-inside-avoid">
-                  <p className="font-medium">{title}</p>
-                  {body && <p>{body}</p>}
-                </li>
-              );
-            })}
+            {(findingsCapped ? report.findings.slice(0, shownFindings) : report.findings).map(
+              (finding) => {
+                const { title, body } = findingText(finding, t.common.status[finding.severity]);
+                return (
+                  <li key={finding.title} data-atom className="break-inside-avoid">
+                    <p className="font-medium">{title}</p>
+                    {body && <p>{body}</p>}
+                  </li>
+                );
+              },
+            )}
           </ul>
+          {findingsCapped && (
+            <Button variant="outline" onClick={() => setAllFindings(true)}>
+              {t.common.showAll(report.findings.length)}
+              <ChevronDown aria-hidden />
+            </Button>
+          )}
         </section>
       )}
 
@@ -383,7 +406,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
         >
           {text.markers}
         </h2>
-        <MarkerTable groups={capped ? groups.slice(0, shownGroups) : groups} previous={previous} />
+        <MarkerTable groups={capped ? firstRows(groups, shownRows) : groups} previous={previous} />
         {capped && (
           <Button variant="outline" onClick={() => setAllMarkers(true)}>
             {text.showAllMarkers(markerTotal)}

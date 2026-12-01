@@ -12,7 +12,7 @@ export const payments = {
     lastChange: (date: string) => `Last change: ${date}.`,
     version: (version: string) => `Version ${version}.`,
     washingtonLink: "Washington state consumer health data",
-    contents: "On this page",
+    copyright: (year: number) => `© ${year} MediWise.`,
   },
   buy: {
     title: "Buy report credits",

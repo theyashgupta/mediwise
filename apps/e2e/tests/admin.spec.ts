@@ -211,7 +211,7 @@ test("a click on a user id shows only that user's events", async () => {
   const more = adminPage
     .getByRole("region", { name: "Report credits" })
     .getByRole("button", { name: /^Show all/ });
-  if (history.reportCredits.events.length > 20) await more.click();
+  if (history.reportCredits.events.length > 10) await more.click();
   await expect(
     adminPage.getByTestId("admin-report-credits-events").locator("tbody tr"),
   ).toHaveCount(history.reportCredits.events.length);

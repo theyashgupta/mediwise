@@ -191,19 +191,39 @@ test("a finding prints its status once and drops the body sentence that repeats 
   expect(html).toContain("Ask your doctor about it.");
 });
 
-test("on screen the markers table shows 3 categories and a Show all button, and the paged copy keeps every row", () => {
-  const categories = (["metabolic", "lipids", "kidney", "liver"] as const).map((key) => ({
+test("on screen the markers table shows 10 rows and a Show all button, and the paged copy keeps every row", () => {
+  const categories = (["metabolic", "lipids", "kidney"] as const).map((key) => ({
     key,
     label: `Category ${key}`,
     labNames: ["Made-up Labs"],
-    markers: [marker(`marker_${key}`, `Marker ${key}`, 1)],
+    markers: Array.from({ length: 4 }, (_, index) =>
+      marker(`${key}_${index}`, `Marker ${key} ${index}`, 1),
+    ),
   }));
   const html = render({ ...report, categories });
   const screen = html.slice(0, html.indexOf("</article>"));
-  expect(screen).toContain("Category kidney");
-  expect(screen).not.toContain("Category liver");
-  expect(screen).toContain("Show all 4 markers");
-  expect(html.slice(html.indexOf("</article>"))).toContain("Category liver");
+  const paged = html.slice(html.indexOf("</article>"));
+  expect(screen).toContain("Marker kidney 1</th>");
+  expect(screen).not.toContain("Marker kidney 2</th>");
+  expect(screen).toContain("Show all 12 markers");
+  expect(paged).toContain("Marker kidney 3</th>");
+  expect(paged).not.toContain("Show all");
+});
+
+test("on screen Findings shows 3 entries and a Show all button, and the paged copy keeps every finding", () => {
+  const findings = Array.from({ length: 5 }, (_, index) => ({
+    kind: "risk",
+    severity: "risk",
+    title: `Finding ${index} has risk status`,
+    body: "",
+  })) as ExportReport["findings"];
+  const html = render({ ...report, findings });
+  const screen = html.slice(0, html.indexOf("</article>"));
+  const paged = html.slice(html.indexOf("</article>"));
+  expect(screen).toContain("Finding 2 has risk status");
+  expect(screen).not.toContain("Finding 3 has risk status");
+  expect(screen).toContain("Show all 5");
+  for (const index of [0, 1, 2, 3, 4]) expect(paged).toContain(`Finding ${index} has risk status`);
 });
 
 test("a share notice sits in the document header next to the actions", () => {

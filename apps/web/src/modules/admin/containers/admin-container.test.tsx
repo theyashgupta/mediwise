@@ -96,7 +96,7 @@ test("the admin sees report credits and question packs apart, every amount in ru
   expect(within(main()).queryByText(selfProfile.name)).toBeNull();
 });
 
-test("an event table shows the 20 newest rows and a Show all button that shows the rest", async () => {
+test("an event table shows the 10 newest rows and a Show all button that shows the rest", async () => {
   const many = Array.from({ length: 25 }, (_, index) => event(`m${index}`, userA, "upload", -1));
   fakeNetwork({
     ...admin,
@@ -109,7 +109,7 @@ test("an event table shows the 20 newest rows and a Show all button that shows t
 
   const rows = async () =>
     within(await screen.findByTestId("admin-report-credits-events")).getAllByRole("row");
-  expect(await rows()).toHaveLength(21);
+  expect(await rows()).toHaveLength(11);
   expect(within(main()).getAllByText("The 200 newest events.")).toHaveLength(1);
   await userEvent.click(within(main()).getByRole("button", { name: "Show all 25" }));
   expect(await rows()).toHaveLength(26);

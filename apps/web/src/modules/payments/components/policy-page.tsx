@@ -1,5 +1,5 @@
 import { policyVersion } from "@mediwise/shared";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { type MouseEvent, useEffect } from "react";
 import { Logo } from "@/common/components/brand/logo";
@@ -11,6 +11,7 @@ import {
   policies,
   policyLinks,
   type PolicyPage as Page,
+  type PolicySection,
   washingtonSectionId,
 } from "../config/policies";
 
@@ -24,22 +25,57 @@ const prose =
 const footerLink =
   "inline-block rounded-sm px-1 py-1 underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[status=active]:text-foreground";
 
+const openPages: Page[] = ["refunds", "contact"];
+
 /**
- * Opens the collapsed notice that holds the element with this id, so an in-page link can reach it.
+ * Opens every collapsed section and notice that holds the element with this id, so an in-page link can reach it.
  *
  * @returns The element, or undefined when the page has no element with this id.
  */
 function revealTarget(id: string) {
   const target = id ? document.getElementById(id) : null;
-  const details = target?.closest("details");
-  if (details) details.open = true;
+  let details = target?.closest("details");
+  while (details) {
+    details.open = true;
+    details = details.parentElement?.closest("details");
+  }
   return target ?? undefined;
 }
 
-/** Opens the collapsed notice before the browser follows a link to an anchor inside it. */
+/** Opens the collapsed section before the browser follows a link to an anchor inside it. */
 function revealOnClick(event: MouseEvent) {
   const href = (event.target as Element).closest("a")?.getAttribute("href");
   if (href?.startsWith("#")) revealTarget(decodeURIComponent(href.slice(1)));
+}
+
+function SectionBody({ section }: { section: PolicySection }) {
+  return (
+    <>
+      <div className={prose} dangerouslySetInnerHTML={{ __html: section.body }} />
+      {section.regions.length > 0 && (
+        <div className="divide-y rounded-xl border bg-card">
+          {section.regions.map((region) => (
+            <details key={region.id} id={region.id} className="group/region scroll-mt-6">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                <h3
+                  className="font-medium [&_[id]]:scroll-mt-6"
+                  dangerouslySetInnerHTML={{ __html: region.heading }}
+                />
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open/region:rotate-180"
+                  aria-hidden
+                />
+              </summary>
+              <div
+                className={`${prose} px-5 pb-5`}
+                dangerouslySetInnerHTML={{ __html: region.body }}
+              />
+            </details>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }
 
 export function PolicyPage({ page }: PolicyPageProps) {
@@ -52,9 +88,11 @@ export function PolicyPage({ page }: PolicyPageProps) {
     timeZone: "UTC",
   }).format(new Date(policy.updatedAt));
 
+  const hash = useLocation({ select: (location) => location.hash });
+
   useEffect(() => {
-    revealTarget(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
-  }, []);
+    revealTarget(decodeURIComponent(hash))?.scrollIntoView();
+  }, [hash]);
 
   return (
     <div className="mx-auto flex min-h-svh max-w-measure flex-col gap-10 px-4 py-12 md:px-8">
@@ -67,73 +105,60 @@ export function PolicyPage({ page }: PolicyPageProps) {
           description={`${t.payments.policy.version(policyVersion)} ${t.payments.policy.lastChange(updated)}`}
         />
         {page === "privacy" && (
-          <div className="mb-10 space-y-6">
-            <p className="-mt-4">
-              <a
-                href={`#${washingtonSectionId}`}
-                className="font-medium underline underline-offset-4"
-              >
-                {t.payments.policy.washingtonLink}
-              </a>
-            </p>
-            <nav
-              aria-label={t.payments.policy.contents}
-              className="space-y-2 rounded-xl border bg-card p-5"
+          <p className="-mt-4 mb-10">
+            <a
+              href={`#${washingtonSectionId}`}
+              className="font-medium underline underline-offset-4"
             >
-              <h2 className="font-medium">{t.payments.policy.contents}</h2>
-              <ol className="grid gap-x-6 text-sm sm:grid-cols-2">
-                {policy.sections.map((section) => (
-                  <li key={section.id}>
-                    <a
-                      href={`#${section.id}`}
-                      className="flex min-h-11 items-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline md:min-h-8"
-                      dangerouslySetInnerHTML={{ __html: section.title }}
+              {t.payments.policy.washingtonLink}
+            </a>
+          </p>
+        )}
+        {openPages.includes(page) ? (
+          <div className="space-y-10">
+            {policy.sections.map((section) => (
+              <section
+                key={section.id}
+                id={section.id || undefined}
+                className="scroll-mt-6 space-y-3"
+              >
+                {section.heading && (
+                  <h2
+                    className="text-xl font-medium"
+                    dangerouslySetInnerHTML={{ __html: section.heading }}
+                  />
+                )}
+                <SectionBody section={section} />
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="divide-y border-y">
+            {policy.sections.map((section) =>
+              section.heading ? (
+                <details key={section.id} id={section.id} className="group/section scroll-mt-6">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                    <h2
+                      className="text-lg font-medium"
+                      dangerouslySetInnerHTML={{ __html: section.heading }}
                     />
-                  </li>
-                ))}
-              </ol>
-            </nav>
+                    <ChevronDown
+                      className="size-4 shrink-0 text-muted-foreground transition-transform group-open/section:rotate-180"
+                      aria-hidden
+                    />
+                  </summary>
+                  <div className="space-y-3 pb-6">
+                    <SectionBody section={section} />
+                  </div>
+                </details>
+              ) : (
+                <div key={section.id} className="space-y-3 py-6">
+                  <SectionBody section={section} />
+                </div>
+              ),
+            )}
           </div>
         )}
-        <div className="space-y-10">
-          {policy.sections.map((section) => (
-            <section
-              key={section.id}
-              id={section.id || undefined}
-              className="scroll-mt-6 space-y-3"
-            >
-              {section.heading && (
-                <h2
-                  className="text-xl font-medium"
-                  dangerouslySetInnerHTML={{ __html: section.heading }}
-                />
-              )}
-              <div className={prose} dangerouslySetInnerHTML={{ __html: section.body }} />
-              {section.regions.length > 0 && (
-                <div className="divide-y rounded-xl border bg-card">
-                  {section.regions.map((region) => (
-                    <details key={region.id} id={region.id} className="group scroll-mt-6">
-                      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                        <h3
-                          className="font-medium [&_[id]]:scroll-mt-6"
-                          dangerouslySetInnerHTML={{ __html: region.heading }}
-                        />
-                        <ChevronDown
-                          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                          aria-hidden
-                        />
-                      </summary>
-                      <div
-                        className={`${prose} px-5 pb-5`}
-                        dangerouslySetInnerHTML={{ __html: region.body }}
-                      />
-                    </details>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
-        </div>
       </main>
       <footer className="mt-auto flex flex-col gap-3 border-t pt-6">
         <Disclaimer />
@@ -153,6 +178,9 @@ export function PolicyPage({ page }: PolicyPageProps) {
             ))}
           </ul>
         </nav>
+        <p className="text-xs text-muted-foreground">
+          {t.payments.policy.copyright(new Date().getFullYear())}
+        </p>
       </footer>
     </div>
   );
