@@ -14,7 +14,7 @@ type PatternListProps = {
 export function PatternList({ reportId, items }: PatternListProps) {
   const t = useT();
   return (
-    <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
       {items.map((item) => (
         <li key={item.key} id={`pattern-${item.key}`} className="scroll-mt-20">
           <InsightCard title={item.name} badge={<StatusBadge status={item.severity} />}>

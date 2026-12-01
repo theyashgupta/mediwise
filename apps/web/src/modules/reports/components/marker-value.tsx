@@ -15,7 +15,9 @@ type MarkerValueProps = {
 
 function UnitText({ unit }: { unit: string | null }) {
   return unit && unit !== "ratio" ? (
-    <span className="ml-1 text-[0.85em] font-normal text-muted-foreground">{unit}</span>
+    <span className="ml-1 inline-block text-[0.85em] font-normal text-muted-foreground">
+      {unit}
+    </span>
   ) : null;
 }
 

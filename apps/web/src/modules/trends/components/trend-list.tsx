@@ -17,7 +17,7 @@ type TrendListProps = {
 const columns =
   "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 @2xl:grid-cols-[minmax(0,1fr)_6rem_4rem_9rem_13rem_1rem] @2xl:gap-4";
 
-function TrendRow({ item }: { item: TrendItem }) {
+const TrendRow = memo(function TrendRow({ item }: { item: TrendItem }) {
   const t = useT();
   const latest = item.points.at(-1);
   const direction = t.trends.direction[item.direction];
@@ -59,7 +59,7 @@ function TrendRow({ item }: { item: TrendItem }) {
       <ChevronRight className="hidden size-4 text-muted-foreground @2xl:block" aria-hidden />
     </Link>
   );
-}
+});
 
 export const TrendList = memo(function TrendList({ items }: TrendListProps) {
   const t = useT();

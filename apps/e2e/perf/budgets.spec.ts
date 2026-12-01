@@ -248,8 +248,10 @@ async function clickInTurn(controls: Locator[]) {
  * @remarks
  * From the `md` width the category chips sit in a row on the page and the modal Sort and filter sheet holds the rest,
  * so the row goes first.
+ *
+ * @param full - Clicks each direction and status chip twice in a row, so the full list returns after each chip.
  */
-async function filterPass() {
+async function filterPass(full = false) {
   const filters = page.getByTestId("trend-filters");
   const wide = (page.viewportSize()?.width ?? 0) >= 768;
   const chips = page.locator('[data-testid^="trend-category-"]');
@@ -261,39 +263,45 @@ async function filterPass() {
   await filters.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await afterNextPaint(page);
-  const inSheet = [
-    ...(wide ? [] : await chips.all()),
-    ...(await page
-      .locator('[data-testid^="trend-direction-"], [data-testid^="trend-status-"]')
-      .all()),
-    page.getByTestId("trend-sort-name"),
-    page.getByTestId("trend-sort-change"),
-  ];
-  await clickInTurn([...inSheet, ...inSheet, ...(wide ? [] : [allChip])]);
+  const categories = wide ? [] : await chips.all();
+  const toggles = await page
+    .locator('[data-testid^="trend-direction-"], [data-testid^="trend-status-"]')
+    .all();
+  const sorts = [page.getByTestId("trend-sort-name"), page.getByTestId("trend-sort-change")];
+  const once = [...categories, ...toggles, ...sorts];
+  const order = full
+    ? [...categories, ...categories, ...toggles.flatMap((chip) => [chip, chip]), ...sorts, ...sorts]
+    : [...once, ...once];
+  await clickInTurn([...order, ...(wide ? [] : [allChip])]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 /**
- * Loads trends, runs the filter pass on the capped list, opens the full list with Show all, runs the pass again and
- * returns the slowest interaction.
+ * Returns the slowest Trends interaction over one filter pass on the capped list and one on the full list.
  *
  * @remarks
- * With fewer than 50 interactions on a page, INP is the slowest one. The second pass measures the filters on every row.
+ * With fewer than 50 interactions on a page, INP is the slowest one.
  */
 async function slowestInteraction() {
+  const recorded = () =>
+    page.evaluate(
+      () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
+    );
   await page.goto(`${webOrigin}/trends`);
   await expect(page.getByTestId("trend-filters")).toBeVisible();
   await filterPass();
+  const capped = await recorded();
+  await page.goto(`${webOrigin}/trends`);
+  await expect(page.getByTestId("trend-filters")).toBeVisible();
   const more = page
     .getByRole("region", { name: "All markers" })
     .getByRole("button", { name: /^Show all/ });
-  if (await more.isVisible()) await clickInTurn([more]);
-  await filterPass();
-  const slow = await page.evaluate(
-    () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
-  );
-  return slow.reduce((a, b) => (b.duration > a.duration ? b : a), {
+  await expect(more).toBeVisible();
+  await clickInTurn([more]);
+  await expect.poll(() => page.getByTestId("trend-row").count()).toBeGreaterThan(10);
+  await filterPass(true);
+  return [...capped, ...(await recorded())].reduce((a, b) => (b.duration > a.duration ? b : a), {
     duration: 0,
     event: "none",
     target: "none",

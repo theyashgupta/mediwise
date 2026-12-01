@@ -1,7 +1,14 @@
 import { policyVersion } from "@mediwise/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { Logo } from "@/common/components/brand/logo";
 import { Disclaimer } from "@/common/components/disclaimer";
@@ -40,7 +47,33 @@ function decodeFragment(fragment: string) {
   }
 }
 
-type Disclosure = { isOpen: (id: string) => boolean; toggle: (id: string) => void };
+type Disclosure = {
+  isOpen: (id: string) => boolean;
+  toggle: (id: string) => void;
+  reveal: (id: string) => void;
+};
+
+/**
+ * Hides a closed panel with `hidden="until-found"` and opens it when browser find matches text in it.
+ *
+ * @remarks
+ * React renders `hidden` only as a boolean attribute, so the ref sets the `until-found` value.
+ */
+function useUntilFound(open: boolean, onMatch: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    if (open) {
+      panel.removeAttribute("hidden");
+      return;
+    }
+    panel.setAttribute("hidden", "until-found");
+    panel.addEventListener("beforematch", onMatch);
+    return () => panel.removeEventListener("beforematch", onMatch);
+  }, [open, onMatch]);
+  return ref;
+}
 
 type DisclosureSectionProps = {
   id: string;
@@ -62,6 +95,7 @@ function DisclosureSection({
   children,
 }: DisclosureSectionProps) {
   const open = disclosure.isOpen(id);
+  const panel = useUntilFound(open, () => disclosure.reveal(id));
   return (
     <div id={id} data-disclosure className="scroll-mt-6">
       <Heading className="[&_[id]]:scroll-mt-6">
@@ -85,7 +119,7 @@ function DisclosureSection({
           />
         </button>
       </Heading>
-      <div id={`${id}-panel`} hidden={!open} className={panelClassName}>
+      <div ref={panel} id={`${id}-panel`} className={panelClassName}>
         {children}
       </div>
     </div>
@@ -118,11 +152,10 @@ function SectionBody({ section, disclosure }: { section: PolicySection; disclosu
 }
 
 /**
- * Holds which policy sections are open, opens them all while the page prints, and opens the ones that hold a link target.
+ * Holds the open policy sections and opens every section while the page prints.
  *
  * @remarks
- * A browser prints only what it shows, so a closed section would drop legal text from the printout. The print
- * flag flushes at once because the browser lays out the printout right after `beforeprint`.
+ * The print flag flushes at once because the browser lays out the printout right after `beforeprint`.
  */
 function useDisclosure(sections: PolicySection[], hash: string) {
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -155,6 +188,7 @@ function useDisclosure(sections: PolicySection[], hash: string) {
 
   const disclosure: Disclosure = {
     isOpen: (id) => printing || open.has(id),
+    reveal,
     toggle: (id) =>
       setOpen((current) => {
         const next = new Set(current);

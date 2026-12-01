@@ -13,15 +13,24 @@ type CreditSectionProps = {
   title: string;
   description: string;
   group: CreditGroup;
+  userId?: string;
   onUser: (userId: string) => void;
 };
 
 const cell = "px-3 py-2 whitespace-nowrap";
 const firstRows = 10;
 
-export function CreditSection({ id, title, description, group, onUser }: CreditSectionProps) {
+export function CreditSection({
+  id,
+  title,
+  description,
+  group,
+  userId = "",
+  onUser,
+}: CreditSectionProps) {
   const t = useT();
-  const [all, setAll] = useState(false);
+  const [allFor, setAllFor] = useState<string | null>(null);
+  const all = allFor === userId;
   const capped = !all && group.events.length > firstRows;
   const firstRevealed = useRef<HTMLTableRowElement>(null);
 
@@ -107,7 +116,7 @@ export function CreditSection({ id, title, description, group, onUser }: CreditS
           {capped && (
             <button
               type="button"
-              onClick={() => setAll(true)}
+              onClick={() => setAllFor(userId)}
               className="flex min-h-12 w-full items-center justify-between gap-2 border-t px-4 text-sm font-medium text-primary transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               {t.common.showAll(group.events.length)}

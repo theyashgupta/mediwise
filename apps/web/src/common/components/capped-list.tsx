@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 import { useT } from "@/common/hooks/use-locale";
 
 const focusable =
@@ -37,6 +37,7 @@ export function CappedList<T>({
 }: CappedListProps<T>) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [, startTransition] = useTransition();
   const firstRevealed = useRef<HTMLLIElement>(null);
   const capped = !open && items.length > first;
 
@@ -61,7 +62,7 @@ export function CappedList<T>({
       {capped && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => startTransition(() => setOpen(true))}
           className="flex min-h-12 w-full items-center justify-between gap-2 border-t px-4 text-sm font-medium text-primary transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
         >
           {t.common.showAll(items.length)}

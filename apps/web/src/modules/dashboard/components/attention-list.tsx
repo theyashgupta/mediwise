@@ -41,24 +41,26 @@ function AttentionRow({ item }: { item: AttentionItem }) {
       data-testid="attention-row"
       className="flex min-h-14 items-center gap-3 py-3 pr-3 pl-4 transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset lg:gap-4"
     >
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 font-medium">{item.name}</span>
-        <span className="block text-sm text-muted-foreground">
-          {date}
-          {detail && ` · ${detail}`}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 lg:gap-x-4">
+        <span className="min-w-0 flex-1 basis-24">
+          <span className="line-clamp-2 font-medium break-words">{item.name}</span>
+          <span className="block text-sm break-words text-muted-foreground">
+            {date}
+            {detail && ` · ${detail}`}
+          </span>
         </span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1 lg:flex-row lg:items-center lg:gap-4">
-        {item.kind === "marker" && (
-          <MarkerValue
-            value={item.value}
-            valueText={null}
-            unit={item.unit}
-            precision={item.precision}
-            className="text-sm"
-          />
-        )}
-        <StatusBadge status={item.kind === "alert" ? "risk" : item.status} />
+        <span className="ml-auto flex max-w-full shrink-0 flex-col items-end gap-1 lg:flex-row lg:items-center lg:gap-4">
+          {item.kind === "marker" && (
+            <MarkerValue
+              value={item.value}
+              valueText={null}
+              unit={item.unit}
+              precision={item.precision}
+              className="text-right text-sm whitespace-normal"
+            />
+          )}
+          <StatusBadge status={item.kind === "alert" ? "risk" : item.status} />
+        </span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </Link>

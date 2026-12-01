@@ -256,14 +256,20 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   await expect(page.getByLabel("Report title")).toHaveCount(0);
 });
 
-/** Clicks the Show all button of a Trends list when the list has more rows than its cap. */
-async function showAll(region: string, rows: string) {
-  const list = page.getByRole("region", { name: region });
-  await expect(
-    list.getByTestId(rows).first().or(page.getByTestId("trend-clear-filters")),
-  ).toBeVisible();
-  const more = list.getByRole("button", { name: /^Show all/ });
-  if (await more.isVisible()) await more.click();
+/**
+ * Waits for the Show all button of a Trends list, clicks it and waits until the button goes.
+ *
+ * @remarks
+ * After Clear filters the empty state stays one render longer than the URL, so a wait on rows or on that state can
+ * return before the button shows.
+ */
+async function showAll(region: string) {
+  const more = page
+    .getByRole("region", { name: region })
+    .getByRole("button", { name: /^Show all/ });
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(more).toHaveCount(0);
 }
 
 /** Opens the Sort and filter sheet of Trends, runs the steps and closes the sheet. */
@@ -278,12 +284,12 @@ async function inFilterSheet(steps: () => Promise<void>) {
 test("Trends keeps an eye on B12, filters by direction and status through the URL and shows the suggestion with the doctor line on the trend page", async () => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/trends");
-  await showAll("Keep an eye on", "watch-row");
+  await showAll("Keep an eye on");
   const b12 = page.getByTestId("watch-row").filter({ hasText: "Vitamin B12" });
   await expect(b12).toHaveCount(1);
   await expect(page.getByTestId("trend-suggestion")).toHaveCount(0);
   const rows = page.getByTestId("trend-row");
-  await showAll("All markers", "trend-row");
+  await showAll("All markers");
   const all = await rows.count();
 
   await b12.click();
@@ -307,14 +313,14 @@ test("Trends keeps an eye on B12, filters by direction and status through the UR
     );
     await expect(page.getByTestId("trend-status-watch")).toHaveAttribute("aria-pressed", "true");
   });
-  await showAll("All markers", "trend-row");
+  await expect(rows.first().or(page.getByTestId("trend-clear-filters"))).toBeVisible();
   expect(await rows.count()).toBeLessThan(all);
 
   await page.goto("/trends?category=none&direction=stable");
   await expect(page.getByTestId("trend-clear-filters")).toBeVisible();
   await expect(rows).toHaveCount(0);
   await page.getByTestId("trend-clear-filters").click();
-  await showAll("All markers", "trend-row");
+  await showAll("All markers");
   await expect(rows).toHaveCount(all);
   await expect(page).not.toHaveURL(/direction=/);
 });

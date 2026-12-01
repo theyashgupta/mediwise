@@ -116,7 +116,7 @@ test("an event table shows the 10 newest rows and a Show all button that shows t
   expect(document.activeElement).toBe(within((await rows())[11]!).getByRole("button"));
 });
 
-test("a click on a user caps the event table at 10 rows again", async () => {
+test("a click on a user caps the event table at 10 rows again and keeps focus on that user", async () => {
   const many = Array.from({ length: 25 }, (_, index) => event(`m${index}`, userA, "upload", -1));
   fakeNetwork({
     ...admin,
@@ -131,10 +131,12 @@ test("a click on a user caps the event table at 10 rows again", async () => {
     within(await screen.findByTestId("admin-report-credits-events")).getAllByRole("row");
   await userEvent.click(await within(main()).findByRole("button", { name: "Show all 25" }));
   expect(await rows()).toHaveLength(26);
-  await userEvent.click(within(main()).getAllByTitle(userA)[0]!);
+  const user = within(main()).getAllByTitle(userA)[0]!;
+  await userEvent.click(user);
 
   await screen.findByTestId("admin-user-filter");
   expect(await rows()).toHaveLength(11);
+  expect(document.activeElement).toBe(within(main()).getAllByTitle(userA)[0]);
 });
 
 test("the date filters and a click on a user ask for that range and that user", async () => {

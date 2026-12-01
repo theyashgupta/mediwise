@@ -14,13 +14,15 @@ export function SourceList({ sources }: SourceListProps) {
               href={source.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-start gap-1.5 underline-offset-4 hover:underline"
+              className="inline-flex max-w-full items-start gap-1.5 underline-offset-4 hover:underline"
             >
-              {source.title} ({source.year})
+              <span className="min-w-0 break-words">
+                {source.title} ({source.year})
+              </span>
               <ExternalLink className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             </a>
           ) : (
-            <span>
+            <span className="break-words">
               {source.title} ({source.year})
             </span>
           )}

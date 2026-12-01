@@ -19,11 +19,11 @@ export function MarkerRow({ reportId, marker }: MarkerRowProps) {
     <Link
       {...markerLink(reportId, marker.markerKey)}
       data-testid={`marker-row-${marker.markerKey}`}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto_10rem] sm:items-center"
+      className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:flex-nowrap sm:items-center"
     >
-      <span className="min-w-0 space-y-0.5">
+      <span className="min-w-0 flex-1 basis-40 space-y-0.5">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{marker.name}</span>
+          <span className="min-w-0 font-medium break-words">{marker.name}</span>
           <StatusBadge status={marker.status} />
         </span>
         <span className="block text-sm text-muted-foreground sm:truncate">
@@ -37,10 +37,10 @@ export function MarkerRow({ reportId, marker }: MarkerRowProps) {
         precision={marker.precision}
         printed={marker.printed}
         equation={marker.equation}
-        className="text-right"
+        className="ml-auto max-w-full text-right whitespace-normal"
       />
       {showBar && marker.value !== null && (
-        <span className="col-span-2 sm:col-span-1">
+        <span className="w-full sm:w-40 sm:shrink-0">
           <RangeBar
             value={marker.value}
             unit={marker.unit ?? undefined}

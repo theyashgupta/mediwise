@@ -6,7 +6,6 @@ import { messages } from "@/config/messages";
 import { contact } from "../config/policies";
 import { fakeNetwork, renderApp, resetApp } from "@/test/render-app";
 
-/** Each test renders the whole app, and the first one loads its route, which can pass 5 s on a loaded 8 GB Mac. */
 vi.setConfig({ testTimeout: 15_000 });
 
 afterEach(resetApp);
@@ -25,7 +24,7 @@ test("the privacy policy opens as heading buttons, with every section and region
   const cookies = within(heading).getByRole("button", { name: "Cookies" });
   expect(cookies.getAttribute("aria-expanded")).toBe("false");
   const panel = document.getElementById(cookies.getAttribute("aria-controls")!);
-  expect(panel?.hidden).toBe(true);
+  expect(panel?.getAttribute("hidden")).toBe("until-found");
   expect(panel?.textContent).toContain("third-party cookies");
 
   const unitedStates = within(
@@ -48,6 +47,20 @@ test("a heading button opens and closes its section", async () => {
 
   await userEvent.click(toggle("Cookies"));
   expect(expanded("Cookies")).toBe("false");
+});
+
+test("browser find opens the closed section that holds the matched text", async () => {
+  fakeNetwork({});
+  await renderApp("/privacy");
+  const cookies = await screen.findByRole("button", { name: "Cookies" });
+  const panel = document.getElementById(cookies.getAttribute("aria-controls")!)!;
+
+  act(() => {
+    panel.dispatchEvent(new Event("beforematch"));
+  });
+
+  expect(cookies.getAttribute("aria-expanded")).toBe("true");
+  expect(panel.hasAttribute("hidden")).toBe(false);
 });
 
 test("a URL hash opens the section that holds the target", async () => {

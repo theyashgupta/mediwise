@@ -31,7 +31,7 @@ function FindingItem({
   return (
     <article data-testid={`finding-${finding.kind}`} className="space-y-2 px-4 py-4">
       <div className="flex items-start justify-between gap-3">
-        <h4 className="font-medium text-balance">
+        <h4 className="min-w-0 font-medium text-balance break-words">
           {only ? (
             <Link
               {...markerLink(reportId, only.key)}

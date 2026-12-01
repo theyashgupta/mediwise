@@ -1,7 +1,8 @@
 /**
  * Builds a before and after mockup page from two templates.
  *
- * @remarks Each mockup HTML holds only its screen content in `<template id="phone">` and
+ * @remarks
+ * Each mockup HTML holds only its screen content in `<template id="phone">` and
  * `<template id="desk">`; this file wraps them in the app shell and the device frames, so the
  * six mockups share one shell and stay comparable.
  */
