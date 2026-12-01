@@ -4,3 +4,7 @@ useDefault = true
 [[allowlists]]
 description = "Made-up JWT secret that only the unit tests use"
 paths = ['''apps/api/vitest\.config\.ts$''']
+
+[[allowlists]]
+description = "Made-up data key that only the local e2e stack uses"
+paths = ['''apps/e2e/local-env\.ts$''']
