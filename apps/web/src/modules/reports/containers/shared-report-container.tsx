@@ -33,19 +33,15 @@ function Content() {
 
   const { report, earlier, person, expiresAt } = shared.data;
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg border bg-muted px-3 py-2 text-sm print:hidden">
-        {t.reports.share.endsOn(shareDate(expiresAt))}
-      </p>
-      <ReportExport
-        report={report}
-        earlier={earlier}
-        person={sharedPersonDetails(person)}
-        generatedOn={new Date().toLocaleDateString(getIntlTag(), dateOptions)}
-        firstName={person.firstName}
-        onPrint={() => window.print()}
-      />
-    </div>
+    <ReportExport
+      report={report}
+      earlier={earlier}
+      person={sharedPersonDetails(person)}
+      generatedOn={new Date().toLocaleDateString(getIntlTag(), dateOptions)}
+      firstName={person.firstName}
+      onPrint={() => window.print()}
+      notice={t.reports.share.endsOn(shareDate(expiresAt))}
+    />
   );
 }
 

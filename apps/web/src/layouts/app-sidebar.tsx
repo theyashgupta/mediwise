@@ -41,9 +41,6 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
       </div>
 
       <nav aria-label={t.shell.mainNav} className="mt-4 flex-1 overflow-y-auto px-2">
-        <p className="mb-1 h-6 px-3 text-xs leading-6 font-medium text-muted-foreground group-data-[collapsed=true]/sidebar:invisible">
-          {t.shell.menu}
-        </p>
         <ul className="space-y-0.5">
           {navItems.map(({ to, name, icon: Icon }) => (
             <li key={to}>

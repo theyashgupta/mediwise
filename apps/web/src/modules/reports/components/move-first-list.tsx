@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
 import { StatusBadge } from "@/common/components/status-badge";
 import { markerLink } from "../config/report";
@@ -26,11 +27,9 @@ function MoveFirstRow({
     <li>
       <Link
         {...markerLink(reportId, item.markerKey)}
-        className="flex items-center gap-4 py-3 pr-4 pl-6 outline-none sm:pr-6 sm:pl-8 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-sm font-medium">
-          {rank}
-        </span>
+        <span className="w-4 shrink-0 font-mono text-sm text-muted-foreground">{rank}</span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{item.name}</span>
           <span className="block text-sm text-muted-foreground">{item.description}</span>
@@ -54,39 +53,35 @@ export function MoveFirstList({ reportId, items }: MoveFirstListProps) {
   const t = useT();
   const rest = items.slice(shownFirst);
   return (
-    <section aria-labelledby="move-first" className="space-y-1 border-t pt-5">
-      <div className="space-y-1 px-6 sm:px-8">
-        <h2 id="move-first" className="scroll-mt-28 text-xl font-semibold tracking-tight">
-          {t.report.moveFirst.title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{t.report.moveFirst.description}</p>
-      </div>
-      <ol className="divide-y">
-        {items.slice(0, shownFirst).map((item, index) => (
-          <MoveFirstRow key={item.markerKey} reportId={reportId} item={item} rank={index + 1} />
-        ))}
-      </ol>
-      {rest.length > 0 && (
-        <details className="group/more border-t">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3 text-sm font-medium text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-8 [&::-webkit-details-marker]:hidden">
-            <ChevronDown
-              className="size-4 transition-transform duration-(--duration-fast) group-open/more:rotate-180 motion-reduce:transition-none"
-              aria-hidden
-            />
-            {t.report.moveFirst.more(rest.length)}
-          </summary>
-          <ol className="divide-y border-t">
-            {rest.map((item, index) => (
-              <MoveFirstRow
-                key={item.markerKey}
-                reportId={reportId}
-                item={item}
-                rank={shownFirst + index + 1}
+    <Section id="move-first" title={t.report.moveFirst.title}>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <ol className="divide-y">
+          {items.slice(0, shownFirst).map((item, index) => (
+            <MoveFirstRow key={item.markerKey} reportId={reportId} item={item} rank={index + 1} />
+          ))}
+        </ol>
+        {rest.length > 0 && (
+          <details className="group/more border-t">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+              <ChevronDown
+                className="size-4 transition-transform duration-(--duration-fast) group-open/more:rotate-180 motion-reduce:transition-none"
+                aria-hidden
               />
-            ))}
-          </ol>
-        </details>
-      )}
-    </section>
+              {t.report.moveFirst.more(rest.length)}
+            </summary>
+            <ol className="divide-y border-t">
+              {rest.map((item, index) => (
+                <MoveFirstRow
+                  key={item.markerKey}
+                  reportId={reportId}
+                  item={item}
+                  rank={shownFirst + index + 1}
+                />
+              ))}
+            </ol>
+          </details>
+        )}
+      </div>
+    </Section>
   );
 }

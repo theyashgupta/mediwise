@@ -30,3 +30,52 @@ export function findingChips(
     }),
   };
 }
+
+const fillerWords = new Set([
+  "a",
+  "an",
+  "and",
+  "are",
+  "at",
+  "fell",
+  "from",
+  "in",
+  "is",
+  "it",
+  "now",
+  "of",
+  "on",
+  "rose",
+  "the",
+  "this",
+  "to",
+  "visit",
+  "was",
+  "with",
+]);
+
+/** Splits text into lowercase words without the punctuation around them. */
+function words(text: string) {
+  return text
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.replace(/^[("'“]+|[)"'”.,:;?]+$/g, ""))
+    .filter(Boolean);
+}
+
+/**
+ * Returns the body of a finding without the sentences that only repeat its title.
+ *
+ * @remarks
+ * The engine writes the title and Claude writes the body, so both often give the same values. A sentence goes only when
+ * each of its words is in the title or is a filler word, so a sentence with one new fact stays.
+ */
+export function findingBody(title: string, body: string) {
+  const known = new Set(words(title));
+  return body
+    .split(/(?<=[.?])\s+/)
+    .filter(
+      (sentence) => !words(sentence).every((word) => known.has(word) || fillerWords.has(word)),
+    )
+    .join(" ");
+}

@@ -1,5 +1,4 @@
 import { maxReportTitleLength } from "@mediwise/shared";
-import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { getIntlTag, useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
@@ -11,7 +10,8 @@ type ReportTitleProps = {
   saving: boolean;
   failed: boolean;
   onSave: (title: string) => void;
-  defaultEditing?: boolean;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 };
 
 export function ReportTitle({
@@ -20,10 +20,10 @@ export function ReportTitle({
   saving,
   failed,
   onSave,
-  defaultEditing = false,
+  editing,
+  onEditingChange,
 }: ReportTitleProps) {
   const t = useT();
-  const [editing, setEditing] = useState(defaultEditing);
   const [draft, setDraft] = useState(title);
   const error = failed && (
     <p role="alert" className="text-sm text-destructive">
@@ -34,20 +34,7 @@ export function ReportTitle({
   if (!editing) {
     return (
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-display text-display text-balance">{title}</h1>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setDraft(title);
-              setEditing(true);
-            }}
-          >
-            <Pencil aria-hidden />
-            {t.report.rename.open}
-          </Button>
-        </div>
+        <h1 className="font-display text-display text-balance wrap-anywhere">{title}</h1>
         {error}
       </div>
     );
@@ -60,7 +47,7 @@ export function ReportTitle({
         event.preventDefault();
         const next = draft.trim();
         if (next && next !== title) onSave(next);
-        setEditing(false);
+        onEditingChange(false);
       }}
     >
       <h1 className="sr-only">{title}</h1>
@@ -88,7 +75,7 @@ export function ReportTitle({
         <Button type="submit" size="sm" disabled={saving || !draft.trim()}>
           {t.report.rename.save}
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onEditingChange(false)}>
           {t.report.rename.cancel}
         </Button>
         {edited && (
@@ -99,7 +86,7 @@ export function ReportTitle({
             disabled={saving}
             onClick={() => {
               onSave("");
-              setEditing(false);
+              onEditingChange(false);
             }}
           >
             {t.report.rename.restore}

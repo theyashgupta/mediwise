@@ -159,3 +159,65 @@ test("earlier values from one report print one line and no date in the rows", ()
 test("an export without earlier values prints no previous column", () => {
   expect(render(withMarkers, [])).not.toContain("Previous");
 });
+
+test("the export has one Download PDF button and no second print button", () => {
+  const html = render(report);
+  expect(html).toContain('data-testid="export-download-pdf"');
+  expect(html).not.toContain("export-print");
+});
+
+test("an export without a reported date prints no Reported on field", () => {
+  expect(render(report)).toContain("Reported on");
+  expect(render({ ...report, header: { ...report.header, reportedAt: null } })).not.toContain(
+    "Reported on",
+  );
+});
+
+test("a finding prints its status once and drops the body sentence that repeats its title", () => {
+  const html = render({
+    ...report,
+    findings: [
+      {
+        kind: "risk",
+        severity: "risk",
+        title: "Vitamin D (25-OH) 13 ng/mL has risk status",
+        body: "Vitamin D is 13 ng/mL at this visit. Ask your doctor about it.",
+      },
+    ] as ExportReport["findings"],
+  });
+  expect(html).toContain("Vitamin D (25-OH) 13 ng/mL has risk status</p>");
+  expect(html).not.toContain("(Risk)");
+  expect(html).not.toContain("at this visit");
+  expect(html).toContain("Ask your doctor about it.");
+});
+
+test("on screen the markers table shows 3 categories and a Show all button, and the paged copy keeps every row", () => {
+  const categories = (["metabolic", "lipids", "kidney", "liver"] as const).map((key) => ({
+    key,
+    label: `Category ${key}`,
+    labNames: ["Made-up Labs"],
+    markers: [marker(`marker_${key}`, `Marker ${key}`, 1)],
+  }));
+  const html = render({ ...report, categories });
+  const screen = html.slice(0, html.indexOf("</article>"));
+  expect(screen).toContain("Category kidney");
+  expect(screen).not.toContain("Category liver");
+  expect(screen).toContain("Show all 4 markers");
+  expect(html.slice(html.indexOf("</article>"))).toContain("Category liver");
+});
+
+test("a share notice sits in the document header next to the actions", () => {
+  const html = renderToStaticMarkup(
+    <TooltipProvider>
+      <ReportExport
+        report={report}
+        person={[]}
+        generatedOn="1 Mar 2025"
+        onPrint={() => {}}
+        notice="This link ends on 8 Mar 2025."
+      />
+    </TooltipProvider>,
+  );
+  const header = html.slice(0, html.indexOf("</header>"));
+  expect(header).toContain("This link ends on 8 Mar 2025.");
+});

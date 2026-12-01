@@ -8,13 +8,12 @@ export const dashboard = {
     changed: (marker: string) => `How has my ${marker} changed?`,
     finding: (title: string) => `What does my report say about "${title}"?`,
     retest: (marker: string) => `When should I retest ${marker}?`,
-    open: "Ask a question",
+    suggestions: "Suggested questions",
   },
-  greeting: {
-    morning: "Good morning",
-    afternoon: "Good afternoon",
-    evening: "Good evening",
-    named: (greeting: string, name: string) => `${greeting}, ${name}`,
+  title: "Home",
+  lead: {
+    latest: (date: string) => `Latest report ${date}`,
+    named: (name: string, date: string) => `${name}, latest report ${date}`,
   },
   upload: "Upload a report",
   incomplete: {
@@ -54,7 +53,7 @@ export const dashboard = {
   latest: {
     coverage: (percent: number) => `Measures ${percent}% of core markers`,
     fallbackTitle: "Your latest report",
-    since: (date: string) => `since your report of ${date}`,
+    change: (value: string, date: string) => `${value} since your report of ${date}`,
     noChange: "No change",
     byStatus: "Markers by status",
     open: "Open report",
@@ -70,12 +69,14 @@ export const dashboard = {
     filter: "Filter the list",
     filters: { all: "All", worsening: "Worsening", risk: "Risk", watch: "Watch" },
     noneInFilter: "No item in this group.",
-    worsening: "Worsening",
     change: (delta: string, date: string) => `${delta} since ${date}`,
+    worsening: (change: string) => `Worsening, ${change}`,
     study: "Study report",
     source: "From the latest value of each marker in all your reports.",
   },
   trendsLink: "Open trends",
+  nextSteps: "Next steps",
+  more: "More",
   doctor: {
     title: "See a doctor",
     source: "From results well outside your calibrated range and from lines in your study reports.",
@@ -99,7 +100,6 @@ export const dashboard = {
     },
   },
   habits: {
-    title: "Habits and questions for your doctor",
     source: "From markers outside your calibrated range in all your reports.",
     habits: "Habits",
     questions: "Questions for your doctor",
@@ -108,6 +108,11 @@ export const dashboard = {
     title: "Recent reports",
     all: "All reports",
     fallbackTitle: "Report",
+    summary: (n: number, date: string) =>
+      plural("en", n, {
+        one: `${formatCount("en", n)} report, latest ${date}`,
+        other: `${formatCount("en", n)} reports, latest ${date}`,
+      }),
     files: (n: number) =>
       plural("en", n, {
         one: `${formatCount("en", n)} file`,

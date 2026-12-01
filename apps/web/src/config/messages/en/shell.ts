@@ -37,7 +37,6 @@ export const shell = {
   upload: "Upload a report",
   skipToContent: "Skip to content",
   mainNav: "Main",
-  menu: "Menu",
   moreActions: "More actions",
   expandSidebar: "Expand the sidebar",
   collapseSidebar: "Collapse the sidebar",

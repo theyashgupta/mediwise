@@ -32,7 +32,7 @@ export function AppBreadcrumb({ className, innerOnly }: AppBreadcrumbProps) {
               key={href}
               aria-current="page"
               title={label}
-              className="min-w-0 truncate text-base font-semibold md:text-lg"
+              className="min-w-0 truncate text-base font-medium md:text-lg"
             >
               {label}
             </li>

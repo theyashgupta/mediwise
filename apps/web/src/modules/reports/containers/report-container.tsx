@@ -2,32 +2,37 @@ import { getRouteApi, Link, useLocation, useNavigate } from "@tanstack/react-rou
 import {
   CalendarClock,
   CirclePause,
+  EllipsisVertical,
   FileDown,
   GitCompareArrows,
   LoaderCircle,
   MessagesSquare,
+  Pencil,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/common/hooks/use-locale";
 import { useCrumbLabel } from "@/common/hooks/use-crumb-label";
 import { AfterFirstPaint } from "@/common/components/after-first-paint";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
-import { PageHeader } from "@/common/components/page-header";
 import { StatusBadge } from "@/common/components/status-badge";
 import { GlassButton } from "@/common/components/surface/glass";
-import { IconAction, OverflowMenu } from "@/common/components/icon-action";
+import { IconAction } from "@/common/components/icon-action";
 import type { Status } from "@/common/utils/status";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ReportEpisodeContainer } from "@/modules/episodes";
 import { useMe } from "@/modules/me";
 import { useEntityProfile } from "@/modules/profiles";
 import { DeleteReportDialog } from "../components/delete-report-dialog";
 import { DoctorQuestions } from "../components/doctor-questions";
 import { FindingList } from "../components/finding-list";
-import { FoldSection, type FoldSectionProps } from "../components/fold-section";
 import { FollowUpList } from "../components/follow-up-list";
 import { MarkerSections } from "../components/marker-sections";
 import { MoveFirstList } from "../components/move-first-list";
@@ -37,18 +42,17 @@ import { ReportFiles } from "../components/report-files";
 import { ReportNarrative } from "../components/report-narrative";
 import { ReportLinks } from "../components/report-links";
 import { ReportNote } from "../components/report-note";
+import { type Fold, ReportSections } from "../components/report-sections";
 import { ReportStatusBadge } from "../components/report-status-badge";
 import { ReportSummary } from "../components/report-summary";
 import { ReportTitle } from "../components/report-title";
-import { SectionNav } from "../components/section-nav";
 import { SettledList } from "../components/settled-list";
 import { StatusCounts } from "../components/status-counts";
 import { StudyList } from "../components/study-list";
 import { UnmeasuredList } from "../components/unmeasured-list";
 import { formatReportDate } from "../config/report";
 import { maxFindingCards } from "../config/findings";
-import { alertStudyIds } from "../config/studies";
-import { useOpenSections } from "../hooks/use-open-sections";
+import { alertStudyIds, studyTitle } from "../config/studies";
 import { useReportLinks } from "../hooks/use-report-links";
 import { useReportTranslation } from "../hooks/use-report-translation";
 import { inProgress } from "../config/status";
@@ -62,12 +66,6 @@ import { SharedLinksContainer } from "./shared-links-container";
 import { ShareReportContainer } from "./share-report-container";
 
 const route = getRouteApi("/_app/reports/$reportId");
-
-type Fold = Pick<FoldSectionProps, "id" | "title" | "count" | "summary" | "description"> & {
-  defaultOpen?: boolean;
-  shown: boolean;
-  content: ReactNode;
-};
 
 export function ReportContainer() {
   const { reportId } = route.useParams();
@@ -86,7 +84,8 @@ export function ReportContainer() {
   useEntityProfile(report.data?.profileId);
   const translation = useReportTranslation(reportId, report.data?.translation);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const sections = useOpenSections();
+  const [renaming, setRenaming] = useState(false);
+  const focusTitle = useRef(false);
   const hash = useLocation({ select: (location) => location.hash });
 
   if (report.isPending) return <LoadingState variant="page" />;
@@ -114,13 +113,13 @@ export function ReportContainer() {
     }));
   const severities = (items: { severity: Status }[]) =>
     items.map((item) => ({ status: item.severity }));
-  const folds: Fold[] = [
+  const folds: (Fold & { shown: boolean })[] = [
     {
       id: "findings",
       title: t.report.findings.title,
-      description: t.report.findings.description,
       count: findings.length,
-      summary: <StatusCounts items={severities(findings)} />,
+      summary: t.report.findings.description,
+      flush: true,
       defaultOpen: true,
       shown: detail.findings.length > 0,
       content: <FindingList reportId={reportId} detail={detail} />,
@@ -130,7 +129,12 @@ export function ReportContainer() {
       title: t.report.studies.title,
       description: t.report.studies.description,
       count: detail.studies.length + detail.files.images.length,
-      summary: alertIds.size > 0 && <StatusBadge status="risk" count={alertIds.size} />,
+      summary:
+        alertIds.size > 0 ? (
+          <StatusBadge status="risk" count={alertIds.size} />
+        ) : (
+          detail.studies.map(studyTitle).join(", ")
+        ),
       shown: detail.studies.length + detail.files.images.length > 0,
       content: (
         <StudyList studies={detail.studies} images={detail.files.images} alertIds={alertIds} />
@@ -163,8 +167,6 @@ export function ReportContainer() {
     {
       id: "narrative",
       title: t.report.narrative.title,
-      summary: detail.narrative?.sections.find((section) => section.sentences.length > 0)
-        ?.sentences[0]?.text,
       shown: detail.narrative !== null,
       content: detail.narrative && (
         <ReportNarrative reportId={reportId} narrative={detail.narrative} detail={detail} />
@@ -237,6 +239,12 @@ export function ReportContainer() {
         />
       ),
     },
+    {
+      id: "episode",
+      title: t.episodes.report.title,
+      shown: true,
+      content: <ReportEpisodeContainer reportId={reportId} profileId={detail.profileId} />,
+    },
   ].filter((fold) => fold.shown);
 
   function setFilter(next: MarkerFilter) {
@@ -267,80 +275,118 @@ export function ReportContainer() {
     .join(" · ");
   const title = header.title ?? t.report.title;
 
+  const tools = (
+    <>
+      {status === "done" && (
+        <IconAction label={t.report.compare} asChild>
+          <Link to="/compare" search={{ b: reportId }} data-testid="report-compare-link">
+            <GitCompareArrows aria-hidden />
+          </Link>
+        </IconAction>
+      )}
+      {status === "done" && (
+        <IconAction label={t.report.export} asChild>
+          <Link
+            to="/reports/$reportId/export"
+            params={{ reportId }}
+            target="_blank"
+            data-testid="report-export-link"
+          >
+            <FileDown aria-hidden />
+          </Link>
+        </IconAction>
+      )}
+      {status === "done" && <ShareReportContainer reportId={reportId} />}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconAction label={t.shell.moreActions} data-testid="overflow-menu">
+            <EllipsisVertical aria-hidden />
+          </IconAction>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="w-auto"
+          onCloseAutoFocus={(event) => {
+            if (!focusTitle.current) return;
+            focusTitle.current = false;
+            event.preventDefault();
+            document.getElementById("report-title")?.focus();
+          }}
+        >
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-8"
+            data-testid="report-rename"
+            onSelect={() => {
+              focusTitle.current = true;
+              setRenaming(true);
+            }}
+          >
+            <Pencil aria-hidden />
+            {t.report.rename.open}
+          </DropdownMenuItem>
+          {status !== "processing" && (
+            <DropdownMenuItem
+              variant="destructive"
+              className="min-h-11 md:min-h-8"
+              data-testid="report-delete"
+              onSelect={() => {
+                remove.reset();
+                setConfirmingDelete(true);
+              }}
+            >
+              <Trash2 aria-hidden />
+              {t.report.delete}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+
   return (
     <>
-      <PageHeader
-        title={title}
-        heading={
+      <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:items-start">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <ReportTitle
-            key={`${reportId}:${title}`}
+            key={`${reportId}:${title}:${renaming}`}
             title={title}
             edited={header.titleEdited}
             saving={saveTitle.isPending}
             failed={saveTitle.isError && saveTitle.variables.reportId === reportId}
             onSave={(next) => saveTitle.mutate({ reportId, title: next })}
+            editing={renaming}
+            onEditingChange={setRenaming}
           />
-        }
-        description={description}
-        glass
-        tools={
-          <>
-            {status === "done" && (
-              <IconAction label={t.report.compare} asChild>
-                <Link to="/compare" search={{ b: reportId }} data-testid="report-compare-link">
-                  <GitCompareArrows aria-hidden />
-                </Link>
-              </IconAction>
-            )}
-            {status === "done" && (
-              <IconAction label={t.report.export} asChild>
-                <Link
-                  to="/reports/$reportId/export"
-                  params={{ reportId }}
-                  target="_blank"
-                  data-testid="report-export-link"
-                >
-                  <FileDown aria-hidden />
-                </Link>
-              </IconAction>
-            )}
-            {status === "done" && <ShareReportContainer reportId={reportId} />}
-            {status !== "processing" && (
-              <OverflowMenu>
-                <DropdownMenuItem
-                  variant="destructive"
-                  className="min-h-11 md:min-h-8"
-                  data-testid="report-delete"
-                  onSelect={() => {
-                    remove.reset();
-                    setConfirmingDelete(true);
-                  }}
-                >
-                  <Trash2 aria-hidden />
-                  {t.report.delete}
-                </DropdownMenuItem>
-              </OverflowMenu>
-            )}
-          </>
-        }
-        actions={
-          <>
-            {status !== "done" && (
-              <span data-testid="report-status">
-                <ReportStatusBadge status={status} />
-              </span>
-            )}
-            {status === "done" && assistantOn && (
-              <GlassButton asChild className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal">
-                <Link to="/ask" search={{ report: reportId }} data-testid="report-ask-link">
-                  <MessagesSquare aria-hidden />
-                  {t.assistant.askReport}
-                </Link>
-              </GlassButton>
-            )}
-          </>
-        }
-      />
+        </div>
+        {description && (
+          <p className="min-w-0 text-sm text-muted-foreground sm:col-start-1 sm:row-start-2 sm:text-base">
+            {description}
+          </p>
+        )}
+        <div
+          className="col-start-2 row-start-2 flex gap-1 justify-self-end sm:row-start-1"
+          data-testid="page-tools"
+        >
+          {tools}
+        </div>
+      </header>
+      {(status !== "done" || assistantOn) && (
+        <div className="mb-8 flex flex-wrap gap-2">
+          {status !== "done" && (
+            <span data-testid="report-status">
+              <ReportStatusBadge status={status} />
+            </span>
+          )}
+          {status === "done" && assistantOn && (
+            <GlassButton asChild className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal">
+              <Link to="/ask" search={{ report: reportId }} data-testid="report-ask-link">
+                <MessagesSquare aria-hidden />
+                {t.assistant.askReport}
+              </Link>
+            </GlassButton>
+          )}
+        </div>
+      )}
       {header.dateAmbiguous && (
         <p
           className="flex items-start gap-3 text-sm text-muted-foreground"
@@ -380,33 +426,12 @@ export function ReportContainer() {
               {translation.translating ? t.report.translation.writing : t.report.translation.failed}
             </p>
           )}
-          {(header.score !== null || detail.moveFirst.length > 0) && (
-            <div className="overflow-hidden rounded-xl border bg-card">
-              {header.score !== null && <ReportSummary header={header} verdict={detail.verdict} />}
-              {detail.moveFirst.length > 0 && (
-                <MoveFirstList reportId={reportId} items={detail.moveFirst} />
-              )}
-            </div>
+          {header.score !== null && <ReportSummary header={header} verdict={detail.verdict} />}
+          {detail.moveFirst.length > 0 && (
+            <MoveFirstList reportId={reportId} items={detail.moveFirst} />
           )}
           <AfterFirstPaint>
-            <SectionNav hash={hash} sections={folds} />
-            <div className="border-b">
-              {folds.map((fold) => (
-                <FoldSection
-                  key={fold.id}
-                  id={fold.id}
-                  title={fold.title}
-                  count={fold.count}
-                  summary={fold.summary}
-                  description={fold.description}
-                  open={sections.isOpen(fold.id, fold.defaultOpen ?? false)}
-                  onOpenChange={(open) => sections.setOpen(fold.id, open)}
-                >
-                  {fold.content}
-                </FoldSection>
-              ))}
-            </div>
-            <ReportEpisodeContainer reportId={reportId} profileId={detail.profileId} />
+            <ReportSections hash={hash} folds={folds} />
           </AfterFirstPaint>
         </div>
       )}

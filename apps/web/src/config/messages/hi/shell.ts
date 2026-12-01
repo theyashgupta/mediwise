@@ -40,7 +40,6 @@ export const shell: Messages["shell"] = {
   upload: "रिपोर्ट अपलोड करें",
   skipToContent: "सीधे सामग्री पर जाएँ",
   mainNav: "मुख्य",
-  menu: "मेन्यू",
   moreActions: "और विकल्प",
   expandSidebar: "साइडबार खोलें",
   collapseSidebar: "साइडबार छोटा करें",

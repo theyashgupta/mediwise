@@ -101,7 +101,6 @@ export function AppShell() {
 
   return (
     <div className="isolate min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:grid md:grid-cols-[auto_minmax(0,1fr)]">
-      <div className="ambient" aria-hidden />
       <a
         href="#content"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-[3px] focus:ring-ring/50"

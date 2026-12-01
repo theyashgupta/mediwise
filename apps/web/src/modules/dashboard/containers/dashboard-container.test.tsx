@@ -2,6 +2,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { formatPlainDate } from "@/common/utils/date";
 import { messages } from "@/config/messages";
 import { fakeNetwork, me, renderApp, resetApp, selfProfile } from "@/test/render-app";
 
@@ -103,27 +104,79 @@ function network(assistantMe: object, home: object = dashboard) {
 
 afterEach(resetApp);
 
-describe.each(["en", "hi"] as const)("the ask card on Home in %s", (locale) => {
-  const t = messages[locale].dashboard.ask;
+const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
 
-  test("the card shows a question for the move-first marker, the newest finding and the next retest", async () => {
-    network(meOn);
-    await renderApp("/", { locale });
+/** Makes `window.matchMedia` answer as a window at the Tailwind `lg` width or wider. */
+function largeScreen() {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: query.includes("64rem"),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }) as unknown as MediaQueryList,
+  );
+}
 
-    const card = await screen.findByRole("region", { name: t.title });
-    expect(within(card).getByRole("button", { name: t.changed("LDL cholesterol") })).toBeTruthy();
-    expect(
-      within(card).getByRole("button", { name: t.finding("HbA1c is in the watch range") }),
-    ).toBeTruthy();
-    expect(within(card).getByRole("button", { name: t.retest("HbA1c") })).toBeTruthy();
-  });
+function watchMarker(index: number) {
+  return {
+    kind: "marker",
+    group: "watch",
+    markerKey: `watch_${index}`,
+    name: `Watch marker ${index}`,
+    reportId,
+    date: "2026-08-04",
+    value: 10 + index,
+    unit: "mg/dL",
+    status: "watch",
+    direction: "stable",
+    precision: 0,
+    previous: null,
+  };
+}
 
-  test("while the assistant is off Home shows no ask card", async () => {
+afterEach(() => vi.restoreAllMocks());
+
+describe.each(["en", "hi"] as const)("the header on Home in %s", (locale) => {
+  const t = messages[locale].dashboard;
+
+  test("the title names the page and the line under it gives the latest report date", async () => {
     network(me);
     await renderApp("/", { locale });
 
-    expect(await screen.findByRole("heading", { name: "Blood panel" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: t.title })).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: t.title })).toBeTruthy();
+    const date = formatPlainDate("2026-08-04", dateOptions);
+    expect(await screen.findByText(t.lead.latest(date))).toBeTruthy();
+    expect(screen.getByText(t.lead.named(selfProfile.name, date))).toBeTruthy();
+  });
+});
+
+describe.each(["en", "hi"] as const)("the ask item on Home in %s", (locale) => {
+  const t = messages[locale].dashboard;
+
+  test("the More list shows a question for the move-first marker, the newest finding and the next retest", async () => {
+    network(meOn);
+    await renderApp("/", { locale });
+
+    const more = await screen.findByRole("region", { name: t.more });
+    const ask = within(more).getByTestId("ask-card");
+    expect(
+      within(ask).getByRole("button", { name: t.ask.changed("LDL cholesterol") }),
+    ).toBeTruthy();
+    expect(
+      within(ask).getByRole("button", { name: t.ask.finding("HbA1c is in the watch range") }),
+    ).toBeTruthy();
+    expect(within(ask).getByRole("button", { name: t.ask.retest("HbA1c") })).toBeTruthy();
+    expect(within(ask).getByRole("button", { name: new RegExp(t.ask.title) })).toBeTruthy();
+  });
+
+  test("while the assistant is off Home shows no ask item", async () => {
+    network(me);
+    await renderApp("/", { locale });
+
+    expect(await screen.findByTestId("latest-report-link")).toBeTruthy();
+    expect(screen.queryByTestId("ask-card")).toBeNull();
   });
 });
 
@@ -153,42 +206,66 @@ test("a suggestion opens the chat widget on Home with the question in the input 
 });
 
 describe.each(["en", "hi"] as const)("the attention list on Home in %s", (locale) => {
-  const t = messages[locale].dashboard.attention;
+  const t = messages[locale];
+  const text = t.dashboard.attention;
+  const rows = (list: HTMLElement) =>
+    within(list)
+      .getAllByTestId("attention-row")
+      .map((row) => row.textContent);
 
-  test("rows from every report show with their date and change, and the chips filter them", async () => {
-    const recent = {
-      id: reportId,
-      status: "done",
-      error: null,
-      labName: "Made-up Labs B",
-      title: "Blood panel",
-      collectedAt: "2026-08-04",
-      date: "2026-08-04",
-      score: null,
-      tier: null,
-      fileNames: [],
-    };
-    network(me, { ...dashboard, recent: [recent] });
+  test("rows from every report show their date and change, worsening is text, and the chips filter them", async () => {
+    network(me, { ...dashboard, attention: [...dashboard.attention, watchMarker(1)] });
     await renderApp("/", { locale });
 
-    const list = await screen.findByRole("region", { name: t.title });
-    const rows = () =>
-      within(list)
-        .getAllByTestId("attention-row")
-        .map((row) => row.textContent);
-    expect(rows()).toHaveLength(3);
-    expect(rows()[1]).toContain("Vitamin B12");
-    expect(rows()[2]).toContain(t.worsening);
-    expect(rows()[2]).toContain("+1.2");
+    const list = await screen.findByRole("region", { name: new RegExp(text.title) });
+    await userEvent.click(within(list).getByRole("button", { name: t.common.showAll(4) }));
+    expect(rows(list)).toHaveLength(4);
+    expect(rows(list)[1]).toContain("Vitamin B12");
+    const change = text.change("+1.2", formatPlainDate("2026-03-12", dateOptions));
+    expect(rows(list)[2]).toContain(text.worsening(change));
 
-    await userEvent.click(within(list).getByRole("button", { name: t.filters.worsening }));
-    expect(rows()).toEqual([expect.stringContaining("Thyroid stimulating hormone")]);
+    await userEvent.click(within(list).getByRole("button", { name: text.filters.worsening }));
+    expect(rows(list)).toEqual([expect.stringContaining("Thyroid stimulating hormone")]);
 
-    await userEvent.click(within(list).getByRole("button", { name: t.filters.risk }));
-    expect(rows()).toHaveLength(2);
+    await userEvent.click(within(list).getByRole("button", { name: text.filters.risk }));
+    expect(rows(list)).toHaveLength(2);
 
-    await userEvent.click(within(list).getByRole("button", { name: t.filters.watch }));
-    expect(rows()).toEqual([expect.stringContaining("Thyroid stimulating hormone")]);
+    await userEvent.click(within(list).getByRole("button", { name: text.filters.watch }));
+    expect(rows(list)).toHaveLength(2);
+  });
+
+  test("on a phone the list shows 3 rows and Show all reveals the rest in place", async () => {
+    const attention = [...dashboard.attention, watchMarker(1), watchMarker(2), watchMarker(3)];
+    network(me, { ...dashboard, attention });
+    await renderApp("/", { locale });
+
+    const list = await screen.findByRole("region", { name: new RegExp(text.title) });
+    expect(within(list).getByText("6")).toBeTruthy();
+    expect(rows(list)).toHaveLength(3);
+    await userEvent.click(within(list).getByRole("button", { name: t.common.showAll(6) }));
+    expect(rows(list)).toHaveLength(6);
+    expect(within(list).queryByRole("button", { name: t.common.showAll(6) })).toBeNull();
+  });
+
+  test("on a large screen the list shows 5 rows before Show all", async () => {
+    largeScreen();
+    const attention = [...dashboard.attention, ...[1, 2, 3, 4].map(watchMarker)];
+    network(me, { ...dashboard, attention });
+    await renderApp("/", { locale });
+
+    const list = await screen.findByRole("region", { name: new RegExp(text.title) });
+    expect(rows(list)).toHaveLength(5);
+    expect(within(list).getByRole("button", { name: t.common.showAll(7) })).toBeTruthy();
+  });
+
+  test("a list that fits in its cap shows no filter chips", async () => {
+    network(me);
+    await renderApp("/", { locale });
+
+    const list = await screen.findByRole("region", { name: new RegExp(text.title) });
+    expect(rows(list)).toHaveLength(3);
+    expect(within(list).queryByRole("group", { name: text.filter })).toBeNull();
+    expect(within(list).queryByRole("button", { name: t.common.showAll(3) })).toBeNull();
   });
 });
 
@@ -287,26 +364,57 @@ function overviewNetwork(home: object) {
   });
 }
 
+const olderReport = {
+  ...overview.recent[0],
+  id: olderReportId,
+  title: "Older blood panel",
+  date: "2026-03-12",
+  collectedAt: "2026-03-12",
+};
+
 describe.each(["en", "hi"] as const)("the health overview on Home in %s", (locale) => {
   const t = messages[locale];
-  const blocks = [t.dashboard.doctor, t.dashboard.patterns, t.dashboard.retest, t.dashboard.habits];
+  const tab = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
 
-  test("the blocks come in the ticket order, above the report card, the year in review and the family list", async () => {
+  test("the summary leads, then needs attention, next steps, the family and the More list", async () => {
     overviewNetwork(overview);
     await renderApp("/", { locale });
-    await screen.findByRole("heading", { name: t.yearReview.title });
+    await screen.findByRole("link", { name: new RegExp(t.yearReview.title) });
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const order = [
+      t.dashboard.latest.fallbackTitle,
       t.dashboard.attention.title,
-      ...blocks.map(({ title }) => title),
-      "Blood panel",
-      t.yearReview.title,
+      t.dashboard.nextSteps,
       t.dashboard.family.title,
-      t.dashboard.recent.title,
+      t.dashboard.more,
     ].map((title) => headings.indexOf(title));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual(order.toSorted((a, b) => a - b));
+  });
+
+  test("Recent reports leaves out the latest report, which the summary shows", async () => {
+    overviewNetwork({ ...overview, recent: [...overview.recent, olderReport] });
+    await renderApp("/", { locale });
+
+    const recent = await screen.findByRole("region", { name: t.dashboard.recent.title });
+    expect(
+      within(recent)
+        .getAllByTestId("recent-report-link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`/reports/${olderReportId}`]);
+    expect(screen.getByTestId("latest-report-link").getAttribute("href")).toBe(
+      `/reports/${reportId}`,
+    );
+  });
+
+  test("the year in review row links to the review and names only facts that are not zero", async () => {
+    overviewNetwork(overview);
+    await renderApp("/", { locale });
+
+    const row = await screen.findByRole("link", { name: new RegExp(t.yearReview.title) });
+    expect(row.getAttribute("href")).toBe(`/year-review?profileId=${selfProfile.id}`);
+    expect(row.textContent).not.toContain(t.yearReview.card.moved(0));
   });
 
   test("a Home load with no year in review intro only reads, so it never asks for an intro", async () => {
@@ -320,40 +428,44 @@ describe.each(["en", "hi"] as const)("the health overview on Home in %s", (local
     });
     await renderApp("/", { locale });
 
-    expect(await screen.findByRole("heading", { name: t.yearReview.title })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: new RegExp(t.yearReview.title) })).toBeTruthy();
     expect(requests.filter((r) => r.method !== "GET")).toEqual([]);
   });
 
-  test("each block has one source line, a link to trends and, with a suggestion, one disclaimer", async () => {
+  test("next steps has one tab per group with its count, and no block repeats the disclaimer", async () => {
     overviewNetwork(overview);
     await renderApp("/", { locale });
 
-    for (const block of [t.dashboard.attention, ...blocks]) {
-      const region = await screen.findByRole("region", { name: block.title });
-      expect(within(region).getByText(block.source)).toBeTruthy();
-      expect(
-        within(region).getByRole("link", { name: t.dashboard.trendsLink }).getAttribute("href"),
-      ).toBe("/trends");
-    }
-    for (const block of blocks) {
-      const region = screen.getByRole("region", { name: block.title });
-      expect(within(region).getAllByTestId("suggestion-disclaimer")).toHaveLength(1);
-    }
+    const steps = await screen.findByRole("region", { name: t.dashboard.nextSteps });
+    expect(
+      within(steps)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      `${t.dashboard.doctor.title}2`,
+      `${t.dashboard.patterns.title}2`,
+      `${t.dashboard.habits.habits}1`,
+      `${t.dashboard.habits.questions}1`,
+      `${t.dashboard.retest.title}2`,
+    ]);
+    expect(screen.queryByText(disclaimer)).toBeNull();
+    expect(screen.getAllByRole("link", { name: t.dashboard.trendsLink })).toHaveLength(1);
   });
 
   test("see a doctor shows today in red with its study link and soon in amber with its markers", async () => {
     overviewNetwork(overview);
     await renderApp("/", { locale });
 
-    const region = await screen.findByRole("region", { name: t.dashboard.doctor.title });
-    const now = within(region).getByTestId("suggestion-doctor_now");
+    const panel = await screen.findByRole("tabpanel");
+    expect(within(panel).getByText(t.dashboard.doctor.source)).toBeTruthy();
+    const now = within(panel).getByTestId("suggestion-doctor_now");
     expect(within(now).getByText(t.dashboard.doctor.now).className).toContain("text-risk");
     expect(
       within(now)
         .getByRole("link", { name: t.dashboard.suggestion.openStudy })
         .getAttribute("href"),
     ).toBe(`/reports/${reportId}#studies`);
-    const soon = within(region).getByTestId("suggestion-doctor_soon");
+    const soon = within(panel).getByTestId("suggestion-doctor_soon");
     expect(within(soon).getByText(t.dashboard.doctor.soon).className).toContain("text-watch");
     expect(
       within(soon)
@@ -362,44 +474,51 @@ describe.each(["en", "hi"] as const)("the health overview on Home in %s", (local
     ).toBe(`/reports/${olderReportId}/markers/vitamin_b12`);
   });
 
-  test("patterns show their change, and a cleared pattern shows no marker", async () => {
+  test("patterns show their change as text, and a cleared pattern shows no marker", async () => {
     overviewNetwork(overview);
     await renderApp("/", { locale });
+    await screen.findByRole("region", { name: t.dashboard.nextSteps });
 
-    const rows = within(
-      await screen.findByRole("region", { name: t.dashboard.patterns.title }),
-    ).getAllByTestId("pattern-row");
+    await userEvent.click(tab(t.dashboard.patterns.title));
+    const rows = within(screen.getByRole("tabpanel")).getAllByTestId("pattern-row");
     expect(rows[0]?.textContent).toContain(t.dashboard.patterns.change.worsening);
     expect(within(rows[0]!).getByRole("link", { name: /Vitamin B12/ })).toBeTruthy();
     expect(rows[1]?.textContent).toContain(t.dashboard.patterns.change.cleared);
     expect(within(rows[1]!).queryByRole("link")).toBeNull();
   });
 
-  test("habits and questions group the habit and the supplement suggestions, and retests add the proposed one", async () => {
+  test("habits, questions and retests each open in their tab, and a retest keeps its calendar button", async () => {
     overviewNetwork(overview);
     await renderApp("/", { locale });
+    await screen.findByRole("region", { name: t.dashboard.nextSteps });
 
-    const habits = await screen.findByRole("region", { name: t.dashboard.habits.title });
-    const habitList = within(habits).getByRole("list", { name: t.dashboard.habits.habits });
-    const questionList = within(habits).getByRole("list", { name: t.dashboard.habits.questions });
-    expect(within(habitList).getByTestId("suggestion-habit")).toBeTruthy();
-    expect(within(questionList).getByTestId("suggestion-supplement_ask")).toBeTruthy();
-    const retests = screen.getByRole("region", { name: t.dashboard.retest.title });
-    expect(within(retests).getByTestId("retest-row-vitamin_b12").textContent).toContain(
-      "Why Retest your Vitamin B12",
-    );
+    await userEvent.click(tab(t.dashboard.habits.habits));
+    expect(within(screen.getByRole("tabpanel")).getByTestId("suggestion-habit")).toBeTruthy();
+    await userEvent.click(tab(t.dashboard.habits.questions));
+    expect(
+      within(screen.getByRole("tabpanel")).getByTestId("suggestion-supplement_ask"),
+    ).toBeTruthy();
+    await userEvent.click(tab(t.dashboard.retest.title));
+    const row = within(screen.getByRole("tabpanel")).getByTestId("retest-row-vitamin_b12");
+    expect(row.textContent).toContain("Why Retest your Vitamin B12");
+    expect(
+      within(row).getByRole("button", { name: t.dashboard.retest.addLabel("Vitamin B12") }),
+    ).toBeTruthy();
   });
 
-  test("with no suggestion and no pattern Home shows no doctor, patterns or habits block and keeps the rest", async () => {
+  test("with no suggestion and no pattern Home shows only the retest tab and keeps the rest", async () => {
     overviewNetwork({ ...overview, suggestions: [], patterns: [] });
     await renderApp("/", { locale });
 
-    expect(await screen.findByRole("heading", { name: t.yearReview.title })).toBeTruthy();
-    for (const block of [t.dashboard.doctor, t.dashboard.patterns, t.dashboard.habits]) {
-      expect(screen.queryByRole("region", { name: block.title })).toBeNull();
-    }
-    expect(screen.getByRole("region", { name: t.dashboard.attention.title })).toBeTruthy();
+    const steps = await screen.findByRole("region", { name: t.dashboard.nextSteps });
+    expect(
+      within(steps)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual([`${t.dashboard.retest.title}1`]);
+    expect(
+      screen.getByRole("region", { name: new RegExp(t.dashboard.attention.title) }),
+    ).toBeTruthy();
     expect(screen.getByRole("heading", { name: t.dashboard.family.title })).toBeTruthy();
-    expect(screen.queryAllByTestId("suggestion-disclaimer")).toHaveLength(0);
   });
 });

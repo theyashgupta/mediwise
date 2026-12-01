@@ -20,7 +20,6 @@ export const report = {
   readAgain: "Read it again",
   sections: {
     nav: "Report sections",
-    goTo: "Go to",
     markers: "Markers",
     followUps: "Follow-ups",
     unmeasured: "Unmeasured",
@@ -121,7 +120,6 @@ export const report = {
   },
   moveFirst: {
     title: "Move first",
-    description: "The markers to work on first, in order.",
     more: (count: number) => `${formatCount("en", count)} more`,
   },
   narrative: {

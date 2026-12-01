@@ -238,3 +238,51 @@ test("a marker filter keeps each matching group mounted and opens it, so no grou
   await waitFor(() => expect(before?.open).toBe(true));
   expect(await group()).toBe(before);
 });
+
+test("Rename sits in the more actions menu and opens the title field", async () => {
+  network(me);
+  await renderApp(`/reports/${report.id}`);
+  const text = messages.en.report;
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: messages.en.shell.moreActions }, { timeout: 10_000 }),
+  );
+  await userEvent.click(await screen.findByRole("menuitem", { name: text.rename.open }));
+
+  const field = await screen.findByRole("textbox", { name: text.rename.label });
+  expect((field as HTMLInputElement).value).toBe("Blood panel");
+  await waitFor(() => expect(document.activeElement).toBe(field));
+});
+
+test("Findings shows its first 2 cards in the sections list, and Show all reveals the rest", async () => {
+  const finding = (index: number) => ({
+    kind: "change",
+    severity: "watch",
+    title: `Marker ${index} worsening`,
+    body: `Marker ${index} rose by ${index}.5 mg/dL.`,
+    citedKeys: [],
+    citedStudyIds: [],
+    sequence: null,
+  });
+  fakeNetwork({
+    "GET /me": () => me,
+    "GET /profiles": () => [selfProfile, memberProfile],
+    [`GET /reports/${report.id}`]: () => ({ ...report, findings: [1, 2, 3, 4].map(finding) }),
+    "GET /reports": () => ({ items: [], nextCursor: null }),
+  });
+  await renderApp(`/reports/${report.id}`);
+  const sections = await screen.findByRole(
+    "region",
+    { name: messages.en.report.sections.nav },
+    { timeout: 10_000 },
+  );
+
+  expect(screen.queryByRole("navigation", { name: messages.en.report.sections.nav })).toBeNull();
+  expect(screen.getAllByRole("heading", { name: /^Marker \d worsening$/ })).toHaveLength(2);
+  expect(sections.contains(screen.getByRole("heading", { name: "Marker 1 worsening" }))).toBe(true);
+
+  await userEvent.click(screen.getByRole("button", { name: messages.en.common.showAll(4) }));
+
+  expect(screen.getAllByRole("heading", { name: /^Marker \d worsening$/ })).toHaveLength(4);
+  expect(screen.queryByRole("button", { name: messages.en.common.showAll(4) })).toBeNull();
+});
