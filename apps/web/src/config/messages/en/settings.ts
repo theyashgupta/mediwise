@@ -1,10 +1,10 @@
 export const settings = {
   title: "Settings",
-  description: "Your account and your own profile.",
-  identity: { title: "Identity", description: "The name shown across MediWise." },
+  identity: { title: "Identity" },
   loadError: "We could not load your account.",
   nameSaved: "We saved your name.",
   accountDeleted: "We deleted your account.",
+  notSet: "Not set",
   profile: {
     title: "Your profile",
     description: "Age, sex and ancestry decide which ranges MediWise uses to score your markers.",
@@ -14,29 +14,28 @@ export const settings = {
     description: "Each report that MediWise reads uses one report credit.",
     more: "How to get more credits",
   },
-  security: { title: "Security", description: "Your password and how you sign in." },
-  appearance: { title: "Appearance", description: "MediWise saves this choice on this device." },
-  language: {
-    title: "Language",
-    description: "MediWise saves this choice on this device and in your account.",
+  security: { title: "Security", linked: "Linked", notLinked: "Not linked" },
+  display: {
+    title: "Theme and language",
+    themeHint: "Saved on this device",
+    language: "Language",
+    languageHint: "Saved on this device and in your account",
   },
   about: {
     title: "About",
-    description: (company: string) => `MediWise is a brand of ${company}.`,
     brand: "Brand",
     company: "Company",
     email: "Email",
-    policies: "Policies",
   },
   data: {
     title: "Your data",
-    description:
-      "Download a copy of your profiles, reports, markers and uploaded files, or delete all of it.",
     preparing: "Preparing download",
     download: "Download my data",
+    downloadHint: "Profiles, reports, markers and uploaded files",
     files: "Your uploaded files",
     filesExpire: "Each file link works for 5 minutes. To get new links, download your data again.",
     delete: "Delete account",
+    deleteHint: "This deletes every profile, report and uploaded file.",
   },
   deleteDialog: {
     title: "Delete your account?",

@@ -55,8 +55,6 @@ export const shell: Messages["shell"] = {
   footer: {
     nav: "जानकारी और नीतियाँ",
     about: "MediWise के बारे में",
-    legal: (year: number, company: string) =>
-      review(`© ${year} MediWise. MediWise, ${company} का एक ब्रांड है।`),
   },
   notFound: {
     title: review("हमें यह पेज नहीं मिला"),

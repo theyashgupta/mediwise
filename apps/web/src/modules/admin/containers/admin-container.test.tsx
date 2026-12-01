@@ -96,6 +96,25 @@ test("the admin sees report credits and question packs apart, every amount in ru
   expect(within(main()).queryByText(selfProfile.name)).toBeNull();
 });
 
+test("an event table shows the 20 newest rows and a Show all button that shows the rest", async () => {
+  const many = Array.from({ length: 25 }, (_, index) => event(`m${index}`, userA, "upload", -1));
+  fakeNetwork({
+    ...admin,
+    "GET /admin/credits": () => ({
+      ...history,
+      reportCredits: { ...history.reportCredits, events: many },
+    }),
+  });
+  await renderApp("/admin");
+
+  const rows = async () =>
+    within(await screen.findByTestId("admin-report-credits-events")).getAllByRole("row");
+  expect(await rows()).toHaveLength(21);
+  expect(within(main()).getAllByText("The 200 newest events.")).toHaveLength(1);
+  await userEvent.click(within(main()).getByRole("button", { name: "Show all 25" }));
+  expect(await rows()).toHaveLength(26);
+});
+
 test("the date filters and a click on a user ask for that range and that user", async () => {
   const requests = fakeNetwork(admin);
   await renderApp("/admin");

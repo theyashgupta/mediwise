@@ -152,3 +152,25 @@ test("every policy page shows the company, proprietor, email and phone, and no a
     expect(text, policy.title).not.toMatch(/Address:|GSTIN/);
   }
 });
+
+test("the privacy sections hold the four regional notices under Where you live, word for word", () => {
+  const { html, sections } = loaded.privacy;
+  const where = sections.find((section) => section.title === "Where you live");
+  expect(where?.regions.map((region) => region.title)).toEqual([
+    "India",
+    "EU, EEA and UK",
+    "United States",
+    "All other countries",
+  ]);
+  expect(sections.map((section) => section.title)).not.toContain("India");
+  const join = (list: typeof sections): string =>
+    list.map((s) => `<h2>${s.heading}</h2>${s.body}${join(s.regions)}`).join("");
+  expect(join(sections)).toBe(html);
+});
+
+test("the terms keep every section at the top level", () => {
+  expect(loaded.terms.sections.every((section) => section.regions.length === 0)).toBe(true);
+  expect(loaded.terms.sections.map((section) => section.title)).toEqual(
+    policies.terms.sections.map((section) => section.heading),
+  );
+});

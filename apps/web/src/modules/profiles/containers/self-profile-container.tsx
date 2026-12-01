@@ -5,7 +5,11 @@ import { useT } from "@/common/hooks/use-locale";
 import { ProfileForm } from "../components/profile-form";
 import { useProfileMutations, useProfiles } from "../hooks/use-profiles";
 
-export function SelfProfileContainer() {
+type SelfProfileContainerProps = {
+  onSaved?: () => void;
+};
+
+export function SelfProfileContainer({ onSaved }: SelfProfileContainerProps) {
   const profiles = useProfiles();
   const { update } = useProfileMutations();
   const self = profiles.data?.find((profile) => profile.isSelf);
@@ -27,13 +31,19 @@ export function SelfProfileContainer() {
       isSelf
       approximateBirth={self.dateOfBirthApproximate}
       hideName
+      hideHints
       submitLabel={text.save}
       submitting={update.isPending}
       error={update.error?.message}
       onSubmit={({ dateOfBirth, sex, ancestry }) =>
         update.mutate(
           { id: self.id, input: { dateOfBirth, sex, ancestry } },
-          { onSuccess: () => toast.success(text.saved) },
+          {
+            onSuccess: () => {
+              toast.success(text.saved);
+              onSaved?.();
+            },
+          },
         )
       }
     />

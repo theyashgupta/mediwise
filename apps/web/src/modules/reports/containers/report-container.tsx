@@ -243,7 +243,7 @@ export function ReportContainer() {
       id: "episode",
       title: t.episodes.report.title,
       shown: true,
-      content: <ReportEpisodeContainer reportId={reportId} profileId={detail.profileId} />,
+      content: <ReportEpisodeContainer bare reportId={reportId} profileId={detail.profileId} />,
     },
   ].filter((fold) => fold.shown);
 

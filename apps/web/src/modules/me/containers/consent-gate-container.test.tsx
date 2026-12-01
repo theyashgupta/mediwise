@@ -42,7 +42,8 @@ test("a user who never saw the boxes gets both on the upload page and no drop zo
   await renderApp("/reports/upload");
 
   await screen.findByTestId("consent-gate");
-  expect(screen.getByText(t.gateDescription)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: t.gateTitle })).toBeTruthy();
+  expect(screen.queryByText(t.gateChanged)).toBeNull();
   expect(screen.queryByTestId("upload-input")).toBeNull();
   const submit = screen.getByTestId("consent-submit") as HTMLButtonElement;
   expect(submit.disabled).toBe(true);

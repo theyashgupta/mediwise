@@ -24,9 +24,15 @@ const region = (name: string) => screen.getByRole("region", { name });
 describe.each(["en", "hi"] as const)("settings in %s", (locale) => {
   const t = messages[locale];
   const profile = () => region(t.settings.profile.title);
+  const openProfile = async () =>
+    userEvent.click(
+      await within(profile()).findByRole("button", {
+        name: new RegExp(t.profiles.form.dateOfBirth),
+      }),
+    );
   const dateOfBirth = () => within(profile()).findByLabelText(t.profiles.form.dateOfBirth);
 
-  test("the profile section shows a loading state while the profiles load", async () => {
+  test("the profile group shows a loading state while the profiles load", async () => {
     fakeNetwork({ "GET /me": () => me, "GET /profiles": never });
     await renderApp("/settings", { locale });
 
@@ -34,10 +40,19 @@ describe.each(["en", "hi"] as const)("settings in %s", (locale) => {
     expect(within(profile()).getByText(t.common.loading)).toBeTruthy();
   });
 
-  test("the profile section shows the saved date of birth, sex and ancestry", async () => {
+  test("each profile setting is one row with its saved value, and a tap opens the fields", async () => {
     fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
     await renderApp("/settings", { locale });
 
+    const sexRow = await within(profile()).findByRole("button", {
+      name: new RegExp(t.profiles.form.sex),
+    });
+    expect(sexRow.textContent).toContain(t.profiles.sex.female);
+    expect(within(profile()).queryByLabelText(t.profiles.form.dateOfBirth)).toBeNull();
+
+    await userEvent.click(sexRow);
+
+    expect(sexRow.getAttribute("aria-expanded")).toBe("true");
     expect(await dateOfBirth()).toHaveProperty("value", selfProfile.dateOfBirth);
     const select = (name: string) => within(profile()).getByRole("combobox", { name });
     expect(select(t.profiles.form.sex).textContent).toBe(t.profiles.sex.female);
@@ -45,16 +60,20 @@ describe.each(["en", "hi"] as const)("settings in %s", (locale) => {
     expect(within(profile()).queryByText(t.profiles.approximate)).toBeNull();
   });
 
-  test("a profile with no details shows empty fields with their hints", async () => {
+  test("a profile with no details shows Not set, and the fields open empty without hints", async () => {
     fakeNetwork({
       "GET /me": () => me,
       "GET /profiles": () => [{ ...selfProfile, dateOfBirth: null, sex: null, reportCount: 0 }],
     });
     await renderApp("/settings", { locale });
 
+    expect(await within(profile()).findAllByText(t.settings.notSet)).toHaveLength(2);
+    await openProfile();
+
     expect(await dateOfBirth()).toHaveProperty("value", "");
     expect(within(profile()).getByText(t.profiles.form.sexPlaceholder)).toBeTruthy();
-    expect(within(profile()).getByText(t.profiles.form.sexHint)).toBeTruthy();
+    expect(within(profile()).queryByText(t.profiles.form.sexHint)).toBeNull();
+    expect(within(profile()).getByText(t.settings.profile.description)).toBeTruthy();
   });
 
   test("a failed profile load shows the error, and retry loads the profile", async () => {
@@ -70,8 +89,39 @@ describe.each(["en", "hi"] as const)("settings in %s", (locale) => {
     failing = false;
     await userEvent.click(within(profile()).getByRole("button", { name: t.common.retry }));
 
-    expect(await dateOfBirth()).toHaveProperty("value", selfProfile.dateOfBirth);
+    expect(await within(profile()).findByText(t.profiles.ancestry.south_asian)).toBeTruthy();
   });
+});
+
+test("the change password row opens the password fields", async () => {
+  const t = messages.en;
+  fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
+  await renderApp("/settings");
+
+  const security = region(t.settings.security.title);
+  expect(within(security).getByText(t.settings.security.notLinked)).toBeTruthy();
+  expect(within(security).queryByLabelText(t.auth.fields.newPassword)).toBeNull();
+
+  await userEvent.click(
+    within(security).getByRole("button", { name: t.auth.security.changePassword }),
+  );
+
+  expect(within(security).getByLabelText(t.auth.fields.newPassword)).toBeTruthy();
+});
+
+test("a tap on Dark in Theme and language changes the theme and saves it on the device", async () => {
+  const t = messages.en;
+  fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
+  await renderApp("/settings");
+
+  const display = region(t.settings.display.title);
+  await userEvent.click(within(display).getByRole("radio", { name: t.settings.theme.dark }));
+
+  expect(within(display).getByRole("radio", { name: t.settings.theme.dark })).toHaveProperty(
+    "checked",
+    true,
+  );
+  expect(localStorage.getItem("theme")).toBe("dark");
 });
 
 test("a switch to Hindi changes the page, and saves the choice on the device and in the account", async () => {
@@ -82,8 +132,8 @@ test("a switch to Hindi changes the page, and saves the choice on the device and
   });
   await renderApp("/settings");
 
-  const language = region(messages.en.settings.language.title);
-  await userEvent.click(within(language).getByRole("combobox"));
+  const display = region(messages.en.settings.display.title);
+  await userEvent.click(within(display).getByRole("combobox"));
   await userEvent.click(await screen.findByRole("option", { name: localeNames.hi }));
 
   expect(
@@ -116,7 +166,12 @@ describe("approximate date of birth", () => {
     await renderApp("/settings");
 
     const section = region(t.settings.profile.title);
-    expect(await within(section).findByText(t.profiles.approximateBirthNote)).toBeTruthy();
+    const row = await within(section).findByRole("button", {
+      name: new RegExp(t.profiles.form.dateOfBirth),
+    });
+    expect(row.textContent).toContain(t.profiles.approximate);
+    await userEvent.click(row);
+    expect(within(section).getByText(t.profiles.approximateBirthNote)).toBeTruthy();
     expect(within(section).getByText(t.profiles.approximate)).toBeTruthy();
 
     const date = within(section).getByLabelText(t.profiles.form.dateOfBirth, { exact: false });
@@ -125,8 +180,8 @@ describe("approximate date of birth", () => {
     await userEvent.click(within(section).getByRole("button", { name: t.profiles.self.save }));
 
     expect(await screen.findByText(t.profiles.self.saved)).toBeTruthy();
+    await waitFor(() => expect(within(section).queryByText(/\(.*\)/)).toBeNull());
     expect(within(section).queryByText(t.profiles.approximateBirthNote)).toBeNull();
-    expect(within(section).queryByText(t.profiles.approximate)).toBeNull();
     expect(requests).toContainEqual<SentRequest>({
       method: "PATCH",
       path: `/profiles/${selfProfile.id}`,
@@ -157,6 +212,7 @@ test("a data download saves the JSON without the file links and lists each uploa
   await userEvent.click(
     await within(region(t.settings.data.title)).findByRole("button", {
       name: t.settings.data.download,
+      description: t.settings.data.downloadHint,
     }),
   );
 
@@ -175,7 +231,7 @@ describe("delete account", () => {
 
   async function confirmDelete() {
     await userEvent.click(
-      within(region(t.settings.data.title)).getByRole("button", { name: t.settings.data.delete }),
+      within(region(t.settings.data.delete)).getByRole("button", { name: t.settings.data.delete }),
     );
     const dialog = await screen.findByRole("dialog", { name: t.settings.deleteDialog.title });
     const confirm = within(dialog).getByRole("button", { name: t.settings.data.delete });
@@ -196,9 +252,7 @@ describe("delete account", () => {
       "POST /auth/v1/logout": () => new Response(null, { status: 204 }),
     });
     await renderApp("/settings");
-    await within(region(t.settings.identity.title)).findByRole("textbox", {
-      name: t.settings.nameForm.name,
-    });
+    await within(region(t.settings.identity.title)).findByText(me.email);
 
     await confirmDelete();
 
@@ -218,9 +272,7 @@ describe("delete account", () => {
       "DELETE /me": () => problem(502, message),
     });
     await renderApp("/settings");
-    await within(region(t.settings.identity.title)).findByRole("textbox", {
-      name: t.settings.nameForm.name,
-    });
+    await within(region(t.settings.identity.title)).findByText(me.email);
 
     const dialog = await confirmDelete();
 
@@ -233,22 +285,16 @@ describe("delete account", () => {
 describe.each(["en", "hi"] as const)("about in %s", (locale) => {
   const t = messages[locale];
 
-  test("the About section names the brand and the company and links the email and the four policies", async () => {
+  test("About names the brand and the company, links the email, and leaves the policy links to the footer", async () => {
     fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
     await renderApp("/settings", { locale });
 
     const about = await screen.findByRole("region", { name: t.settings.about.title });
-    expect(within(about).getByText(t.settings.about.description("Codegenix"))).toBeTruthy();
+    expect(within(about).getByText("MediWise")).toBeTruthy();
     expect(within(about).getByText("Codegenix")).toBeTruthy();
+    expect(within(about).getAllByRole("link")).toHaveLength(1);
     expect(
       within(about).getByRole("link", { name: "yashguptaab66@gmail.com" }).getAttribute("href"),
     ).toBe("mailto:yashguptaab66@gmail.com");
-    for (const page of ["terms", "privacy", "refunds", "contact"] as const) {
-      expect(
-        within(about)
-          .getByRole("link", { name: t.payments.policyLinks[page] })
-          .getAttribute("href"),
-      ).toBe(`/${page}`);
-    }
   });
 });

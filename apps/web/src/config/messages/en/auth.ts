@@ -44,7 +44,6 @@ export const auth = {
   passwordChanged: "We changed your password.",
   login: {
     title: "Sign in",
-    description: "Sign in to see your reports.",
     noAccount: "No account?",
     createAccount: "Create an account",
   },
@@ -74,7 +73,5 @@ export const auth = {
   security: {
     changePassword: "Change password",
     google: "Google",
-    googleLinked: "Your account is linked to Google. You can sign in with Google.",
-    googleNotLinked: "Your account is not linked to Google.",
   },
 };

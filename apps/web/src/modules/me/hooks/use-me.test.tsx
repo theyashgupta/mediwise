@@ -22,8 +22,8 @@ describe.each(["en", "hi"] as const)("the account in %s", (locale) => {
   const t = messages[locale];
   const identity = () => screen.getByRole("region", { name: t.settings.identity.title });
   const credits = () => screen.getByRole("region", { name: t.settings.credits.title });
-  const nameInput = () =>
-    within(identity()).findByRole("textbox", { name: t.settings.nameForm.name });
+  const nameRow = () =>
+    within(identity()).findByRole("button", { name: new RegExp(me.name), expanded: false });
 
   test("the account shows a loading state and no balance while it loads", async () => {
     fakeNetwork({ "GET /me": never, "GET /profiles": () => [selfProfile] });
@@ -31,17 +31,15 @@ describe.each(["en", "hi"] as const)("the account in %s", (locale) => {
 
     await screen.findByRole("heading", { level: 1, name: t.settings.title });
     expect(within(identity()).getByText(t.common.loading)).toBeTruthy();
-    expect(within(credits()).queryByRole("link", { name: t.settings.credits.more })).toBeNull();
+    expect(screen.queryByRole("region", { name: t.settings.credits.title })).toBeNull();
   });
 
   test("the account shows the name, the email and the credit balance", async () => {
     fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
     await renderApp("/settings", { locale });
 
-    expect(await nameInput()).toHaveProperty("value", me.name);
-    expect(
-      within(identity()).getByRole("textbox", { name: t.settings.nameForm.email }),
-    ).toHaveProperty("value", me.email);
+    expect(await nameRow()).toBeTruthy();
+    expect(within(identity()).getByText(me.email)).toBeTruthy();
     expect(within(credits()).getByText(t.credits.left(2))).toBeTruthy();
     expect(
       within(credits()).getByRole("link", { name: t.settings.credits.more }).getAttribute("href"),
@@ -52,7 +50,8 @@ describe.each(["en", "hi"] as const)("the account in %s", (locale) => {
     fakeNetwork({ "GET /me": () => ({ ...me, credits: 0 }), "GET /profiles": () => [selfProfile] });
     await renderApp("/settings", { locale });
 
-    expect(await within(credits()).findByText(t.credits.left(0))).toBeTruthy();
+    const region = await screen.findByRole("region", { name: t.settings.credits.title });
+    expect(within(region).getByText(t.credits.left(0))).toBeTruthy();
   });
 
   test("a failed account load shows the error, and retry loads the account", async () => {
@@ -69,7 +68,7 @@ describe.each(["en", "hi"] as const)("the account in %s", (locale) => {
     failing = false;
     await userEvent.click(within(alert).getByRole("button", { name: t.common.retry }));
 
-    expect(await nameInput()).toHaveProperty("value", me.name);
+    expect(await nameRow()).toBeTruthy();
   });
 });
 
@@ -78,6 +77,7 @@ describe("rename", () => {
   const identity = () => screen.getByRole("region", { name: t.settings.identity.title });
 
   async function rename(name: string) {
+    await userEvent.click(await within(identity()).findByRole("button", { name: /Asha Rao/ }));
     const input = await within(identity()).findByRole("textbox", {
       name: t.settings.nameForm.name,
     });
@@ -88,7 +88,7 @@ describe("rename", () => {
     );
   }
 
-  test("a new name is saved through the API and shown", async () => {
+  test("a new name is saved through the API, the field closes and the row shows the name", async () => {
     let account = me;
     const requests = fakeNetwork({
       "GET /me": () => account,
@@ -103,7 +103,10 @@ describe("rename", () => {
     await rename("Asha R.");
 
     expect(await screen.findByText(t.settings.nameSaved)).toBeTruthy();
-    expect(await within(identity()).findByDisplayValue("Asha R.")).toBeTruthy();
+    expect(
+      await within(identity()).findByRole("button", { name: /Asha R\./, expanded: false }),
+    ).toBeTruthy();
+    expect(within(identity()).queryByRole("textbox")).toBeNull();
     expect(requests).toContainEqual({ method: "PATCH", path: "/me", body: { name: "Asha R." } });
   });
 

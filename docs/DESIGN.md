@@ -266,10 +266,10 @@ Lighthouse accessibility on 2026-10-12 (desktop, dev server, Lighthouse 12.8.2):
 
 The app shell lives in `src/layouts`. The five destinations are Home, Reports, Trends, Profiles and Settings. `layouts/nav.ts` holds them, their shortcut keys and the page titles for the breadcrumb.
 
-- **Sidebar.** 240 px wide, 56 px collapsed to icons. A collapsed row shows its label in a tooltip. Rows are 32 px tall with a 16 px icon. The active row has `bg-primary/10` and `text-primary`. A "Menu" label sits above the list. The logo is at the top. Collapsed, the sidebar shows the mark only.
+- **Sidebar.** 240 px wide, 56 px collapsed to icons. A collapsed row shows its label in a tooltip. Rows are 32 px tall with a 16 px icon. The active row has `bg-primary/10` and `text-primary`. The logo is at the top, and the list has no label above it (MEDI-203). Collapsed, the sidebar shows the mark only.
 - **Collapse.** The button in the sidebar footer or the `[` key. The browser keeps the choice in `localStorage` under `sidebar`.
 - **Profile switcher.** In the sidebar footer: the initial, the name and the relation. The menu lists every profile and links to Manage profiles. Below `md`, the switcher is in the header.
-- **Header.** 48 px. It shows the page title, and the breadcrumb on inner pages. The current page is `text-base font-semibold` on phones and `text-lg` from `md`, on one line with a `title` for the full text. Parent crumbs stay `text-sm` muted. A page name from `nav.ts` never shrinks. A parent name that a page sets, such as a report title, gets only the space left over and truncates first. The current page keeps its whole name and truncates only when it is wider than the row without that parent name. A border shows only after the page scrolls. On the right: the upload button (Home and Reports only), the theme toggle and the user menu.
+- **Header.** 48 px. It shows the page title, and the breadcrumb on inner pages. The current page is `text-base font-medium` on phones and `text-lg` from `md`, on one line with a `title` for the full text. Parent crumbs stay `text-sm` muted. A page name from `nav.ts` never shrinks. A parent name that a page sets, such as a report title, gets only the space left over and truncates first. The current page keeps its whole name and truncates only when it is wider than the row without that parent name. A border shows only after the page scrolls. On the right: the upload button (Home and Reports only), the theme toggle and the user menu.
 - **User menu.** The avatar opens it on every width: the account line, Settings, the theme choice and sign out (MEDI-173). On a phone it is the way to Settings, two taps from any page.
 - **Breadcrumb names.** A page names its own crumb with `useCrumbLabel(path, label)`, for example the lab name of a report. Without a label, the crumb uses the title in `nav.ts`.
 - **Phone, under 768 px.** A floating tab bar with Home, Reports, Trends and Profiles, and the upload action in the middle (MEDI-173). Settings is in the user menu. The breadcrumb of an inner page moves above the page title. See [Phone tab bar](#phone-tab-bar-medi-152).
@@ -298,7 +298,7 @@ Lighthouse accessibility on 2026-10-13 (desktop, dev server, Lighthouse 12.8.2):
 - **Hide on scroll.** The bar slides down when the page scrolls down and comes back when it scrolls up or reaches the top (`useScrollingDown`, steps under 8 px do not count). A step that comes with a new page height does not count either, because the browser makes it when rows above the view render (MEDI-178). It stays in view while focus is in it.
 - **Dialogs and sheets.** The bar slides down while a dialog, a sheet or a menu locks the page scroll (`data-scroll-locked` on `body`).
 - **Room under the bar.** The page content has 164 px of bottom padding plus the safe-area inset on every page, so the last row scrolls clear of the bar and the launcher (MEDI-169, MEDI-176, was `7rem`). The Ask composer sits 88 px from the bottom, above the bar.
-- **Long lists on a phone.** Trends rows skip rendering off screen (`content-visibility: auto`) with a size estimate per row on a phone: 10rem with a suggestion line, 6rem without (MEDI-178). The measured averages at 390 px are 157 px and 93 px. The old 5rem estimate fits only from `sm` (79 px) and moved the page end by 1600 px after a scroll to the bottom.
+- **Long lists on a phone.** Trends rows skip rendering off screen (`content-visibility: auto`) with a size estimate per row: 4.5rem on a phone and 3rem from `md`. Rows have no suggestion line since MEDI-203 (MEDI-178). The measured averages at 390 px are 157 px and 93 px. The old 5rem estimate fits only from `sm` (79 px) and moved the page end by 1600 px after a scroll to the bottom.
 
 Screenshots on 2026-10-15, web dev server on the local e2e stack, the made-up dense history fixture (`db:seed-history`), 390 x 844.
 
@@ -542,7 +542,7 @@ New tokens:
 - **Solid by default.** `--glass-surface`, `--glass-bar` and `--glass-overlay` resolve to the solid card, background and popover. They turn translucent, with blur, only inside `@supports (backdrop-filter: blur(1px))`.
 - **Fallbacks.** Solid when the browser has no `backdrop-filter` (Safari 17 and older), when `prefers-reduced-transparency: reduce` is on, when `index.html` marks the device slow (`navigator.deviceMemory` under 4 GB sets `data-glass="off"` on the root), and in print.
 - **Contrast rule.** Text on glass must pass 4.5:1 with the tint composited over pure black (light theme) or pure white (dark theme), whatever is behind it. `src/color.test.ts` checks foreground, muted-foreground and primary on every tint.
-- **Colour wash.** `<div className="ambient" aria-hidden />` in `AppShell` and `AuthLayout` draws two fixed radial washes at the top. Text on the washes passes 4.5:1, and the test checks it.
+- **No colour wash (MEDI-203).** The page background is plain paper. The two radial washes behind the shell and the auth pages are gone. The `ambient-1` and `ambient-2` tokens stay, because the mascot uses `ambient-1`.
 - **No glass on glass.** A control on glass uses `GlassButton` (a transparent outline button with a hover fill), not a second glass layer. Dialogs have no blur of their own, because the shadcn scrim already blurs the page.
 - **At most two blurred layers in one view:** the top bar after scroll and one panel. The sidebar has the tint only.
 - **Motion.** The glass never animates. The header fill fades in 150 ms when the page scrolls. `motion-reduce` turns transitions off.
@@ -696,3 +696,18 @@ The two CI runs after the changes. Each cell is the median of 3 runs, with the r
 Report page metrics, before and after (run 3): LCP 2.1 s to 1.4 s, TBT 784 to 873 ms to 418 to 495 ms, CLS 0.154 to 0.001. INP on `/trends` stays at 192 ms. Accessibility stays at 100 on each page.
 
 The MEDI-88 runs of 2026-10-13 scored the report 60 to 63 on an earlier build, and the "before" run above scored 74. The CI runners differ from day to day, so compare runs of one day only.
+
+## Taste pass (MEDI-203)
+
+Yash approved the direction on 2026-12-01. The audit, the direction, the six mockups and the choices are in [design/taste-pass](design/taste-pass/index.html).
+
+- **One job per screen.** Home answers "what needs me now", the report "how did this report go", the marker "where does this value sit and where is it going".
+- **Lists start short.** `CappedList` in `common/components/capped-list.tsx` shows the first rows and a "Show all <count>" button that reveals the rest in place and moves focus to the first new row. Home attention: 3 rows, 5 from `lg`. Trends: 3 watch rows and 10 trend rows. Report findings: 2.
+- **One status signal per row.** The `StatusBadge` or a status dot. Direction is quiet text ("Worsening, +27 since 9 Mar 2024"). No coloured side bars, no second pill.
+- **The disclaimer shows once**, in the footer. Page bodies do not repeat it. Legal pages keep their text word for word.
+- **Titles name the place.** Home is "Home". No greeting.
+- **Home.** The latest report summary with the ring and one line of counts leads. See a doctor, Patterns across reports, Habits, Questions for your doctor and Due for retest share one Next steps card with tabs. Family, Recent reports and More sit in one row from `lg`.
+- **Report.** The verdict leads with a small ring on the right. The sections are one list of collapsed rows with counts. Rename is in the more menu.
+- **Trends filters.** On a phone one Filter button opens a bottom sheet. From `md` the body systems are one chip row and "Sort and filter" opens the rest. The button shows the active filter count.
+- **Signature.** A 2 px teal tick marks where a value sits: on the marker range bar, under the current point of the value chart, and on the last point of a sparkline. Nowhere else.
+- **Motion.** The idle mascot is still. Listening, thinking and talking keep their motion.

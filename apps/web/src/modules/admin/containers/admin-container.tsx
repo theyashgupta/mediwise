@@ -25,7 +25,6 @@ export function AdminContainer() {
   if (!credits.data) return <NotFoundState />;
 
   const { reportCredits, questionPacks, eventLimit } = credits.data;
-  const newest = `The ${eventLimit} newest events.`;
   const showUser = (userId: string) => setFilter({ ...filter, userId });
 
   return (
@@ -35,18 +34,21 @@ export function AdminContainer() {
         description="Credit history of every user. Dates are UTC days. This page shows no patient data."
       />
       <div className="space-y-12">
-        <CreditFilters filter={filter} onChange={setFilter} />
+        <div className="space-y-2">
+          <CreditFilters filter={filter} onChange={setFilter} />
+          <p className="text-sm text-muted-foreground">{`The ${eventLimit} newest events.`}</p>
+        </div>
         <CreditSection
           id="admin-report-credits"
           title="Report credits"
-          description={`One credit reads one report. ${newest}`}
+          description="One credit reads one report."
           group={reportCredits}
           onUser={showUser}
         />
         <CreditSection
           id="admin-question-packs"
           title="Question packs"
-          description={`One credit buys a pack of questions for Ask. ${newest}`}
+          description="One credit buys a pack of questions for Ask."
           group={questionPacks}
           onUser={showUser}
         />

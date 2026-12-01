@@ -242,33 +242,66 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   await expect(page.getByLabel("Report title")).toHaveCount(0);
 });
 
-test("Trends keeps an eye on B12, filters by direction and status through the URL and ends each suggestion with the doctor line", async () => {
+/** Clicks the Show all button of a Trends list when the list has more rows than its cap. */
+async function showAll(region: string, rows: string) {
+  const list = page.getByRole("region", { name: region });
+  await expect(
+    list.getByTestId(rows).first().or(page.getByTestId("trend-clear-filters")),
+  ).toBeVisible();
+  const more = list.getByRole("button", { name: /^Show all/ });
+  if (await more.isVisible()) await more.click();
+}
+
+/** Opens the Sort and filter sheet of Trends, runs the steps and closes the sheet. */
+async function inFilterSheet(steps: () => Promise<void>) {
+  await page.getByTestId("trend-filters").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await steps();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+test("Trends keeps an eye on B12, filters by direction and status through the URL and shows the suggestion with the doctor line on the trend page", async () => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/trends");
-  await expect(page.getByTestId("watch-row").filter({ hasText: "Vitamin B12" })).toHaveCount(1);
-  const suggestions = page.getByTestId("trend-suggestion");
-  await expect(suggestions.first()).toBeVisible();
-  const all = await suggestions.count();
-  for (const text of await suggestions.allTextContents()) {
-    expect(text).toMatch(/Ask your doctor before you act on this\.$/);
-  }
+  await showAll("Keep an eye on", "watch-row");
+  const b12 = page.getByTestId("watch-row").filter({ hasText: "Vitamin B12" });
+  await expect(b12).toHaveCount(1);
+  await expect(page.getByTestId("trend-suggestion")).toHaveCount(0);
+  const rows = page.getByTestId("trend-row");
+  await showAll("All markers", "trend-row");
+  const all = await rows.count();
 
-  await page.getByTestId("trend-direction-worsening").click();
-  await expect(page).toHaveURL(/direction=worsening/);
-  await page.getByTestId("trend-status-watch").click();
-  await expect(page).toHaveURL(/status=watch/);
-  await page.reload();
-  await expect(page.getByTestId("trend-direction-worsening")).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  await b12.click();
+  await expect(page).toHaveURL(/\/trends\/vitamin_b12/);
+  await expect(page.getByTestId("trend-detail-suggestion")).toHaveText(
+    /Ask your doctor before you act on this\.$/,
   );
-  await expect(page.getByTestId("trend-status-watch")).toHaveAttribute("aria-pressed", "true");
-  expect(await suggestions.count()).toBeLessThan(all);
+
+  await page.goto("/trends");
+  await inFilterSheet(async () => {
+    await page.getByTestId("trend-direction-worsening").click();
+    await expect(page).toHaveURL(/direction=worsening/);
+    await page.getByTestId("trend-status-watch").click();
+    await expect(page).toHaveURL(/status=watch/);
+  });
+  await page.reload();
+  await inFilterSheet(async () => {
+    await expect(page.getByTestId("trend-direction-worsening")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByTestId("trend-status-watch")).toHaveAttribute("aria-pressed", "true");
+  });
+  await showAll("All markers", "trend-row");
+  expect(await rows.count()).toBeLessThan(all);
 
   await page.goto("/trends?category=none&direction=stable");
-  await expect(suggestions).toHaveCount(0);
+  await expect(page.getByTestId("trend-clear-filters")).toBeVisible();
+  await expect(rows).toHaveCount(0);
   await page.getByTestId("trend-clear-filters").click();
-  await expect(suggestions).toHaveCount(all);
+  await showAll("All markers", "trend-row");
+  await expect(rows).toHaveCount(all);
   await expect(page).not.toHaveURL(/direction=/);
 });
 

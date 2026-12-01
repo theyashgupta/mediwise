@@ -1,4 +1,7 @@
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { Section } from "@/common/components/section";
+import { useT } from "@/common/hooks/use-locale";
 import { formatPlainDate } from "@/common/utils/date";
 import { formatRupees } from "@/modules/payments";
 import { formatCount, formatCreditChange, formatCredits, kindLabels } from "../config/admin";
@@ -13,8 +16,12 @@ type CreditSectionProps = {
 };
 
 const cell = "px-3 py-2 whitespace-nowrap";
+const firstRows = 20;
 
 export function CreditSection({ id, title, description, group, onUser }: CreditSectionProps) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const capped = !all && group.events.length > firstRows;
   return (
     <Section id={id} title={title} description={description}>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -58,7 +65,7 @@ export function CreditSection({ id, title, description, group, onUser }: CreditS
               </tr>
             </thead>
             <tbody className="divide-y">
-              {group.events.map((event) => (
+              {(capped ? group.events.slice(0, firstRows) : group.events).map((event) => (
                 <tr key={event.id}>
                   <td className={cell}>
                     {formatPlainDate(event.at, { day: "numeric", month: "short", year: "numeric" })}
@@ -85,6 +92,16 @@ export function CreditSection({ id, title, description, group, onUser }: CreditS
               ))}
             </tbody>
           </table>
+          {capped && (
+            <button
+              type="button"
+              onClick={() => setAll(true)}
+              className="flex min-h-12 w-full items-center justify-between gap-2 border-t px-4 text-sm font-medium text-primary transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+            >
+              {t.common.showAll(group.events.length)}
+              <ChevronDown className="size-4 shrink-0" aria-hidden />
+            </button>
+          )}
         </div>
       )}
     </Section>

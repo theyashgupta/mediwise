@@ -14,7 +14,7 @@ export const payments: Messages["payments"] = {
     lastChange: (date: string) => `पिछला बदलाव: ${date}।`,
     version: (version: string) => review(`नीति का वर्शन ${version}।`),
     washingtonLink: review("वॉशिंगटन राज्य के उपभोक्ताओं का हेल्थ डेटा"),
-    nav: "नीतियाँ",
+    contents: review("इस पेज पर"),
   },
   buy: {
     title: "रिपोर्ट क्रेडिट खरीदें",
