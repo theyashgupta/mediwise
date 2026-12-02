@@ -10,7 +10,7 @@ export const features: Messages["features"] = {
   },
   studies: {
     title: "ECG, अल्ट्रासाउंड और X-ray रिपोर्ट",
-    body: "MediWise छपे हुए शब्द और मान कॉपी करता है, स्कैन की तस्वीरें नहीं।",
+    body: review("MediWise छपे हुए शब्द और मान कॉपी करता है, स्कैन की तस्वीरें नहीं।"),
   },
   family: {
     title: "आपके परिवार की प्रोफ़ाइल",

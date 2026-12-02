@@ -4,7 +4,9 @@ import { review } from "../review";
 export const pricing: Messages["pricing"] = {
   title: "जितनी रिपोर्ट पढ़वाएँ, उतना पेमेंट करें",
   body: (maxFiles: number) =>
-    `एक क्रेडिट से MediWise एक रिपोर्ट पढ़ता है, ${maxFiles} फ़ाइलों तक। कीमतें भारतीय रुपये में हैं और इनमें टैक्स शामिल है।`,
+    review(
+      `एक क्रेडिट से MediWise एक रिपोर्ट पढ़ता है, ${maxFiles} फ़ाइलों तक। कीमतें भारतीय रुपये में हैं और इनमें टैक्स शामिल है।`,
+    ),
   pack: (credits: number) => `${credits} रिपोर्ट`,
   best: "प्रति रिपोर्ट सबसे कम कीमत",
   forOneReport: "एक रिपोर्ट के लिए",
