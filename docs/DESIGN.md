@@ -84,7 +84,7 @@ Why these choices:
 - Surfaces separate with a 1 px border or ring, never a shadow. `shadow-xs` and `shadow-sm` render nothing.
 - Only overlays (menus, select lists, toasts, sheets) use `shadow-md` and up, which map to one soft overlay shadow.
 - A card is one step lighter than the page in both themes. In dark, a popover is one more step lighter.
-- Glass panels (`GlassCard`, the glass `PageHeader`, `GlassDialogContent`) use `shadow-(--shadow-glass)`: a lit top edge and one soft shadow. Glass bars (top bar, sidebar) have no shadow. The phone tab bar floats over the page, so it also uses `shadow-(--shadow-glass)`.
+- Glass panels (`GlassCard`, the glass `PageHeader`, `GlassDialogContent`) use `shadow-(--shadow-glass)`: a lit top edge and one soft shadow. Glass bars (the phone header) have no shadow. The desktop top bar is solid `bg-card` (MEDI-209). The phone tab bar floats over the page, so it also uses `shadow-(--shadow-glass)`.
 
 ## Do and do not
 
@@ -214,7 +214,7 @@ Every screen uses the foundation above. The patterns below repeat across pages, 
 - **Doctor export.** The export page sets `data-theme="light"`, so it stays black on white in both themes and in print.
 - **Score ring (MEDI-78).** `ScoreRing` takes a `size`: `sm` (48 px), `md` (112 px, 144 px from the `sm` breakpoint) or `lg` (144 px, 160 px from the `sm` breakpoint). `sm` shows the score only and puts the tier under the ring in `text-xs`. `md` and `lg` show the tier inside. "Platinum" is the widest tier name in English and Hindi. It measures 48.8 px at 12 px, wider than the 48 px ring. The e2e spec `score-ring.spec.ts` measures the tier box against the inner circle at each size, in both languages, at 1280 px and 390 px.
 - **Previous values on the export (MEDI-53).** The Move first and Markers tables get a Previous column between Value and Unit. It shows the value from the profile's previous done report, with ↑ or ↓ when the printed values differ. The mark has a screen reader label ("Higher now", "Lower now"). One line under the profile block names the previous report. A first report shows no column and no line. The page fits A4 portrait with the column.
-- **Year in review (MEDI-60).** `/year-review` opens from a profile card (two reports or more) and from a card on Home under the latest report. The page shows the intro, three tiles (score, reports, labs), then Markers that moved, Markers still at risk and Markers measured once. The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still counts. A profile with fewer than two visits in the window gets a 404 from the API and shows no card. Print hides the app sidebar, header and tab bar, so every app page prints black on white with its content only.
+- **Year in review (MEDI-60).** `/year-review` opens from a profile card (two reports or more) and from a card on Home under the latest report. The page shows the intro, three tiles (score, reports, labs), then Markers that moved, Markers still at risk and Markers measured once. The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still counts. A profile with fewer than two visits in the window gets a 404 from the API and shows no card. Print hides the app top bar, header and tab bar, so every app page prints black on white with its content only.
 - **Year in review cost (MEDI-60).** The intro is one claude-haiku-5-5 call with the narrative validator, cached on the profile under a hash of the model, prompt and facts. Measured on the demo profile on 2026-10-13, 4 runs: 578 input tokens, 1,131 cached prompt tokens and 287 to 328 output tokens, 0.021 to 0.023 cents a call. Every run passed the validator on the first try. With no prompt cache and one retry, the worst case is about 0.07 cents, under the 0.2 cent limit. A second open costs nothing.
 
 Decisions:
@@ -528,7 +528,7 @@ New tokens:
 | Token | Light | Dark | Use |
 | - | - | - | - |
 | `glass-tint-surface` | `card` at 92% | `card` at 88% | `GlassCard`, glass `PageHeader` |
-| `glass-tint-bar` | `background` at 92% | `background` at 88% | Top bar, sidebar (no blur), phone tab bar |
+| `glass-tint-bar` | `background` at 92% | `background` at 88% | Phone header, phone tab bar |
 | `glass-tint-overlay` | `popover` at 92% | `popover` at 90% | `GlassDialogContent` |
 | `ambient-1`, `ambient-2` | soft teal, warm stone | dark teal, dark stone | The wash behind the shell and the auth pages |
 | `blur-glass-bar`, `blur-glass-surface` | 12 px, 16 px | same | With `saturate(140%)` |
@@ -543,7 +543,7 @@ New tokens:
 - **Contrast rule.** Text on glass must pass 4.5:1 with the tint composited over pure black (light theme) or pure white (dark theme), whatever is behind it. `src/color.test.ts` checks foreground, muted-foreground and primary on every tint.
 - **No colour wash (MEDI-203).** The page background is plain paper. The two radial washes behind the shell and the auth pages are gone. The `ambient-1` and `ambient-2` tokens stay, because the mascot uses `ambient-1`.
 - **No glass on glass.** A control on glass uses `GlassButton` (a transparent outline button with a hover fill), not a second glass layer. Dialogs have no blur of their own, because the shadcn scrim already blurs the page.
-- **At most two blurred layers in one view:** the top bar after scroll and one panel. The sidebar has the tint only.
+- **At most two blurred layers in one view:** the phone header after scroll and one panel. The desktop top bar has no blur.
 - **Motion.** The glass never animates. The header fill fades in 150 ms when the page scrolls. `motion-reduce` turns transitions off.
 
 ### Components

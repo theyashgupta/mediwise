@@ -1,4 +1,4 @@
-import { FileDown, Home, Search, Settings, TrendingUp } from "lucide-react";
+import { FileDown, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { PageHeader } from "@/common/components/page-header";
 import { StatusBadge } from "@/common/components/status-badge";
@@ -34,12 +34,6 @@ import { ControlsSpecimen } from "./controls-specimen";
 const themes = ["light", "dark"] as const;
 
 const mascotStates: MascotState[] = ["idle", "listening", "thinking", "talking"];
-
-const sideNav = [
-  { label: "Home", icon: Home, active: true },
-  { label: "Trends", icon: TrendingUp },
-  { label: "Settings", icon: Settings },
-];
 
 function Specimen({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -81,25 +75,9 @@ function Specimens() {
         </Backdrop>
       </Specimen>
 
-      <Specimen title="Top bar and sidebar skin">
+      <Specimen title="Phone top bar skin">
         <Backdrop className="h-72 p-0">
           <div className="flex h-full">
-            <nav aria-label="Sample" className="w-40 shrink-0 border-r bg-glass-bar p-2">
-              <ul className="space-y-0.5">
-                {sideNav.map(({ label, icon: Icon, active }) => (
-                  <li
-                    key={label}
-                    className={cn(
-                      "flex h-8 items-center gap-2.5 rounded-lg px-3 text-sm text-muted-foreground",
-                      active && "bg-primary/10 font-medium text-primary",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                    {label}
-                  </li>
-                ))}
-              </ul>
-            </nav>
             <div className="min-w-0 flex-1">
               <GlassSurface
                 layer="bar"

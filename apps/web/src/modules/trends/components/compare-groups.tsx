@@ -22,7 +22,7 @@ type SideProps = {
 };
 
 const headCell =
-  "sticky top-12 z-10 border-b bg-card px-3 py-2.5 text-left text-xs font-medium text-muted-foreground";
+  "sticky top-12 z-10 md:top-16 border-b bg-card px-3 py-2.5 text-left text-xs font-medium text-muted-foreground";
 
 function Side({ value, status, unit, precision, badge = true }: SideProps) {
   const t = useT();

@@ -32,7 +32,7 @@ export function AppTopBar() {
                   to={to}
                   activeOptions={{ exact: to === "/" }}
                   className={cn(
-                    "group/place flex h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-muted-foreground transition-colors duration-(--duration-fast) ease-standard not-data-[status=active]:hover:bg-muted not-data-[status=active]:hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary motion-reduce:transition-none",
+                    "group/place flex h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-muted-foreground transition-colors duration-(--duration-fast) ease-standard not-data-[status=active]:hover:bg-muted not-data-[status=active]:hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary motion-reduce:transition-none",
                     focusRing,
                   )}
                 >

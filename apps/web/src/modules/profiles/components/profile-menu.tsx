@@ -67,7 +67,10 @@ export function ProfileMenu({
               aria-label={t.profiles.switcher.menu(name)}
               data-testid="profile-menu"
             >
-              <ProfileInitial name={active?.name} className="size-7 text-sm" />
+              <ProfileInitial
+                name={active?.name}
+                className="size-7 bg-secondary text-sm text-foreground"
+              />
               <span className="hidden max-w-40 truncate text-sm font-medium xl:block">{name}</span>
               <ChevronDown className="text-muted-foreground" aria-hidden />
             </Button>
