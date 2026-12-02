@@ -43,7 +43,6 @@ export const episodes = {
     stats: { reports: "Reports", days: "Days", repeated: "Repeated" },
     timeline: {
       title: "Timeline",
-      description: "Every report of the episode, oldest first.",
       empty: "This episode has no reports. Add a report from its report page.",
       markers: (n: number, flagged: number) =>
         `${plural("en", n, { one: `${formatCount("en", n)} marker`, other: `${formatCount("en", n)} markers` })}, ${formatCount("en", flagged)} with watch or risk status`,

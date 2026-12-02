@@ -40,14 +40,13 @@ import {
 import { loadLaterVisits, proposeLinks } from "../links/index.js";
 import { withHeadline, writeNarrative } from "../narrative/index.js";
 import {
-  isVital,
   readStudies,
   type StudyDraft,
   type StudyPage,
   vitalValues,
 } from "../studies/index.js";
 import * as repo from "./reports.repo.js";
-import { ruleTitle } from "./reports.title.js";
+import { countMarkers, ruleTitle } from "./reports.title.js";
 
 const maxPagesBytes = 40 * 1024 * 1024;
 const photoPixels = 1568;
@@ -664,9 +663,7 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
   );
 
   const title = ruleTitle({
-    markerCount: (read?.markerRows ?? []).filter(
-      ({ markerKey }) => !markerKey || !isVital(markerKey),
-    ).length,
+    markerCount: countMarkers([...(read?.markerRows ?? []), ...(read?.derivedRows ?? [])]),
     markerDate: collectedAt,
     studies: studyRows.map(({ study }) => study),
     uploadDate: report.createdAt.toISOString().slice(0, 10),

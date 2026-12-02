@@ -2,12 +2,13 @@ import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
-import { findings, profiles, reportFiles, reports } from "../../db/schema.js";
+import { findings, profiles, reportFiles, reportMarkers, reports } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
 import { listFindings } from "../findings/index.js";
 import {
   findReportById,
   findReportInsights,
+  findTitleFacts,
   insertDraftReport,
   listReportFiles,
   listReportsByProfile,
@@ -146,4 +147,21 @@ test("a failed status error and a translation are stored encrypted", async () =>
   expect((await findReportInsights(id))?.translations).toEqual({
     hi: { status: "done", text: { a: "नमस्ते" } },
   });
+});
+
+test("the marker count lists a repeat print once and counts calculated rows and unread names", async () => {
+  const { userId, id } = await draft();
+  const row = (markerKey: string | null, derived = false) => ({
+    reportId: id,
+    markerKey,
+    rawName: markerKey ?? "Unread test",
+    value: 1,
+    derived,
+  });
+  await db
+    .insert(reportMarkers)
+    .values([row("hba1c"), row("hba1c"), row("hba1c"), row("ldl"), row(null), row("ldl_hdl_ratio", true)]);
+
+  expect((await findReportById(userId, id))?.markerCount).toBe(4);
+  expect((await findTitleFacts(id))?.markerKeys).toHaveLength(6);
 });

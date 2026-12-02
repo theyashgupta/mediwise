@@ -47,7 +47,6 @@ export const episodes: Messages["episodes"] = {
     stats: { reports: "रिपोर्ट", days: "दिन", repeated: "दोहराए गए" },
     timeline: {
       title: "टाइमलाइन",
-      description: "एपिसोड की हर रिपोर्ट, सबसे पुरानी पहले।",
       empty: "इस एपिसोड में कोई रिपोर्ट नहीं है। रिपोर्ट के पेज से कोई रिपोर्ट जोड़ें।",
       markers: (n: number, flagged: number) =>
         review(
