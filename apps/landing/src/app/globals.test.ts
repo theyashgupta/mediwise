@@ -31,7 +31,9 @@ test("paused motion, reduced motion and print show every hidden reveal", () => {
   expect(css).toMatch(/:root\[data-motion="paused"\] \[data-reveal="hidden"\] \{\s*opacity: 1;/);
   const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
   expect(reduced).toMatch(/\[data-reveal="hidden"\] \{\s*opacity: 1;/);
-  expect(css).toMatch(/@media print \{\s*\[data-reveal="hidden"\] \{\s*opacity: 1;/);
+  expect(css).toMatch(
+    /@media print \{\s*\[data-reveal="hidden"\] \{\s*opacity: 1;\s*transform: none;\s*transition: none;/,
+  );
 });
 
 test("the story has no pin or scroll timeline rules and skips rendering offscreen", () => {

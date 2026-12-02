@@ -19,7 +19,7 @@ export function Nav({ locale }: { locale: Locale }) {
       />
       <nav
         aria-label={t.nav.label}
-        className="relative mx-auto flex h-13 max-w-content items-center gap-8 px-4 text-sm md:h-14 md:px-8"
+        className="relative mx-auto flex h-13 max-w-content items-center gap-4 px-4 text-sm max-[359px]:gap-2 max-[359px]:px-3 md:h-14 md:gap-8 md:px-8"
       >
         <a
           href={`${home}#top`}
@@ -36,7 +36,7 @@ export function Nav({ locale }: { locale: Locale }) {
             </li>
           ))}
         </ul>
-        <div className="ml-auto flex items-center gap-3 sm:gap-4">
+        <div className="ml-auto flex items-center gap-2 min-[360px]:gap-3 sm:gap-4">
           <LanguageSwitch current={locale} compact />
           <a
             href={appLinks.signIn(locale)}
@@ -46,7 +46,7 @@ export function Nav({ locale }: { locale: Locale }) {
           </a>
           <a
             href={appLinks.signUp(locale)}
-            className="inline-flex h-8 items-center rounded-md bg-primary px-3 whitespace-nowrap font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex h-8 items-center rounded-md bg-primary px-2.5 whitespace-nowrap min-[360px]:px-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {t.readReport}
           </a>
