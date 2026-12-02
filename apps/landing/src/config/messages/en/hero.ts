@@ -1,6 +1,5 @@
 export const hero = {
-  eyebrow: "For every lab report you get",
-  title: "Your lab report, explained marker by marker.",
+  title: "Your lab report, explained marker by marker",
   body: "Upload a report as a PDF, photos or a screenshot. MediWise explains every marker. It shows each value against the printed reference range and a range for your age, sex and ancestry. Then it tracks each marker across visits.",
   howItWorks: "See how it works",
   forOneReport: "for one report.",
@@ -15,5 +14,9 @@ export const hero = {
     markersLabel: "Explained, each with a cited source",
     fileTypes: (count: number) => `${count} file types`,
     fileTypesLabel: "PDF, photo or patient portal screenshot",
+    patterns: (count: number) => `${count} patterns`,
+    patternsLabel: "Link two or more markers",
+    sources: (count: number) => `${count} sources`,
+    sourcesLabel: "Published, behind the ranges",
   },
 };

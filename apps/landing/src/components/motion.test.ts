@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { formatTicker, revealEntries, rewindFinished, watchMotion } from "./motion";
+import { revealEntries, rewindFinished, watchMotion } from "./motion";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,9 +50,6 @@ test("an element above the viewport at load stays visible", () => {
  */
 function stubBrowser() {
   const observers: { observed: Element[]; disconnected: boolean }[] = [];
-  const listeners = new Map<string, () => void>();
-  const hero = { dataset: {} as Record<string, string> };
-  const root = { dataset: {} as Record<string, string> };
   const revealElements = [{ id: "a" }, { id: "b" }];
   vi.stubGlobal(
     "IntersectionObserver",
@@ -71,37 +68,18 @@ function stubBrowser() {
     },
   );
   vi.stubGlobal("document", {
-    documentElement: root,
-    visibilityState: "hidden",
     querySelectorAll: (selector: string) =>
       selector === '[data-reveal]:not([data-reveal="shown"])' ? revealElements : [],
-    getElementById: (id: string) => (id === "top" ? hero : null),
-    addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
-    removeEventListener: (type: string) => listeners.delete(type),
   });
-  return { observers, listeners, root, revealElements, hero };
+  return { observers, revealElements };
 }
 
-test("the watcher observes every reveal element and the hero, and stops on cleanup", () => {
+test("the watcher observes every reveal element in one observer and stops on cleanup", () => {
   const browser = stubBrowser();
   const stop = watchMotion();
-  expect(browser.observers.map((observer) => observer.observed)).toEqual([
-    browser.revealElements,
-    [browser.hero],
-  ]);
-  expect(browser.root.dataset.tab).toBe("hidden");
-  browser.listeners.get("visibilitychange")?.();
-  expect(browser.root.dataset.tab).toBe("hidden");
+  expect(browser.observers.map((observer) => observer.observed)).toEqual([browser.revealElements]);
   stop();
   expect(browser.observers.every((observer) => observer.disconnected)).toBe(true);
-  expect(browser.listeners.size).toBe(0);
-});
-
-test("the ticker writes Indian digit grouping, fixed decimals and the prefix", () => {
-  expect(formatTicker(137, 0)).toBe("137");
-  expect(formatTicker(123456, 0)).toBe("1,23,456");
-  expect(formatTicker(29.95, 2, "₹")).toBe("₹29.95");
-  expect(formatTicker(29.9, 2, "₹")).toBe("₹29.90");
 });
 
 /**

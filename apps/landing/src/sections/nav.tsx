@@ -17,7 +17,6 @@ export function Nav({ locale }: { locale: Locale }) {
         aria-hidden
         className="nav-backdrop absolute inset-0 border-b bg-(--glass-tint-bar) backdrop-blur-(--blur-glass-bar)"
       />
-      <div aria-hidden className="scroll-progress absolute inset-x-0 bottom-0 h-px bg-primary" />
       <nav
         aria-label={t.nav.label}
         className="relative mx-auto flex h-13 max-w-content items-center gap-8 px-4 text-sm md:h-14 md:px-8"

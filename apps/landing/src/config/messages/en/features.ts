@@ -1,5 +1,4 @@
 export const features = {
-  eyebrow: "Features",
   title: "Built for reports from any lab",
   files: {
     title: (maxFiles: number) => `Up to ${maxFiles} files per report`,

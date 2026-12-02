@@ -55,39 +55,38 @@ export const facts = {
   cheapestPaise: Math.round(cheapest.amount / cheapest.credits),
 };
 
-const heroMarkerKeys = ["vitamin_b12", "ldl_cholesterol", "urine_albumin"];
-
-export const heroMarkers = heroMarkerKeys.map((key) => {
-  const marker = markers.find((item) => item.key === key);
-  if (!marker) throw new Error(`The catalog has no marker ${key}`);
-  return marker.name;
-});
-
-const marqueeCategories: Category[][] = [
-  ["metabolic", "lipids", "cardiac", "inflammation", "liver", "kidney", "thyroid"],
-  ["vitamins", "iron", "blood_count", "electrolytes", "bone", "urate", "hormones"],
+const catalogCategories: Category[] = [
+  "metabolic",
+  "lipids",
+  "cardiac",
+  "inflammation",
+  "liver",
+  "kidney",
+  "thyroid",
+  "vitamins",
+  "iron",
+  "blood_count",
+  "electrolytes",
+  "bone",
+  "urate",
+  "hormones",
 ];
 
 /**
- * Picks up to five short marker names per category for the two marquee rows, with category labels in the locale.
+ * Picks up to five short marker names per category for the marker catalog, with category labels in the locale.
  *
  * @remarks
- * The names come from the engine catalog, so the marquee never shows a marker MediWise does not know.
+ * The names come from the engine catalog, so the page never shows a marker MediWise does not know.
  */
-export function marqueeRows(locale: Locale) {
+export function catalogGroups(locale: Locale) {
   const all = [...markers, ...derived];
-  return marqueeCategories.map((row) =>
-    row.map((category, index) => ({
-      category,
-      label: categoryLabel(category, locale),
-      colour: index % 5,
-      names: all
-        .filter((marker) => marker.category === category)
-        .map((marker) =>
-          marker.name.length <= 18 ? marker.name : (marker.shortName ?? marker.name),
-        )
-        .filter((name) => name.length <= 18)
-        .slice(0, 5),
-    })),
-  );
+  return catalogCategories.map((category) => ({
+    category,
+    label: categoryLabel(category, locale),
+    names: all
+      .filter((marker) => marker.category === category)
+      .map((marker) => (marker.name.length <= 18 ? marker.name : (marker.shortName ?? marker.name)))
+      .filter((name) => name.length <= 18)
+      .slice(0, 5),
+  }));
 }

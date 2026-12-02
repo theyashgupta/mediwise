@@ -37,3 +37,12 @@ test("the cost row shows plain text on both sides with no mark", () => {
   expect(cost).toContain(t.rows.cost.us(facts.cheapest.perReport));
   expect(cost).not.toContain('role="img"');
 });
+
+test.each<Locale>(["en", "hi"])(
+  "the %s comparison marks the lab PDF in a muted colour and gives the MediWise column no tint",
+  (locale) => {
+    const html = renderToStaticMarkup(<Comparison locale={locale} />);
+    expect(html).not.toMatch(/text-destructive|bg-primary|border-primary|font-mono|uppercase/);
+    expect(html.match(/text-muted-foreground\/70/g)).toHaveLength(5);
+  },
+);

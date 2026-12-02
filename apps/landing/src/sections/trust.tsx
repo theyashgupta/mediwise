@@ -14,19 +14,15 @@ export function Trust({ locale }: { locale: Locale }) {
   return (
     <section aria-labelledby="trust-title" className="border-y bg-card">
       <div className="mx-auto max-w-2xl px-4 py-14 md:py-20">
-        <h2
-          id="trust-title"
-          data-reveal=""
-          className="text-2xl font-semibold tracking-tight text-balance md:text-3xl"
-        >
+        <h2 id="trust-title" className="text-2xl font-medium text-balance md:text-3xl">
           {t.title}
         </h2>
         <ul className="mt-8 divide-y border-y">
           {items.map(({ icon: Icon, title, body }) => (
             <li key={title} className="flex gap-4 py-5">
-              <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+              <Icon aria-hidden className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" />
               <div>
-                <h3 className="font-semibold">{title}</h3>
+                <h3 className="font-medium">{title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{body}</p>
               </div>
             </li>

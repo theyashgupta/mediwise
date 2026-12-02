@@ -2,7 +2,6 @@ import type { Messages } from "..";
 import { review } from "../review";
 
 export const pricing: Messages["pricing"] = {
-  eyebrow: "कीमत",
   title: "जितनी रिपोर्ट पढ़वाएँ, उतना पेमेंट करें",
   body: (maxFiles: number) =>
     review(

@@ -2,7 +2,6 @@ import type { Messages } from "..";
 import { review } from "../review";
 
 export const features: Messages["features"] = {
-  eyebrow: "सुविधाएँ",
   title: "हर लैब की रिपोर्ट के लिए बना",
   files: {
     title: (maxFiles: number) => `एक रिपोर्ट में ${maxFiles} फ़ाइलें तक`,

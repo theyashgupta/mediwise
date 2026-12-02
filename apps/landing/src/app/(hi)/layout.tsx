@@ -9,6 +9,7 @@ const devanagari = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
   variable: "--font-devanagari",
   display: "swap",
+  preload: false,
 });
 
 export const metadata = pageMetadata("hi");

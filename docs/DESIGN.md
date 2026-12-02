@@ -391,7 +391,7 @@ Checked on 2026-10-13 at 390, 768, 1024, 1440 and 1920 px: Home, Reports, report
 
 `apps/landing` is the public page at `https://mediwise.theyashgupta.me`. It imports its tokens from `@mediwise/design-tokens` and uses the same fonts and logo as the app. The research behind it is in [landing-research.md](design/landing-research.md).
 
-Sections, in order: navigation, hero, marker marquee, how it works, the report story, every report in one history (MEDI-87), the comparison card, features, numbers, trust, pricing, FAQ, the last call to action and the footer.
+Sections, in order (MEDI-206): navigation, hero with the facts row, how it works, the comparison table, features, the marker catalog, trust, pricing, FAQ, the last call to action and the footer. The section map is in [design/landing.md](design/landing.md).
 
 Rules:
 
@@ -406,16 +406,15 @@ Rules:
 Motion:
 
 - Every animation moves `transform` or `opacity` only. JavaScript sets data attributes, and CSS does the motion.
-- The hero phone rises once on load. It does not fade, because a fade on the LCP image delayed LCP by about 1.5 s on a throttled phone.
-- Scroll progress, the navigation backdrop, section fades and the four report scenes use CSS scroll-driven animations (`animation-timeline`) behind `@supports`. Where a browser does not support them, the backdrop stays on, the progress bar is hidden and IntersectionObserver switches the scenes.
+- The hero has no motion (MEDI-206). On a phone the first screen holds text only, so the LCP element is text on `/` and `/hi` (`apps/e2e/perf/landing-lcp.spec.ts`).
+- The navigation backdrop uses a CSS scroll-driven animation (`animation-timeline`) behind `@supports`. Where a browser does not support it, the backdrop stays on.
 - **Content shows before motion.** A section fade fills forwards only, so an element below the screen keeps full opacity until its range starts. No JavaScript hides content. A full-page capture and a browser without JavaScript show every section.
-- The counters show the true number until they come into view. Then they count up once.
-- **Pause motion** (in the hero and at the marquee) sets `data-motion="paused"` on the root and keeps the choice in `localStorage`. It stops every animation. The OS reduced-motion setting does the same, and the marquee then shows its names as a still list.
+- **Pause motion** (under the story phone) sets `data-motion="paused"` on the root and keeps the choice in `localStorage`. It stops every animation. The OS reduced-motion setting does the same.
 
 Libraries:
 
 - Magic UI and Launch UI are MIT (licences checked on GitHub on 2026-10-13). We used their patterns (marquee, number ticker, device frame, stats, FAQ) but copied no code. Their versions need `motion`, hard-coded greys or `tailwind-merge`, and the page could not afford them.
-- The FAQ uses the Radix accordion from `radix-ui`, as the app does.
+- The FAQ uses native `<details>` (MEDI-206). The landing has no `radix-ui` dependency.
 - No Aceternity, no GSAP, no Lenis, no video.
 
 Performance on 2026-10-13 (production build served with compression by `npx serve`, Lighthouse 12.8.2, mobile, devtools throttling: slow 4G and 4x CPU, 3 runs per theme):

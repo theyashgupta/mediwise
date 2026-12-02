@@ -1,7 +1,6 @@
 import type { Messages } from "..";
 
 export const comparison: Messages["comparison"] = {
-  eyebrow: "तुलना",
   title: "लैब PDF आपको नंबर देती है। MediWise बताता है कि उनका मतलब क्या है।",
   caption: "आम लैब PDF और MediWise की तुलना",
   feature: "सुविधा",

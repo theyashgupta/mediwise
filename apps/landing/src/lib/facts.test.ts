@@ -1,7 +1,7 @@
-import { derived, markers, repeatStudyDays } from "@mediwise/engine";
+import { markers, repeatStudyDays } from "@mediwise/engine";
 import { maxFiles, paymentPacks } from "@mediwise/shared";
 import { expect, test } from "vitest";
-import { facts, marqueeRows, packs, rupees } from "./facts";
+import { catalogGroups, facts, packs, rupees } from "./facts";
 
 test("rupees writes paise only when the amount has them", () => {
   expect(rupees(4900)).toBe("₹49");
@@ -24,13 +24,25 @@ test("the counts on the page are the catalog's own counts", () => {
   expect(facts.repeatStudyDays).toBe(repeatStudyDays);
 });
 
-test("the marquee shows only marker names from the catalog", () => {
-  const known = new Set(
-    [...markers, ...derived].flatMap((marker) => [marker.name, marker.shortName]),
-  );
-  const names = marqueeRows("en")
-    .flat()
-    .flatMap((group) => group.names);
-  expect(names.length).toBeGreaterThan(40);
-  expect(names.filter((name) => !known.has(name))).toEqual([]);
+test("the catalog keeps the category order and shows at most five names each", () => {
+  expect(catalogGroups("en").map((group) => group.category)).toEqual([
+    "metabolic",
+    "lipids",
+    "cardiac",
+    "inflammation",
+    "liver",
+    "kidney",
+    "thyroid",
+    "vitamins",
+    "iron",
+    "blood_count",
+    "electrolytes",
+    "bone",
+    "urate",
+    "hormones",
+  ]);
+  for (const group of catalogGroups("hi")) {
+    expect(group.names.length).toBeGreaterThan(0);
+    expect(group.names.length).toBeLessThanOrEqual(5);
+  }
 });

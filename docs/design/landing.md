@@ -4,20 +4,21 @@ The landing page tells one story: a lab report becomes a plain-language explanat
 
 ## Section map
 
+The taste pass (MEDI-206, choices L1 to L9 in `docs/design/taste-pass-landing/`) set this map. No section has an uppercase label above its title, and each number shows in one place only.
+
 | # | Section | Layout | Motion |
 |---|---|---|---|
-| 1 | Hero | Text left, phone right. Callout band below. | Three colour blobs drift behind the content (24, 32 and 38 s loops). Lab glassware floats around the content (MEDI-185). A marker trend line draws itself once above the callout band. |
-| 2 | Story (How it works) | One stepper (MEDI-187). From 1024 px, a 300 px phone on the left and the list of six steps on the right, centred on the phone. Each step shows "Step n", the title and one body line. Below 1024 px the 220 px phone sits above the list. | The steps advance on their own, one every 4.5 s, from step 6 back to step 1. On each advance the phone turns on the Y axis and shows the screen of the next step. A bar under the active step fills in 4.5 s. |
-| 3 | Numbers | Full-width primary band, four large numbers. | The numbers count up once. |
-| 4 | Comparison (MEDI-189) | One table: a row per dimension, a column for a standard lab PDF and a tinted column for MediWise. Below 768 px each row stacks, with the lab PDF value first and MediWise last. | Reveal. |
-| 5 | Features (MEDI-186) | 8 illustrated vignettes, each with a 3 to 6 word title and one sentence. 4 columns from 1280 px, 2 from 768 px, 1 on a phone. | Each scene plays once on reveal and loops on mouse hover. |
-| 6 | Marker marquee | Two rows of marker names that scroll sideways. | Marquee. |
-| 7 | Trust | One narrow column, one row for each item with its icon. | Reveal on the heading. |
-| 8 | Pricing | Three pack cards. | Staggered reveal. |
-| 9 | FAQ | Heading left, accordion right. | Reveal on the heading. |
-| 10 | Final call to action | One centred card. | Reveal. |
+| 1 | Hero | Text left, phone right from 1024 px. A row of five catalog facts (files, file types, markers, patterns, sources) under both. Below 1024 px the facts row comes before the phone, so the first phone screen holds text only (L9). The test tube rack and the flask sit beside the phone (L1). | None. The glassware is still. |
+| 2 | Story (How it works) | One stepper (MEDI-187). From 1024 px, a 300 px phone on the left and the list of six steps on the right. Each step shows a muted number, the title and one body line (L2). Below 1024 px the 220 px phone sits above the list. The Pause motion button sits under the phone. | The steps advance on their own, one every 4.5 s, from step 6 back to step 1. The screen crossfades in 300 ms. A bar under the active step fills in 4.5 s. |
+| 3 | Comparison (MEDI-189) | One table: a row per dimension, a column for a standard lab PDF and a column for MediWise behind one hairline (L3). The no mark is muted, the yes mark green. Below 768 px each row stacks. | None. |
+| 4 | Features (MEDI-186) | All 8 drawings. The first two are lead items with a 240 px drawing, the other six are compact rows with a 136 px drawing (L4). | Each scene plays once on reveal and again on mouse hover. |
+| 5 | Marker catalog | A still list: one row per category with its marker names from the engine catalog (L6). | None. |
+| 6 | Trust | One narrow column, one row for each item with a muted icon. | None. |
+| 7 | Pricing | One price list, one row per pack. The cheapest pack has the primary button and the quiet text "Lowest price per report" (L7). | None. |
+| 8 | FAQ | Heading left, a native `<details>` list right. | None. |
+| 9 | Final call to action | A centred block, no card. | None. |
 
-The order follows the argument: what MediWise is (hero), how it works (story), how much it knows (numbers), what it adds to a lab PDF (comparison), what else it does (features), how wide the catalog is (marquee), how it handles data (trust), what it costs (pricing), questions (FAQ), then the call to action.
+The order follows the argument: what MediWise is and what it reads (hero), how it works (story), what it adds to a lab PDF (comparison), what else it does (features), how wide the catalog is, how it handles data (trust), what it costs (pricing), questions (FAQ), then the call to action.
 
 The FAQ questions and answers and the whole security page come from the CMS (MEDI-193). The build reads `apps/landing/content/<locale>.json`, a committed snapshot of the CMS export, so the page never fetches at run time. The answers keep the tokens `{maxFiles}`, `{fileMb}`, `{totalMb}`, `{markers}`, `{maxProfiles}` and `{disclaimer}`, and `lib/content.ts` fills them from the code. It also keeps only headings, paragraphs, lists, links, strong and em from the HTML. The FAQ heading and eyebrow stay in the message files. The security page shows the CMS text as one column, with no icon for each control. To change this text, publish it in the CMS. See Deploy the landing page in `docs/DEPLOY.md` to refresh the snapshot.
 
@@ -40,13 +41,13 @@ The questions, settled, episode and Hindi screens left the page (orchestrator de
 
 ## Motion rules
 
-- JavaScript moves nothing itself. `components/motion.tsx` sets data attributes and CSS animates transform and opacity (the trend line animates its dash offset).
-- Every reveal element is visible by default. The observer hides only an element that starts below the window, and shows it again when it scrolls in. Without JavaScript, with motion paused and with reduced motion, every element is visible.
+- JavaScript moves nothing itself. `components/motion.tsx` sets data attributes and CSS animates transform and opacity (the vignette lines animate their dash offset).
+- Nothing loops. The hero, the catalog and the section titles have no motion. The only timed motion is the story stepper.
+- Every reveal element is visible by default. Only the feature drawings carry `data-reveal`: the observer hides a drawing that starts below the window and shows it again when it scrolls in. Without JavaScript, with motion paused and with reduced motion, every drawing shows its final frame.
 - There is no scroll or resize listener on the page, and no section pins.
-- The hero blobs and the lab glassware pause when the hero leaves the window, when the tab is hidden, with the Pause motion button and with reduced motion. The hero phone, heading and paragraph never animate, because they hold the LCP element.
-- `will-change` is on the hero blobs only. The story section has `content-visibility: auto` with an intrinsic size of 1550 px below 1024 px and 1000 px from 1024 px. Measured (MEDI-187): 1420 to 1582 px at 320 and 390 px, 1330 to 1356 px at 1023 px, and 985 to 1011 px at 1280 and 1920 px, both languages.
-- The story stepper (MEDI-187) is the one client component that changes state on a timer. `sections/story-stepper.tsx` sets `aria-current` on the active step and `data-turn` on the phone. CSS turns the phone edge-on in 350 ms, swaps the screen with a 350 ms opacity delay, then turns the phone back in 350 ms. Two copies of the keyframes (`turn-a`, `turn-b`) alternate, so each change starts the turn again.
-- The stepper advances only while at least 25% of it is in the window. With the Pause motion button or reduced motion it does not advance, the phone does not turn, the screen changes with a cut and the progress bar is not shown. A click or a key press on a step still selects it. Without JavaScript, step 1 is active and all six steps are readable.
+- The story section has `content-visibility: auto` with an intrinsic size of 1550 px below 1024 px and 1000 px from 1024 px.
+- The story stepper (MEDI-187) is the one client component that changes state on a timer. `sections/story-stepper.tsx` sets `aria-current` on the active step. The screens crossfade in 300 ms. The phone does not turn (MEDI-206, L2).
+- The stepper advances only while at least 25% of it is in the window. With the Pause motion button or reduced motion it does not advance and the progress bar is not shown. A click or a key press on a step still selects it. Without JavaScript, step 1 is active and all six steps are readable.
 - A click, Enter or Space on a step selects it and starts the 4.5 s count again from that step.
 
 ## Feature vignettes (MEDI-186)

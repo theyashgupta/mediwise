@@ -4,6 +4,8 @@ import { messages } from "@/config/messages";
 import { facts } from "@/lib/facts";
 import { Features } from "./features";
 
+const escape = (text: string) => renderToStaticMarkup(<>{text}</>);
+
 /**
  * Lists the title and the sentence of each vignette, with the fact values filled in.
  */
@@ -44,4 +46,31 @@ test("each English title has 3 to 6 words and each sentence at most 14", () => {
 test("every vignette is decoration that screen readers skip", () => {
   const html = renderToStaticMarkup(<Features locale="en" />);
   expect(html.match(/<svg [^>]*>/g)?.every((tag) => tag.includes('aria-hidden="true"'))).toBe(true);
+});
+
+test("the eight titles show in their order in both languages", () => {
+  for (const locale of ["en", "hi"] as const) {
+    const html = renderToStaticMarkup(<Features locale={locale} />);
+    const titles = [...html.matchAll(/<h3 [^>]*>([^<]*)<\/h3>/g)].map((match) => match[1]);
+    expect(titles).toEqual(captions(locale).map(([title]) => escape(title)));
+  }
+});
+
+test("the first two vignettes are lead items and the other six are compact", () => {
+  const items = renderToStaticMarkup(<Features locale="en" />)
+    .split("<li ")
+    .slice(1)
+    .map((item) => item.slice(0, item.indexOf(">")));
+  const lead = items.map((item) => item.includes("md:[&amp;_.vignette]:h-60"));
+  const compact = items.map((item) => item.includes("grid-cols-[136px_1fr]"));
+  expect(lead).toEqual([true, true, false, false, false, false, false, false]);
+  expect(compact).toEqual(lead.map((isLead) => !isLead));
+  expect(
+    items.every((item) => item.includes("data-reveal") && item.includes("data-vignette")),
+  ).toBe(true);
+});
+
+test("the features section shows no label above its title", () => {
+  expect(renderToStaticMarkup(<Features locale="en" />)).not.toContain("Features");
+  expect(renderToStaticMarkup(<Features locale="hi" />)).not.toContain("सुविधाएँ");
 });
