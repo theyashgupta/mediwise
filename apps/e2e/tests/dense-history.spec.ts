@@ -325,6 +325,19 @@ test("Trends keeps an eye on B12, filters by direction and status through the UR
   await expect(page).not.toHaveURL(/direction=/);
 });
 
+test("the Sort and filter sheet has no overlay blur at 1440 px and keeps it on a phone", async () => {
+  const overlay = page.locator('[data-slot="sheet-overlay"]');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/trends");
+  await inFilterSheet(async () => {
+    await expect(overlay).toHaveCSS("backdrop-filter", "none");
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await inFilterSheet(async () => {
+    await expect(overlay).not.toHaveCSS("backdrop-filter", "none");
+  });
+});
+
 test("a trend page shows the suggestion with the doctor line", async () => {
   await page.goto("/trends/glucose_fasting");
   await expect(page.getByTestId("trend-detail-suggestion")).toContainText(
