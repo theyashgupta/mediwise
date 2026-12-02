@@ -101,4 +101,27 @@ describe.each(["en", "hi"] as const)("the shell in %s", (locale) => {
     await userEvent.click(await screen.findByRole("menuitemradio", { name: t.me.menu.dark }));
     expect(localStorage.getItem("theme")).toBe("dark");
   });
+
+  test("the top bar drops its at-top state once the page scrolls away from the top", async () => {
+    let report: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof report) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    familyNetwork();
+    await renderApp("/", { locale });
+
+    const bar = await screen.findByTestId("app-top-bar");
+    expect(bar.hasAttribute("data-at-top")).toBe(true);
+    act(() => report([{ isIntersecting: false }]));
+    expect(bar.hasAttribute("data-at-top")).toBe(false);
+    act(() => report([{ isIntersecting: true }]));
+    expect(bar.hasAttribute("data-at-top")).toBe(true);
+  });
 });

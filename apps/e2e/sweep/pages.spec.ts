@@ -95,7 +95,7 @@ async function countControls(page: Page) {
  * Saves the extra desktop shots that SWEEP_MENU and SWEEP_SCROLLED ask for.
  *
  * @remarks
- * SWEEP_MENU is the test id of a menu trigger, shown open over the top of the page. SWEEP_SCROLLED shows the sticky bar over scrolled content.
+ * SWEEP_MENU is the test id of a menu trigger, shown open over the top of the page. SWEEP_SCROLLED saves the window at the top and then over scrolled content.
  */
 async function captureDesktopStates(page: Page, name: string, theme: Theme, width: number) {
   const shot = (state: string) =>
@@ -114,6 +114,7 @@ async function captureDesktopStates(page: Page, name: string, theme: Theme, widt
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   }
   if (scrolled) {
+    await shot("top");
     await page.evaluate(() => window.scrollTo(0, 700));
     await page.waitForTimeout(600);
     await shot("scrolled");

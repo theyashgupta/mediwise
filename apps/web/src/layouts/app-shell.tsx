@@ -62,7 +62,7 @@ export function AppShell() {
   const online = useOnline();
 
   return (
-    <div className="isolate min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+    <div className="isolate min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:bg-card print:bg-transparent">
       <a
         href="#content"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-[3px] focus:ring-ring/50"
@@ -75,24 +75,26 @@ export function AppShell() {
           <AppTopBar />
           <AppHeader />
         </div>
-        <main
-          id="content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-content flex-1 px-4 pt-6 md:scroll-mt-16 pb-[calc(--spacing(41)+env(safe-area-inset-bottom))] outline-none md:px-8 md:pt-10 md:pb-24 print:p-0"
-        >
-          <AppBreadcrumb
-            innerOnly
-            className="mb-4 md:[&_li[aria-current=page]]:hidden print:hidden"
-          />
-          <UpdateLine />
-          {!online && <OfflineState />}
-          <div hidden={!online} className="min-h-svh">
-            <AskWidgetContainer>
-              <Outlet />
-            </AskWidgetContainer>
-          </div>
-          <SiteFooter className="mt-16" />
-        </main>
+        <div className="flex flex-1 flex-col md:rounded-t-2xl md:bg-background print:rounded-none">
+          <main
+            id="content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-content flex-1 px-4 pt-6 md:scroll-mt-16 pb-[calc(--spacing(41)+env(safe-area-inset-bottom))] outline-none md:px-8 md:pt-10 md:pb-24 print:p-0"
+          >
+            <AppBreadcrumb
+              innerOnly
+              className="mb-4 md:[&_li[aria-current=page]]:hidden print:hidden"
+            />
+            <UpdateLine />
+            {!online && <OfflineState />}
+            <div hidden={!online} className="min-h-svh">
+              <AskWidgetContainer>
+                <Outlet />
+              </AskWidgetContainer>
+            </div>
+            <SiteFooter className="mt-16" />
+          </main>
+        </div>
       </div>
 
       <div className="contents print:hidden">
