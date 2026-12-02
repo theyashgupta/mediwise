@@ -28,6 +28,7 @@ export function HowItWorks({ locale }: { locale: Locale }) {
         {how.body}
       </SectionHeader>
       <StoryStepper
+        locale={locale}
         steps={steps.map((step, index) => ({ ...step, label: how.step(index + 1) }))}
         pauseLabel={site.pauseMotion}
       />

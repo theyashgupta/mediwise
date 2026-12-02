@@ -88,7 +88,7 @@ export function Hero({ locale }: { locale: Locale }) {
         <div className="relative order-last mx-auto w-full max-w-[300px] lg:order-none">
           <HeroGlassware />
           <Phone>
-            <Screen name="report" priority alt={t.reportAlt} />
+            <Screen locale={locale} name="report" priority alt={t.reportAlt} />
           </Phone>
         </div>
 

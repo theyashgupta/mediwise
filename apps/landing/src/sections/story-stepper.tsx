@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PauseMotionButton, useStill } from "@/components/motion";
 import { Phone, Screen, type ScreenName } from "@/components/phone";
+import type { Locale } from "@/config/messages";
 import { cn } from "@/lib/utils";
 
 export type StoryStep = {
@@ -23,7 +24,15 @@ export function scheduleNext(active: number, count: number, go: (step: number) =
   return () => clearTimeout(timer);
 }
 
-export function StoryStepper({ steps, pauseLabel }: { steps: StoryStep[]; pauseLabel: string }) {
+export function StoryStepper({
+  locale,
+  steps,
+  pauseLabel,
+}: {
+  locale: Locale;
+  steps: StoryStep[];
+  pauseLabel: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [inView, setInView] = useState(false);
@@ -57,6 +66,7 @@ export function StoryStepper({ steps, pauseLabel }: { steps: StoryStep[]; pauseL
           {steps.map((step, index) => (
             <Screen
               key={step.screen}
+              locale={locale}
               name={step.screen}
               alt={step.alt}
               loading={index ? "lazy" : "eager"}

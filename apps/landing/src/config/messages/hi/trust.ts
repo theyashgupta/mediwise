@@ -4,7 +4,7 @@ import { review } from "../review";
 export const trust: Messages["trust"] = {
   title: "MediWise आपका डेटा कैसे संभालता है",
   storage: {
-    title: review("ट्रांज़िट और स्टोरेज, दोनों में एन्क्रिप्टेड"),
+    title: review("भेजते समय और स्टोर होने पर एन्क्रिप्टेड"),
     body: review("आपकी रिपोर्ट और नतीजे सिर्फ़ आपके खाते तक सीमित हैं।"),
   },
   law: {
@@ -22,5 +22,5 @@ export const trust: Messages["trust"] = {
     ),
   },
   payments: { title: "कार्ड और UPI", body: "पेमेंट Cashfree से होते हैं।" },
-  securityLink: review("MediWise आपके डेटा की सुरक्षा कैसे करता है"),
+  securityLink: "MediWise आपके डेटा की सुरक्षा कैसे करता है",
 };

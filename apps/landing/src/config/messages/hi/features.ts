@@ -4,7 +4,7 @@ import { review } from "../review";
 export const features: Messages["features"] = {
   title: "हर लैब की रिपोर्ट के लिए बना",
   files: {
-    title: (maxFiles: number) => `एक रिपोर्ट में ${maxFiles} फ़ाइलें तक`,
+    title: (maxFiles: number) => `एक रिपोर्ट में ${maxFiles} फ़ाइलों तक`,
     body: (fileMb: number, totalMb: number) =>
       `PDF, फ़ोटो या पोर्टल का स्क्रीनशॉट, हर फ़ाइल ${fileMb} MB तक और कुल ${totalMb} MB तक।`,
   },
@@ -16,7 +16,7 @@ export const features: Messages["features"] = {
     title: "आपके परिवार की प्रोफ़ाइल",
     body: (maxProfiles: number) =>
       `${maxProfiles} प्रोफ़ाइल तक, हर व्यक्ति के लिए उसकी उम्र, लिंग और वंश की रेंज।`,
-    language: "सेटिंग में हिन्दी चुनें, और ऐप व अपना सार हिन्दी में पढ़ें।",
+    language: "ऐप और अपना सार हिन्दी में पढ़ने के लिए सेटिंग में हिन्दी चुनें।",
   },
   doctor: {
     title: "आपके डॉक्टर के लिए एक सार",
@@ -27,7 +27,7 @@ export const features: Messages["features"] = {
     body: "MediWise आपके नतीजों से सवाल लिखता है, अगली बार डॉक्टर के पास ले जाने के लिए।",
   },
   settled: {
-    title: review("दोबारा हुआ स्कैन लाइन तय कर सकता है"),
+    title: review("दोबारा कराया गया स्कैन किसी लाइन को तय कर सकता है"),
     body: (days: number) =>
       review(
         `${days} दिन के अंदर वही जाँच बिना अलर्ट लाइन के हो, तो पहले वाली लाइन तय हो जाती है।`,
@@ -35,7 +35,7 @@ export const features: Messages["features"] = {
   },
   episode: {
     title: "एक जाँच के सिलसिले के लिए एक एपिसोड",
-    body: "MediWise उन रिपोर्ट को ढूँढता है जो शायद एक साथ हैं, और उन्हें तारीख के क्रम में दिखाता है।",
+    body: "MediWise उन रिपोर्ट को ढूँढता है जो शायद एक ही सिलसिले की हैं, और उन्हें तारीख के क्रम में दिखाता है।",
   },
   trends: {
     title: "सभी जाँचों में ट्रेंड",

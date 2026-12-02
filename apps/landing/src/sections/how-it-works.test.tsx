@@ -23,7 +23,7 @@ test("the stepper lists six numbered steps in the agreed order with a screen eac
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     for (const [index, screen] of screens.entries()) {
       expect(html).toContain(`>${t.howItWorks.step(index + 1)}</span>`);
-      expect(html).toContain(`/screens/${screen}-light.webp`);
+      expect(html).toContain(`/screens/${locale === "en" ? "" : "hi/"}${screen}-light.webp`);
     }
     expect(html).toContain(`alt="${t.howItWorks.upload.alt(facts.maxFiles)}"`);
     expect(html).toContain(`alt="${t.story.alert.alt}"`);
