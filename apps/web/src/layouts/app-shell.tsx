@@ -75,7 +75,7 @@ export function AppShell() {
           <AppTopBar />
           <AppHeader />
         </div>
-        <div className="flex flex-1 flex-col md:rounded-t-2xl md:bg-background print:rounded-none">
+        <div className="flex flex-1 flex-col md:rounded-t-[2rem] md:bg-panel print:rounded-none">
           <main
             id="content"
             tabIndex={-1}

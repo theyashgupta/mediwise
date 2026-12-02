@@ -33,6 +33,7 @@
       <li>N2 changed: a larger icon with the label under it, as in the phone tab bar, at every desktop width. Each item is at least 64 by 48 px.</li>
       <li>The bar is sticky, on <code>bg-card</code>, and has no blur. The skip link target has a 64 px scroll margin.</li>
       <li>Change 2: the frame uses the bar surface and the content is a panel with 24 px top corners. At the top of a page the curve is the edge. After a scroll the bar shows its bottom border (IntersectionObserver, no scroll listener). Shots: <code>after-*-top-*</code> and <code>after-*-scrolled-*</code>.</li>
+      <li>Change 3: the panel corners are 32 px (an approved exception to the 12/16/24 scale, this frame only). In light the panel uses the new <code>panel</code> token, a warm tint below <code>card</code>, so the curve shows and the cards stand out. Dark keeps its colours.</li>
       <li>Upload a report is a small outline button, so the active place is the strongest teal in the bar.</li>
     </ul>
     <p class="sm muted" style="margin:8px 0 12px">Web dev server on <code>mediwise-dev</code>, the demo account, captured by <code>pnpm --filter @mediwise/e2e sweep</code> with <code>SWEEP_MENU</code> and <code>SWEEP_SCROLLED</code>. The before menu is the profile switcher at the bottom left.</p>

@@ -113,6 +113,13 @@
           "components": [0.97, 0.005, 75]
         }
       },
+      "panel": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.965, 0.006, 78]
+        },
+        "$description": "the desktop content panel under the top bar, a tint below card so the panel curve shows (MEDI-209)"
+      },
       "chart-1": {
         "$value": {
           "colorSpace": "oklch",
@@ -342,6 +349,10 @@
           "colorSpace": "oklch",
           "components": [0.185, 0.004, 70]
         }
+      },
+      "panel": {
+        "$value": "{color.dark.background}",
+        "$description": "the desktop content panel, dark keeps the page background (MEDI-209)"
       },
       "chart-1": {
         "$value": {
