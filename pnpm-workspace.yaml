@@ -7,3 +7,5 @@ allowBuilds:
 overrides:
   dompurify: 3.4.17
   cross-spawn: 7.1.2
+  'undici@>=7.0.0 <7.30.1': 7.30.1
+  happy-dom: 21.0.4
