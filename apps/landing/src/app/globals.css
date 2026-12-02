@@ -47,7 +47,6 @@
   --text-hero--line-height: 1.25;
   --text-hero--letter-spacing: 0;
   --tracking-tight: 0;
-  --tracking-wider: 0;
 }
 
 @theme inline {
@@ -178,7 +177,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
-  border-radius: 1.25rem;
+  border-radius: 1rem;
   background: color-mix(in oklch, var(--muted) 65%, var(--card));
 }
 

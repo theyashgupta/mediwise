@@ -2,7 +2,7 @@ import { messages, type Locale } from "@/config/messages";
 import { catalogGroups, facts } from "@/lib/facts";
 
 export function MarkerCatalog({ locale }: { locale: Locale }) {
-  const t = messages[locale].marquee;
+  const t = messages[locale].catalog;
   return (
     <section aria-labelledby="markers-title" className="border-y bg-card py-12 md:py-16">
       <div className="mx-auto max-w-content px-4 md:px-8">

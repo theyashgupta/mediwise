@@ -184,3 +184,21 @@ Verdict: keep. It takes the shared title style only.
 
 - `/hi` shows English app screens in both phones. New Hindi captures need the web app and the demo account on `mediwise-dev`. Not in this card.
 - `next build` printed a security advisory for Next.js 16.4.4 on 2026-12-02. Not in this card.
+
+## Results after phase 3
+
+Measured on 2026-12-02 on the 8 GB Mac with a second card running. CI is the judge for Lighthouse.
+
+| Measure | Before | After |
+|---|---|---|
+| Landing first load JavaScript (gzip, `scripts/bundle-size.mjs` rule) | 148,696 bytes | 139,278 bytes |
+| LCP element on `/hi` at 412x823 | phone image | headline |
+| LCP element on `/` at 412x823 | paragraph | paragraph |
+| Phone image top on `/hi` at 412x823 | inside the first screen | 891 px, below the first screen |
+| Lighthouse `/` (performance, LCP, TBT) | 87 to 100, 1.0 to 1.6 s, 80 to 520 ms (3 runs) | 83, 1.3 s, 660 ms (1 run) |
+| Lighthouse `/hi` (performance, LCP, TBT) | 67 to 82, 4.5 to 4.7 s, 170 to 640 ms (3 runs) | 79, 1.0 s, 950 ms (1 run) |
+| Load average during the after run | 4 to 5 | 6.7 |
+
+The LCP fix is structural: on a phone the facts row comes before the phone, so the image is not in the first screen. TBT changes with the machine load, so a single local run does not measure it. `apps/e2e/perf/landing-lcp.spec.ts` keeps the LCP element in the hero text on `/` and `/hi`.
+
+The after captures are in `pages/after-*.jpg`, next to the `before-*.jpg` pairs.

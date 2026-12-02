@@ -11,6 +11,7 @@ for (const path of ["/", "/hi"]) {
     const largest = await page.evaluate(
       () =>
         new Promise<{ tag: string; inHero: boolean }>((done) => {
+          setTimeout(() => done({ tag: "none", inHero: false }), 5_000);
           new PerformanceObserver((list) => {
             const entry = list.getEntries().at(-1) as LargestContentfulPaint | undefined;
             const element = entry?.element;

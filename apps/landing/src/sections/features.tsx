@@ -61,8 +61,8 @@ export function Features({ locale }: { locale: Locale }) {
               className={cn(
                 "grid items-start gap-4 md:col-span-3",
                 lead
-                  ? "content-start md:[&_.vignette]:aspect-auto md:[&_.vignette]:h-60"
-                  : "grid-cols-[136px_1fr] xl:col-span-2 [&_.vignette]:rounded-xl",
+                  ? "content-start md:[&_.vignette]:h-60"
+                  : "grid-cols-[136px_1fr] xl:col-span-2",
               )}
             >
               {item.art}

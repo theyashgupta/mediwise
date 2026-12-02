@@ -400,7 +400,7 @@ Rules:
 - **Words.** "Built to follow the DPDP Act 2023", never "compliant". No free first read, because a new account has 0 credits. No user counts and no testimonials until real ones exist.
 - **One serif.** Instrument Serif is used for the hero headline only. Section titles use Inter.
 - **Navigation bar.** 56 px tall from `md`, 52 px on a phone. Every item is 14 px text. The logo mark is 24 px. "Read my report" is 32 px tall with 12 px side padding. "Sign in" is a text link 16 px to its left. The bar is sticky. Its glass background and bottom border show only after the page scrolls, as in the app header.
-- **Section spacing.** A section has 48 px padding at the top and bottom on a phone, and 80 px from `md`. The marquee and trust bands have 48 px and 64 px. A section is only as tall as its content. Each report story step has 48 px padding from `lg`, not a viewport height. A full-page capture at 1200 px has no blank stretch taller than 120 px.
+- **Section spacing.** A section has 48 px padding at the top and bottom on a phone, and 80 px from `md`. The marker catalog band has 48 px and 64 px. A section is only as tall as its content. Each report story step has 48 px padding from `lg`, not a viewport height. A full-page capture at 1200 px has no blank stretch taller than 120 px.
 - **The rupee sign.** A local font face covers only U+20B9. Without it, the sign alone downloads about 100 kB of latin-ext font files.
 
 Motion:
