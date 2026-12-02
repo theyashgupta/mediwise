@@ -9,7 +9,7 @@ export const site: Messages["site"] = {
   disclaimer: review(
     "MediWise जानकारी के लिए है, निदान के लिए नहीं। यह डॉक्टर की जगह नहीं लेता। MediWise कोई मेडिकल डिवाइस नहीं है।",
   ),
-  sampleData: review("स्क्रीन पर नमूना डेटा दिखाया गया है।"),
+  sampleData: "स्क्रीन में नमूना डेटा है।",
   readReport: "मेरी रिपोर्ट समझें",
   signIn: "साइन इन",
   pauseMotion: "एनिमेशन रोकें",
@@ -21,14 +21,14 @@ export const site: Messages["site"] = {
     privacy: "निजता नीति",
     refunds: "रिफ़ंड नीति",
     contact: "संपर्क",
-    security: review("सुरक्षा"),
+    security: "सुरक्षा",
     legal: (year: number, company: string) =>
-      review(`© ${year} MediWise. MediWise, ${company} का एक ब्रांड है।`),
+      review(`© ${year} MediWise। MediWise, ${company} का एक ब्रांड है।`),
   },
   notFound: {
-    title: review("पेज नहीं मिला"),
-    body: review("यह पेज मौजूद नहीं है। पता जाँचें, या होम पेज पर जाएँ।"),
-    home: review("होम पेज पर जाएँ"),
+    title: "पेज नहीं मिला",
+    body: "यह पेज मौजूद नहीं है। पेज का पता जाँचें, या होम पेज पर जाएँ।",
+    home: "होम पेज पर जाएँ",
   },
   finalCta: {
     title: "जानिए आपकी अगली लैब रिपोर्ट क्या कहती है",

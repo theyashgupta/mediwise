@@ -27,6 +27,14 @@ test("the hero image loads first and nothing in the hero reveals or animates", (
   expect(html).not.toMatch(/data-reveal|hero-motion|aria-pressed/);
 });
 
+test("each page shows the app screen captured in its own language", () => {
+  const hindi = renderToStaticMarkup(<Hero locale="hi" />);
+  expect(html).toContain('srcSet="/screens/report-dark.webp"');
+  expect(html).toContain('src="/screens/report-light.webp"');
+  expect(hindi).toContain('srcSet="/screens/hi/report-dark.webp"');
+  expect(hindi).toContain('src="/screens/hi/report-light.webp"');
+});
+
 test("below 1024 px the phone moves after the facts row, so a phone screen shows text first", () => {
   expect(html).toMatch(/class="relative order-last [^"]*lg:order-none[^"]*"><div aria-hidden/);
   expect(html).toMatch(/<dl class="[^"]*lg:col-span-2/);

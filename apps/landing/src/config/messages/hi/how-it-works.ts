@@ -1,19 +1,18 @@
 import type { Messages } from "..";
-import { review } from "../review";
 
 export const howItWorks: Messages["howItWorks"] = {
-  title: review("लैब PDF से साफ़ रिपोर्ट तक"),
+  title: "लैब की PDF से समझने में आसान रिपोर्ट तक",
   body: "आपको मार्कर का मतलब जानने की ज़रूरत नहीं है। MediWise रिपोर्ट पढ़ता है और आपको बताता है।",
   step: (number: number) => `चरण ${number}`,
   upload: {
     title: "अपलोड करें",
     body: (maxFiles: number) =>
-      review(`अपनी रिपोर्ट PDF या फ़ोटो के रूप में जोड़ें, ${maxFiles} फ़ाइलें तक।`),
+      `अपनी रिपोर्ट PDF या फ़ोटो के रूप में जोड़ें, ${maxFiles} फ़ाइलों तक।`,
     alt: (maxFiles: number) => `अपलोड पेज: ${maxFiles} PDF या फ़ोटो तक डालें।`,
   },
   understand: {
     title: "समझें",
-    body: review("MediWise हर मार्कर आसान भाषा में समझाता है और उसकी रेंज दिखाता है।"),
+    body: "MediWise हर मार्कर आसान भाषा में समझाता है और उसकी रेंज दिखाता है।",
     alt: "Vitamin B12 का पेज: मार्कर क्या है, उसका मान, और रेंज में उसकी जगह।",
   },
   track: {

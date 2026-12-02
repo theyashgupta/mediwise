@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
+import type { Locale } from "@/config/messages";
 import { cn } from "@/lib/utils";
 
 export type ScreenName =
   "report" | "upload" | "marker" | "trends" | "alert" | "findings" | "move-first";
+
+/**
+ * Returns the path of an app screen captured in the page language.
+ */
+export function screenSrc(locale: Locale, name: ScreenName, theme: "light" | "dark") {
+  return `/screens/${locale === "en" ? "" : `${locale}/`}${name}-${theme}.webp`;
+}
 
 export function Phone({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -18,12 +26,14 @@ export function Phone({ children, className }: { children: ReactNode; className?
 }
 
 export function Screen({
+  locale,
   name,
   alt,
   priority = false,
   loading = priority ? "eager" : "lazy",
   className,
 }: {
+  locale: Locale;
   name: ScreenName;
   alt: string;
   priority?: boolean;
@@ -32,9 +42,9 @@ export function Screen({
 }) {
   return (
     <picture>
-      <source srcSet={`/screens/${name}-dark.webp`} media="(prefers-color-scheme: dark)" />
+      <source srcSet={screenSrc(locale, name, "dark")} media="(prefers-color-scheme: dark)" />
       <img
-        src={`/screens/${name}-light.webp`}
+        src={screenSrc(locale, name, "light")}
         alt={alt}
         width={600}
         height={1298}

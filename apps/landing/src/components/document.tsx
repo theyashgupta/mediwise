@@ -1,6 +1,7 @@
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { contact } from "@mediwise/shared";
 import type { ReactNode } from "react";
+import { screenSrc } from "@/components/phone";
 import { localePages, type Locale } from "@/config/messages";
 import { restoreMotion, siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -49,14 +50,14 @@ export function Document({
         <link
           rel="preload"
           as="image"
-          href="/screens/report-light.webp"
+          href={screenSrc(locale, "report", "light")}
           media="(prefers-color-scheme: light)"
           fetchPriority="high"
         />
         <link
           rel="preload"
           as="image"
-          href="/screens/report-dark.webp"
+          href={screenSrc(locale, "report", "dark")}
           media="(prefers-color-scheme: dark)"
           fetchPriority="high"
         />
