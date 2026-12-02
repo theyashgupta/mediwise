@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEDI-206 landing taste pass: review</title>
+<link rel="stylesheet" href="../taste-pass/mockups/mockup.css">
+<style>
+  body { background: var(--background); color: var(--foreground); }
+  main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 96px; display: grid; gap: 40px; }
+  h1 { font: 400 36px/40px var(--font-display); }
+  h2 { font: 500 20px/28px var(--font-sans); margin-bottom: 12px; }
+  p { max-width: 72ch; }
+  a { color: var(--primary); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .tile { display: grid; gap: 4px; padding: 16px; text-decoration: none; color: inherit; }
+  .tile b { font-weight: 500; color: var(--primary); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; padding: 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted-foreground); }
+  .opts { display: flex; gap: 12px; flex-wrap: wrap; }
+  .opts a { display: grid; gap: 4px; font-size: 13px; text-decoration: none; max-width: 300px; }
+  .opts img { height: 150px; max-width: 300px; object-fit: cover; object-position: top; border: 1px solid var(--border); border-radius: 12px; display: block; }
+  ol li { margin-top: 4px; }
+  .rule { font-size: 12px; color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>MEDI-206 landing taste pass</h1>
+    <p class="muted">Phases 1 and 2. Nothing in <span class="mono">apps/landing</span> changed yet. Yash answers the nine choices below, then phases 3 and 4 start. Option A of each rule 1 item is today's page, captured from the production build. Option B and C are the mockup, on the real tokens and fonts.</p>
+  </header>
+
+  <section>
+    <h2>Read first</h2>
+    <div class="grid">
+      <a class="card tile" href="direction.md"><b>Direction</b><span class="sm muted">The approved MEDI-203 direction, plus one short section on what it means for the landing.</span></a>
+      <a class="card tile" href="audit.md"><b>Audit</b><span class="sm muted">Signs per section with file and line, a verdict per section, the JavaScript budget, and why /hi is slower, with proof.</span></a>
+      <a class="card tile" href="mockup/index.html"><b>Before and after</b><span class="sm muted">The full page, desktop and phone side by side, light and dark. The live mockup is <span class="mono">mockup/after.html</span>.</span></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why /hi is slower</h2>
+    <p class="sm">On a phone, the hero phone image is the largest element in the first screen of <span class="mono">/hi</span>, because the Hindi paragraph is shorter and the phone sits 30 px higher. Lighthouse paints that image at 4.4 s. On <span class="mono">/</span> the largest element is the paragraph, painted at 1.0 s. Moving the phone below the first screen took <span class="mono">/hi</span> LCP from 4.43 s to 1.16 to 1.26 s with the same font (choice L9). The 120 kB Devanagari font preload costs about 0.5 s more on the image and gets <span class="mono">preload: false</span>, same font, same look.</p>
+  </section>
+
+  <section>
+    <h2>Choices for Yash</h2>
+    <p class="sm muted" style="margin-bottom:16px">The mockup shows the recommended option. Answer with the id and the letter, for example "L1 B, L2 B". Click an image to open it full size.</p>
+    <table>
+      <tr><th style="width:48px">Id</th><th style="width:220px">Choice</th><th>Options</th><th style="width:240px">Recommended</th></tr>
+      <tr><td class="mono">L1</td><td>Lab glassware in the hero<div class="rule">Rule 1, MEDI-185</div></td><td><div class="opts"><a href="options/l1-a.png"><img src="options/l1-a.png" alt="Hero today: seven floating glass pieces, colour blobs, trend line">A, keep: seven pieces around the hero, floating and dripping on loops</a><a href="options/l1-b.png"><img src="options/l1-b.png" alt="Hero with the test tube rack and the flask, still, beside the phone">B, change: the rack and the flask beside the phone, still</a><a href="options/l1-c.png"><img src="options/l1-c.png" alt="Hero with no glassware">C, change: no glassware</a><a href="options/l1-a-dark.png"><img src="options/l1-a-dark.png" alt="Hero today, dark">A, dark</a><a href="options/l1-b-dark.png"><img src="options/l1-b-dark.png" alt="Hero option B, dark">B, dark</a></div></td><td>B. The glassware stays as Yash picked it, as one still group, so the phone is the one bright element. The blobs, the trend line and the eyebrow go in every option.</td></tr>
+      <tr><td class="mono">L2</td><td>How it works stepper with the iPhone<div class="rule">Rule 1, MEDI-184, MEDI-187</div></td><td><div class="opts"><a href="options/l2-a.png"><img src="options/l2-a.png" alt="Stepper today with teal Step labels">A, keep: 3D turn on each step, teal "Step n" labels</a><a href="options/l2-b.png"><img src="options/l2-b.png" alt="Stepper with muted numerals">B, change: same phone, six steps, auto-advance and bar, a crossfade with no turn, muted numerals</a></div></td><td>B. The sequence and the screens stay. Six teal labels and a turn every 4.5 s compete with the screen.</td></tr>
+      <tr><td class="mono">L3</td><td>Compare table with yes and no marks<div class="rule">Rule 1, MEDI-189</div></td><td><div class="opts"><a href="options/l3-a.png"><img src="options/l3-a.png" alt="Compare table today">A, keep: red no marks, mono PDF column, teal tinted MediWise column</a><a href="options/l3-b.png"><img src="options/l3-b.png" alt="Compare table quiet">B, change: same rows and marks, muted no mark, Inter, a hairline column</a></div></td><td>B. Red reads as an error. A lab PDF is not wrong, it says less.</td></tr>
+      <tr><td class="mono">L4</td><td>Feature drawings with the cartoon doctor<div class="rule">Rule 1, MEDI-186</div></td><td><div class="opts"><a href="options/l4-a.png"><img src="options/l4-a.png" alt="Eight equal feature cards">A, keep: eight equal cards, 4 by 2</a><a href="options/l4-b.png"><img src="options/l4-b.png" alt="Two lead drawings, six compact rows">B, change: all eight drawings, two lead items large, six compact with a small drawing</a></div></td><td>B. Same drawings and words. On a phone the section goes from 3,145 px to 1,725 px.</td></tr>
+      <tr><td class="mono">L5</td><td>Numbers shown two times (hero row and teal band)</td><td><div class="opts"><a href="options/l5-a.png"><img src="options/l5-a.png" alt="Teal band with four counting numbers">A, keep: hero row plus the teal band that counts up</a><a href="options/l5-b.png"><img src="options/l5-b.png" alt="One quiet row of five facts">B, merge: one quiet row of five facts under the hero, no count-up</a></div></td><td>B. Each number once. It also removes the ticker JavaScript.</td></tr>
+      <tr><td class="mono">L6</td><td>Marker marquee</td><td><div class="opts"><a href="options/l6-a.png"><img src="options/l6-a.png" alt="Marquee today">A, keep: two moving rows of pills with coloured dots</a><a href="options/l6-b.png"><img src="options/l6-b.png" alt="Still list by category">B, change: the same names as a still list by category</a></div></td><td>B. A name that moves cannot be read, and the second Pause motion button goes.</td></tr>
+      <tr><td class="mono">L7</td><td>Pricing</td><td><div class="opts"><a href="options/l7-a.png"><img src="options/l7-a.png" alt="Three pack cards">A, cards: three pack cards (shown as today, phase 3 makes the pill badge plain text)</a><a href="options/l7-b.png"><img src="options/l7-b.png" alt="One price table">B, price list: one row per pack, like the reference column of a lab report</a></div></td><td>B. Three equal cards are the template row. A price list fits the world of the direction. Same prices from <span class="mono">payments.config.ts</span>.</td></tr>
+      <tr><td class="mono">L8</td><td>Screen in the hero phone</td><td><div class="opts"><a href="options/l8-a.png"><img src="options/l8-a.png" alt="Hero phone with the report screen">A, report: verdict and score ring</a><a href="options/l8-b.png"><img src="options/l8-b.png" alt="Hero phone with the Vitamin B12 marker screen">B, marker: Vitamin B12 on its range bar</a></div></td><td>A. The verdict is the answer of the product. B repeats step 3 of How it works. No new capture in either.</td></tr>
+      <tr><td class="mono">L9</td><td>First phone screen (the /hi speed fix)</td><td><div class="opts"><a href="options/l9-a.png"><img src="options/l9-a.png" alt="Phone first screen: text and the facts row">A, the facts row before the phone, the phone starts below the first screen</a><a href="options/l9-b.png"><img src="options/l9-b.png" alt="Phone first screen with the phone partly visible">B, the phone right after the actions, as today</a></div></td><td>A. Proven: /hi LCP 4.43 s to 1.2 s. B keeps the image as the LCP element on /hi.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Applied in every option (no choice)</h2>
+    <ol class="sm" style="padding-left:20px">
+      <li>No uppercase label above a heading. Section titles in Inter 500.</li>
+      <li>No colour blobs, no teal glow, no scroll progress line, no trend line with marker chips.</li>
+      <li>No period at the end of a headline, in English and Hindi.</li>
+      <li>Trust icons in the muted colour. The final call to action without a card.</li>
+      <li>FAQ with native <span class="mono">&lt;details&gt;</span>, the CMS text word for word. Saves 11,283 bytes of JavaScript.</li>
+      <li><span class="mono">preload: false</span> on Noto Sans Devanagari.</li>
+      <li>The radius scale 12, 16, 24, the tokens and the fonts stay. The phone frame stays: black bezel, silver rim.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>What phase 3 and 4 do after the answer</h2>
+    <ol class="sm" style="padding-left:20px">
+      <li>Shared parts first: the section title, the motion helpers, the tokens in <span class="mono">globals.css</span>.</li>
+      <li>Then one section at a time in the nine unslop passes. English and Hindi message files change in the same commit.</li>
+      <li>A test that the first LCP entry at 412 x 823 px is text on / and /hi.</li>
+      <li>Phase 4: before and after pairs in <span class="mono">pages/</span>, the three gates, <span class="mono">pnpm turbo run test --force</span>, <span class="mono">pnpm check</span>, <span class="mono">pnpm size</span> (landing first load 148,700 bytes today, limit 150,000), Lighthouse on / and /hi.</li>
+    </ol>
+  </section>
+
+  <p class="xs muted">Mockups use the tokens from <span class="mono">packages/design-tokens/build/tokens.css</span>, the fonts in <span class="mono">apps/web/public/fonts</span>, and the drawings, phone frame and screens of the landing build. The audit uses the unslop method by Damir Sokolovsky (@heydamir), CC BY 4.0.</p>
+</main>
+</body>
+</html>
