@@ -261,6 +261,17 @@
   border-radius: var(--radius-lg);
 }
 
+/**
+ * Drops the overlay blur beside a sheet marked data-overlay="clear".
+ *
+ * @remarks
+ * Without a GPU, Chrome redraws a full-screen backdrop blur on every changed frame, so each tap in the wide Trends
+ * filter sheet waited for one or two such frames and INP at 1440 px went past 250 ms.
+ */
+[data-slot="sheet-overlay"]:has(~ [data-overlay="clear"]) {
+  backdrop-filter: none;
+}
+
 [data-theme="light"] {
   color-scheme: light;
 }

@@ -119,6 +119,7 @@ export function TrendControls({
       </SheetTrigger>
       <SheetContent
         side={wide ? "right" : "bottom"}
+        data-overlay={wide ? "clear" : undefined}
         className={cn(
           "overflow-y-auto",
           wide ? "w-full" : "max-h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
