@@ -1,7 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import { OfflineState } from "@/common/components/offline-state";
 import { useOnline } from "@/common/hooks/use-online";
-import { LogoLink } from "./app-shell";
+import { LogoLink } from "./logo-link";
 import { SiteFooter } from "./site-footer";
 
 export function AuthLayout() {

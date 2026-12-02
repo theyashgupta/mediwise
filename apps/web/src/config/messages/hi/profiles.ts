@@ -110,6 +110,7 @@ export const profiles: Messages["profiles"] = {
   },
   switcher: {
     label: (name: string) => `प्रोफ़ाइल: ${name}`,
+    menu: (name: string) => review(`प्रोफ़ाइल मेन्यू: ${name}`),
     viewingFor: "इनकी रिपोर्ट देख रहे हैं",
     manage: "प्रोफ़ाइल संभालें",
   },

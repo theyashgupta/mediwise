@@ -48,7 +48,7 @@ test("a new user gets a profile with 12 reports in 10 weeks", async () => {
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 
   execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },
@@ -56,7 +56,7 @@ test("a new user gets a profile with 12 reports in 10 weeks", async () => {
   });
 
   await page.goto("/");
-  const switcher = page.getByTestId("profile-switcher-sidebar");
+  const switcher = page.getByTestId("profile-menu");
   await switcher.click();
   await page.getByTestId("profile-option").filter({ hasText: profileName }).click();
   await expect(switcher).toContainText(profileName);

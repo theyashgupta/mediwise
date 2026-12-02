@@ -19,7 +19,6 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
       keys: ["G", key.toUpperCase()],
       action: shortcuts.goTo(t.shell.nav[name]),
     })),
-    { keys: ["["], action: shortcuts.toggleSidebar },
     { keys: ["?"], action: shortcuts.show },
   ];
   return (

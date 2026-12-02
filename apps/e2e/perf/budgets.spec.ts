@@ -83,7 +83,7 @@ test.beforeAll(async () => {
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 
   const seeded = execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },

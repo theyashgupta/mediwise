@@ -1,0 +1,66 @@
+import { Link, useMatches } from "@tanstack/react-router";
+import { Upload } from "lucide-react";
+import { useT } from "@/common/hooks/use-locale";
+import { Button } from "@/common/components/controls/button";
+import { cn } from "@/lib/utils";
+import { ProfileMenuContainer } from "@/modules/profiles";
+import { LogoLink } from "./logo-link";
+import { focusRing, navItems } from "./nav";
+
+const places = navItems.filter((item) => item.name !== "settings");
+
+export function AppTopBar() {
+  const t = useT();
+  const onUpload = useMatches({
+    select: (matches) => matches.at(-1)?.routeId === "/_app/reports/upload",
+  });
+
+  return (
+    <header
+      data-testid="app-top-bar"
+      className="sticky top-0 z-30 hidden h-16 border-b bg-card md:block"
+    >
+      <div className="mx-auto grid h-full max-w-content grid-cols-[1fr_auto_1fr] items-center gap-4 px-8">
+        <div>
+          <LogoLink />
+        </div>
+        <nav aria-label={t.shell.mainNav}>
+          <ul className="flex items-center gap-1">
+            {places.map(({ to, name, icon: Icon }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  activeOptions={{ exact: to === "/" }}
+                  className={cn(
+                    "group/place flex h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-muted-foreground transition-colors duration-(--duration-fast) ease-standard not-data-[status=active]:hover:bg-muted not-data-[status=active]:hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary motion-reduce:transition-none",
+                    focusRing,
+                  )}
+                >
+                  <Icon
+                    className="size-5 group-data-[status=active]/place:fill-current/15 group-data-[status=active]/place:stroke-[2.25]"
+                    aria-hidden
+                  />
+                  <span className="text-xs leading-4 font-medium whitespace-nowrap">
+                    {t.shell.nav[name]}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="flex items-center justify-end gap-2">
+          {!onUpload && (
+            <Button asChild variant="outline" size="sm">
+              <Link to="/reports/upload" aria-label={t.shell.upload}>
+                <Upload aria-hidden />
+                <span className="lg:hidden">{t.shell.tabs.upload}</span>
+                <span className="hidden lg:inline">{t.shell.upload}</span>
+              </Link>
+            </Button>
+          )}
+          <ProfileMenuContainer />
+        </div>
+      </div>
+    </header>
+  );
+}

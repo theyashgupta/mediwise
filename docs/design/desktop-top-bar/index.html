@@ -22,8 +22,24 @@
 <main>
   <header style="display:grid;gap:8px">
     <h1>MEDI-209 desktop top bar</h1>
-    <p class="muted">Phase 1: research and mockups. No app code changed. Yash picks an option for N1 to N7, then phase 2 builds it. The phone layout under 768 px does not change.</p>
+    <p class="muted">Phase 2 is built. The phone layout under 768 px did not change.</p>
   </header>
+
+
+  <section>
+    <h2>Decision (Yash, 2026-12-02) and screenshots</h2>
+    <ul>
+      <li>N1 A, N3 A, N4 B, N5 A, N6 A, N7 A.</li>
+      <li>N2 changed: a larger icon with the label under it, as in the phone tab bar, at every desktop width. Each item is at least 64 by 48 px.</li>
+      <li>The bar is sticky, on <code>bg-card</code> with a bottom border, and has no blur. The skip link target has a 64 px scroll margin.</li>
+      <li>Upload a report is a small outline button, so the active place is the strongest teal in the bar.</li>
+    </ul>
+    <p class="sm muted" style="margin:8px 0 12px">Web dev server on <code>mediwise-dev</code>, the demo account, captured by <code>pnpm --filter @mediwise/e2e sweep</code> with <code>SWEEP_MENU</code> and <code>SWEEP_SCROLLED</code>. The before menu is the profile switcher at the bottom left.</p>
+    <table>
+      <tr><th>Page</th><th>Width</th><th>Light</th><th>Dark</th></tr>
+      <tr><td>Home</td><td>1280 px</td><td><a href="pages/before-home-light-1280.jpg">before</a>, <a href="pages/after-home-light-1280.jpg">after</a></td><td><a href="pages/before-home-dark-1280.jpg">before</a>, <a href="pages/after-home-dark-1280.jpg">after</a></td></tr><tr><td>Home</td><td>1440 px</td><td><a href="pages/before-home-light-1440.jpg">before</a>, <a href="pages/after-home-light-1440.jpg">after</a></td><td><a href="pages/before-home-dark-1440.jpg">before</a>, <a href="pages/after-home-dark-1440.jpg">after</a></td></tr><tr><td>Report page</td><td>1280 px</td><td><a href="pages/before-report-light-1280.jpg">before</a>, <a href="pages/after-report-light-1280.jpg">after</a></td><td><a href="pages/before-report-dark-1280.jpg">before</a>, <a href="pages/after-report-dark-1280.jpg">after</a></td></tr><tr><td>Report page</td><td>1440 px</td><td><a href="pages/before-report-light-1440.jpg">before</a>, <a href="pages/after-report-light-1440.jpg">after</a></td><td><a href="pages/before-report-dark-1440.jpg">before</a>, <a href="pages/after-report-dark-1440.jpg">after</a></td></tr><tr><td>Profile menu open</td><td>1280 px</td><td><a href="pages/before-home-menu-light-1280.jpg">before</a>, <a href="pages/after-home-menu-light-1280.jpg">after</a></td><td><a href="pages/before-home-menu-dark-1280.jpg">before</a>, <a href="pages/after-home-menu-dark-1280.jpg">after</a></td></tr><tr><td>Profile menu open</td><td>1440 px</td><td><a href="pages/before-home-menu-light-1440.jpg">before</a>, <a href="pages/after-home-menu-light-1440.jpg">after</a></td><td><a href="pages/before-home-menu-dark-1440.jpg">before</a>, <a href="pages/after-home-menu-dark-1440.jpg">after</a></td></tr><tr><td>Report scrolled, sticky bar</td><td>1280 px</td><td><a href="pages/before-report-scrolled-light-1280.jpg">before</a>, <a href="pages/after-report-scrolled-light-1280.jpg">after</a></td><td><a href="pages/before-report-scrolled-dark-1280.jpg">before</a>, <a href="pages/after-report-scrolled-dark-1280.jpg">after</a></td></tr><tr><td>Report scrolled, sticky bar</td><td>1440 px</td><td><a href="pages/before-report-scrolled-light-1440.jpg">before</a>, <a href="pages/after-report-scrolled-light-1440.jpg">after</a></td><td><a href="pages/before-report-scrolled-dark-1440.jpg">before</a>, <a href="pages/after-report-scrolled-dark-1440.jpg">after</a></td></tr><tr><td>Home scrolled, sticky bar</td><td>1280 px</td><td><a href="pages/before-home-scrolled-light-1280.jpg">before</a>, <a href="pages/after-home-scrolled-light-1280.jpg">after</a></td><td><a href="pages/before-home-scrolled-dark-1280.jpg">before</a>, <a href="pages/after-home-scrolled-dark-1280.jpg">after</a></td></tr><tr><td>Home scrolled, sticky bar</td><td>1440 px</td><td><a href="pages/before-home-scrolled-light-1440.jpg">before</a>, <a href="pages/after-home-scrolled-light-1440.jpg">after</a></td><td><a href="pages/before-home-scrolled-dark-1440.jpg">before</a>, <a href="pages/after-home-scrolled-dark-1440.jpg">after</a></td></tr>
+    </table>
+  </section>
 
   <section>
     <h2>The proposal</h2>

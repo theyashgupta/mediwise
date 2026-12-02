@@ -16,11 +16,11 @@ export type NavPath = (typeof navItems)[number]["to"];
 
 type AppRouteId = Extract<keyof FileRoutesById, `/_app/${string}`>;
 
-type Page = { name: keyof Messages["shell"]["pages"]; parent?: AppRouteId; upload?: true };
+type Page = { name: keyof Messages["shell"]["pages"]; parent?: AppRouteId };
 
 export const pages: Record<AppRouteId, Page> = {
-  "/_app/": { name: "home", upload: true },
-  "/_app/reports/": { name: "reports", upload: true },
+  "/_app/": { name: "home" },
+  "/_app/reports/": { name: "reports" },
   "/_app/reports/upload": { name: "upload", parent: "/_app/reports/" },
   "/_app/reports/$reportId": { name: "report", parent: "/_app/reports/" },
   "/_app/reports/$reportId_/markers/$markerKey": {
@@ -62,10 +62,7 @@ export function fillPath(path: string, params: Record<string, string | undefined
 }
 
 export type Shortcut =
-  | { action: "go"; to: NavPath }
-  | { action: "wait-for-destination" }
-  | { action: "toggle-sidebar" }
-  | { action: "show-shortcuts" };
+  { action: "go"; to: NavPath } | { action: "wait-for-destination" } | { action: "show-shortcuts" };
 
 /**
  * Maps one key press to a shell shortcut.
@@ -79,7 +76,6 @@ export function resolveShortcut(key: string, afterG: boolean): Shortcut | undefi
     return item && { action: "go", to: item.to };
   }
   if (key === "g" || key === "G") return { action: "wait-for-destination" };
-  if (key === "[") return { action: "toggle-sidebar" };
   if (key === "?") return { action: "show-shortcuts" };
   return undefined;
 }
