@@ -35,9 +35,8 @@ import { stepUsage } from "../extraction/index.js";
 import { writeHindi } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
 import { claudeCostCents } from "../spend/index.js";
-import { isVital } from "../studies/index.js";
 import * as repo from "./reports.repo.js";
-import { ruleTitle } from "./reports.title.js";
+import { countMarkers, ruleTitle } from "./reports.title.js";
 
 const pageSize = 20;
 const draftLifetimeMs = 60 * 60 * 1000;
@@ -614,7 +613,7 @@ async function storedRuleTitle(id: string) {
   const facts = await repo.findTitleFacts(id);
   if (!facts) return undefined;
   return ruleTitle({
-    markerCount: facts.markerKeys.filter((key) => !key || !isVital(key)).length,
+    markerCount: countMarkers(facts.markerKeys.map((markerKey) => ({ markerKey }))),
     markerDate: facts.collectedAt,
     studies: facts.studies,
     uploadDate: facts.createdAt.toISOString().slice(0, 10),

@@ -2,7 +2,7 @@
 
 Every captured route of the web app, before and after the taste pass, from the sweep of 2026-12-01 (`apps/e2e/sweep/pages.spec.ts`, demo account, made-up profile Arjun Mehta). Images are in [pages/](pages/). The audits are [audit.md](audit.md) (before) and [audit-after.md](audit-after.md) (after).
 
-Shell, episode and share have no capture of their own. Shell shows in every app route. Episode and share are audited from source (see the capture gaps in [audit.md](audit.md)).
+Shell has no capture of its own, it shows in every app route. Episode and share have no before capture (see the capture gaps in [audit.md](audit.md)). Their after shots are from MEDI-207 (2026-12-02), on the local e2e stack with a made-up account (profile Kavya Test, the two golden samples and one pelvis ultrasound study).
 
 | Route | Before light 390 | Before light 1280 | Before dark 390 | Before dark 1280 | After light 390 | After light 1280 | After dark 390 | After dark 1280 |
 | - | - | - | - | - | - | - | - | - |
@@ -31,3 +31,5 @@ Shell, episode and share have no capture of their own. Shell shows in every app 
 | terms | [before light 390](pages/before-terms-light-390.jpg) | [before light 1280](pages/before-terms-light-1280.jpg) | [before dark 390](pages/before-terms-dark-390.jpg) | [before dark 1280](pages/before-terms-dark-1280.jpg) | [after light 390](pages/after-terms-light-390.jpg) | [after light 1280](pages/after-terms-light-1280.jpg) | [after dark 390](pages/after-terms-dark-390.jpg) | [after dark 1280](pages/after-terms-dark-1280.jpg) |
 | refunds | [before light 390](pages/before-refunds-light-390.jpg) | [before light 1280](pages/before-refunds-light-1280.jpg) | [before dark 390](pages/before-refunds-dark-390.jpg) | [before dark 1280](pages/before-refunds-dark-1280.jpg) | [after light 390](pages/after-refunds-light-390.jpg) | [after light 1280](pages/after-refunds-light-1280.jpg) | [after dark 390](pages/after-refunds-dark-390.jpg) | [after dark 1280](pages/after-refunds-dark-1280.jpg) |
 | contact | [before light 390](pages/before-contact-light-390.jpg) | [before light 1280](pages/before-contact-light-1280.jpg) | [before dark 390](pages/before-contact-dark-390.jpg) | [before dark 1280](pages/before-contact-dark-1280.jpg) | [after light 390](pages/after-contact-light-390.jpg) | [after light 1280](pages/after-contact-light-1280.jpg) | [after dark 390](pages/after-contact-dark-390.jpg) | [after dark 1280](pages/after-contact-dark-1280.jpg) |
+| episode | - | - | - | - | [after light 390](pages/after-episode-light-390.jpg) | [after light 1280](pages/after-episode-light-1280.jpg) | [after dark 390](pages/after-episode-dark-390.jpg) | [after dark 1280](pages/after-episode-dark-1280.jpg) |
+| share | - | - | - | - | [after light 390](pages/after-share-light-390.jpg) | [after light 1280](pages/after-share-light-1280.jpg) | [after dark 390](pages/after-share-dark-390.jpg) | [after dark 1280](pages/after-share-dark-1280.jpg) |

@@ -177,7 +177,7 @@ const store = vi.hoisted(() => {
           report && {
             collectedAt: "2025-02-01",
             createdAt: report.createdAt,
-            markerKeys: [...Array.from({ length: 45 }, () => "hba1c"), null, "systolic_bp"],
+            markerKeys: [...Array.from({ length: 44 }, (_, i) => `marker_${i}`), "marker_0", null, "systolic_bp"],
             studies: [
               { kind: "ultrasound" as const, performedAt: "2025-02-01" },
               { kind: "ultrasound" as const, performedAt: "2025-02-11" },
