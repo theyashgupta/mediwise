@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dateRange, ruleTitle } from "./reports.title.js";
+import { countMarkers, dateRange, ruleTitle } from "./reports.title.js";
 
 const none = { markerCount: 0, markerDate: null, studies: [], uploadDate: "2025-03-01" };
 
@@ -80,5 +80,24 @@ describe("dateRange", () => {
 
   test("a range across years names both years", () => {
     expect(dateRange("2024-12-30", "2025-01-02")).toBe("30 Dec 2024 to 2 Jan 2025");
+  });
+});
+
+describe("countMarkers", () => {
+  test("counts what the report page lists: each marker once, calculated rows, unread names and vitals", () => {
+    const rows = [
+      { markerKey: "hba1c" },
+      { markerKey: "hba1c" },
+      { markerKey: "ldl" },
+      { markerKey: "ldl_hdl_ratio" },
+      { markerKey: null },
+      { markerKey: null },
+      { markerKey: "systolic_bp" },
+    ];
+    expect(countMarkers(rows)).toBe(6);
+  });
+
+  test("a report with vitals only counts no marker, so its title names no blood panel", () => {
+    expect(countMarkers([{ markerKey: "systolic_bp" }, { markerKey: "pulse" }])).toBe(0);
   });
 });

@@ -256,14 +256,14 @@ describe.each(["en", "hi"] as const)("the attention list on Home in %s", (locale
     expect(within(list).queryByRole("button", { name: t.common.showAll(6) })).toBeNull();
   });
 
-  test("on a large screen the list shows 5 rows before Show all", async () => {
+  test("on a large screen the list shows 3 rows before Show all, the same as a phone", async () => {
     largeScreen();
     const attention = [...dashboard.attention, ...[1, 2, 3, 4].map(watchMarker)];
     network(me, { ...dashboard, attention });
     await renderApp("/", { locale });
 
     const list = await screen.findByRole("region", { name: new RegExp(text.title) });
-    expect(rows(list)).toHaveLength(5);
+    expect(rows(list)).toHaveLength(3);
     expect(within(list).getByRole("button", { name: t.common.showAll(7) })).toBeTruthy();
   });
 
@@ -582,30 +582,6 @@ function twoProfileNetwork(self: () => object, member: object) {
   });
 }
 
-/** Makes `window.matchMedia` controllable, and returns a function that moves the window across `lg`. */
-function resizableScreen() {
-  let large = false;
-  const listeners = new Set<() => void>();
-  vi.spyOn(window, "matchMedia").mockImplementation(
-    (query: string) =>
-      ({
-        get matches() {
-          return large && query.includes("64rem");
-        },
-        media: query,
-        addEventListener: (_: string, listener: () => void) => {
-          if (query.includes("64rem")) listeners.add(listener);
-        },
-        removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
-      }) as unknown as MediaQueryList,
-  );
-  return (next: boolean) =>
-    act(() => {
-      large = next;
-      listeners.forEach((listener) => listener());
-    });
-}
-
 describe("state that outlives the data on Home", () => {
   const t = messages.en.dashboard;
   const attention = [...dashboard.attention, watchMarker(1)];
@@ -647,19 +623,5 @@ describe("state that outlives the data on Home", () => {
       expect(screen.getByTestId("attention-filter-all").getAttribute("aria-pressed")).toBe("true"),
     );
     expect(rows()).toHaveLength(3);
-  });
-
-  test("when the filter chips hide because the list fits its cap, the list shows every row", async () => {
-    const resize = resizableScreen();
-    network(me, { ...dashboard, attention });
-    await renderApp("/");
-    await screen.findByRole("region", { name: new RegExp(t.attention.title) });
-
-    await userEvent.click(screen.getByTestId("attention-filter-worsening"));
-    expect(rows()).toHaveLength(1);
-    resize(true);
-
-    expect(screen.queryByTestId("attention-filter-all")).toBeNull();
-    expect(rows()).toHaveLength(4);
   });
 });

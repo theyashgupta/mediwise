@@ -94,15 +94,15 @@ test("a marker with one value and watch status is listed as measured once", () =
   expect(html).toContain("5.6 %");
 });
 
-test("the repeated markers show the first 6 rows and a Show all button for the rest", () => {
+test("the repeated markers show the first 3 rows and a Show all button for the rest", () => {
   const many = Array.from({ length: 8 }, (_, index) => ({
     ...episode.repeated[0]!,
     markerKey: `m${index}`,
     name: `Made-up marker ${index}`,
   }));
   const html = renderToStaticMarkup(<EpisodeView episode={{ ...episode, repeated: many }} />);
-  expect(html).toContain("Made-up marker 5");
-  expect(html).not.toContain("Made-up marker 6");
+  expect(html).toContain("Made-up marker 2");
+  expect(html).not.toContain("Made-up marker 3");
   expect(html).toContain("Show all 8");
 });
 
@@ -129,4 +129,33 @@ test("each repeated marker row shows its starting status as text before the late
   const row = html.slice(html.indexOf("4.6 → 3.9"));
   expect(row).toContain("Risk to");
   expect(row.indexOf("Risk to")).toBeLessThan(row.indexOf("Optimal"));
+});
+
+test("a repeated marker whose status did not change shows the status once", () => {
+  const steady = {
+    ...episode.repeated[0]!,
+    points: tsh.map((point, index) => ({
+      reportId: `r${index}`,
+      date: dates[index]!,
+      value: point.value,
+      status: "optimal" as const,
+    })),
+  };
+  const html = renderToStaticMarkup(<EpisodeView episode={{ ...episode, repeated: [steady] }} />);
+  expect(html).not.toContain("Optimal to");
+  expect(html.slice(html.indexOf("4.6 → 3.9")).match(/Optimal/g)).toHaveLength(1);
+});
+
+test("measured once shows the first 3 results and a Show all button for the rest", () => {
+  const markers = Array.from({ length: 5 }, (_, index) => ({
+    ...episode.outstanding.markers[0]!,
+    markerKey: `once${index}`,
+    name: `Made-up result ${index}`,
+  }));
+  const html = renderToStaticMarkup(
+    <EpisodeView episode={{ ...episode, outstanding: { markers, studies: [] } }} />,
+  );
+  expect(html).toContain("Made-up result 2");
+  expect(html).not.toContain("Made-up result 3");
+  expect(html).toContain("Show all 5");
 });

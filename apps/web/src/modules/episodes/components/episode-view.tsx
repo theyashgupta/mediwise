@@ -39,10 +39,46 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
   const t = useT();
   const text = t.episodes.page;
   const { timeline, repeated, studies, outstanding } = episode;
-  const outstandingCount = outstanding.markers.length + outstanding.studies.length;
+  const rowClass =
+    "grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] sm:items-center sm:gap-4";
+  const outstandingRows = [
+    ...outstanding.markers.map((marker) => ({
+      key: marker.markerKey,
+      row: (
+        <div className={rowClass}>
+          <MarkerName markerKey={marker.markerKey} name={marker.name} />
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-mono text-sm">
+              {marker.value === null
+                ? marker.valueText
+                : withUnit(marker.value, marker.precision, marker.unit)}
+            </span>
+            <StatusBadge status={marker.status} />
+          </span>
+          <span className="text-sm text-muted-foreground">{formatEpisodeDate(marker.date)}</span>
+        </div>
+      ),
+    })),
+    ...outstanding.studies.map((study) => ({
+      key: study.studyId,
+      row: (
+        <div className={rowClass}>
+          <Link
+            to="/reports/$reportId"
+            params={{ reportId: study.reportId }}
+            className="font-medium underline-offset-4 hover:underline"
+          >
+            {studyLabel(study.kind, study.bodyRegion)}
+          </Link>
+          <span className="text-sm">{study.line}</span>
+          <span className="text-sm text-muted-foreground">{formatEpisodeDate(study.date)}</span>
+        </div>
+      ),
+    })),
+  ];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8 lg:space-y-10">
       <div className="space-y-6">
         <section aria-label={text.summary}>
           <p className="max-w-measure text-lg text-pretty" data-testid="episode-summary">
@@ -60,19 +96,11 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
         </dl>
       </div>
 
-      <Section
-        id="episode-timeline"
-        title={text.timeline.title}
-        description={text.timeline.description}
-      >
+      <Section id="episode-timeline" title={text.timeline.title}>
         {timeline.length > 0 ? (
-          <ol className="relative space-y-4 border-l pl-6" data-testid="episode-timeline">
+          <ol className="space-y-4 border-l pl-6" data-testid="episode-timeline">
             {timeline.map((row) => (
-              <li key={row.reportId} className="relative">
-                <span
-                  className="absolute top-1.5 -left-[1.95rem] size-2.5 rounded-full border-2 border-card bg-primary"
-                  aria-hidden
-                />
+              <li key={row.reportId}>
                 <p className="text-sm text-muted-foreground">{formatEpisodeDate(row.date)}</p>
                 <Link
                   to="/reports/$reportId"
@@ -97,15 +125,15 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
         )}
       </Section>
 
-      <Section id="episode-repeated" title={text.repeated.title}>
+      <Section id="episode-repeated" title={text.repeated.title} count={repeated.length}>
         {repeated.length > 0 ? (
           <div className="rounded-xl border bg-card" data-testid="episode-repeated">
-            <CappedList items={repeated} first={6} itemKey={(marker) => marker.markerKey}>
+            <CappedList items={repeated} itemKey={(marker) => marker.markerKey}>
               {(marker) => {
                 const first = marker.points[0];
                 const last = marker.points.at(-1);
                 return (
-                  <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] sm:items-center sm:gap-4">
+                  <div className={rowClass}>
                     <MarkerName markerKey={marker.markerKey} name={marker.name} />
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="font-mono text-sm">
@@ -116,9 +144,11 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
                       </span>
                       {first && last && (
                         <span className="flex items-center gap-2">
-                          <span className="text-sm text-muted-foreground">
-                            {text.repeated.from(t.common.status[statusOf(first.status)])}
-                          </span>
+                          {statusOf(first.status) !== statusOf(last.status) && (
+                            <span className="text-sm text-muted-foreground">
+                              {text.repeated.from(t.common.status[statusOf(first.status)])}
+                            </span>
+                          )}
                           <StatusBadge status={statusOf(last.status)} />
                         </span>
                       )}
@@ -165,48 +195,15 @@ export function EpisodeView({ episode }: EpisodeViewProps) {
       <Section
         id="episode-outstanding"
         title={text.outstanding.title}
-        description={outstandingCount > 0 ? text.outstanding.description : undefined}
+        count={outstandingRows.length}
+        description={outstandingRows.length > 0 ? text.outstanding.description : undefined}
       >
-        {outstandingCount > 0 ? (
-          <ul className="divide-y rounded-xl border bg-card" data-testid="episode-outstanding">
-            {outstanding.markers.map((marker) => (
-              <li
-                key={marker.markerKey}
-                className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] sm:items-center sm:gap-4"
-              >
-                <MarkerName markerKey={marker.markerKey} name={marker.name} />
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-mono text-sm">
-                    {marker.value === null
-                      ? marker.valueText
-                      : withUnit(marker.value, marker.precision, marker.unit)}
-                  </span>
-                  <StatusBadge status={marker.status} />
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {formatEpisodeDate(marker.date)}
-                </span>
-              </li>
-            ))}
-            {outstanding.studies.map((study) => (
-              <li
-                key={study.studyId}
-                className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] sm:items-center sm:gap-4"
-              >
-                <Link
-                  to="/reports/$reportId"
-                  params={{ reportId: study.reportId }}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {studyLabel(study.kind, study.bodyRegion)}
-                </Link>
-                <span className="text-sm">{study.line}</span>
-                <span className="text-sm text-muted-foreground">
-                  {formatEpisodeDate(study.date)}
-                </span>
-              </li>
-            ))}
-          </ul>
+        {outstandingRows.length > 0 ? (
+          <div className="rounded-xl border bg-card" data-testid="episode-outstanding">
+            <CappedList items={outstandingRows} itemKey={(item) => item.key}>
+              {(item) => item.row}
+            </CappedList>
+          </div>
         ) : (
           <p className="text-muted-foreground">{text.outstanding.empty}</p>
         )}

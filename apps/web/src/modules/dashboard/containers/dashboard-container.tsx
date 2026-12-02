@@ -144,7 +144,7 @@ export function DashboardContainer() {
         {latest && (
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
             {!large && <LatestReportCard report={latest} />}
-            <AttentionList key={profile?.id} items={data.attention} first={large ? 5 : 3} />
+            <AttentionList key={profile?.id} items={data.attention} first={3} />
             {large && <LatestReportCard report={latest} />}
           </div>
         )}

@@ -114,7 +114,7 @@ function MarkerTable({ groups, numbered = false, previous }: MarkerTableProps) {
                 <th
                   colSpan={shown.length}
                   scope="colgroup"
-                  className={cn(cell, "pt-3 font-semibold paged:pt-1.5")}
+                  className={cn(cell, "pt-3 font-medium paged:pt-1.5")}
                 >
                   {group.label}
                 </th>
@@ -147,7 +147,7 @@ function MarkerTable({ groups, numbered = false, previous }: MarkerTableProps) {
                 <td
                   className={cn(
                     cell,
-                    (row.status === "watch" || row.status === "risk") && "font-semibold",
+                    (row.status === "watch" || row.status === "risk") && "font-medium",
                   )}
                 >
                   {t.common.status[row.status]}
@@ -250,7 +250,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
       <header data-atom className="flex items-start justify-between gap-4 border-b pb-4 paged:pb-2">
         <div>
           <Logo className="mb-1" />
-          <h1 className="text-xl font-semibold paged:text-[14pt]">{text.title}</h1>
+          <h1 className="text-xl font-medium paged:text-[14pt]">{text.title}</h1>
         </div>
         {onPrint && (
           <div className="space-y-1">
@@ -299,7 +299,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-move-first`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.moveFirst}
           </h2>
@@ -317,7 +317,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-patterns`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.patterns}
           </h2>
@@ -350,7 +350,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-findings`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.findings}
           </h2>
@@ -387,7 +387,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-sequences`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.sequences}
           </h2>
@@ -411,7 +411,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-questions`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.questions}
           </h2>
@@ -435,7 +435,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
           data-atom
           data-keep-next
           id={`${id}export-markers`}
-          className="text-base font-semibold paged:text-[11pt]"
+          className="text-base font-medium paged:text-[11pt]"
         >
           {text.markers}
         </h2>
@@ -454,7 +454,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-studies`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.studies}
           </h2>
@@ -471,7 +471,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
                   {study.signedBy && `, ${text.signedBy(study.signedBy)}`}
                 </p>
                 {printedLines(study.impression).map((line) => (
-                  <p key={line} className="font-semibold">
+                  <p key={line} className="font-medium">
                     {line}
                   </p>
                 ))}
@@ -522,7 +522,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
             data-atom
             data-keep-next
             id={`${id}export-appendix`}
-            className="text-base font-semibold paged:text-[11pt]"
+            className="text-base font-medium paged:text-[11pt]"
           >
             {text.appendix}
           </h2>
@@ -591,7 +591,7 @@ export function ReportExport({
 
   return (
     <>
-      <article className="space-y-6 text-sm print:hidden" data-testid="report-export">
+      <article className="space-y-8 text-sm lg:space-y-10 print:hidden" data-testid="report-export">
         <ExportBody
           report={report}
           earlier={earlier}

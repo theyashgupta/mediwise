@@ -1,4 +1,5 @@
 import { maxReportTitleLength, type StudyKind } from "@mediwise/shared";
+import { isVital } from "../studies/index.js";
 
 export type TitleFacts = {
   markerCount: number;
@@ -22,6 +23,24 @@ const studyOrder: [StudyKind, string][] = [
 function parts(date: string) {
   const [year, month, day] = date.split("-");
   return { day: String(Number(day)), month: months[Number(month) - 1], year };
+}
+
+/**
+ * Counts the markers of a report the way its page lists them, or 0 when the report holds vitals only.
+ *
+ * @remarks
+ * Vitals count only beside a lab marker, so an examination form alone never reads as a blood panel.
+ */
+export function countMarkers(rows: { markerKey: string | null }[]) {
+  const keys = new Set<string>();
+  let unread = 0;
+  let lab = false;
+  for (const { markerKey } of rows) {
+    if (!markerKey) unread++;
+    else keys.add(markerKey);
+    if (!markerKey || !isVital(markerKey)) lab = true;
+  }
+  return lab ? keys.size + unread : 0;
 }
 
 /** Writes "1 Feb 2025" for one day, and "1 to 11 Feb 2025" or "28 Jan to 3 Feb 2025" for a range. */

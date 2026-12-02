@@ -66,7 +66,7 @@ export const reportColumns = {
   coverage: reports.coverage,
   verdict: reports.verdict,
   note: reports.note,
-  markerCount: sql<number>`(select count(*)::int from ${reportMarkers} where ${reportMarkers}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")} and not ${reportMarkers}.${sql.identifier("derived")})`,
+  markerCount: sql<number>`(select (count(distinct ${reportMarkers}.${sql.identifier("marker_key")}) + count(*) filter (where ${reportMarkers}.${sql.identifier("marker_key")} is null))::int from ${reportMarkers} where ${reportMarkers}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")})`,
   createdAt: reports.createdAt,
 };
 
@@ -155,7 +155,7 @@ export async function findTitleFacts(id: string) {
     db
       .select({ markerKey: reportMarkers.markerKey })
       .from(reportMarkers)
-      .where(and(eq(reportMarkers.reportId, id), eq(reportMarkers.derived, false))),
+      .where(eq(reportMarkers.reportId, id)),
     db
       .select({ kind: studies.kind, performedAt: studies.performedAt })
       .from(studies)
