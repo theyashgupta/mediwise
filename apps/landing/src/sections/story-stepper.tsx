@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useStill } from "@/components/motion";
+import { useEffect, useRef, useState } from "react";
+import { PauseMotionButton, useStill } from "@/components/motion";
 import { Phone, Screen, type ScreenName } from "@/components/phone";
 import { cn } from "@/lib/utils";
 
@@ -23,19 +23,13 @@ export function scheduleNext(active: number, count: number, go: (step: number) =
   return () => clearTimeout(timer);
 }
 
-export function StoryStepper({ steps }: { steps: StoryStep[] }) {
+export function StoryStepper({ steps, pauseLabel }: { steps: StoryStep[]; pauseLabel: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [{ active, turns }, setState] = useState({ active: 0, turns: 0 });
+  const [active, setActive] = useState(0);
   const [inView, setInView] = useState(false);
   const still = useStill();
   const running = inView && !still;
-  const go = useCallback(
-    (step: number) =>
-      setState((state) =>
-        step === state.active ? state : { active: step, turns: state.turns + 1 },
-      ),
-    [],
-  );
+  const go = setActive;
 
   useEffect(() => {
     const element = ref.current;
@@ -58,20 +52,19 @@ export function StoryStepper({ steps }: { steps: StoryStep[] }) {
       ref={ref}
       className="mt-10 grid items-center gap-8 lg:mt-14 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16"
     >
-      <div className="mx-auto w-full max-w-[220px] perspective-distant lg:max-w-none">
-        <div className="story-phone" data-turn={turns ? turns % 2 : undefined}>
-          <Phone>
-            {steps.map((step, index) => (
-              <Screen
-                key={step.screen}
-                name={step.screen}
-                alt={step.alt}
-                loading={index ? "lazy" : "eager"}
-                className={cn("story-screen", index !== active && "opacity-0")}
-              />
-            ))}
-          </Phone>
-        </div>
+      <div className="mx-auto flex w-full max-w-[220px] flex-col items-center gap-4 lg:max-w-none">
+        <Phone>
+          {steps.map((step, index) => (
+            <Screen
+              key={step.screen}
+              name={step.screen}
+              alt={step.alt}
+              loading={index ? "lazy" : "eager"}
+              className={cn("story-screen", index !== active && "opacity-0")}
+            />
+          ))}
+        </Phone>
+        <PauseMotionButton label={pauseLabel} />
       </div>
       <ol className="space-y-1">
         {steps.map((step, index) => (
@@ -80,14 +73,20 @@ export function StoryStepper({ steps }: { steps: StoryStep[] }) {
               type="button"
               aria-current={index === active ? "step" : undefined}
               onClick={() => go(index)}
-              className="relative w-full overflow-hidden rounded-xl px-4 py-2.5 text-left transition-colors hover:bg-card focus-visible:outline-2 aria-[current]:bg-card aria-[current]:ring-1 aria-[current]:ring-border"
+              className="group relative grid w-full grid-cols-[24px_1fr] gap-3 overflow-hidden rounded-xl px-4 py-3 text-left transition-colors hover:bg-card focus-visible:outline-2 aria-[current]:bg-card aria-[current]:ring-1 aria-[current]:ring-border"
             >
-              <span className="block font-mono text-xs text-primary">{step.label}</span>
-              <span className="mt-0.5 block font-semibold tracking-tight lg:text-lg">
-                {step.title}
+              <span
+                aria-hidden
+                className="font-mono text-sm leading-6 text-muted-foreground group-aria-[current]:text-primary"
+              >
+                {index + 1}
               </span>
-              <span className="mt-0.5 block text-sm text-muted-foreground lg:text-base">
-                {step.body}
+              <span className="sr-only">{step.label}</span>
+              <span>
+                <span className="block font-medium lg:text-lg">{step.title}</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground lg:text-base">
+                  {step.body}
+                </span>
               </span>
               {running && index === active && (
                 <span

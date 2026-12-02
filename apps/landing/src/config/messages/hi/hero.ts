@@ -2,8 +2,7 @@ import type { Messages } from "..";
 import { review } from "../review";
 
 export const hero: Messages["hero"] = {
-  eyebrow: "आपकी हर लैब रिपोर्ट के लिए",
-  title: "आपकी लैब रिपोर्ट, हर मार्कर आसान भाषा में।",
+  title: "आपकी लैब रिपोर्ट, हर मार्कर आसान भाषा में",
   body: review(
     "रिपोर्ट की PDF, फ़ोटो या स्क्रीनशॉट अपलोड करें। MediWise हर मार्कर समझाता है। यह हर मान को छपी हुई रेफ़रेंस रेंज और आपकी उम्र, लिंग और वंश की रेंज के सामने दिखाता है। फिर हर नई रिपोर्ट में हर मार्कर को ट्रैक करता है।",
   ),
@@ -20,5 +19,9 @@ export const hero: Messages["hero"] = {
     markersLabel: "हर मार्कर की जानकारी, प्रकाशित स्रोत के साथ",
     fileTypes: (count: number) => `${count} फ़ाइल टाइप`,
     fileTypesLabel: "PDF, फ़ोटो या पेशेंट पोर्टल का स्क्रीनशॉट",
+    patterns: (count: number) => `${count} पैटर्न`,
+    patternsLabel: review("दो या ज़्यादा मार्कर को जोड़ते हैं"),
+    sources: (count: number) => `${count} स्रोत`,
+    sourcesLabel: review("प्रकाशित, रेंज के पीछे"),
   },
 };

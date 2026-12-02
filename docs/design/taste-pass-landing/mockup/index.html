@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing, before and after (MEDI-206)</title>
+<style>
+  body { margin: 0; font: 15px/24px system-ui, sans-serif; background: #e9e7e3; color: #201c19; }
+  header { padding: 32px 40px 16px; display: grid; gap: 8px; max-width: 72ch; }
+  h1 { margin: 0; font: 400 32px/40px Georgia, serif; }
+  p { margin: 0; color: #68625e; }
+  .bar { display: flex; gap: 8px; padding: 0 40px 24px; }
+  .bar button { height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid #c9c5c0; background: #fff; font: 500 14px system-ui; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #201c19; color: #fff; border-color: #201c19; }
+  .grid { display: grid; grid-template-columns: 640px 640px 260px 260px; gap: 24px; padding: 0 40px 64px; align-items: start; width: max-content; }
+  figure { margin: 0; display: grid; gap: 8px; }
+  figcaption { font: 13px ui-monospace, monospace; color: #68625e; }
+  img { width: 100%; display: block; border-radius: 8px; border: 1px solid #d5d2ce; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Landing, before and after</h1>
+  <p>Before: the production build of 2026-12-02, full page, reduced motion. After: <a href="after.html">after.html</a>, a static page on the real tokens and fonts with the recommended option of each choice. Open it with <code>?theme=dark</code> or an option, for example <code>?l1=c</code>, <code>?l8=b</code>, <code>?l9=b</code>.</p>
+  <p>Page height at 1280 px: 6,851 before, 6,295 after. At 390 px: 11,970 before, 9,905 after.</p>
+</header>
+<div class="bar">
+  <button type="button" data-theme="light" aria-pressed="true">Light</button>
+  <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+</div>
+<div class="grid">
+  <figure><figcaption>Before, 1280 px</figcaption><img data-src="../pages/before-en-THEME-1280.jpg" alt="Landing before, desktop"></figure>
+  <figure><figcaption>After, 1280 px</figcaption><img data-src="after-en-THEME-1280.jpg" alt="Landing after, desktop"></figure>
+  <figure><figcaption>Before, 390 px</figcaption><img data-src="../pages/before-en-THEME-390.jpg" alt="Landing before, phone"></figure>
+  <figure><figcaption>After, 390 px</figcaption><img data-src="after-en-THEME-390.jpg" alt="Landing after, phone"></figure>
+</div>
+<script>
+  const buttons = document.querySelectorAll("[data-theme]");
+  function show(theme) {
+    for (const img of document.querySelectorAll("img[data-src]")) img.src = img.dataset.src.replace("THEME", theme);
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.theme === theme));
+  }
+  for (const b of buttons) b.addEventListener("click", () => show(b.dataset.theme));
+  show("light");
+</script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing after the taste pass (MEDI-206 mockup)</title>
+<link rel="stylesheet" href="../../../../packages/design-tokens/build/tokens.css">
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get("theme") ?? "light";
+  for (const [k, v] of q) if (/^l\d$/.test(k)) document.documentElement.dataset[k] = v;
+</script>
+<style>
+@font-face { font-family: "Inter"; font-weight: 400 700; src: url("../../../../apps/web/public/fonts/inter-latin.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 600; src: url("../../../../apps/web/public/fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-weight: 400; src: url("../../../../apps/web/public/fonts/instrument-serif-latin.woff2") format("woff2"); }
+:root { --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --font-display: "Instrument Serif", ui-serif, Georgia, serif; }
+[data-theme="light"] { color-scheme: light; } [data-theme="dark"] { color-scheme: dark; }
+[data-theme="light"] .only-dark, [data-theme="dark"] .only-light { display: none; }
+* { box-sizing: border-box; margin: 0; padding: 0; border-color: var(--border); }
+body { overflow-x: clip; background: var(--background); color: var(--foreground); font: 16px/24px var(--font-sans); font-variant-numeric: tabular-nums; font-feature-settings: "cv11"; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+ul, ol { list-style: none; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 768px) { .wrap { padding: 0 32px; max-width: 1164px; } }
+.muted { color: var(--muted-foreground); }
+.mono { font-family: var(--font-mono); }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border-radius: 12px; font: 500 14px/20px var(--font-sans); border: 1px solid transparent; white-space: nowrap; transition: background-color 150ms var(--ease-standard); }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); }
+.btn.outline { border-color: var(--border); background: var(--card); }
+.btn.sm { height: 32px; padding: 0 12px; }
+h2.title { font: 500 30px/36px var(--font-sans); letter-spacing: -0.01em; text-wrap: balance; }
+@media (min-width: 768px) { h2.title { font-size: 36px; line-height: 40px; } }
+.lede { margin-top: 16px; max-width: 42rem; font-size: 18px; line-height: 28px; color: var(--muted-foreground); text-wrap: pretty; }
+section.sec { padding: 48px 0; }
+@media (min-width: 768px) { section.sec { padding: 80px 0; } }
+
+/* Nav */
+.nav { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--border); background: var(--background); }
+.nav .wrap { display: flex; align-items: center; gap: 32px; height: 52px; font-size: 14px; }
+@media (min-width: 768px) { .nav .wrap { height: 56px; } }
+.logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; }
+.logo svg { width: 24px; height: 24px; color: var(--primary); }
+.nav-links { display: none; gap: 24px; color: var(--muted-foreground); }
+@media (min-width: 768px) { .nav-links { display: flex; } }
+.nav-end { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.nav-end .lang { display: inline-flex; gap: 4px; align-items: center; }
+.nav-end .signin { font-weight: 500; white-space: nowrap; }
+@media (max-width: 480px) { .nav .wrap { gap: 16px; } .nav-end { gap: 12px; } }
+
+/* Hero */
+.hero { position: relative; isolation: isolate; overflow-x: clip; padding: 40px 0 0; }
+@media (min-width: 1024px) { .hero { padding: 64px 0 0; } }
+.hero-grid { display: grid; gap: 40px; align-items: center; grid-template-areas: "text" "facts" "visual"; }
+.hero-grid > .text { grid-area: text; } .hero-grid > .hero-visual { grid-area: visual; } .hero-grid > .facts { grid-area: facts; }
+@media (min-width: 1024px) { .hero-grid { grid-template-columns: 1.15fr 0.85fr; grid-template-areas: "text visual" "facts facts"; gap: 48px; } }
+[data-l9="b"] .hero-grid { grid-template-areas: "text" "visual" "facts"; }
+@media (min-width: 1024px) { [data-l9="b"] .hero-grid { grid-template-areas: "text visual" "facts facts"; } }
+.phone { position: relative; }
+.hero h1 { font: 400 clamp(2.75rem, 1.6rem + 4.6vw, 4.75rem)/1 var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+.hero .body { margin-top: 24px; max-width: 36rem; font-size: 18px; line-height: 28px; color: var(--muted-foreground); text-wrap: pretty; }
+.hero .ctas { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
+.hero .price { margin-top: 24px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.hero .price b { font: 400 16px var(--font-mono); color: var(--foreground); }
+.hero .disc { margin-top: 12px; max-width: 36rem; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.hero-visual { position: relative; width: 100%; max-width: 300px; margin: 0 auto; }
+.phone-screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 14% / 6.6%; background: var(--background); }
+.scr { position: absolute; inset: 5.5% 0 auto; width: 100%; height: auto; }
+.lab { position: absolute; z-index: -1; pointer-events: none; }
+.lab svg { position: static !important; animation: none !important; }
+.lab .hero-lab-wave, .lab .hero-lab-rise, .lab .hero-lab-drip { animation: none !important; }
+.lab-rack { width: 128px; left: -120px; top: 24px; }
+.lab-flask { width: 88px; right: -84px; bottom: 56px; }
+@media (max-width: 1023px) { .lab-rack { left: -96px; width: 96px; } .lab-flask { right: -60px; width: 64px; } }
+@media (max-width: 480px) { .lab-rack { display: none; } .lab-flask { right: -36px; width: 56px; bottom: 24px; } }
+[data-l1="c"] .lab { display: none; }
+
+.facts { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--border); }
+@media (min-width: 1024px) { .facts { grid-template-columns: repeat(5, 1fr); margin-top: 16px; } }
+.facts div { padding: 16px 16px 0 0; display: grid; gap: 4px; align-content: start; }
+.facts dt { order: 2; font-size: 14px; line-height: 20px; color: var(--muted-foreground); text-wrap: pretty; }
+.facts dd { order: 1; font: 400 20px/28px var(--font-mono); }
+.facts .tick dd::before { content: ""; display: inline-block; width: 2px; height: 16px; margin-right: 8px; border-radius: 1px; background: var(--primary); vertical-align: -1px; }
+
+/* How it works */
+.how-grid { margin-top: 40px; display: grid; gap: 32px; align-items: center; }
+@media (min-width: 1024px) { .how-grid { grid-template-columns: 300px minmax(0, 1fr); gap: 64px; margin-top: 56px; } }
+.how-phone { width: 100%; max-width: 220px; margin: 0 auto; }
+@media (min-width: 1024px) { .how-phone { max-width: none; } }
+.steps { display: grid; gap: 4px; }
+.step { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding: 12px 16px; border-radius: 12px; overflow: hidden; }
+.step .n { font: 400 14px/24px var(--font-mono); color: var(--muted-foreground); }
+.step b { display: block; font-weight: 500; }
+.step span { display: block; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+@media (min-width: 1024px) { .step b { font-size: 18px; line-height: 28px; } .step span { font-size: 16px; line-height: 24px; } }
+.step.on { background: var(--card); box-shadow: inset 0 0 0 1px var(--border); }
+.step.on .n { color: var(--primary); }
+.step.on::after { content: ""; position: absolute; left: 0; right: 40%; bottom: 0; height: 2px; background: var(--primary); }
+.pause { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--muted-foreground); }
+
+/* Compare */
+.cmp { margin-top: 40px; width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.cmp th, .cmp td { padding: 16px 24px 16px 0; vertical-align: top; border-top: 1px solid var(--border); font-weight: 400; }
+.cmp thead th { border-top: 0; padding-bottom: 12px; font-weight: 500; font-size: 15px; }
+.cmp tbody th { width: 22%; font-size: 14px; color: var(--muted-foreground); }
+.cmp td { width: 39%; }
+.cmp .us { padding-left: 24px; border-left: 1px solid var(--border); }
+.cmp thead .us { color: var(--primary); }
+.cmp td span { display: flex; gap: 8px; }
+.cmp td .ic { margin-top: 4px; }
+.cmp .pdf { color: var(--muted-foreground); }
+.cmp .pdf .ic { color: var(--muted-foreground); opacity: 0.7; }
+.cmp .us .ic { color: var(--optimal); }
+.cmp .nomark { padding-left: 24px; }
+@media (max-width: 767px) {
+  .cmp thead { display: none; }
+  .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; width: auto; }
+  .cmp tr { border-top: 1px solid var(--border); padding: 16px 0; }
+  .cmp th, .cmp td { border: 0; padding: 0; }
+  .cmp tbody th { color: var(--foreground); font-weight: 500; font-size: 16px; margin-bottom: 8px; }
+  .cmp td { font-size: 15px; line-height: 22px; margin-top: 6px; }
+  .cmp .us { border-left: 0; padding-left: 0; }
+  .cmp td::before { content: attr(data-label); display: block; font-size: 12px; line-height: 16px; color: var(--muted-foreground); margin-bottom: 2px; }
+}
+
+/* Features */
+@keyframes draw{0%{stroke-dashoffset:1px}}
+@keyframes grow-x{0%{transform:scaleX(0)}}
+@keyframes vignette-in{0%{opacity:var(--f,0);transform:translate(var(--x,0), var(--y,0)) rotate(var(--r,0)) scale(var(--s,1))}}
+@keyframes vignette-swing{50%{transform:rotate(var(--r,-20deg))}}
+@keyframes lab-float{50%{transform:translateY(-10px)rotate(-2deg)}}
+@keyframes lab-wave{to{transform:translate(30px)}}
+@keyframes lab-rise{0%{transform:translateY(14px)}}
+@keyframes lab-drip{0%,40%{opacity:0;transform:translateY(-8px)scale(.4)}55%{opacity:1;transform:none}to{opacity:0;transform:translateY(70px)}}
+.hero-lab-item{height:auto;animation:10s ease-in-out infinite lab-float;position:absolute;overflow:visible}
+.hero-lab-glass{fill:none;stroke:var(--primary);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
+.hero-lab-liquid{fill:var(--primary)}
+.hero-lab-liquid{fill:color-mix(in oklch, var(--primary) 22%, var(--ambient-1))}
+.hero-lab-wave{animation:3.2s linear infinite lab-wave}
+.hero-lab-rise{animation:9s ease-in-out infinite alternate lab-rise}
+.hero-lab-drip{transform-box:fill-box;animation:3.6s ease-in infinite lab-drip}
+.hero-lab-item{display:block;inset:auto}
+#top[data-offscreen=true] .hero-lab *,:root[data-tab=hidden] .hero-lab *{animation-play-state:paused}
+.vignette{aspect-ratio:3/2;background:var(--muted);border-radius:1.25rem;width:100%;display:block}
+.vignette{background:color-mix(in oklch, var(--muted) 65%, var(--card))}
+.vg-ink,.vg-rule,.vg-accent,.vg-alert{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.vg-ink{stroke:var(--foreground);stroke-width:2px}
+.vg-paper{fill:var(--card);stroke:var(--foreground);stroke-width:2px;stroke-linejoin:round}
+.vg-rule{stroke:var(--muted-foreground);stroke-width:2.5px;opacity:.55}
+.vg-accent{stroke:var(--primary);stroke-width:2.5px}
+.vg-alert{stroke:var(--risk);stroke-width:3.5px;opacity:0}
+.vg-brand{fill:var(--primary)}
+.vg-tint{fill:var(--ambient-1)}
+.vg-warm{fill:var(--ambient-2)}
+.vg-band{fill:var(--optimal-soft)}
+.vg-ok{fill:var(--optimal)}
+.vg-track{fill:var(--card);stroke:var(--border);stroke-width:1.5px}
+.vg-ground{stroke:var(--border);stroke-width:2px;stroke-linecap:round}
+.vg-eye{fill:var(--foreground)}
+.vg-smile{fill:none;stroke:var(--foreground);stroke-width:1.5px;stroke-linecap:round}
+.vg-cue{transform-box:fill-box;transform-origin:var(--o,center)}
+.vg-draw{stroke-dasharray:1}
+.vg-cue .vg-cue{--k:vignette-in;--n:1;--x:0px;--y:0px;--r:0deg;--s:1;--f:0;--w:0s;--t:.7s;--o:center;--e:var(--ease-standard)}
+.vg-cue.vg-pop{--e:cubic-bezier(.34, 1.56, .64, 1)}
+[data-reveal=shown] .vignette .vg-cue{animation:var(--k,vignette-in) var(--t,.7s) var(--e,var(--ease-standard)) calc(var(--w,0s) + var(--i,0) * 80ms) var(--n,1) both}
+[data-reveal=shown] .vignette .vg-draw{animation:draw var(--t,1.4s) var(--e,cubic-bezier(.4, 0, .2, 1)) calc(var(--w,0s) + var(--i,0) * 80ms) both}
+.phone{background:linear-gradient(140deg,#f3f4f6,#a4a8af 22%,#e6e8eb 38%,#8b9098 58%,#d4d7db 78%,#9a9ea5);border-radius:17.5%/8.6%;padding:1.2%;box-shadow:inset 0 0 0 1px #fff9,inset 0 0 0 2px #0000001f,0 0 0 1px #ffffff0f,0 32px 64px -28px #00000080,0 14px 28px -16px #00000059}
+.phone:before,.phone:after{content:"";background:#a2a6ad;border-radius:2px;width:1.1%;position:absolute}
+.phone:before{background:linear-gradient(#a2a6ad 0 15%,#0000 15% 32%,#a2a6ad 32% 62%,#0000 62% 72%,#a2a6ad 72%);height:22%;top:17%;left:-.7%}
+.phone:after{height:11%;top:26%;right:-.7%}
+.phone-bezel{background:#050506;border-radius:16.4%/8%;height:100%;padding:2.4%;position:relative;box-shadow:inset 0 0 0 1px #ffffff14}
+.phone-island{background:#000;border-radius:999px;width:30%;height:3.6%;position:absolute;top:2.5%;left:50%;transform:translate(-50%)}
+@keyframes turn-a{50%{transform:rotateY(90deg)}50.01%{transform:rotateY(-90deg)}}
+@keyframes turn-b{50%{transform:rotateY(90deg)}50.01%{transform:rotateY(-90deg)}}
+.story-phone[data-turn="0"]{animation:turn-a .7s var(--ease-standard)}
+.story-phone[data-turn="1"]{animation:turn-b .7s var(--ease-standard)}
+.story-screen{transition:opacity 0s .35s}
+.feats { margin-top: 40px; display: grid; gap: 32px 24px; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .feats { grid-template-columns: repeat(6, 1fr); } .feat { grid-column: span 2; } .feat.lead { grid-column: span 3; } }
+.feat { display: grid; gap: 16px; align-content: start; }
+.feat h3 { font-weight: 500; font-size: 16px; line-height: 24px; }
+.feat p { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); text-wrap: pretty; }
+.feat-art .vignette { width: 100%; height: auto; display: block; }
+.feat.lead .feat-art .vignette { height: 240px; }
+@media (max-width: 767px) { .feat.lead .feat-art .vignette { height: auto; } }
+.feat.lead h3 { font-size: 18px; line-height: 28px; }
+.feat.lead p { font-size: 16px; line-height: 24px; }
+.feat:not(.lead) { grid-template-columns: 136px 1fr; align-items: start; }
+@media (min-width: 768px) and (max-width: 1099px) { .feat:not(.lead) { grid-column: span 3; } }
+.feat:not(.lead) .feat-art .vignette { border-radius: 12px; }
+
+/* Catalog */
+.band { background: var(--card); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.band section.sec { padding: 48px 0; }
+@media (min-width: 768px) { .band section.sec { padding: 64px 0; } }
+.cat-title { font: 500 20px/28px var(--font-sans); }
+.cat { margin-top: 24px; display: grid; gap: 0 48px; }
+@media (min-width: 1024px) { .cat { grid-template-columns: 1fr 1fr; } }
+.cat div { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 10px 0; border-top: 1px solid var(--border); }
+@media (min-width: 768px) { .cat div { grid-template-columns: 176px 1fr; gap: 16px; } }
+.cat dt { font-size: 14px; line-height: 22px; color: var(--muted-foreground); }
+.cat dd { font-size: 15px; line-height: 22px; }
+
+/* Trust */
+.trust { max-width: 42rem; margin: 0 auto; }
+.trust h2 { font: 500 24px/32px var(--font-sans); }
+@media (min-width: 768px) { .trust h2 { font-size: 30px; line-height: 36px; } }
+.trust ul { margin-top: 32px; border-top: 1px solid var(--border); }
+.trust li { display: flex; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--border); }
+.trust li svg { width: 18px; height: 18px; margin-top: 3px; color: var(--muted-foreground); flex: none; }
+.trust h3 { font-weight: 500; font-size: 16px; }
+.trust p { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.trust .more { display: inline-block; margin-top: 24px; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Pricing */
+.prices { margin-top: 40px; border-top: 1px solid var(--border); }
+.prices li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--border); }
+@media (min-width: 768px) { .prices li { grid-template-columns: 200px 160px 1fr auto; padding: 24px 0; } }
+.prices .pack { font-weight: 500; }
+.prices .amt { font: 400 30px/36px var(--font-mono); }
+.prices .per { font-size: 14px; color: var(--muted-foreground); }
+.prices .per em { font-style: normal; color: var(--primary); margin-left: 8px; }
+.prices .btn { grid-row: span 2; }
+@media (min-width: 768px) { .prices .btn { grid-row: auto; } }
+@media (max-width: 767px) { .prices .amt { grid-row: 2; } .prices .per { grid-column: 1 / -1; } .prices .btn { grid-column: 2; grid-row: 1 / span 2; } }
+.refund { margin-top: 24px; font-size: 14px; color: var(--muted-foreground); }
+
+/* FAQ */
+.faq { background: var(--sidebar); border-top: 1px solid var(--border); }
+.faq .wrap { display: grid; gap: 40px; }
+@media (min-width: 1024px) { .faq .wrap { grid-template-columns: 1fr 1.6fr; } }
+.qs { border: 1px solid var(--border); border-radius: 16px; background: var(--card); overflow: hidden; }
+.qs details + details { border-top: 1px solid var(--border); }
+.qs summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 24px; font-weight: 500; cursor: pointer; }
+.qs summary::-webkit-details-marker { display: none; }
+.qs summary .ic { color: var(--muted-foreground); }
+
+/* CTA and footer */
+.cta { text-align: center; }
+.cta .lede { margin: 16px auto 0; }
+.cta .ctas { margin-top: 32px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+footer { border-top: 1px solid var(--border); }
+footer .wrap { display: grid; gap: 32px; padding-top: 40px; padding-bottom: 40px; }
+footer .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
+footer ul { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: var(--muted-foreground); }
+footer p { font-size: 14px; color: var(--muted-foreground); }
+footer .bottom { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <span class="logo"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 0s-7 7.6-7 13a7 7 0 0 0 14 0c0-5.4-7-13-7-13ZM6.25 11.25h7.5a1.25 1.25 0 0 1 0 2.5h-7.5a1.25 1.25 0 0 1 0-2.5Z"/></svg>MediWise</span>
+  <ul class="nav-links"><li>How it works</li><li>Pricing</li><li>FAQ</li></ul>
+  <div class="nav-end"><span class="lang"><svg class="ic" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg><span lang="hi">हिंदी</span></span><a class="signin">Sign in</a><a class="btn primary sm">Read my report</a></div>
+</div></header>
+<main>
+<section class="hero" id="hero"><div class="wrap">
+  <div class="hero-grid">
+    <div class="text">
+      <h1>Your lab report, explained marker by marker</h1>
+      <p class="body">Upload a report as a PDF, photos or a screenshot. MediWise explains every marker. It shows each value against the printed reference range and a range for your age, sex and ancestry. Then it tracks each marker across visits.</p>
+      <div class="ctas"><a class="btn primary">Read my report</a><a class="btn outline">See how it works</a></div>
+      <p class="price"><b>₹49</b> for one report. <b>₹29.95</b> a report in the pack of 20. Prices include tax.</p>
+      <p class="disc">MediWise is for information, not diagnosis. It does not replace a doctor. MediWise is not a medical device.</p>
+    </div>
+    <div class="hero-visual">
+      <div class="lab lab-rack"><svg viewBox="0 0 150 130" class="hero-lab-item hero-lab-rack"><g><clipPath id="hero-lab-tube-0"><path d="M24 6v86a13 13 0 0 0 26 0V6Z"></path></clipPath><g clip-path="url(#hero-lab-tube-0)"><g transform="translate(-6 40)"><g class="hero-lab-rise"><path class="hero-lab-liquid hero-lab-wave" d="M-60 0q7.5-5 15 0t15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0V200H-60Z"></path></g></g></g><path class="hero-lab-glass" d="M20 6h34M24 6v86a13 13 0 0 0 26 0V6"></path></g><g><clipPath id="hero-lab-tube-1"><path d="M62 6v86a13 13 0 0 0 26 0V6Z"></path></clipPath><g clip-path="url(#hero-lab-tube-1)"><g transform="translate(32 54)"><g class="hero-lab-rise"><path class="hero-lab-liquid hero-lab-wave" d="M-60 0q7.5-5 15 0t15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0V200H-60Z"></path></g></g></g><path class="hero-lab-glass" d="M58 6h34M62 6v86a13 13 0 0 0 26 0V6"></path></g><g><clipPath id="hero-lab-tube-2"><path d="M100 6v86a13 13 0 0 0 26 0V6Z"></path></clipPath><g clip-path="url(#hero-lab-tube-2)"><g transform="translate(70 68)"><g class="hero-lab-rise"><path class="hero-lab-liquid hero-lab-wave" d="M-60 0q7.5-5 15 0t15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0V200H-60Z"></path></g></g></g><path class="hero-lab-glass" d="M96 6h34M100 6v86a13 13 0 0 0 26 0V6"></path></g><path class="hero-lab-glass" d="M8 70h134M14 70v52M136 70v52M8 122h134"></path></svg></div>
+      <div class="lab lab-flask"><svg viewBox="0 0 120 150" class="hero-lab-item hero-lab-flask"><clipPath id="hero-lab-flask"><path d="M46 10h28M50 10v42L14 128a10 10 0 0 0 9 14h74a10 10 0 0 0 9-14L70 52V10"></path></clipPath><g clip-path="url(#hero-lab-flask)"><g transform="translate(0 92)"><g class="hero-lab-rise"><path class="hero-lab-liquid hero-lab-wave" d="M-60 0q7.5-5 15 0t15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0 15 0V200H-60Z"></path></g></g></g><path class="hero-lab-glass" d="M46 10h28M50 10v42L14 128a10 10 0 0 0 9 14h74a10 10 0 0 0 9-14L70 52V10"></path></svg></div>
+      <div class="screen-a"><div class="phone relative" style="aspect-ratio:433/882"><div class="phone-bezel"><div class="phone-screen"><img class="scr only-light " src="../../../../apps/landing/public/screens/report-light.webp" alt=""><img class="scr only-dark " src="../../../../apps/landing/public/screens/report-dark.webp" alt=""></div><div class="phone-island"></div></div></div></div>
+    </div>
+    <dl class="facts" id="facts"><div class=""><dt>PDFs or photos in one report</dt><dd>20 files</dd></div><div class=""><dt>PDF, photo or patient portal screenshot</dt><dd>5 file types</dd></div><div class="tick"><dt>Explained, each with a cited source</dt><dd>137 markers</dd></div><div class=""><dt>Link two or more markers</dt><dd>15 patterns</dd></div><div class=""><dt>Published, behind the ranges</dt><dd>86 sources</dd></div></dl>
+  </div>
+</div></section>
+
+<section class="sec" id="how"><div class="wrap">
+  <h2 class="title">From a lab PDF to a clear report</h2>
+  <p class="lede">You do not need to know what a marker means. MediWise reads the report and tells you.</p>
+  <div class="how-grid">
+    <div class="how-phone"><div class="phone relative" style="aspect-ratio:433/882"><div class="phone-bezel"><div class="phone-screen"><img class="scr only-light " src="../../../../apps/landing/public/screens/upload-light.webp" alt=""><img class="scr only-dark " src="../../../../apps/landing/public/screens/upload-dark.webp" alt=""></div><div class="phone-island"></div></div></div><div style="text-align:center"><span class="pause"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>Pause motion</span></div></div>
+    <ol class="steps"><li class="step on"><span class="n">1</span><div><b>Upload</b><span>Add your report as a PDF or as photos, up to 20 files.</span></div></li><li class="step"><span class="n">2</span><div><b>Your score, and what to move first</b><span>Fixed rules score each report and put the markers to work on first in order.</span></div></li><li class="step"><span class="n">3</span><div><b>Understand</b><span>MediWise explains each marker in plain words and shows its range.</span></div></li><li class="step"><span class="n">4</span><div><b>What changed since your last visit</b><span>See which markers improved and which became worse since your last report.</span></div></li><li class="step"><span class="n">5</span><div><b>A line for your doctor</b><span>A scan line that names a nodule or a mass comes first. Ask your doctor about it.</span></div></li><li class="step"><span class="n">6</span><div><b>Track</b><span>See how each marker changes from one visit to the next.</span></div></li></ol>
+  </div>
+</div></section>
+
+<section class="sec" id="compare" style="padding-top:0"><div class="wrap">
+  <h2 class="title">A lab PDF gives you numbers. MediWise tells you what they mean.</h2>
+  <table class="cmp"><thead><tr><th></th><th>A standard lab PDF</th><th class="us">MediWise</th></tr></thead><tbody>
+  <tr><th>Explained</th><td class="pdf" data-label="A standard lab PDF"><span><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>Test names and numbers</span></td><td class="us" data-label="MediWise"><span><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Every marker in plain language</span></td></tr><tr><th>Scored</th><td class="pdf" data-label="A standard lab PDF"><span><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>The lab's printed range</span></td><td class="us" data-label="MediWise"><span><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Ranges for your age, sex and ancestry</span></td></tr><tr><th>Tracked</th><td class="pdf" data-label="A standard lab PDF"><span><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>One visit in each file</span></td><td class="us" data-label="MediWise"><span><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Each marker across your visits</span></td></tr><tr><th>Family</th><td class="pdf" data-label="A standard lab PDF"><span><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>A file for each person</span></td><td class="us" data-label="MediWise"><span><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Up to 8 profiles in one account</span></td></tr><tr><th>Flags for your doctor</th><td class="pdf" data-label="A standard lab PDF"><span><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>Easy to miss in a long report</span></td><td class="us" data-label="MediWise"><span><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Scan lines and questions to take to your doctor</span></td></tr><tr><th>Cost</th><td class="pdf" data-label="A standard lab PDF"><span class="nomark">Comes with the test</span></td><td class="us" data-label="MediWise"><span class="nomark">From ₹29.95 a report</span></td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="sec" id="features" style="padding-top:0"><div class="wrap">
+  <svg width="0" height="0" aria-hidden="true" class="absolute"><defs><g id="vg-doc"><path class="vg-paper" d="M-20 0v-44q0-12 12-14h16q12 2 12 14V0Z"></path><path class="vg-paper vg-tint" d="m-8-58 8 14 8-14Z"></path><path class="vg-ink" d="M0-44V-2"></path><path class="vg-accent" d="M-9-56q-4 15 5 19"></path><circle class="vg-brand" cx="-3" cy="-36" r="3"></circle><circle class="vg-paper" cy="-70" r="11"></circle><path class="vg-brand" d="M-11.5-70q0-13 11.5-13t11.5 13q-6-6-11.5-5.5T-11.5-70Z"></path><circle class="vg-eye" cx="-4" cy="-68" r="1.4"></circle><circle class="vg-eye" cx="4" cy="-68" r="1.4"></circle><path class="vg-smile" d="M-2.6-63.5q2.6 1.8 5.2 0"></path></g><g id="vg-arm" class="vg-paper"><rect x="12" y="-57" width="9" height="34" rx="4.5"></rect><circle cx="16.5" cy="-22" r="4.5"></circle></g><rect id="vg-sheet" width="40" height="50" rx="4"></rect><g id="vg-bust"><path d="M-16 0v-7q0-12 16-12t16 12V0Z"></path><circle cy="-31" r="9.5"></circle></g></defs></svg>
+  <h2 class="title">Built for reports from any lab</h2>
+  <ul class="feats">
+  <li class="feat lead">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M20 132h200"></path><g transform="translate(166 30) rotate(10)"><g class="vg-cue" style="--x:90px;--y:-80px;--r:40deg"><use href="#vg-sheet" class="vg-paper"></use></g></g><g transform="translate(150 26) rotate(-6)"><g class="vg-cue" style="--x:100px;--y:-70px;--r:-30deg;--w:160ms"><use href="#vg-sheet" class="vg-paper"></use></g></g><rect class="vg-paper" x="120" y="38" width="62" height="86" rx="6"></rect><rect class="vg-brand" x="129" y="48" width="20" height="6" rx="3"></rect><path class="vg-rule" d="M130 66h38M130 78h30M130 90h36M130 102h24"></path><g class="vg-cue vg-pop" style="--s:0;--o:center bottom;--w:1080ms;--t:450ms"><path class="vg-ink" d="M145 33q6-10 12 0"></path><rect class="vg-brand" x="141" y="32" width="20" height="11" rx="3"></rect></g><g transform="translate(78 132)"><use href="#vg-doc"></use><g transform="rotate(-62 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--k:vignette-swing;--r:-28deg;--t:440ms;--n:2;--w:620ms;--e:ease-in-out"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>Up to 20 files per report</h3><p>PDF, photo or portal screenshot, 25 MB each and 100 MB in total.</p></div>
+  </li>
+  <li class="feat lead">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M20 132h200"></path><rect class="vg-paper" x="104" y="20" width="100" height="108" rx="6"></rect><rect class="vg-track" x="114" y="30" width="80" height="38" rx="3"></rect><path class="vg-rule" d="M120 52h14l4-10 5 18 4-14 3 6h12l4-10 5 18 4-14 3 6h10"></path><rect class="vg-cue vg-tint" style="--o:left;--s:0,1;--t:450ms;--w:500ms" x="112" y="78" width="72" height="10" rx="3"></rect><rect class="vg-cue vg-tint" style="--o:left;--s:0,1;--t:450ms;--w:800ms" x="112" y="94" width="56" height="10" rx="3"></rect><rect class="vg-cue vg-tint" style="--o:left;--s:0,1;--t:450ms;--w:1100ms" x="112" y="110" width="64" height="10" rx="3"></rect><path class="vg-rule" d="M116 83h64M116 99h48M116 115h56"></path><g transform="translate(64 132)"><use href="#vg-doc"></use><g transform="rotate(-70 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--k:vignette-swing;--r:-12deg;--t:600ms;--n:2;--w:400ms;--e:ease-in-out"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>ECG, ultrasound and X-ray reports</h3><p>MediWise copies the printed words and values, not the scan images.</p></div>
+  </li>
+  <li class="feat">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M16 118h208"></path><g transform="translate(92 112)"><g class="vg-cue vg-pop" style="--s:0;--o:center bottom;--t:550ms;--w:200ms"><use href="#vg-bust" class="vg-paper vg-tint"></use></g></g><g transform="translate(132 112) scale(.92)"><g class="vg-cue vg-pop" style="--s:0;--o:center bottom;--t:550ms;--w:380ms"><use href="#vg-bust" class="vg-paper vg-warm"></use></g></g><g transform="translate(172 112) scale(.96)"><g class="vg-cue vg-pop" style="--s:0;--o:center bottom;--t:550ms;--w:560ms"><use href="#vg-bust" class="vg-paper vg-tint"></use></g></g><g transform="translate(208 112) scale(.72)"><g class="vg-cue vg-pop" style="--s:0;--o:center bottom;--t:550ms;--w:740ms"><use href="#vg-bust" class="vg-paper vg-warm"></use></g></g><g class="vg-cue" style="--o:left;--s:0,1;--w:1000ms"><rect class="vg-track" x="76" y="126" width="32" height="7" rx="3.5"></rect><rect class="vg-track" x="116" y="126" width="32" height="7" rx="3.5"></rect><rect class="vg-track" x="156" y="126" width="32" height="7" rx="3.5"></rect><rect class="vg-track" x="192" y="126" width="32" height="7" rx="3.5"></rect></g><g class="vg-cue" style="--w:1250ms;--t:500ms"><rect class="vg-band" x="84" y="126" width="15" height="7" rx="3.5"></rect><rect class="vg-band" x="120" y="126" width="19" height="7" rx="3.5"></rect><rect class="vg-band" x="166" y="126" width="13" height="7" rx="3.5"></rect><rect class="vg-band" x="196" y="126" width="21" height="7" rx="3.5"></rect><circle class="vg-ok" cx="91" cy="129.5" r="3"></circle><circle class="vg-ok" cx="132" cy="129.5" r="3"></circle><circle class="vg-ok" cx="172" cy="129.5" r="3"></circle><circle class="vg-ok" cx="203" cy="129.5" r="3"></circle></g><g transform="translate(38 118)"><use href="#vg-doc"></use><g transform="rotate(-100 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--k:vignette-swing;--r:12deg;--t:900ms;--n:2;--w:200ms;--e:ease-in-out"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>Profiles for your family</h3><p>Up to 8 profiles, each with ranges for their own age, sex and ancestry.</p><p>Choose Hindi in Settings to read the app and your summary in Hindi.</p></div>
+  </li>
+  <li class="feat">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M12 132h216"></path><rect class="vg-paper" x="30" y="74" width="52" height="14" rx="2"></rect><g transform="translate(118 50) rotate(-4)"><g class="vg-cue" style="--x:-88px;--f:1;--w:1000ms"><g class="vg-cue" style="--y:30px;--t:800ms"><use href="#vg-sheet" class="vg-paper"></use><path class="vg-rule" d="M8 12h24M8 21h18M8 30h24M8 39h14"></path></g></g></g><rect class="vg-paper" x="20" y="84" width="72" height="44" rx="6"></rect><path class="vg-ink" d="M32 96h48"></path><circle class="vg-brand" cx="80" cy="115" r="3"></circle><g transform="translate(196 132) scale(-1 1)"><use href="#vg-doc"></use><g transform="rotate(-60 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--r:30deg;--f:1;--t:500ms;--w:1300ms"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>A summary for your doctor</h3><p>Print your results on one clean page, black on white, for your visit.</p></div>
+  </li>
+  <li class="feat">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M12 132h216"></path><g class="vg-cue vg-pop" style="--s:0;--o:left bottom;--t:500ms"><path class="vg-paper" d="M32 26h88a12 12 0 0 1 12 12v28a12 12 0 0 1-12 12H48l-18 12 4-12h-2a12 12 0 0 1-12-12V38a12 12 0 0 1 12-12Z"></path><path class="vg-accent" d="M36 44q0-7 7-7t7 7c0 5-7 5-7 10"></path><circle class="vg-brand" cx="43" cy="62" r="2.2"></circle></g><path class="vg-rule vg-draw" pathLength="1" style="--w:500ms;--t:450ms" d="M60 44h56"></path><path class="vg-rule vg-draw" pathLength="1" style="--w:750ms;--t:450ms" d="M60 54h44"></path><path class="vg-rule vg-draw" pathLength="1" style="--w:1000ms;--t:450ms" d="M60 64h50"></path><g class="vg-cue vg-pop" style="--s:0;--o:left bottom;--t:500ms;--w:1300ms"><path class="vg-paper" d="M52 94h56a10 10 0 0 1 10 10v8a10 10 0 0 1-10 10H52a10 10 0 0 1-10-10v-8a10 10 0 0 1 10-10Z"></path><path class="vg-accent" d="M53 104q0-5 5-5t5 5c0 3.5-5 3.5-5 7"></path><path class="vg-rule" d="M72 108h34"></path></g><g transform="translate(190 132) scale(-1 1)"><use href="#vg-doc"></use><g transform="rotate(-40 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--k:vignette-swing;--r:-20deg;--t:700ms;--n:2;--w:600ms;--e:ease-in-out"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>Questions for your doctor</h3><p>MediWise writes questions from your results to take to your next visit.</p></div>
+  </li>
+  <li class="feat">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M12 132h216"></path><g><rect class="vg-paper" x="16" y="44" width="62" height="82" rx="6"></rect><rect class="vg-brand" x="25" y="54" width="18" height="6" rx="3"></rect><path class="vg-rule" d="M26 72h40M26 86h42M26 100h34"></path></g><g><rect class="vg-paper" x="162" y="44" width="62" height="82" rx="6"></rect><rect class="vg-brand" x="171" y="54" width="18" height="6" rx="3"></rect><path class="vg-rule" d="M172 72h40M172 86h42M172 100h34"></path></g><path class="vg-alert vg-cue" style="--f:1;--t:500ms;--w:1700ms" d="M26 86h42"></path><path class="vg-accent vg-draw" pathLength="1" style="--w:400ms;--t:900ms" d="M78 64q42-34 84 0"></path><circle class="vg-brand vg-cue vg-pop" style="--s:0;--w:300ms;--t:400ms" cx="78" cy="64" r="3.5"></circle><circle class="vg-brand vg-cue vg-pop" style="--s:0;--w:1250ms;--t:400ms" cx="162" cy="64" r="3.5"></circle><g transform="translate(120 132) scale(-1 1)"><use href="#vg-doc"></use><g transform="rotate(-130 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--r:60deg;--f:1;--t:600ms;--w:200ms"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>Repeat scans can settle a line</h3><p>The same study within 90 days, with no alert line, settles the earlier line.</p></div>
+  </li>
+  <li class="feat">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M12 132h216"></path><path class="vg-accent vg-draw" pathLength="1" style="--w:900ms;--t:600ms" d="M76 46v-8h140v8"></path><g transform="translate(76 56)"><g class="vg-cue" style="--t:650ms;--x:96px;--y:-16px;--r:14deg"><rect class="vg-paper" width="44" height="60" rx="5"></rect><path class="vg-rule" d="M9 16h26M9 26h18M22 44h14"></path><circle class="vg-brand" cx="14" cy="44" r="3.5"></circle></g></g><g transform="translate(124 56)"><g class="vg-cue" style="--t:650ms;--y:-34px;--r:-10deg;--w:150ms"><rect class="vg-paper" width="44" height="60" rx="5"></rect><path class="vg-rule" d="M9 16h26M9 26h18M22 44h14"></path><circle class="vg-brand" cx="14" cy="44" r="3.5"></circle></g></g><g transform="translate(172 56)"><g class="vg-cue" style="--t:650ms;--x:-96px;--y:-12px;--r:-14deg;--w:300ms"><rect class="vg-paper" width="44" height="60" rx="5"></rect><path class="vg-rule" d="M9 16h26M9 26h18M22 44h14"></path><circle class="vg-brand" cx="14" cy="44" r="3.5"></circle></g></g><g transform="translate(40 132)"><use href="#vg-doc"></use><g transform="rotate(-95 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--k:vignette-swing;--r:-10deg;--t:700ms;--n:2;--w:300ms;--e:ease-in-out"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>One episode for one workup</h3><p>MediWise finds reports that may belong together and shows them in date order.</p></div>
+  </li>
+  <li class="feat">
+    <div class="feat-art"><svg viewBox="0 0 240 160" aria-hidden="true" class="vignette"><path class="vg-ground" d="M12 132h216"></path><rect class="vg-paper" x="14" y="24" width="150" height="96" rx="6"></rect><rect class="vg-band vg-cue" style="--s:1,0;--t:600ms" x="24" y="40" width="130" height="26" rx="5"></rect><path class="vg-accent vg-draw" pathLength="1" style="--w:400ms;--t:1600ms" d="m32 104 28-12 28 6 28-26 28-10"></path><circle class="vg-brand vg-cue vg-pop" style="--s:0;--w:1950ms;--t:400ms" cx="144" cy="62" r="4.5"></circle><g transform="translate(196 132) scale(-1 1)"><use href="#vg-doc"></use><g transform="rotate(-128 16.5 -53)"><g class="vg-cue" style="--o:50% 8%;--r:-40deg;--f:1;--t:1600ms;--w:400ms;--e:linear"><use href="#vg-arm"></use></g></g></g></svg></div>
+    <div><h3>Trends across visits</h3><p>See each marker across visits, with your optimal range as a band.</p></div>
+  </li></ul>
+</div></section>
+
+<div class="band" id="catalog"><section class="sec"><div class="wrap">
+  <h2 class="cat-title">137 lab markers that MediWise knows</h2>
+  <p class="muted" style="margin-top:4px;font-size:14px">MediWise matches each printed test name to its catalog. A name it does not know shows as not recognised.</p>
+  <dl class="cat"><div><dt>Blood sugar</dt><dd>Fasting glucose, Post-meal glucose, Random glucose, HbA1c, Fasting insulin</dd></div><div><dt>Cholesterol and lipids</dt><dd>Total cholesterol, LDL cholesterol, HDL cholesterol, Triglycerides, VLDL cholesterol</dd></div><div><dt>Heart</dt><dd>Homocysteine, NT-proBNP</dd></div><div><dt>Inflammation</dt><dd>C-reactive protein, hs-CRP, ESR, Rheumatoid factor</dd></div><div><dt>Liver</dt><dd>Total bilirubin, Direct bilirubin, Indirect bilirubin, AST (SGOT), ALT (SGPT)</dd></div><div><dt>Kidney</dt><dd>Creatinine, Urea, BUN, Cystatin C, Urine albumin</dd></div><div><dt>Thyroid</dt><dd>TSH, Free T4, Free T3, Total T4, Total T3</dd></div><div><dt>Vitamins</dt><dd>Vitamin D (25-OH), Vitamin B12, Folate, Vitamin A, Vitamin E</dd></div><div><dt>Iron</dt><dd>Serum iron, TIBC, UIBC, Transferrin, Ferritin</dd></div><div><dt>Blood count</dt><dd>Hemoglobin, RBC, Hematocrit, MCV, MCH</dd></div><div><dt>Electrolytes</dt><dd>Sodium, Potassium, Chloride, Bicarbonate, Magnesium</dd></div><div><dt>Bone and minerals</dt><dd>Calcium, Ionized calcium, Phosphorus, PTH</dd></div><div><dt>Uric acid</dt><dd>Uric acid</dd></div><div><dt>Hormones</dt><dd>Cortisol (morning), Total testosterone, Free testosterone, SHBG, Prolactin</dd></div></dl>
+</div></section></div>
+
+<section class="sec" id="trust"><div class="wrap"><div class="trust">
+  <h2>How MediWise handles your data</h2>
+  <ul><li><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><div><h3>Encrypted in transit and at rest</h3><p>Your reports and results are private to your account.</p></div></li><li><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-scale mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true"><path d="M12 3v18"></path><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"></path><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"></path><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"></path><path d="M7 21h10"></path></svg><div><h3>Built to follow data protection law</h3><p>We do not sell your data. We do not show advertisements.</p></div></li><li><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-stethoscope mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true"><path d="M11 2v2"></path><path d="M5 2v2"></path><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"></path><path d="M8 15a6 6 0 0 0 12 0v-3"></path><circle cx="20" cy="10" r="2"></circle></svg><div><h3>No diagnosis</h3><p>MediWise explains your results. Your doctor makes the diagnosis.</p></div></li><li><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-id-card mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true"><path d="M13 19a4 4 0 00-8 0"></path><path d="M16 10h2"></path><path d="M16 14h2"></path><circle cx="9" cy="12" r="3"></circle><rect x="2" y="5" width="20" height="14" rx="2"></rect></svg><div><h3>Identity pages removed</h3><p>When MediWise reads your files, it removes pages with identity documents, such as passports or national ID cards.</p></div></li><li><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-credit-card mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"></rect><line x1="2" x2="22" y1="10" y2="10"></line><path d="M6 14h2"></path></svg><div><h3>Cards and UPI</h3><p>Payments go through Cashfree.</p></div></li></ul>
+  <a class="more">How MediWise protects your data</a>
+</div></div></section>
+
+<section class="sec" id="pricing" style="padding-top:0"><div class="wrap">
+  <h2 class="title">Pay for each report you read</h2>
+  <p class="lede">One credit reads one report, with up to 20 files. Prices are in Indian rupees and include tax.</p>
+  <ul class="prices"><li><span class="pack">1 report</span><span class="amt">₹49</span><span class="per">For one report</span><a class="btn outline">Read my report</a></li><li><span class="pack">5 reports</span><span class="amt">₹199</span><span class="per">₹39.80 a report</span><a class="btn outline">Read my report</a></li><li><span class="pack">20 reports</span><span class="amt">₹599</span><span class="per">₹29.95 a report<em>Lowest price per report</em></span><a class="btn primary">Read my report</a></li></ul>
+  <p class="refund">You can get a refund for a credit that you did not use. Ask within 7 days of the payment.</p>
+</div></section>
+
+<section class="sec faq" id="faq"><div class="wrap">
+  <h2 class="title">Questions people ask</h2>
+  <div class="qs"><details><summary>What can I upload?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details><details><summary>Which labs does MediWise read?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details><details><summary>How accurate is it?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details><details><summary>Is this a diagnosis?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details><details><summary>How do you store my data?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details><details><summary>Can I get a refund?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details><details><summary>Can I add my family?<svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary></details></div>
+</div></section>
+
+<section class="sec cta" id="cta"><div class="wrap">
+  <h2 class="title">Know what your next lab report says</h2>
+  <p class="lede">Upload it to MediWise. You get every marker explained, a score and questions for your doctor.</p>
+  <div class="ctas"><a class="btn primary">Read my report</a><a class="btn outline">Sign in</a></div>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <div class="top"><span class="logo"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 0s-7 7.6-7 13a7 7 0 0 0 14 0c0-5.4-7-13-7-13ZM6.25 11.25h7.5a1.25 1.25 0 0 1 0 2.5h-7.5a1.25 1.25 0 0 1 0-2.5Z"/></svg>MediWise</span><ul><li>Terms of use</li><li>Privacy policy</li><li>Refund policy</li><li>Contact</li><li>Security</li></ul></div>
+  <p>MediWise is for information, not diagnosis. It does not replace a doctor. MediWise is not a medical device. Screens show sample data.</p>
+  <div class="bottom"><span>© 2026 MediWise. MediWise is a brand of Codegenix.</span><span class="lang" lang="hi">हिंदी</span></div>
+</div></footer>
+<script>
+  if (document.documentElement.dataset.l8 === "b") for (const img of document.querySelectorAll(".screen-a .scr")) img.src = img.src.replace("/report-", "/marker-");
+</script>
+</body>
+</html>

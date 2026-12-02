@@ -54,7 +54,7 @@ function strings(tree: object, prefix = ""): [string, string][] {
   });
 }
 
-const moved = ["hero", "howItWorks", "story", "comparison", "features", "numbers", "trust"];
+const moved = ["hero", "howItWorks", "story", "comparison", "features", "trust"];
 
 test("every plain string of the content sections renders on the landing, in both languages", () => {
   for (const locale of ["en", "hi"] as const) {
@@ -72,7 +72,6 @@ test("the landing shows the sections in the map order", () => {
   const ids = [
     'id="hero-title"',
     'id="how-title"',
-    'id="numbers-title"',
     'id="compare-title"',
     'id="features-title"',
     'id="markers-title"',

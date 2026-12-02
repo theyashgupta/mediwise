@@ -17,3 +17,14 @@ test("the FAQ renders every question of the snapshot with the tokens filled from
     `You can add up to ${facts.maxFiles} files in one report.`,
   );
 });
+
+test("each FAQ question is the summary of its own native details element", () => {
+  const html = renderToStaticMarkup(<Faq locale="en" />);
+  const items = html.split("<details ").slice(1);
+  expect(items).toHaveLength(content.en.faq.length);
+  content.en.faq.forEach((item, i) => {
+    expect(items[i]).toMatch(/^[^>]*><summary/);
+    expect(items[i]).toContain(`>${item.question}<`);
+  });
+  expect(html).not.toContain("data-state");
+});

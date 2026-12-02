@@ -4,7 +4,7 @@ import { facts } from "@/lib/facts";
 import { StoryStepper } from "./story-stepper";
 
 export function HowItWorks({ locale }: { locale: Locale }) {
-  const { howItWorks: how, story } = messages[locale];
+  const { howItWorks: how, story, site } = messages[locale];
   const steps = [
     {
       title: how.upload.title,
@@ -24,10 +24,13 @@ export function HowItWorks({ locale }: { locale: Locale }) {
       aria-labelledby="how-title"
       className="story-section mx-auto max-w-content px-4 pt-12 pb-16 md:px-8 md:pt-20 lg:pb-24"
     >
-      <SectionHeader id="how-title" eyebrow={how.eyebrow} title={how.title}>
+      <SectionHeader id="how-title" title={how.title}>
         {how.body}
       </SectionHeader>
-      <StoryStepper steps={steps.map((step, index) => ({ ...step, label: how.step(index + 1) }))} />
+      <StoryStepper
+        steps={steps.map((step, index) => ({ ...step, label: how.step(index + 1) }))}
+        pauseLabel={site.pauseMotion}
+      />
     </section>
   );
 }

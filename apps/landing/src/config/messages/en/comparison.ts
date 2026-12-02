@@ -1,5 +1,4 @@
 export const comparison = {
-  eyebrow: "Compare",
   title: "A lab PDF gives you numbers. MediWise tells you what they mean.",
   caption: "A standard lab PDF compared with MediWise",
   feature: "Feature",

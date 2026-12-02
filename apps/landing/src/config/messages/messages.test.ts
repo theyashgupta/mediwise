@@ -86,7 +86,6 @@ const copyAttributes = new Set([
   "placeholder",
   "label",
   "description",
-  "eyebrow",
   "body",
 ]);
 const copyProperties = new Set([

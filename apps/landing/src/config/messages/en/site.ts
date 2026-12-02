@@ -27,7 +27,7 @@ export const site = {
     home: "Go to the home page",
   },
   finalCta: {
-    title: "Know what your next lab report says.",
+    title: "Know what your next lab report says",
     body: "Upload it to MediWise. You get every marker explained, a score and questions for your doctor.",
   },
 };

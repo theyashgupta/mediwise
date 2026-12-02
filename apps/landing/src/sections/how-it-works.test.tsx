@@ -27,7 +27,9 @@ test("the stepper lists six numbered steps in the agreed order with a screen eac
     }
     expect(html).toContain(`alt="${t.howItWorks.upload.alt(facts.maxFiles)}"`);
     expect(html).toContain(`alt="${t.story.alert.alt}"`);
-    expect(html.match(/<button type="button"/g)).toHaveLength(6);
+    expect(html.match(/<button type="button"/g)).toHaveLength(7);
+    expect(html.match(/aria-pressed=/g)).toHaveLength(1);
+    expect(html).toContain(`>${t.site.pauseMotion}</button>`);
   }
 });
 
@@ -65,7 +67,7 @@ test("without JavaScript step 1 is active, its screen is the only one shown and 
     true,
     true,
   ]);
-  expect(html).not.toMatch(/data-turn|grow-x|sticky/);
+  expect(html).not.toMatch(/data-turn|grow-x|sticky|perspective|rotate/);
 });
 
 test("the first screen loads at once and the other five load lazily, each with its alt text", () => {
