@@ -71,12 +71,14 @@ export function ProfileMenu({
                 name={active?.name}
                 className="size-7 bg-secondary text-sm text-foreground"
               />
-              <span className="hidden max-w-40 truncate text-sm font-medium xl:block">{name}</span>
+              <span className="hidden max-w-40 truncate text-sm font-medium @7xl:block">
+                {name}
+              </span>
               <ChevronDown className="text-muted-foreground" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent className="xl:hidden">{name}</TooltipContent>
+        <TooltipContent>{name}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
