@@ -46,7 +46,7 @@ export function AppTopBar() {
       <header
         data-testid="app-top-bar"
         data-at-top={atTop || undefined}
-        className="sticky top-0 z-30 hidden h-16 border-b bg-card data-at-top:border-transparent md:block"
+        className="@container sticky top-0 z-30 hidden h-16 border-b bg-card data-at-top:border-transparent md:block"
       >
         <div className="mx-auto grid h-full max-w-content grid-cols-[1fr_auto_1fr] items-center gap-4 px-8">
           <div>
@@ -60,7 +60,7 @@ export function AppTopBar() {
                     to={to}
                     activeOptions={{ exact: to === "/" }}
                     className={cn(
-                      "group/place flex h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-muted-foreground transition-colors duration-(--duration-fast) ease-standard not-data-[status=active]:hover:bg-muted not-data-[status=active]:hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary motion-reduce:transition-none",
+                      "group/place flex h-12 min-w-12 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-muted-foreground @3xl:min-w-16 transition-colors duration-(--duration-fast) ease-standard not-data-[status=active]:hover:bg-muted not-data-[status=active]:hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary motion-reduce:transition-none",
                       focusRing,
                     )}
                   >
@@ -68,7 +68,7 @@ export function AppTopBar() {
                       className="size-5 group-data-[status=active]/place:fill-current/15 group-data-[status=active]/place:stroke-[2.25]"
                       aria-hidden
                     />
-                    <span className="text-xs leading-4 font-medium whitespace-nowrap">
+                    <span className="text-xs leading-4 font-medium whitespace-nowrap @max-3xl:sr-only">
                       {t.shell.nav[name]}
                     </span>
                   </Link>
@@ -81,8 +81,8 @@ export function AppTopBar() {
               <Button asChild variant="outline" size="sm">
                 <Link to="/reports/upload" aria-label={t.shell.upload}>
                   <Upload aria-hidden />
-                  <span className="lg:hidden">{t.shell.tabs.upload}</span>
-                  <span className="hidden lg:inline">{t.shell.upload}</span>
+                  <span className="hidden @3xl:inline @5xl:hidden">{t.shell.tabs.upload}</span>
+                  <span className="hidden @5xl:inline">{t.shell.upload}</span>
                 </Link>
               </Button>
             )}
