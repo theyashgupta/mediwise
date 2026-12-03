@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { type CachedSentences, episodes, profiles, reports } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForEpisode, cipherForProfile } from "../../db/user-keys.js";
+import { reportColumns } from "../reports/index.js";
 
 const openEpisode =
   (cipher: Cipher) =>
@@ -133,7 +134,7 @@ export async function deleteEpisode(id: string) {
 export async function listEpisodeReports(episodeId: string) {
   const [rows, cipher] = await Promise.all([
     db
-      .select({ id: reports.id, title: reports.title })
+      .select({ id: reports.id, title: reports.title, markerCount: reportColumns.markerCount })
       .from(reports)
       .where(and(eq(reports.episodeId, episodeId), eq(reports.status, "done")))
       .orderBy(visitDate, reports.createdAt),

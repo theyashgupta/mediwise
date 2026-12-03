@@ -11,7 +11,8 @@ const buttonVariants = cva(
       variant: {
         primary:
           "bg-primary text-primary-foreground shadow-(--shadow-control) hover:bg-primary-hover motion-safe:active:translate-y-px active:shadow-none",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent aria-pressed:border-input",
         outline:
           "border-border bg-card text-foreground hover:border-input hover:bg-muted aria-expanded:bg-muted aria-pressed:border-ring aria-pressed:bg-muted",
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted",

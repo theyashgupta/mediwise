@@ -72,6 +72,7 @@ export async function getSharedExport(token: string, locale: TextLocale = "en") 
         labName: header.labName,
         collectedAt: header.collectedAt,
         reportedAt: header.reportedAt,
+        markerCount: header.markerCount,
       },
       labs: report.labs,
       note: report.note,

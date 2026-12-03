@@ -98,7 +98,7 @@ export function ReportContainer() {
   const { header, status } = detail;
   const filter: MarkerFilter = show ?? "all";
   const scored = [...detail.categories.flatMap((category) => category.markers), ...detail.derived];
-  const markerCount = scored.length + detail.unmapped.length;
+  const { markerCount } = header;
   const alertIds = alertStudyIds(detail.findings);
   const findings = detail.findings.slice(0, maxFindingCards);
   const linkCandidates = (siblings.data?.pages.flatMap((page) => page.items) ?? [])

@@ -66,7 +66,7 @@ describe("buildEpisode", () => {
       "2025-03-03",
       "2025-03-17",
     ]);
-    expect(episode.timeline[0]).toMatchObject({ markerCount: 6, flaggedCount: 4, studies: [] });
+    expect(episode.timeline[0]).toMatchObject({ flaggedCount: 4, studies: [] });
     expect(episode.timeline[1]?.studies).toEqual([{ kind: "ultrasound", bodyRegion: "Pelvis" }]);
     expect({ from: episode.from, to: episode.to }).toEqual({
       from: "2025-02-03",

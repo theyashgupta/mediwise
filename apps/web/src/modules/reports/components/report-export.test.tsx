@@ -13,6 +13,7 @@ const report: ExportReport = {
     labName: "Made-up Labs",
     collectedAt: "2025-02-14",
     reportedAt: "2025-02-15",
+    markerCount: 2,
   },
   labs: ["Made-up Labs", "Made-up Imaging"],
   note: "Tired for two weeks.\nStarted walking daily.",
@@ -205,7 +206,7 @@ test("on screen the markers table shows 10 rows and a Show all button, and the p
       marker(`${key}_${index}`, `Marker ${key} ${index}`, 1),
     ),
   }));
-  const html = render({ ...report, categories });
+  const html = render({ ...report, header: { ...report.header, markerCount: 12 }, categories });
   const screen = html.slice(0, html.indexOf("</article>"));
   const paged = html.slice(html.indexOf("</article>"));
   expect(screen).toContain("Marker kidney 1</th>");
@@ -213,6 +214,19 @@ test("on screen the markers table shows 10 rows and a Show all button, and the p
   expect(screen).toContain("Show all 12 markers");
   expect(paged).toContain("Marker kidney 3</th>");
   expect(paged).not.toContain("Show all");
+});
+
+test("Show all counts every marker of the report title, the unread names of the appendix too", () => {
+  const markers = Array.from({ length: 12 }, (_, index) =>
+    marker(`m_${index}`, `Marker ${index}`, 1),
+  );
+  const html = render({
+    ...report,
+    header: { ...report.header, markerCount: 13 },
+    categories: [{ key: "metabolic", label: "Metabolic", labNames: [], markers }],
+    unmapped: [{ rawName: "Unread test", value: 1, valueText: null, unit: null }],
+  });
+  expect(html).toContain("Show all 13 markers");
 });
 
 test("on screen Findings shows 3 entries and a Show all button, and the paged copy keeps every finding", () => {
@@ -250,6 +264,7 @@ test("Show all on screen moves focus to the first revealed marker row and findin
       <ReportExport
         report={{
           ...report,
+          header: { ...report.header, markerCount: 12 },
           findings,
           categories: [{ key: "metabolic", label: "Metabolic", labNames: [], markers }],
         }}
