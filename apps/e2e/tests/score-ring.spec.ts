@@ -49,7 +49,7 @@ test("the longest tier name fits inside each ring size or sits outside the ring"
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 
   await page.goto("/dev/kitchen-sink");
   await expectTiersFit(page);

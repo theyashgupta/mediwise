@@ -1,8 +1,17 @@
 /** @vitest-environment jsdom */
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { messages } from "@/config/messages";
-import { fakeNetwork, me, renderApp, resetApp, selfProfile } from "@/test/render-app";
+import {
+  familyNetwork,
+  fakeNetwork,
+  me,
+  memberProfile,
+  renderApp,
+  resetApp,
+  selfProfile,
+} from "@/test/render-app";
 
 /** Each test renders the whole app, and the first one loads its route, which can pass 5 s on a loaded 8 GB Mac. */
 vi.setConfig({ testTimeout: 15_000 });
@@ -27,5 +36,92 @@ describe.each(["en", "hi"] as const)("the shell in %s", (locale) => {
     act(() => void window.dispatchEvent(new Event("online")));
     expect(await screen.findByRole("heading", { level: 1, name: t.settings.title })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: t.shell.offline.title })).toBeNull();
+  });
+
+  test("the top bar marks the active place and holds the four places, the upload link and the profile menu", async () => {
+    familyNetwork();
+    await renderApp("/trends", { locale });
+
+    const bar = await screen.findByTestId("app-top-bar");
+    const nav = within(bar).getByRole("navigation", { name: t.shell.mainNav });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      t.shell.nav.home,
+      t.shell.nav.reports,
+      t.shell.nav.trends,
+      t.shell.nav.profiles,
+    ]);
+    expect(links.filter((link) => link.getAttribute("aria-current") === "page")).toEqual([
+      within(nav).getByRole("link", { name: t.shell.nav.trends }),
+    ]);
+    expect(within(bar).getByRole("link", { name: t.shell.upload }).getAttribute("href")).toBe(
+      "/reports/upload",
+    );
+    expect(within(bar).getByTestId("profile-menu")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /sidebar/i })).toBeNull();
+  });
+
+  test("the top bar hides the upload link on the upload page", async () => {
+    familyNetwork();
+    await renderApp("/reports/upload", { locale });
+
+    const bar = await screen.findByTestId("app-top-bar");
+    expect(within(bar).queryByRole("link", { name: t.shell.upload })).toBeNull();
+  });
+
+  test("the profile menu holds every profile, Settings, the credits, the theme, the account and sign out", async () => {
+    familyNetwork();
+    await renderApp("/", { locale });
+
+    await userEvent.click(await screen.findByTestId("profile-menu"));
+    const menu = await screen.findByRole("menu");
+    const profiles = within(menu).getAllByRole("menuitemradio");
+    expect(profiles.map((item) => item.textContent)).toEqual([
+      expect.stringContaining(selfProfile.name),
+      expect.stringContaining(memberProfile.name),
+    ]);
+    expect(profiles[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(within(menu).getByRole("menuitem", { name: t.profiles.switcher.manage })).toBeTruthy();
+    expect(within(menu).getByTestId("menu-settings").getAttribute("href")).toBe("/settings");
+    const credits = within(menu).getByTestId("menu-credits");
+    expect(credits.getAttribute("href")).toBe("/credits");
+    expect(credits.textContent).toContain(t.credits.left(me.credits));
+    expect(within(menu).getByTestId("menu-theme").textContent).toContain(t.me.menu.theme);
+    expect(within(menu).getByText(me.email)).toBeTruthy();
+    expect(within(menu).getByTestId("sign-out").textContent).toBe(t.me.menu.signOut);
+  });
+
+  test("the theme submenu in the profile menu changes the theme", async () => {
+    familyNetwork();
+    await renderApp("/", { locale });
+
+    await userEvent.click(await screen.findByTestId("profile-menu"));
+    (await screen.findByTestId("menu-theme")).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: t.me.menu.dark }));
+    expect(localStorage.getItem("theme")).toBe("dark");
+  });
+
+  test("the top bar drops its at-top state once the page scrolls away from the top", async () => {
+    let report: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof report) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    familyNetwork();
+    await renderApp("/", { locale });
+
+    const bar = await screen.findByTestId("app-top-bar");
+    expect(bar.hasAttribute("data-at-top")).toBe(true);
+    act(() => report([{ isIntersecting: false }]));
+    expect(bar.hasAttribute("data-at-top")).toBe(false);
+    act(() => report([{ isIntersecting: true }]));
+    expect(bar.hasAttribute("data-at-top")).toBe(true);
   });
 });

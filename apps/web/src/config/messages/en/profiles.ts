@@ -107,7 +107,7 @@ export const profiles = {
     confirm: "Remove",
   },
   switcher: {
-    label: (name: string) => `Profile: ${name}`,
+    menu: (name: string) => `Profile menu: ${name}`,
     viewingFor: "Viewing reports for",
     manage: "Manage profiles",
   },

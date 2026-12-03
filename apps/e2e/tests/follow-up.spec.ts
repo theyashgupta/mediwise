@@ -48,7 +48,7 @@ test("a new user with three credits adds a family member profile", async () => {
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
   execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
     env: { ...process.env, ...apiEnv },
     stdio: "ignore",
@@ -123,7 +123,7 @@ test("a share link opens the doctor export with no session", async ({ browser })
   await expect(shared.getByTestId("report-export")).toContainText("Sunrise Diagnostics");
   await expect(shared.getByTestId("export-download-pdf")).toBeVisible();
   await expect(shared).toHaveTitle(/-mediwise$/);
-  await expect(shared.getByTestId("user-menu")).toHaveCount(0);
+  await expect(shared.getByTestId("profile-menu")).toHaveCount(0);
   await guest.close();
 });
 

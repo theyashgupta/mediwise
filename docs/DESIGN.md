@@ -19,6 +19,7 @@ The kitchen sink (`/dev/kitchen-sink`, dev builds only) shows every primitive an
 | background | `#FBFAF7` | `#181715` | Page |
 | card / popover | `#FFFEFD` | `#1E1D1B` / `#232120` | Raised surfaces |
 | sidebar | `#F7F5F1` | `#141211` | Side and bottom navigation |
+| panel | `#F6F3EF` | `#181715` | Desktop content panel under the top bar (MEDI-209) |
 | muted / secondary | `#F2F0EC` | `#262523` | Quiet fills, skeletons |
 | accent | `#EFECE8` | `#2D2B29` | Hover fill |
 | border | `#E0DDDA` | `#32302E` | Cards, dividers, outline buttons |
@@ -74,8 +75,8 @@ Why these choices:
 - Content width `max-w-content` (1600 px), padding 16 px on mobile and 32 px from `md`. See [Layout widths](#layout-widths).
 - Prose blocks use `max-w-measure` (72ch). Do not use `max-w-prose`, Tailwind fixes it at 65ch.
 - Auth column width `max-w-auth` (420 px). On a phone the column is full width with 16 px gutters.
-- The side navigation is 240 px, or 56 px when collapsed, from `md`. Below `md`, a bottom tab bar replaces it. See [Navigation](#navigation).
-- Radius scale (MEDI-191, see [component-layer.md](research/component-layer.md)): `rounded-lg` (12 px) for buttons, inputs, selects and menu items, `rounded-xl` (16 px) for cards, panels, popovers and empty states, `rounded-2xl` (24 px) for dialogs and sheets. `sm` is 8 and `md` is 10. Badges and avatars keep `rounded-full`. Use the step names: `cn` merges only Tailwind's own names, so a named alias would not replace a caller's class.
+- From `md` one 64 px top bar holds the navigation (MEDI-209). Below `md`, a bottom tab bar replaces it. See [Navigation](#navigation).
+- Radius scale (MEDI-191, see [component-layer.md](research/component-layer.md)): `rounded-lg` (12 px) for buttons, inputs, selects and menu items, `rounded-xl` (16 px) for cards, panels, popovers and empty states, `rounded-2xl` (24 px) for dialogs and sheets. One approved exception (Yash, MEDI-209): the desktop content panel under the top bar uses 32 px top corners, for this one frame only. `sm` is 8 and `md` is 10. Badges and avatars keep `rounded-full`. Use the step names: `cn` merges only Tailwind's own names, so a named alias would not replace a caller's class.
 - Control heights: `h-8` (32 px), `h-10` (40 px, the default), `h-12` (48 px, one main action), `size-11` (44 px, the smallest target under `md`).
 - Focus: a solid 2 px outline in `--ring` with a 2 px offset on every control. The ring passes 3:1 on every surface in both themes.
 
@@ -84,7 +85,7 @@ Why these choices:
 - Surfaces separate with a 1 px border or ring, never a shadow. `shadow-xs` and `shadow-sm` render nothing.
 - Only overlays (menus, select lists, toasts, sheets) use `shadow-md` and up, which map to one soft overlay shadow.
 - A card is one step lighter than the page in both themes. In dark, a popover is one more step lighter.
-- Glass panels (`GlassCard`, the glass `PageHeader`, `GlassDialogContent`) use `shadow-(--shadow-glass)`: a lit top edge and one soft shadow. Glass bars (top bar, sidebar) have no shadow. The phone tab bar floats over the page, so it also uses `shadow-(--shadow-glass)`.
+- Glass panels (`GlassCard`, the glass `PageHeader`, `GlassDialogContent`) use `shadow-(--shadow-glass)`: a lit top edge and one soft shadow. Glass bars (the phone header) have no shadow. The desktop top bar is solid `bg-card` (MEDI-209). The phone tab bar floats over the page, so it also uses `shadow-(--shadow-glass)`.
 
 ## Do and do not
 
@@ -214,7 +215,7 @@ Every screen uses the foundation above. The patterns below repeat across pages, 
 - **Doctor export.** The export page sets `data-theme="light"`, so it stays black on white in both themes and in print.
 - **Score ring (MEDI-78).** `ScoreRing` takes a `size`: `sm` (48 px), `md` (112 px, 144 px from the `sm` breakpoint) or `lg` (144 px, 160 px from the `sm` breakpoint). `sm` shows the score only and puts the tier under the ring in `text-xs`. `md` and `lg` show the tier inside. "Platinum" is the widest tier name in English and Hindi. It measures 48.8 px at 12 px, wider than the 48 px ring. The e2e spec `score-ring.spec.ts` measures the tier box against the inner circle at each size, in both languages, at 1280 px and 390 px.
 - **Previous values on the export (MEDI-53).** The Move first and Markers tables get a Previous column between Value and Unit. It shows the value from the profile's previous done report, with ↑ or ↓ when the printed values differ. The mark has a screen reader label ("Higher now", "Lower now"). One line under the profile block names the previous report. A first report shows no column and no line. The page fits A4 portrait with the column.
-- **Year in review (MEDI-60).** `/year-review` opens from a profile card (two reports or more) and from a card on Home under the latest report. The page shows the intro, three tiles (score, reports, labs), then Markers that moved, Markers still at risk and Markers measured once. The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still counts. A profile with fewer than two visits in the window gets a 404 from the API and shows no card. Print hides the app sidebar, header and tab bar, so every app page prints black on white with its content only.
+- **Year in review (MEDI-60).** `/year-review` opens from a profile card (two reports or more) and from a card on Home under the latest report. The page shows the intro, three tiles (score, reports, labs), then Markers that moved, Markers still at risk and Markers measured once. The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still counts. A profile with fewer than two visits in the window gets a 404 from the API and shows no card. Print hides the app top bar, header and tab bar, so every app page prints black on white with its content only.
 - **Year in review cost (MEDI-60).** The intro is one claude-haiku-5-5 call with the narrative validator, cached on the profile under a hash of the model, prompt and facts. Measured on the demo profile on 2026-10-13, 4 runs: 578 input tokens, 1,131 cached prompt tokens and 287 to 328 output tokens, 0.021 to 0.023 cents a call. Every run passed the validator on the first try. With no prompt cache and one retry, the worst case is about 0.07 cents, under the 0.2 cent limit. A second open costs nothing.
 
 Decisions:
@@ -264,16 +265,16 @@ Lighthouse accessibility on 2026-10-12 (desktop, dev server, Lighthouse 12.8.2):
 
 ## Navigation
 
-The app shell lives in `src/layouts`. The five destinations are Home, Reports, Trends, Profiles and Settings. `layouts/nav.ts` holds them, their shortcut keys and the page titles for the breadcrumb.
+The app shell lives in `src/layouts`. The four places are Home, Reports, Trends and Profiles, and Settings is in the profile menu. `layouts/nav.ts` holds them, their shortcut keys and the page titles for the breadcrumb.
 
-- **Sidebar.** 240 px wide, 56 px collapsed to icons. A collapsed row shows its label in a tooltip. Rows are 32 px tall with a 16 px icon. The active row has `bg-primary/10` and `text-primary`. The logo is at the top, and the list has no label above it (MEDI-203). Collapsed, the sidebar shows the mark only.
-- **Collapse.** The button in the sidebar footer or the `[` key. The browser keeps the choice in `localStorage` under `sidebar`.
-- **Profile switcher.** In the sidebar footer: the initial, the name and the relation. The menu lists every profile and links to Manage profiles. Below `md`, the switcher is in the header.
-- **Header.** 48 px. It shows the page title, and the breadcrumb on inner pages. The current page is `text-base font-medium` on phones and `text-lg` from `md`, on one line with a `title` for the full text. Parent crumbs stay `text-sm` muted. A page name from `nav.ts` never shrinks. A parent name that a page sets, such as a report title, gets only the space left over and truncates first. The current page keeps its whole name and truncates only when it is wider than the row without that parent name. A border shows only after the page scrolls. On the right: the upload button (Home and Reports only), the theme toggle and the user menu.
-- **User menu.** The avatar opens it on every width: the account line, Settings, the theme choice and sign out (MEDI-173). On a phone it is the way to Settings, two taps from any page.
+- **Top bar, from 768 px (MEDI-209).** `AppTopBar`, 64 px, sticky, `bg-card` and no blur. The page frame is `bg-card` too, and the content is a `bg-panel` panel with 32 px top corners (`rounded-t-[2rem]`), so at the top of a page the curve is the edge and the bar has no border. `panel` is a warm tint below `card` in light (oklch 0.965 0.006 78), so the bar and the cards stand out from it, and it equals `background` in dark. Once the page scrolls the bar shows its bottom border; a sentinel and an IntersectionObserver set the state, with no scroll listener. It uses the content container (`max-w-content`, 32 px gutters). Left: the logo. Centre: Home, Reports, Trends and Profiles, a 20 px icon over a 12 px label, each item at least 64 by 48 px. The active place has `bg-primary/10`, `text-primary`, the 15% icon fill and `aria-current="page"`, and it is the strongest teal in the bar. Right: Upload a report as a small outline button ("Upload" under `lg`), hidden on the upload page, then the profile menu. There is no side navigation. Screenshots: [docs/design/desktop-top-bar/pages](design/desktop-top-bar/pages).
+- **Profile menu, from 768 px.** The trigger shows the initial of the active profile, and the name from `xl` (1280 px). Below `xl` the name is in a tooltip and in the accessible name. The menu lists every profile as one radio group (the MEDI-199 switch rules apply), then Manage profiles, Settings, Report credits with the count left, Theme (a submenu with Light, Dark and Same as system, the row shows the current choice), the account line and Sign out.
+- **Page title and breadcrumb.** The page title is in the content. An inner page shows its parent crumbs above the title; from `md` the current page is left out of the crumb because the title follows it. A top place shows no crumb.
+- **Phone header, under 768 px.** 48 px: the mark, the profile switcher, the theme toggle and the user menu. A border shows only after the page scrolls.
+- **User menu, phone only.** The avatar opens it: the account line, Settings, the theme choice and sign out (MEDI-173). It is the way to Settings, two taps from any page.
 - **Breadcrumb names.** A page names its own crumb with `useCrumbLabel(path, label)`, for example the lab name of a report. Without a label, the crumb uses the title in `nav.ts`.
 - **Phone, under 768 px.** A floating tab bar with Home, Reports, Trends and Profiles, and the upload action in the middle (MEDI-173). Settings is in the user menu. The breadcrumb of an inner page moves above the page title. See [Phone tab bar](#phone-tab-bar-medi-152).
-- **Keyboard.** `G` then `H`, `R`, `T`, `P` or `S` goes to a destination. `[` collapses or expands the sidebar. `?` opens the shortcuts dialog. Shortcuts do not fire while focus is in a text field. Focus rings use `ring-ring/50` at 3 px.
+- **Keyboard.** `G` then `H`, `R`, `T`, `P` or `S` goes to a destination. `?` opens the shortcuts dialog. The `[` key left with the sidebar (MEDI-209). Shortcuts do not fire while focus is in a text field. Focus rings use `ring-ring/50` at 3 px.
 - **Overlays.** Dialogs, menus and toasts follow the page theme, as before.
 
 Screenshots on 2026-10-13, web dev server, the demo account (made-up profile "Arjun Mehta", the two sample reports in `apps/api/fixtures/golden`). Desktop is 1440 x 900.
@@ -378,7 +379,7 @@ Every page fits the window from 390 px to 1920 px, with no sideways scroll.
 - **Tables and charts** take the full content width.
 - **Prose** stays at 72ch (`max-w-measure`).
 - **Forms.** Settings stops at 1024 px (`max-w-5xl`), so a text field is not 1200 px wide.
-- **768 to 1023 px.** The sidebar takes 240 px, so the content is about 460 px wide. Page headers put their actions under the title until `lg`. The compare table keeps the phone columns until `lg`. Settings puts each title above its card until `lg`.
+- **768 to 1023 px.** With no sidebar (MEDI-209) the content is 704 to 959 px wide. Page headers put their actions under the title until `lg`. The compare table keeps the phone columns until `lg`. Settings puts each title above its card until `lg`.
 
 Checked on 2026-10-13 at 390, 768, 1024, 1440 and 1920 px: Home, Reports, report, marker, Trends, trend, Compare, Upload, Profiles, Settings and Credits.
 
@@ -528,7 +529,7 @@ New tokens:
 | Token | Light | Dark | Use |
 | - | - | - | - |
 | `glass-tint-surface` | `card` at 92% | `card` at 88% | `GlassCard`, glass `PageHeader` |
-| `glass-tint-bar` | `background` at 92% | `background` at 88% | Top bar, sidebar (no blur), phone tab bar |
+| `glass-tint-bar` | `background` at 92% | `background` at 88% | Phone header, phone tab bar |
 | `glass-tint-overlay` | `popover` at 92% | `popover` at 90% | `GlassDialogContent` |
 | `ambient-1`, `ambient-2` | soft teal, warm stone | dark teal, dark stone | The wash behind the shell and the auth pages |
 | `blur-glass-bar`, `blur-glass-surface` | 12 px, 16 px | same | With `saturate(140%)` |
@@ -543,7 +544,7 @@ New tokens:
 - **Contrast rule.** Text on glass must pass 4.5:1 with the tint composited over pure black (light theme) or pure white (dark theme), whatever is behind it. `src/color.test.ts` checks foreground, muted-foreground and primary on every tint.
 - **No colour wash (MEDI-203).** The page background is plain paper. The two radial washes behind the shell and the auth pages are gone. The `ambient-1` and `ambient-2` tokens stay, because the mascot uses `ambient-1`.
 - **No glass on glass.** A control on glass uses `GlassButton` (a transparent outline button with a hover fill), not a second glass layer. Dialogs have no blur of their own, because the shadcn scrim already blurs the page.
-- **At most two blurred layers in one view:** the top bar after scroll and one panel. The sidebar has the tint only.
+- **At most two blurred layers in one view:** the phone header after scroll and one panel. The desktop top bar has no blur.
 - **Motion.** The glass never animates. The header fill fades in 150 ms when the page scrolls. `motion-reduce` turns transitions off.
 
 ### Components
@@ -553,7 +554,7 @@ They live in `apps/web/src/common/components/surface/`, not in a `packages/ui` p
 | Component | Built on | Use |
 | - | - | - |
 | `GlassSurface` | a `div`, or any element with `asChild` | `layer="bar"`, `"surface"` or `"overlay"`. The phone tab bar uses `layer="bar"`. |
-| Sidebar skin | `AppSidebar` | `bg-glass-bar` without a blur. Nothing scrolls under the sidebar, so a blur would cost a filter and change nothing. |
+| Desktop top bar | `AppTopBar` | `bg-card` and a bottom border, no blur (MEDI-209, MEDI-204). The sidebar is gone. |
 | `GlassCard` | shadcn `Card` | A frame with no result in it: the sign-in card. |
 | Glass top bar | `AppHeader` | Clear over the wash at the top. It takes the bar glass and its border after the page scrolls. |
 | `GlassDialogContent` | shadcn `DialogContent` | The keyboard shortcuts dialog. |

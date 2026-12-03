@@ -9,6 +9,8 @@ const outDir = new URL(
   `../../../${process.env.SWEEP_OUT ?? "docs/design/pages"}/`,
   import.meta.url,
 );
+const menu = process.env.SWEEP_MENU;
+const scrolled = process.env.SWEEP_SCROLLED === "1";
 const resultsDir = new URL("../test-results/", import.meta.url);
 const themes = ["light", "dark"] as const;
 const email = "arjun.demo@example.com";
@@ -89,6 +91,37 @@ async function countControls(page: Page) {
   }, slots);
 }
 
+/**
+ * Saves the extra desktop shots that SWEEP_MENU and SWEEP_SCROLLED ask for.
+ *
+ * @remarks
+ * SWEEP_MENU is the test id of a menu trigger, shown open over the top of the page. SWEEP_SCROLLED saves the window at the top and then over scrolled content.
+ */
+async function captureDesktopStates(page: Page, name: string, theme: Theme, width: number) {
+  const shot = (state: string) =>
+    page.screenshot({
+      path: fileURLToPath(new URL(`${name}-${state}-${theme}-${width}.jpg`, outDir)),
+      type: "jpeg",
+      quality: 70,
+      animations: "disabled",
+    });
+  if (menu) {
+    await page.getByTestId(menu).first().click();
+    await page.waitForTimeout(400);
+    await shot("menu");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }
+  if (scrolled) {
+    await shot("top");
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await page.waitForTimeout(600);
+    await shot("scrolled");
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+}
+
 async function capture(browser: Browser, targets: Target[], storageState?: string) {
   for (const width of widths) {
     for (const theme of themes) {
@@ -106,6 +139,7 @@ async function capture(browser: Browser, targets: Target[], storageState?: strin
           quality: 70,
           animations: "disabled",
         });
+        if (width >= 768) await captureDesktopStates(page, `${label}-${target.name}`, theme, width);
         if (width === 1280 && theme === "light") {
           inventory[target.name] = await countControls(page);
         }

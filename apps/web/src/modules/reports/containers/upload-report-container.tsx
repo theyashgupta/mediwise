@@ -111,7 +111,7 @@ export function UploadReportContainer() {
             <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-2 text-sm">
               <span className="text-muted-foreground">{t.reports.upload.reportFor}</span>
               <span className="ml-auto">
-                <ProfileSwitcherContainer placement="inline" />
+                <ProfileSwitcherContainer />
               </span>
             </div>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">

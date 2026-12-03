@@ -59,7 +59,7 @@ test("a new user signs up with one request after a double click and two Enter pr
   await page.getByTestId("auth-submit").dblclick();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
   page.off("request", count);
   expect(signUps).toHaveLength(1);
 
@@ -175,7 +175,7 @@ test("the profile CSV holds every value of the report", async () => {
 });
 
 test("the user signs out and lands on the sign-in page", async () => {
-  await page.getByTestId("user-menu").click();
+  await page.getByTestId("profile-menu").click();
   await page.getByTestId("sign-out").click();
 
   await expect(page).toHaveURL(/\/login/);

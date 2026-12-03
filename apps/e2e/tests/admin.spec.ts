@@ -79,7 +79,7 @@ async function signIn(page: Page, email: string) {
   await page.getByTestId("auth-email").fill(email);
   await page.getByTestId("auth-password").fill(password);
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 }
 
 /**
@@ -122,7 +122,7 @@ test("a user who is not the admin gets not found with a link home on /admin, no 
   await ownerPage.getByTestId("auth-consent-terms").check();
   await ownerPage.getByTestId("auth-consent-health_data").check();
   await ownerPage.getByTestId("auth-submit").click();
-  await expect(ownerPage.getByTestId("user-menu")).toBeVisible();
+  await expect(ownerPage.getByTestId("profile-menu")).toBeVisible();
   ownerToken = await accessToken(ownerEmail);
   ownerId = (JSON.parse(atob(ownerToken.split(".")[1] ?? "")) as { sub: string }).sub;
 

@@ -173,6 +173,7 @@
   --color-field: var(--field);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+  --color-panel: var(--panel);
   --color-glass-surface: var(--glass-surface);
   --color-glass-bar: var(--glass-bar);
   --color-glass-overlay: var(--glass-overlay);

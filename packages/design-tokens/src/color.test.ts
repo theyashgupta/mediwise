@@ -19,7 +19,16 @@ function token(theme: Theme, name: string): OklchColor {
 }
 
 const themes: Theme[] = ["light", "dark"];
-const surfaces = ["background", "card", "popover", "muted", "sidebar", "ambient-1", "ambient-2"];
+const surfaces = [
+  "background",
+  "card",
+  "popover",
+  "muted",
+  "sidebar",
+  "panel",
+  "ambient-1",
+  "ambient-2",
+];
 const textOnSurfaces: [string, string][] = [
   ...["foreground", "muted-foreground", "primary", "destructive"].flatMap((text) =>
     surfaces.map((surface): [string, string] => [text, surface]),
@@ -29,6 +38,7 @@ const textOnSurfaces: [string, string][] = [
     [status, `${status}-soft`],
     [status, "background"],
     [status, "card"],
+    [status, "panel"],
   ]),
 ];
 
@@ -43,10 +53,12 @@ test.each(themes)("every text token passes 4.5:1 on its surfaces in %s", (theme)
 });
 
 const controlPairs: [string, string, number][] = [
-  ...["background", "card", "popover", "field"].flatMap((surface): [string, string, number][] => [
-    ["ring", surface, 3],
-    ["input", surface, 3],
-  ]),
+  ...["background", "card", "popover", "field", "panel"].flatMap(
+    (surface): [string, string, number][] => [
+      ["ring", surface, 3],
+      ["input", surface, 3],
+    ],
+  ),
   ["primary-foreground", "primary-hover", 4.5],
   ["foreground", "field", 4.5],
   ["muted-foreground", "field", 4.5],

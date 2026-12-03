@@ -16,10 +16,10 @@ test("the built app is installable, and after one visit its shell opens offline 
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
   await page.evaluate("navigator.serviceWorker.ready.then(() => true)");
   await page.reload();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 
   const cdp = await context.newCDPSession(page);
   const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
@@ -47,7 +47,7 @@ test("the built app is installable, and after one visit its shell opens offline 
   const offline = await app.goto("/");
   expect(offline?.fromServiceWorker()).toBe(true);
   await expect(app.getByTestId("shell-offline")).toBeVisible();
-  await expect(app.getByTestId("user-menu")).toBeVisible();
+  await expect(app.getByTestId("profile-menu")).toBeVisible();
 
   await context.setOffline(false);
   await expect(app.getByTestId("shell-offline")).toBeHidden();

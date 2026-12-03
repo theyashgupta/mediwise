@@ -28,7 +28,7 @@ The recording tickets use these slugs. **Both** means desktop 1920 x 1080 and ph
 | 4 | `sign-in-and-reset` | Sign in and reset a password | Onboarding | demo, throwaway | Desktop |
 | 5 | `upload-first-report` | First upload, with the date of birth taken from the report | Onboarding | throwaway | Both |
 | 6 | `complete-profile` | Complete the profile, with the date of birth from the report | Onboarding | throwaway | Desktop |
-| 7 | `app-navigation` | Sidebar, profile switcher and keyboard shortcuts | Onboarding | demo | Desktop |
+| 7 | `app-navigation` | Top bar, profile menu and keyboard shortcuts | Onboarding | demo | Desktop |
 | 8 | `install-app` | Install MediWise on the home screen | Onboarding | demo | Both |
 | 9 | `offline-and-update` | Offline screen and app update | Onboarding | demo | Desktop |
 | 10 | `upload-report` | Upload many files, with photo checks | Report pipeline | throwaway | Both |
@@ -375,20 +375,20 @@ Note. Home also has a prompt to check an approximate date of birth. It shows onl
 
 **Slug:** `app-navigation`
 
-**What it is.** The frame around every page. A sidebar holds Home, Reports, Trends, Profiles and Settings. The profile switcher at the bottom picks whose reports you see. The sidebar folds down to icons. "Keyboard shortcuts" lists the keys, for example G then R for Reports. On a phone the same places sit in a tab bar. It matters because a family member must find any page without help.
+**What it is.** The frame around every page. One top bar holds Home, Reports, Trends and Profiles in the centre, and "Upload a report" and the profile menu on the right. The profile menu picks whose reports you see and holds Settings, Report credits, the theme and Sign out. "Keyboard shortcuts" lists the keys, for example G then R for Reports. On a phone the same places sit in a tab bar. It matters because a family member must find any page without help.
 
 **Entry point.** `/`.
 
-**Demo data.** The demo account. Switch between Arjun Mehta and Meera Mehta. Press `?` for the shortcuts dialog and `[` to fold the sidebar.
+**Demo data.** The demo account. Switch between Arjun Mehta and Meera Mehta. Press `?` for the shortcuts dialog.
 
 **Viewport.** Desktop 1920 x 1080.
 
 **Narration script.**
 
-1. Anyone signed in can move around MediWise from one sidebar, or with the keyboard.
-2. The sidebar holds five places: Home, Reports, Trends, Profiles and Settings.
-3. The profile switcher at the bottom picks whose reports you see.
-4. The sidebar folds down to icons to give the page more room.
+1. Anyone signed in can move around MediWise from one top bar, or with the keyboard.
+2. The top bar holds four places: Home, Reports, Trends and Profiles.
+3. The profile menu on the right picks whose reports you see.
+4. The same menu holds Settings, Report credits, the theme and Sign out.
 5. The question mark key shows every keyboard shortcut.
 6. Every page is one click or two keys away.
 

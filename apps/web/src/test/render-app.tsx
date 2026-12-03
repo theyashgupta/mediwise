@@ -126,14 +126,14 @@ export function familyNetwork(handlers: Record<string, Handler> = {}) {
   });
 }
 
-/** Reads the name and relation that the sidebar profile switcher shows. */
+/** Reads the active profile name that the desktop profile menu shows. */
 export function switcherText() {
-  return screen.getByTestId("profile-switcher-sidebar").textContent;
+  return screen.getByTestId("profile-menu").textContent;
 }
 
-/** Picks a profile in the sidebar switcher, as a user does. */
+/** Picks a profile in the desktop profile menu, as a user does. */
 export async function switchProfile(name: RegExp) {
-  await userEvent.click(screen.getByTestId("profile-switcher-sidebar"));
+  await userEvent.click(screen.getByTestId("profile-menu"));
   await userEvent.click(await screen.findByRole("menuitemradio", { name }));
 }
 
