@@ -165,7 +165,6 @@ export function buildEpisode(visits: EpisodeVisit[]) {
       reportId: visit.reportId,
       date: visit.date,
       labName: visit.labName,
-      markerCount: visit.markers.length,
       flaggedCount: visit.markers.filter(({ status }) => flagged(status)).length,
       studies: visit.studies.map(({ kind, bodyRegion }) => ({ kind, bodyRegion })),
     })),

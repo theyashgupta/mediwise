@@ -442,7 +442,7 @@ function ExportBody({ report, earlier = [], person, actions, notice, onPrint }: 
         <MarkerTable groups={capped ? firstRows(groups, shownRows) : groups} previous={previous} />
         {capped && (
           <Button variant="outline" className="max-md:h-11" onClick={() => setAllMarkers(true)}>
-            {text.showAllMarkers(markerTotal)}
+            {text.showAllMarkers(header.markerCount)}
             <ChevronDown aria-hidden />
           </Button>
         )}

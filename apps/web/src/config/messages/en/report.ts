@@ -37,6 +37,8 @@ export const report = {
     score: (score: number | null) => `Your score is ${score}.`,
     coverage: (panel: string, measured: number, core: number) =>
       `${panel}, ${formatCount("en", measured)} of ${formatCount("en", core)} core markers`,
+    verdictHint:
+      "This sentence counts only the markers in your score that have a calibrated range. The report title counts all markers.",
     capped: (measured: number, core: number) =>
       `We capped the score. This report has ${formatCount("en", measured)} of ${formatCount("en", core)} core markers.`,
     tiers: {

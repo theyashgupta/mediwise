@@ -364,10 +364,11 @@ export async function getEpisode(userId: string, id: string) {
     }),
   );
   const episode = buildEpisode(visits.flat());
-  const titles = new Map(rows.map((row) => [row.id, row.title]));
+  const byId = new Map(rows.map((row) => [row.id, row]));
   const timeline = episode.timeline.map((row) => ({
     ...row,
-    title: titles.get(row.reportId) ?? null,
+    title: byId.get(row.reportId)?.title ?? null,
+    markerCount: byId.get(row.reportId)?.markerCount ?? 0,
   }));
   const { summary, ...fields } = stored;
   return { ...fields, ...episode, timeline, summary: await summaryFor(id, summary, episode) };

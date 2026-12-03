@@ -16,8 +16,8 @@ export function ProfileRadioItems({ profiles, active, onSelect }: ProfileRadioIt
       {profiles.map((profile) => (
         <DropdownMenuRadioItem key={profile.id} value={profile.id} data-testid="profile-option">
           <ProfileInitial name={profile.name} className="size-5 text-xs" />
-          <span className="min-w-0 flex-1 truncate">{profile.name}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1 wrap-anywhere">{profile.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">
             {t.profiles.relation[profile.relation]}
           </span>
         </DropdownMenuRadioItem>

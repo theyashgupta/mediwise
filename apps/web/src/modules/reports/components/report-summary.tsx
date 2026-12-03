@@ -22,6 +22,11 @@ export function ReportSummary({ header, verdict }: ReportSummaryProps) {
         <h2 id="verdict" className="max-w-measure text-xl text-pretty sm:text-2xl">
           {verdict ?? t.report.summary.score(header.score)}
         </h2>
+        {verdict && /\p{Nd}/u.test(verdict) && (
+          <p className="max-w-measure text-sm text-pretty text-muted-foreground">
+            {t.report.summary.verdictHint}
+          </p>
+        )}
         <Tooltip open={formulaOpen} onOpenChange={setFormulaOpen}>
           <TooltipTrigger
             onClick={(event) => {
