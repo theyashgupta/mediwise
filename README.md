@@ -150,21 +150,22 @@ You need Node 24, pnpm 11, poppler (`brew install poppler` or `apt-get install p
    cp apps/web/.env.example apps/web/.env
    ```
 
-3. Fill `apps/api/.env`: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY`. Set `RUN_WORKER=true` to read reports in the same process. Fill `apps/web/.env`: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The Supabase dashboard shows each value under Connect and Project Settings.
+3. Fill `apps/api/.env`: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY`. Set `DATA_KEY_V1` to the output of `openssl rand -base64 32`. The API does not start without it. Set `RUN_WORKER=true` to read reports in the same process. Fill `apps/web/.env`: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The Supabase dashboard shows each value under Connect and Project Settings.
 
-4. Create the tables. The API creates the private `reports` storage bucket on its first start.
+4. Create the tables and the private `reports` storage bucket.
 
    ```sh
    pnpm --filter @mediwise/api db:migrate
+   pnpm --filter @mediwise/api db:seed
    ```
 
 5. Start the API on port 3001 and the web app on port 5173.
 
    ```sh
-   pnpm dev
+   pnpm turbo run dev --filter @mediwise/api --filter @mediwise/web
    ```
 
-6. Open http://localhost:5173 and create an account. Give the account report credits, then upload `apps/api/fixtures/golden/sample-2024.pdf`.
+6. In Supabase, Authentication, URL Configuration, set the Site URL to `http://localhost:5173`. Open http://localhost:5173 and create an account. Give the account report credits, then upload `apps/api/fixtures/golden/sample-2024.pdf`.
 
    ```sh
    pnpm --filter @mediwise/api credits:grant you@example.com 5 "local dev"
@@ -180,7 +181,96 @@ pnpm eval:extraction
 
 ### Self-hosting
 
-The production setup costs nothing until users arrive. The web app and the landing page run on Cloudflare Pages. The API runs in Docker on Render free, with a free Supabase project. [docs/DEPLOY.md](docs/DEPLOY.md) has the runbook, every environment variable, the smoke test and the rollback steps.
+You can run your own MediWise. You host three parts of this repository:
+
+- the web app (`apps/web`), a static Vite build
+- the API and the report worker (`apps/api`), one Docker image
+- the analysis engine (`packages/engine`), which the API image includes
+
+These parts are open source under the AGPL-3.0. The marketing website (`apps/landing`) and the CMS (`apps/cms`) are not part of the self-host offer. Do not deploy them.
+
+**Cost.** The software is free. You pay for an Anthropic API key, a Supabase project and the hosting. Each report read calls Claude, so the Anthropic bill grows with each upload (see Cost above). Free plans have limits. The Render free plan sleeps after 15 minutes with no request. The Supabase free plan pauses a project after about one week with no request. It also has no automatic backup.
+
+**Accounts**
+
+| Account                    | Required | Use                                                                                                                    |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Anthropic                  | Yes      | API key for the report worker. Without it, every report read fails.                                                    |
+| Supabase                   | Yes      | Postgres, Auth and Storage.                                                                                            |
+| Docker host for the API    | Yes      | Runs `apps/api/Dockerfile`. Production uses Render.                                                                    |
+| Static host for the web    | Yes      | Serves `apps/web/dist`. Production uses Cloudflare Pages.                                                              |
+| Google Cloud OAuth client  | No       | "Continue with Google". Without it, the button says that Google sign-in is not available. The email form still works. |
+| SMTP provider              | No       | Sends the auth emails with the templates in `supabase/templates`. Production uses Resend.                              |
+| Cashfree Payment Gateway   | No       | Users buy report credits. Without it, you give credits with `credits:grant`.                                           |
+
+**API variables.** Set them on the Docker host. Each variable has a comment in `apps/api/.env.example`.
+
+| Variable                                                                                              | Required    | Value                                                                                                             |
+| ----------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                                        | Yes         | Supabase pooler URI (Supabase dashboard, Connect).                                                                |
+| `SUPABASE_URL`                                                                                        | Yes         | `https://<ref>.supabase.co`                                                                                       |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                                           | Yes         | Service role key. Server only.                                                                                    |
+| `ANTHROPIC_API_KEY`                                                                                   | Yes         | The API starts without it, but no report can be read.                                                             |
+| `DATA_KEY_V1`                                                                                         | Yes         | Output of `openssl rand -base64 32`. The API does not start without it. Keep a copy. Without it, nobody can read the encrypted data. |
+| `CORS_ORIGINS`                                                                                        | Yes         | Your web origin, for example `https://app.example.com`. Default `http://localhost:5173`.                         |
+| `RUN_WORKER`                                                                                          | Yes         | `true`. The Dockerfile sets it. Without it, no report is read.                                                    |
+| `ANTHROPIC_USER_SALT`                                                                                 | Recommended | Random string of 32 or more characters, for example `openssl rand -hex 32`. Do not change it later.               |
+| `ADMIN_USER_ID`                                                                                       | No          | Supabase user id that can open `/admin`.                                                                          |
+| `CLAUDE_MONTHLY_CAP_CENTS`                                                                            | No          | Default `2000` (20 USD). The worker pauses every read at the cap.                                                 |
+| `PAYMENTS_ENABLED`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV`, `PAYMENTS_WEBHOOK_URL` | No          | Payments. Default off.                                                                                            |
+
+The other API variables are optional, with defaults. Do not set `CLAUDE_STUB`, `CASHFREE_STUB` or `DEV_USER_ID`. They are for tests only.
+
+**Web variables.** Vite writes them into the build, so set them before `pnpm build`. Each variable has a comment in `apps/web/.env.example`.
+
+| Variable                                      | Required | Value                                                                                                     |
+| --------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `VITE_API_URL`                                | Yes      | URL of your API, with no trailing slash. Default `http://localhost:3001`.                                 |
+| `VITE_SUPABASE_URL`                           | Yes      | Same value as `SUPABASE_URL`.                                                                             |
+| `VITE_SUPABASE_ANON_KEY`                      | Yes      | Supabase anon (publishable) key.                                                                          |
+| `VITE_APP_ORIGIN`                             | Yes      | Your web origin. The build writes it into the OG tags, `site.webmanifest`, `robots.txt` and `sitemap.xml`. |
+| `VITE_LANDING_URL`                            | No       | Target of the "About MediWise" footer link. Default `http://localhost:3000`.                              |
+| `VITE_PAYMENTS_ENABLED`, `VITE_CASHFREE_MODE` | No       | Set them together with the API payment variables, never alone.                                            |
+| `CMS_URL`                                     | No       | Keep it empty. The build then uses the legal pages in `apps/web/content/legal.en.json`.                   |
+
+**Steps.** Run the commands from a clone with the packages installed (Quick start, step 1).
+
+1. Create a Supabase project. Put the production API values in `apps/api/.env`.
+2. Create the tables and the private `reports` storage bucket.
+
+   ```sh
+   pnpm --filter @mediwise/api db:migrate
+   pnpm --filter @mediwise/api db:seed
+   ```
+
+3. Build the API image from the repository root. Run it with the API variables. `GET /health` must answer `{"status":"ok",...}`.
+
+   ```sh
+   docker build -f apps/api/Dockerfile -t mediwise-api .
+   ```
+
+   `render.yaml` is the production Render Blueprint. It also declares the CMS and the production origins. Edit it before you use it.
+
+4. Edit `apps/web/public/_headers`. Replace the production API and Supabase origins in the CSP with your own origins. Otherwise the browser blocks every API call.
+5. Replace the operator details. The legal pages in `apps/web/content/legal.en.json` and the `contact` object in `packages/shared/src/index.ts` name the MediWise maintainer.
+6. Build the web with the web variables. Upload `apps/web/dist` to the static host.
+
+   ```sh
+   pnpm turbo run build --filter @mediwise/web
+   ```
+
+   The host must serve `index.html` for every app path. `apps/web/public/_redirects` does this on Cloudflare Pages.
+
+7. In Supabase, Authentication, URL Configuration, set the Site URL to your web origin. Add `<web origin>/**` to the Redirect URLs.
+8. Give report credits. A new account has 0 credits, and each read uses one credit.
+
+   ```sh
+   pnpm --filter @mediwise/api credits:grant you@example.com 5 "first credits"
+   ```
+
+9. Run the [smoke test](docs/DEPLOY.md#smoke-test). Then upload a report and make sure that it shows a score.
+
+[docs/DEPLOY.md](docs/DEPLOY.md) is the production runbook. It covers [Google sign-in](docs/DEPLOY.md#google-sign-in), [auth email](docs/DEPLOY.md#auth-email), [payments](docs/DEPLOY.md#payments-cashfree), [migrations](docs/DEPLOY.md#database-migrations), [backups](docs/DEPLOY.md#backups) and the rollback steps.
 
 ### Project structure
 
