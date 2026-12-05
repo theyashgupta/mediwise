@@ -231,7 +231,8 @@ The other API variables are optional, with defaults. Do not set `CLAUDE_STUB`, `
 | `VITE_APP_ORIGIN`                             | Yes      | Your web origin. The build writes it into the OG tags, `site.webmanifest`, `robots.txt` and `sitemap.xml`. |
 | `VITE_LANDING_URL`                            | No       | Target of the "About MediWise" footer link. Default `http://localhost:3000`.                              |
 | `VITE_PAYMENTS_ENABLED`, `VITE_CASHFREE_MODE` | No       | Set them together with the API payment variables, never alone.                                            |
-| `CMS_URL`                                     | No       | Keep it empty. The build then uses the legal pages in `apps/web/content/legal.en.json`.                   |
+
+The build step `apps/web/scripts/pull-content.ts` reads `CMS_URL` from the shell, not from `.env`. Leave it unset. The build then uses the legal pages in `apps/web/content/legal.en.json`.
 
 **Steps.** Run the commands from a clone with the packages installed (Quick start, step 1).
 
