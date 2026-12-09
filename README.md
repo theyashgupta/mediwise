@@ -17,6 +17,10 @@ Upload a report from any lab as a PDF, photos or a patient portal screenshot. Me
 
 </div>
 
+https://github.com/user-attachments/assets/b5e0675f-19c0-44bc-af22-c5d7d6c990ff
+
+<p align="center"><sub>The launch video: 43 seconds to upload a report, understand each marker and track it over time. Screens show sample data.</sub></p>
+
 ### Know where you stand and what to do first
 
 Each report gets a score from 0 to 100 and a tier. Fixed rules make the score, so the same values always give the same score. The report puts the markers to work on first in order. It also lists follow-ups and the important markers that the lab did not measure. Take the report to your doctor as a print-ready page or as a link. Your doctor can open the link without an account.
