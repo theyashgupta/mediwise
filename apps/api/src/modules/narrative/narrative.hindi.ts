@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { hindiCopyProblems } from "@mediwise/engine";
+import { hindiCopyProblems, hindiSentences } from "@mediwise/engine";
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
 
@@ -43,6 +43,8 @@ Example, as write_hindi input for the items "1. LDL cholesterol is 162 mg/dL, wh
 const maxFixRounds = 2;
 const diagnosisEn = /\bdiagnos|\bdisease\b/i;
 const diagnosisHi = /निदान|बीमारी/;
+const markerCounts = /(?<!\.)\b(\d+)\s+(?:[\p{L}\p{M}]+\s+)?में\s+से\s+(\d+)\b(?!\.\d)/gu;
+const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 
 export type HindiProblem = { message: string; index?: number };
 export type HindiUsage = StepUsage & { rejections?: string[] };
@@ -65,6 +67,17 @@ export function validateHindi(english: string[], items: HindiItem[], printedName
     for (const problem of hindiCopyProblems(text, source, printedNames)) {
       problems.push({ index, message: `It ${problem}.` });
     }
+    for (const [, total, count] of text.matchAll(markerCounts)) {
+      if (Number(count) > Number(total)) {
+        problems.push({ index, message: "It gives a count greater than the total." });
+        break;
+      }
+    }
+    if (hindiSentences(text).length > hindiSentences(source).length) {
+      problems.push({ index, message: "It has more sentences than the English text." });
+    }
+    const key = text.match(rawKey)?.[0];
+    if (key) problems.push({ index, message: `It shows the raw key "${key}".` });
     if (!diagnosisEn.test(source) && diagnosisHi.test(text)) {
       problems.push({ index, message: "It uses a diagnosis word." });
     }

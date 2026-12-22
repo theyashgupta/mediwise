@@ -29,6 +29,36 @@ describe("validateHindi", () => {
     expect(validateHindi(english, hindi, names)).toEqual([]);
   });
 
+  const count = "40 of 46 markers sit in your calibrated ranges.";
+
+  test.each([
+    ["a reversed count", count, "40 में से 46 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।"],
+    ["a reversed count with a noun", count, "40 मार्करों में से 46 आपकी कैलिब्रेटेड रेंज में हैं।"],
+    [
+      "an extra sentence",
+      "LDL cholesterol is 138 mg/dL, which has risk status.",
+      "LDL cholesterol 138 mg/dL है। इस वैल्यू में जोखिम वाली स्थिति है।",
+    ],
+    [
+      "a raw key",
+      "Ask your doctor about your fasting glucose value.",
+      "अपने डॉक्टर से अपने glucose_fasting वैल्यू के बारे में पूछें।",
+    ],
+  ])("the validator rejects %s in Hindi", (_, source, text) => {
+    const problems = validateHindi([source], [{ n: 1, text }], []);
+    expect(problems).toEqual([{ index: 0, message: expect.stringMatching(/^It [^:]+$/) }]);
+  });
+
+  test("both Hindi count forms and a retest interval pass", () => {
+    const sources = [count, count, "Retest HbA1c in 3 to 6 months."];
+    const items = [
+      { n: 1, text: "46 में से 40 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।" },
+      { n: 2, text: "46 मार्करों में से 40 आपकी कैलिब्रेटेड रेंज में हैं।" },
+      { n: 3, text: "3 से 6 महीने में HbA1c का दोबारा टेस्ट करें।" },
+    ];
+    expect(validateHindi(sources, items, ["HbA1c"])).toEqual([]);
+  });
+
   test("a sentence over 20 Devanagari words is rejected", () => {
     const problems = validateHindi(english, [{ n: 1, text: long }, hindi[1]!], names);
     expect(problems).toEqual([{ index: 0, message: expect.stringContaining("21 Hindi words") }]);

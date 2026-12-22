@@ -1,5 +1,11 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { derived, type EngineOutput, type EngineProfile, markers } from "@mediwise/engine";
+import {
+  derived,
+  type EngineOutput,
+  type EngineProfile,
+  hindiSentences,
+  markers,
+} from "@mediwise/engine";
 import { type Narrative, narrativeHeadings } from "@mediwise/shared";
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
@@ -7,6 +13,8 @@ import { callTool, type StepUsage } from "../extraction/index.js";
 const maxSentences = 12;
 const maxWords = 20;
 const diagnosisWords = /\byou have\b|\bdiagnos|\bdisease\b/i;
+const markerCounts = /(?<!\.)\b(\d+)\s+of\s+(\d+)\b(?!\.\d)/gi;
+const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 const names = new Map([...markers, ...derived].map((entry) => [entry.key, entry.name]));
 const statusOrder = { risk: 0, watch: 1, optimal: 2, unknown: 3 };
 
@@ -121,6 +129,9 @@ export type NarrativeRule =
   | "sections"
   | "too_many_sentences"
   | "long_sentence"
+  | "reversed_count"
+  | "several_sentences"
+  | "raw_key"
   | "semicolon"
   | "diagnosis_word"
   | "uncited"
@@ -154,6 +165,16 @@ export function validateNarrative(sentences: DraftSentence[], allowedKeys: Set<s
       problem("long_sentence", `It has ${words} words. Use ${maxWords} or fewer.`);
     if (text.includes(";")) problem("semicolon", "It has a semicolon.");
     if (diagnosisWords.test(text)) problem("diagnosis_word", "It uses a diagnosis word.");
+    for (const [, count, total] of text.matchAll(markerCounts)) {
+      if (Number(count) > Number(total)) {
+        problem("reversed_count", "It gives a count greater than the total.");
+        break;
+      }
+    }
+    if (hindiSentences(text).length > 1)
+      problem("several_sentences", "It has more than one sentence.");
+    const key = text.match(rawKey)?.[0];
+    if (key) problem("raw_key", `It shows the raw key "${key}".`);
     if (section !== "The headline" && citedKeys.length === 0)
       problem("uncited", "It cites no key.");
     for (const key of citedKeys.filter((key) => !allowedKeys.has(key))) {
