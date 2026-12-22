@@ -50,6 +50,7 @@ export function options(args: string[]) {
   const { values } = parseArgs({
     args,
     options: {
+      "table-only": { type: "boolean" },
       thinking: { type: "string" },
       sample: { type: "string" },
       input: { type: "string" },
@@ -57,6 +58,7 @@ export function options(args: string[]) {
       backend: { type: "string" },
     },
   });
+  if (values["table-only"]) return { tableOnly: true as const };
   const thinking = z.enum(["on", "off"]).default("off").parse(values.thinking);
   const input = z.enum(inputs).optional().parse(values.input);
   const mode = z.enum(["tools", "schema"]).default("tools").parse(values.mode);
@@ -83,7 +85,12 @@ export function options(args: string[]) {
         };
   if (backend === "claude" && thinking === "on")
     throw new Error("Claude uses the production thinking settings.");
-  return { inputs: input ? [input] : inputs, config, sample: values.sample };
+  return {
+    tableOnly: false as const,
+    inputs: input ? [input] : inputs,
+    config,
+    sample: values.sample,
+  };
 }
 
 class BudgetStop extends Error {}
@@ -341,7 +348,9 @@ export async function selectSamples(selected: readonly Input[], sample?: string)
 }
 
 async function main() {
-  const { inputs: selected, config, sample } = options(process.argv.slice(2));
+  const args = options(process.argv.slice(2));
+  if (args.tableOnly) return updateTable(research);
+  const { inputs: selected, config, sample } = args;
   const groups = await selectSamples(selected, sample);
   const budget = { spent: 0, largest: 0 };
   const dir = join(research, "medgemma-2-results");

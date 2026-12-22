@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stepUsage } from "../modules/extraction/extraction.usage.js";
 import { expect, test } from "vitest";
-import { updateTable, writeRun, type Run } from "./medgemma-results.js";
+import { resultTables, updateTable, writeRun, type Run } from "./medgemma-results.js";
 
 test("Each model, mode, input, backend, sample and thinking setting has its own output key", async () => {
   const dir = await mkdtemp(join(tmpdir(), "runs-"));
@@ -70,7 +70,8 @@ test("The table uses both backends and preserves surrounding text", async () => 
               usage: { model: "e4b" },
               modelFailure: "invalid answer",
               jsonFirst: false,
-              jsonFinal: false,
+              jsonFinal: true,
+              validFinal: false,
               wallMs: 1,
               result: {
                 found: 0,
@@ -88,6 +89,7 @@ test("The table uses both backends and preserves surrounding text", async () => 
               usage: { model: backend + "-model" },
               jsonFirst: false,
               jsonFinal: true,
+              validFinal: true,
               wallMs: 1250,
               completionTokensPerWallSecond: 8,
               result: {
@@ -122,6 +124,15 @@ test("The table uses both backends and preserves surrounding text", async () => 
             wallMs: 500,
           },
           {
+            sample: "fixed",
+            english: { model: "e4b" },
+            hindiSource: "fixed English",
+            englishPassed: false,
+            hindiPassed: true,
+            failures: {},
+            wallMs: 1000,
+          },
+          {
             sample: "sample-b",
             hindiSource: "model English",
             requests: [{ source: "content" }],
@@ -137,17 +148,17 @@ test("The table uses both backends and preserves surrounding text", async () => 
     await updateTable(dir);
     const text = await readFile(doc, "utf8");
     expect(text).toContain(
-      "| medgemma-model text off | tools | 5 | 0/2 | 1/2 | 3/23 | 20/23 | 2/5 | 2/23 | 3/23 | 1/2 | 2/23 | 0.63 | 1 | 1 |",
+      "| medgemma-model text off | tools | 5 | 0/2 | 2/2 | 1/2 | 3/23 | 20/23 | 2/5 | 2/23 | 3/23 | 1/2 | 2/23 | 0.63 | 1 | 1 |",
     );
     expect(text).toContain("| claude-model text off | tools | 5 |");
     expect(text).toContain(
       "| sample-a | MedGemma | medgemma-model | tools | off | tool, content | no / yes | 3/4 | 1 | 2 | 2 | 3 | 1/1 | 2 | 1.25 | 8.00 |",
     );
     expect(text).toContain(
-      "| e4b narrative on | schema | English | - | 1/1 | semicolon 2, unknown_key 1 |",
+      "| e4b narrative on | schema | English | - | 1/2 | semicolon 2, unknown_key 1 |",
     );
     expect(text).toContain(
-      "| e4b narrative on | schema | Hindi | model English | 0/1 | Hindi invalid 3 |",
+      "| e4b narrative on | schema | Hindi | model English, fixed English | 1/2 (model English 0/1, fixed English 1/1) | Hindi invalid 3 |",
     );
     expect(text).toContain(
       "| sample-b | MedGemma | e4b | schema | on | content | yes | model English | no |",
@@ -158,7 +169,8 @@ test("The table uses both backends and preserves surrounding text", async () => 
     expect(text).toContain("| Error: timeout |");
     expect(text).toContain("| stopped: budget |");
     expect(text).toContain("| over context |");
-    expect(text).toContain("| no / no | 0/19 | 19 |");
+    expect(text).toContain("| no / yes | 0/19 | 19 |");
+    expect(text).toContain("| JSON parses first | JSON parses final | Passes product check |");
     expect(text).not.toContain("no result file");
     expect(text.indexOf("Narrative summary")).toBeLessThan(text.indexOf("Detail per report"));
     expect(text).toMatch(/^before[\s\S]*after$/);
@@ -210,4 +222,48 @@ test("The saved JSON, narrative and results table hide the configured endpoint",
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("Summary rows group models and place filtered runs last", () => {
+  const base: Run = {
+    model: "medgemma2:e4b-q4_K_M",
+    backend: "medgemma",
+    input: "text",
+    mode: "schema",
+    thinking: "off",
+    rows: [],
+  };
+  const large: Run = { ...base, model: "medgemma2:26b-q4_K_M" };
+  const claude: Run = { ...base, model: "claude", backend: "claude" };
+  const tables = resultTables([
+    { ...base, sample: "single" },
+    { ...claude, input: "image" },
+    claude,
+    { ...large, input: "image" },
+    large,
+    { ...base, thinking: "on" },
+    { ...base, input: "image" },
+    base,
+    ...[claude, large, base].map((run) => ({ ...run, input: "narrative" as const })),
+  ]);
+  const labels = tables
+    .split("\n")
+    .filter((line) => line.includes("| schema |"))
+    .map((line) => line.split("|")[1]!.trim());
+  expect(labels).toEqual([
+    "e4b text off",
+    "e4b image off",
+    "e4b text on",
+    "26b text off",
+    "26b image off",
+    "claude text off",
+    "claude image off",
+    "e4b text off single (1 report)",
+    "e4b narrative off",
+    "e4b narrative off",
+    "26b narrative off",
+    "26b narrative off",
+    "claude narrative off",
+    "claude narrative off",
+  ]);
 });

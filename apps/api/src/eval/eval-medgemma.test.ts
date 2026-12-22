@@ -55,6 +55,13 @@ async function stub(...answers: unknown[]) {
   return { bodies, config };
 }
 
+test("Table-only mode bypasses model and endpoint configuration", () => {
+  vi.stubEnv("MEDGEMMA_MODEL", undefined);
+  vi.stubEnv("MEDGEMMA_BASE_URL", undefined);
+  vi.stubEnv("MEDGEMMA_CONTEXT", "invalid");
+  expect(options(["--table-only"])).toEqual({ tableOnly: true });
+});
+
 test("Default options select all three MedGemma inputs", () => {
   vi.stubEnv("MEDGEMMA_MODEL", "e4b");
   vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");

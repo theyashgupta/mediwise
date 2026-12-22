@@ -81,9 +81,27 @@ function dates(r: ReadRow["result"]) {
   return !r ? [] : "eitherDate" in r ? [r.eitherDate] : [r.collectedAt, r.reportedAt];
 }
 
+function shortModel(run: Run) {
+  return run.model.replace(/^medgemma2:/i, "").replace(/-q4_K_M$/i, "");
+}
+
+function modelOrder(run: Run) {
+  if (run.backend === "claude") return 2;
+  return shortModel(run).toLowerCase() === "e4b" ? 0 : 1;
+}
+
+function runOrder(a: Run, b: Run) {
+  return (
+    Number(!!a.sample) - Number(!!b.sample) ||
+    modelOrder(a) - modelOrder(b) ||
+    a.thinking.localeCompare(b.thinking) ||
+    Number(a.input === "image") - Number(b.input === "image")
+  );
+}
+
 function label(run: Run) {
-  const model = run.model.replace(/^medgemma2:/i, "").replace(/-q4_K_M$/i, "");
-  return [model, run.input, run.thinking, run.sample].filter(Boolean).join(" ");
+  const name = [shortModel(run), run.input, run.thinking].join(" ");
+  return run.sample ? name + " " + run.sample + " (1 report)" : name;
 }
 
 function summary(run: Run): Cell[] {
@@ -102,6 +120,7 @@ function summary(run: Run): Cell[] {
     run.rows.length,
     ratio(rows.filter((row) => row.jsonFirst).length, rows.length),
     ratio(rows.filter((row) => row.jsonFinal).length, rows.length),
+    ratio(rows.filter((row) => row.validFinal).length, rows.length),
     ratio(found, total),
     ratio(sum("missed"), total),
     ratio(sum("invented"), found + sum("invented")),
@@ -137,13 +156,21 @@ function narrativeSummary(run: Run): Cell[][] {
         if (rule.startsWith("Hindi ") === hindi) failures[rule] = (failures[rule] ?? 0) + n;
       }
     }
-    const sources = [...new Set(scored.map((row) => row.hindiSource).filter(Boolean))];
+    const passed = (group: DraftRow[]) =>
+      ratio(group.filter((row) => row[key]).length, group.length);
+    const sources = ["model English", "fixed English"].filter(
+      (source) => hindi && scored.some((row) => row.hindiSource === source),
+    );
+    const breakdown = sources.map(
+      (source) => source + " " + passed(scored.filter((row) => row.hindiSource === source)),
+    );
+
     return [
       label(run),
       run.mode,
       language,
       hindi ? sources.join(", ") || "-" : "-",
-      ratio(scored.filter((row) => row[key]).length, scored.length),
+      breakdown.length ? passed(scored) + " (" + breakdown.join(", ") + ")" : passed(scored),
       rules(failures),
       rows.filter((row) => row.overContext).length,
       rows.filter((row) => row.error !== undefined).length,
@@ -195,7 +222,8 @@ function detail(run: Run, row: Row): Cell[] {
   ];
 }
 
-export function resultTables(runs: Run[]) {
+export function resultTables(files: Run[]) {
+  const runs = files.toSorted(runOrder);
   const reads = runs.filter((run) => run.input !== "narrative");
   const drafts = runs.filter((run) => run.input === "narrative");
   const lines = [
@@ -206,8 +234,9 @@ export function resultTables(runs: Run[]) {
         "Run (model, input, thinking)",
         "Mode",
         "Reports",
-        "Valid JSON first",
-        "Valid JSON final",
+        "JSON parses first",
+        "JSON parses final",
+        "Passes product check",
         "Found",
         "Missed",
         "Invented",
