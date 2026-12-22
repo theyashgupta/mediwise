@@ -388,101 +388,7 @@ Checked on 2026-10-13 at 390, 768, 1024, 1440 and 1920 px: Home, Reports, report
 | Dashboard | [after](design/pages/after-width-dashboard-light-phone.jpg) | [after](design/pages/after-width-dashboard-light.jpg) | [after](design/pages/after-width-dashboard-light-1920.jpg) |
 | Report | [after](design/pages/after-width-report-light-phone.jpg) | [after](design/pages/after-width-report-light.jpg) | [after](design/pages/after-width-report-light-1920.jpg) |
 
-## Landing page (MEDI-41)
-
-`apps/landing` is the public page at `https://mediwise.theyashgupta.me`. It imports its tokens from `@mediwise/design-tokens` and uses the same fonts and logo as the app. The research behind it is in [landing-research.md](design/landing-research.md).
-
-Sections, in order (MEDI-206): navigation, hero with the facts row, how it works, the comparison table, features, the marker catalog, trust, pricing, FAQ, the last call to action and the footer. The section map is in [design/landing.md](design/landing.md).
-
-Rules:
-
-- **Real screens, made-up data.** Every phone on the page shows a screen from the app, captured at 390 px on the demo account. The people, labs and values are made up (MEDI-87). Never capture a real profile.
-- **Numbers come from code.** Prices come from `payments.config.ts`. Counts (137 markers, 15 patterns, 80 sources, 20 files, 8 profiles) come from the engine and `@mediwise/shared` when the page builds. `src/lib/facts.test.ts` fails when a number on the page and its source differ.
-- **Words.** "Built to follow the DPDP Act 2023", never "compliant". No free first read, because a new account has 0 credits. No user counts and no testimonials until real ones exist.
-- **One serif.** Instrument Serif is used for the hero headline only. Section titles use Inter.
-- **Navigation bar.** 56 px tall from `md`, 52 px on a phone. Every item is 14 px text. The logo mark is 24 px. "Read my report" is 32 px tall with 12 px side padding. "Sign in" is a text link 16 px to its left. The bar is sticky. Its glass background and bottom border show only after the page scrolls, as in the app header.
-- **Section spacing.** A section has 48 px padding at the top and bottom on a phone, and 80 px from `md`. The marker catalog band has 48 px and 64 px. A section is only as tall as its content. Each report story step has 48 px padding from `lg`, not a viewport height. A full-page capture at 1200 px has no blank stretch taller than 120 px.
-- **The rupee sign.** A local font face covers only U+20B9. Without it, the sign alone downloads about 100 kB of latin-ext font files.
-
-Motion:
-
-- Every animation moves `transform` or `opacity` only. JavaScript sets data attributes, and CSS does the motion.
-- The hero has no motion (MEDI-206). On a phone the first screen holds text only, so the LCP element is text on `/` and `/hi` (`apps/e2e/perf/landing-lcp.spec.ts`).
-- The navigation backdrop uses a CSS scroll-driven animation (`animation-timeline`) behind `@supports`. Where a browser does not support it, the backdrop stays on.
-- **Content shows before motion.** A section fade fills forwards only, so an element below the screen keeps full opacity until its range starts. No JavaScript hides content. A full-page capture and a browser without JavaScript show every section.
-- **Pause motion** (under the story phone) sets `data-motion="paused"` on the root and keeps the choice in `localStorage`. It stops every animation. The OS reduced-motion setting does the same.
-
-Libraries:
-
-- Magic UI and Launch UI are MIT (licences checked on GitHub on 2026-10-13). We used their patterns (marquee, number ticker, device frame, stats, FAQ) but copied no code. Their versions need `motion`, hard-coded greys or `tailwind-merge`, and the page could not afford them.
-- The FAQ uses native `<details>` (MEDI-206). The landing has no `radix-ui` dependency.
-- No Aceternity, no GSAP, no Lenis, no video.
-
-Performance on 2026-10-13 (production build served with compression by `npx serve`, Lighthouse 12.8.2, mobile, devtools throttling: slow 4G and 4x CPU, 3 runs per theme):
-
-| | Light | Dark |
-| - | - | - |
-| Performance (median, range) | 90 (81 to 99) | 91 (70 to 99) |
-| Accessibility, best practices, SEO | 100, 100, 100 in every run | 100, 100, 100 in every run |
-| LCP (median, range) | 2.1 s (2.1 to 2.2 s) | 2.1 s (2.0 to 2.8 s) |
-| CLS | 0.001 | 0.001 |
-
-The low runs had 700 ms to 2.2 s of blocking time while other sessions loaded the machine (load average 5). The quiet runs scored 99. First-load JavaScript is 145 kB gzipped, of which Next.js and React are 134 kB. The CSS is inlined in the HTML (`experimental.inlineCss`), which took the light LCP from 2.6 to 2.9 s down to 2.1 s.
-
-Screenshots, full page with motion paused (MEDI-41):
-
-| Width | Light | Dark |
-| - | - | - |
-| 1440 px | [light](design/pages/landing-light.jpg) | [dark](design/pages/landing-dark.jpg) |
-| 390 px | [light](design/pages/landing-light-phone.jpg) | [dark](design/pages/landing-dark-phone.jpg) |
-
-Screenshots before and after MEDI-56, full page with motion on, production build. The before shots show the blank sections and the 64 px bar with 40 px buttons.
-
-| Width | Light | Dark |
-| - | - | - |
-| 390 px | [before](design/pages/landing-light-390-before.jpg), [after](design/pages/landing-light-390-after.jpg) | [before](design/pages/landing-dark-390-before.jpg), [after](design/pages/landing-dark-390-after.jpg) |
-| 768 px | [before](design/pages/landing-light-768-before.jpg), [after](design/pages/landing-light-768-after.jpg) | [before](design/pages/landing-dark-768-before.jpg), [after](design/pages/landing-dark-768-after.jpg) |
-| 1280 px | [before](design/pages/landing-light-1280-before.jpg), [after](design/pages/landing-light-1280-after.jpg) | [before](design/pages/landing-dark-1280-before.jpg), [after](design/pages/landing-dark-1280-after.jpg) |
-| 1920 px | [before](design/pages/landing-light-1920-before.jpg), [after](design/pages/landing-light-1920-after.jpg) | [before](design/pages/landing-dark-1920-before.jpg), [after](design/pages/landing-dark-1920-after.jpg) |
-
-Lighthouse after MEDI-56 (Lighthouse 12.8.2, mobile, 3 runs per theme, before and after builds on the same server):
-
-| | Before | After |
-| - | - | - |
-| Performance (median, light and dark) | 73, 73 | 73, 73 |
-| Accessibility | 100 in every run | 100 in every run |
-| CLS | 0.001 or less | 0.001 or less |
-
-That server sends files without compression, so LCP is 6.2 s in both builds. Compare these runs with each other, not with the MEDI-41 table. First-load JavaScript is 145 kB gzipped before and after, without the `nomodule` polyfill.
-
-### Screens refresh (MEDI-87)
-
-Every phone screen was captured again after design v2, the new navigation, report titles, episodes, the Settled block and Hindi. The landing code kept every file name and added three screens: `settled`, `episode` and `hindi`.
-
-- **Data.** The demo account `arjun.demo@example.com` on `mediwise-dev`. Arjun Mehta has the two sample reports in `apps/api/fixtures/golden`. A made-up partner profile, Meera Mehta, has the five reports in `apps/api/fixtures/episode`, read through the normal upload. They model a workup: a 34 mm ovarian cyst on 10 Feb 2025, a 6 mm thyroid nodule on 24 Feb 2025, and a repeat pelvis ultrasound on 17 Mar 2025 that settles the cyst. The five reports form the episode "Hormone tests".
-- **Sign-in.** A script makes a magic-link token with the service role key and trades it for a session. It writes the session to a local file and prints no key and no token.
-- **Capture.** Playwright, 390 x 844 at 2x, one viewport scrolled to the section, resized to 600 x 1299 WebP at quality 80. The hero screen uses quality 74, so it is smaller than the old one (34.6 kB and 33.7 kB against 36.7 kB and 35.2 kB). Hindi screens set the account language in the session.
-- **Demo GIF.** A Chrome DevTools screencast saves a PNG only when the screen changes. The read wait is cut, the rest plays at 1.25x, 10 frames a second, 960 px wide, 96 colours, no dither. The result is 20 seconds and 842 kB. The VP8 video that Playwright records made a 2.7 to 4.6 MB GIF.
-- **OCR.** Tesseract on all 200 GIF frames, the 22 landing screens and the four page captures finds only made-up names: Arjun Mehta, Meera Mehta, Dr. A. Sample and the Made-up labs. No email shows.
-
-Lighthouse before and after (production build served with compression by `serve`, Lighthouse 12.8.2, mobile, simulated throttling). Another session loaded the machine, so the two builds ran in turns in each round. The after build has the final hero image.
-
-| | Light, before | Light, after | Dark, before | Dark, after |
-| - | - | - | - | - |
-| Runs | 7 | 7 | 3 | 3 |
-| Performance (median, range) | 92 (92 to 96) | 92 (84 to 96) | 92 (76 to 96) | 96 (92 to 96) |
-| LCP (median) | 3.26 s | 3.27 s | 3.22 s | 2.69 s |
-| Accessibility, best practices, SEO | 100, 100, 100 in every run | 100, 100, 100 in every run | 100, 100, 100 in every run | 100, 100, 100 in every run |
-| CLS | 0.001 | 0.001 | 0.001 | 0.001 |
-
-LCP is the hero image in both builds. It takes one of two values, about 2.7 s or 3.3 s, in both builds. First-load JavaScript is 145,233 bytes gzipped before and after, without the `nomodule` polyfill. The new section is server-rendered and adds no JavaScript.
-
-Screenshots, full page with reduced motion (MEDI-87):
-
-| Width | Light | Dark |
-| - | - | - |
-| 1440 px | [after](design/pages/landing-light-1440-medi87.jpg) | [after](design/pages/landing-dark-1440-medi87.jpg) |
-| 390 px | [after](design/pages/landing-light-390-medi87.jpg) | [after](design/pages/landing-dark-390-medi87.jpg) |
+For landing page design, see the private repository `theyashgupta/mediwise-site`.
 
 ## Auth pages (MEDI-46)
 
@@ -522,7 +428,6 @@ Verdict: MediWise uses **frosted glass on the frame, solid surfaces on the resul
 - **Names did not change.** Every variable shadcn and `globals.css` used before (`--background`, `--primary`, `--radius`, `--shadow-overlay`, `--text-*`, `--font-*`) has the same name and value, so every component works as before.
 - **Status colours did not change.** A test fails when a status colour or its soft fill gets an alpha.
 - **Style Dictionary 5.5.5** is a dev dependency of the token package only. It reads the JSON and resolves references. Two small formats in `src/formats.ts` write the CSS and the TypeScript. `apps/web` has no new runtime dependency.
-- The landing page (`apps/landing`) still keeps its own copy of the type scale. Moving it to the package is a follow-up.
 
 New tokens:
 
@@ -604,37 +509,35 @@ Two changes came from the measurement:
 
 CI runs Lighthouse and an INP check on every push, in the `perf` job. How to read a failure and how to change a budget is in [testing.md](testing.md#performance-budgets). The bundle size check is in [testing.md](testing.md#bundle-size).
 
-The ticket targets were performance 85, accessibility 100, best practices 95 and SEO 95 on the app, and performance 95 on the landing. Today's numbers are lower on every page.
+The ticket targets were performance 85, accessibility 100, best practices 95 and SEO 95 on the app. Today's numbers are lower on every page.
 
 - **Performance budget:** 10 points under the lowest CI median of two runs. Lighthouse performance on the GitHub runners moves by about 7 points between runs of the same build, so 5 under one median failed the second run (trends 65 against 67).
-- **Accessibility, best practices, SEO:** these did not move between runs. Accessibility stays at 100, best practices is the target of 95, and SEO is 5 under 63 on the app and the target of 95 on the landing.
+- **Accessibility, best practices, SEO:** these did not move between runs. Accessibility stays at 100, best practices is the target of 95, and SEO is 5 under 63 on the app.
 
 | Page | Performance | Accessibility | Best practices | SEO |
 | - | - | - | - | - |
 | Home | 76 | 100 | 95 | 58 |
 | Report | 78 | 100 | 95 | 58 |
 | Trends | 77 | 100 | 95 | 58 |
-| Landing | 75 | 100 | 95 | 95 |
 
 MEDI-92 raised the app performance budgets from 58, 51 and 55. The numbers are in [Report page performance](#report-page-performance-medi-92).
 
-The two CI runs of 2026-10-13, GitHub `ubuntu-latest`. Each cell is the median of 3 Lighthouse runs, with the runs in brackets. Accessibility, best practices and SEO were the same in both runs: 100, 100, 63 on the app and 100, 100, 100 on the landing.
+The two CI runs of 2026-10-13, GitHub `ubuntu-latest`. Each cell is the median of 3 Lighthouse runs, with the runs in brackets. Accessibility, best practices and SEO were the same in both runs: 100, 100, 63 on the app.
 
 | Page | Run 1, `b002947` (index 2378, 4.76x) | Run 2, `ee61446` (index 2636, 5.27x) | Lowest median |
 | - | - | - | - |
 | Home | 68 (70, 68, 68) | 68 (73, 68, 68) | 68 |
 | Report | 61 (61, 60, 63) | 62 (63, 62, 60) | 61 |
 | Trends | 72 (72, 73, 67) | 65 (65, 65, 67) | 65 |
-| Landing | 85 (85, 85, 85) | 85 (88, 85, 85) | 85 |
 | INP on `/trends`, 4x throttle | 192 ms (208, 192, 192) | 176 ms (184, 176, 168) | |
 
 INP: the ticket limit is 200 ms. The test fails at 250 ms, because run 1 had one page load at 208 ms, so 200 ms would fail on noise.
 
-The bundle sizes in both runs matched `scripts/bundle-size.json` within 0.1%: web first load 473.0 kB, landing first load 145.2 kB.
+The bundle sizes in both runs matched `scripts/bundle-size.json` within 0.1%: web first load 473.0 kB.
 
 Job times in run 1: `perf` 5 min 34 s, `e2e` 4 min 4 s, `check` 2 min 35 s. Run 2: `perf` 5 min 32 s, `e2e` 3 min 53 s, `check` 3 min 13 s.
 
-The same build on this 8 GB Mac on 2026-10-13, with another session loading it (load average 5 to 29): Home 56 to 67, report 44 to 61, trends 61 to 70, landing 92 in each pass. These numbers did not set the budgets.
+The same build on this 8 GB Mac on 2026-10-13, with another session loading it (load average 5 to 29): Home 56 to 67, report 44 to 61, trends 61 to 70. These numbers did not set the budgets.
 
 The `perf` job took 5 min 34 s, the `e2e` job 4 min 4 s and the `check` job 2 min 35 s.
 
@@ -691,7 +594,6 @@ The two CI runs after the changes. Each cell is the median of 3 runs, with the r
 | Home | 78 (75, 78, 88) | 86 (86, 87, 85) | 89 (80, 90, 89) | 86 | 76 |
 | Report | 74 (79, 73, 74) | 90 (90, 89, 92) | 88 (90, 88, 87) | 88 | 78 |
 | Trends | 79 (82, 79, 79) | 87 (87, 91, 87) | 92 (91, 92, 92) | 87 | 77 |
-| Landing | 88 (88, 89, 85) | 85 (89, 84, 85) | 85 (85, 85, 85) | 85 | 75 |
 
 Report page metrics, before and after (run 3): LCP 2.1 s to 1.4 s, TBT 784 to 873 ms to 418 to 495 ms, CLS 0.154 to 0.001. INP on `/trends` stays at 192 ms. Accessibility stays at 100 on each page.
 

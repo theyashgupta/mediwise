@@ -8,7 +8,7 @@ One 30-second ad for MediWise in two cuts from the same scenes: 1920 x 1080 for 
 
 **The one promise.** Every marker explained and scored, tracked over time, shared with your doctor.
 
-**Headline.** "Your lab report, explained marker by marker." This is the landing page hero (`apps/landing/src/config/messages/en/hero.ts`). The ad uses it on the first frame and the end card.
+**Headline.** "Your lab report, explained marker by marker." The landing page uses this headline in its hero. The landing copy is in the private repository `theyashgupta/mediwise-site`. The ad uses it on the first frame and the end card.
 
 **Tone.** Calm, plain and exact, as on the landing page and in DESIGN.md: "A calm health tool. Low saturation, warm neutrals, borders instead of shadows, one accent." No hype words, no alarm, no countdowns. Short sentences of 9 words or fewer on screen.
 
@@ -105,7 +105,7 @@ Not changed: the desktop hook shows the app's own serif page title under the ser
 
 ## Social copy
 
-Every claim below comes from the landing copy (`apps/landing/src/config/messages`) or from the ad itself. Post the reel with the 9:16 file and the other posts with the 16:9 file.
+Every claim below comes from the landing copy in the private repository `theyashgupta/mediwise-site` or from the ad itself. Post the reel with the 9:16 file and the other posts with the 16:9 file.
 
 **X, with the 16:9 video (under 280 characters):**
 
