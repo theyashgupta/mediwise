@@ -24,6 +24,7 @@
     "format": "prettier --write .",
     "eval:mapping": "pnpm --filter @mediwise/api eval:mapping",
     "eval:extraction": "pnpm --filter @mediwise/api eval:extraction",
+    "eval:medgemma": "pnpm --filter @mediwise/api eval:medgemma",
     "eval:narrative": "pnpm --filter @mediwise/api eval:narrative",
     "eval:findings": "pnpm --filter @mediwise/api eval:findings",
     "eval:assistant": "pnpm --filter @mediwise/api eval:assistant"

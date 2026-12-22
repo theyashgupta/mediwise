@@ -1,0 +1,140 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { text } from "node:stream/consumers";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { stepUsage } from "../modules/extraction/index.js";
+import { ModelFailure, openaiCall, type RequestRecord } from "./openai-client.js";
+
+vi.mock("../lib/anthropic.js", () => ({
+  anthropic: {
+    messages: {
+      create() {
+        throw new Error("Unexpected Anthropic call");
+      },
+    },
+  },
+}));
+
+async function stub(body?: string, status = 200) {
+  const requests: { path?: string; body: unknown }[] = [];
+  const server = createServer(async (req, res) => {
+    requests.push({ path: req.url, body: JSON.parse(await text(req)) });
+    if (body !== undefined) res.writeHead(status).end(body);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  onTestFinished(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing stub port");
+  return {
+    endpoint: { model: "test-model", baseUrl: `http://127.0.0.1:${address.port}/v1` },
+    requests,
+  };
+}
+
+const tool = { name: "test", input_schema: { type: "object" as const } };
+test("A function request sends a data URI and reads tool arguments before content", async () => {
+  const records: RequestRecord[] = [];
+  const { endpoint, requests } = await stub(
+    JSON.stringify({
+      choices: [
+        {
+          finish_reason: "tool_calls",
+          message: { content: "bad", tool_calls: [{ function: { arguments: '{"ok":true}' } }] },
+        },
+      ],
+      usage: { prompt_tokens: 40, completion_tokens: 5 },
+    }),
+  );
+  const usage = stepUsage("unused");
+  const result = await openaiCall(endpoint, records)(
+    tool,
+    "system",
+    [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: "YQ==" } }],
+    usage,
+  );
+  expect(requests[0]).toMatchObject({
+    path: "/v1/chat/completions",
+    body: {
+      tools: [{ type: "function", function: { name: "test", parameters: tool.input_schema } }],
+      messages: [
+        { role: "system", content: "system" },
+        {
+          role: "user",
+          content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64,YQ==" } }],
+        },
+      ],
+    },
+  });
+  expect(result).toEqual({ ok: true });
+  expect(usage).toMatchObject({ model: "test-model", inputTokens: 40, outputTokens: 5 });
+  expect(records).toMatchObject([
+    {
+      source: "tool",
+      parsed: true,
+      promptTokens: 40,
+      completionTokens: 5,
+      finishReason: "tool_calls",
+    },
+  ]);
+});
+
+test("Schema mode accepts fenced JSON without token counts", async () => {
+  const records: RequestRecord[] = [];
+  const { endpoint, requests } = await stub(
+    JSON.stringify({ choices: [{ message: { content: "```json\n{}\n```" } }] }),
+  );
+  expect(
+    await openaiCall({ ...endpoint, mode: "schema" }, records)(tool, "", [], stepUsage("")),
+  ).toEqual({});
+  expect(requests[0]?.body).not.toHaveProperty("tools");
+  expect(requests[0]?.body).toMatchObject({
+    response_format: { type: "json_schema", json_schema: { schema: tool.input_schema } },
+  });
+  expect(records[0]).toMatchObject({ source: "content", parsed: true });
+  expect(records[0]?.promptTokens).toBeUndefined();
+});
+
+test("A timeout before response headers throws and records elapsed time", async () => {
+  const { endpoint } = await stub();
+  const records: RequestRecord[] = [];
+  await expect(
+    openaiCall({ ...endpoint, timeoutMs: 25 }, records)(tool, "", [], stepUsage("")),
+  ).rejects.toMatchObject({ name: "TimeoutError" });
+  expect(records[0]?.wallMs).toBeGreaterThan(0);
+});
+
+test("An HTTP error includes only the first 500 characters of the body", async () => {
+  const body = "model does not support tools".padEnd(500, ".") + "hidden";
+  const { endpoint } = await stub(body, 400);
+  await expect(openaiCall(endpoint, [])(tool, "", [], stepUsage(""))).rejects.toMatchObject({
+    message: "Endpoint returned HTTP 400. " + body.slice(0, 500),
+  });
+});
+
+test("A length stop throws a model failure and records the partial answer", async () => {
+  const { endpoint } = await stub(
+    JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "{" } }] }),
+  );
+  const records: RequestRecord[] = [];
+  await expect(openaiCall(endpoint, records)(tool, "", [], stepUsage(""))).rejects.toBeInstanceOf(
+    ModelFailure,
+  );
+  expect(records[0]).toMatchObject({ parsed: false, finishReason: "length", raw: "{" });
+});
+
+test.each(["not JSON", "null", "{}", '{"choices":[{}]}'])(
+  "A bad HTTP 200 envelope throws for %s",
+  async (body) => {
+    const { endpoint } = await stub(body);
+    await expect(openaiCall(endpoint, [])(tool, "", [], stepUsage(""))).rejects.toThrow();
+  },
+);
+
+test("Malformed model JSON returns an invalid answer for production retry", async () => {
+  const { endpoint } = await stub(JSON.stringify({ choices: [{ message: { content: "{" } }] }));
+  expect(await openaiCall(endpoint, [])(tool, "", [], stepUsage(""))).toBeUndefined();
+});
