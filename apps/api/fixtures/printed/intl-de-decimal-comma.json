@@ -1,0 +1,102 @@
+{
+  "collectedAt": "2025-02-03",
+  "reportedAt": "2025-02-04",
+  "markers": [
+    {
+      "name": "Hämoglobin",
+      "value": "14,2",
+      "unit": "g/dl",
+      "range": "13,5 - 17,5"
+    },
+    {
+      "name": "Glukose nüchtern",
+      "value": "104",
+      "unit": "mg/dl",
+      "range": "70 - 100"
+    },
+    {
+      "name": "HbA1c",
+      "value": "5,8",
+      "unit": "%",
+      "range": "4,0 - 6,0"
+    },
+    {
+      "name": "Kreatinin",
+      "value": "1,05",
+      "unit": "mg/dl",
+      "range": "0,70 - 1,20"
+    },
+    {
+      "name": "Harnstoff",
+      "value": "32",
+      "unit": "mg/dl",
+      "range": "17 - 43"
+    },
+    {
+      "name": "Harnsäure",
+      "value": "6,8",
+      "unit": "mg/dl",
+      "range": "3,4 - 7,0"
+    },
+    {
+      "name": "Natrium",
+      "value": "141",
+      "unit": "mmol/l",
+      "range": "135 - 145"
+    },
+    {
+      "name": "Kalium",
+      "value": "4,4",
+      "unit": "mmol/l",
+      "range": "3,5 - 5,1"
+    },
+    {
+      "name": "Cholesterin gesamt",
+      "value": "231",
+      "unit": "mg/dl",
+      "range": "< 200"
+    },
+    {
+      "name": "HDL-Cholesterin",
+      "value": "52",
+      "unit": "mg/dl",
+      "range": "> 40"
+    },
+    {
+      "name": "LDL-Cholesterin",
+      "value": "148",
+      "unit": "mg/dl",
+      "range": "< 116"
+    },
+    {
+      "name": "Triglyceride",
+      "value": "156",
+      "unit": "mg/dl",
+      "range": "< 150"
+    },
+    {
+      "name": "GOT (ASAT)",
+      "value": "24",
+      "unit": "U/l",
+      "range": "< 50"
+    },
+    {
+      "name": "GPT (ALAT)",
+      "value": "31",
+      "unit": "U/l",
+      "range": "< 50"
+    },
+    {
+      "name": "TSH",
+      "value": "1,85",
+      "unit": "mU/l",
+      "range": "0,27 - 4,20"
+    },
+    {
+      "name": "Ferritin",
+      "value": "120",
+      "unit": "µg/l",
+      "range": "30 - 400"
+    }
+  ]
+}
