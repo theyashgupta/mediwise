@@ -113,7 +113,7 @@ Missing data. Each feature below says what it needs. In short:
    pnpm --filter @mediwise/web dev
    ```
 
-5. For the landing page (feature 1), start it on port 3000. Its sign-in links go to `http://localhost:5173`.
+5. For feature 1, start the website on port 3000 from a checkout of the private repository `theyashgupta/mediwise-site`. Run this command at the root of that checkout. Its sign-in links go to `http://localhost:5173`.
 
    ```bash
    pnpm --filter @mediwise/landing dev

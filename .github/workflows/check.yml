@@ -19,7 +19,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install --yes poppler-utils
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      # Builds web and landing, and fails when a chunk grows over 10% against scripts/bundle-size.json.
+      # Builds web only, and fails when a chunk grows over 10% against scripts/bundle-size.json.
       - run: pnpm size
 
   e2e:

@@ -2,14 +2,16 @@
 
 MediWise has these test layers. CI runs each of them on every push and every pull request.
 
+For website and CMS tests, see the private repository `theyashgupta/mediwise-site`.
+
 | Layer | Command | What it covers |
 | --- | --- | --- |
 | Unit | `pnpm check` | Typecheck, lint and Vitest in every package, with rendered page tests for the web. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
 | Coverage | `pnpm coverage` | The unit tests again with V8 coverage. It prints a summary per package and fails below the package threshold. |
 | Database | `pnpm test:db` | The SQL in `apps/api` against a real Postgres: credits ledger, purchases, question packs and questions left, the Claude spend cap with assistant questions, and the history queries (earlier values, same-day order, trends, compare, retests). |
 | End-to-end | `pnpm e2e` | The main flow in a real browser, against a local Supabase and the real API and web. |
-| Bundle size | `pnpm size` | The gzip size of each web chunk and of the landing first load, against a committed baseline. |
-| Performance | `pnpm perf` | Lighthouse budgets and INP on production builds, with the dense history fixture. |
+| Bundle size | `pnpm size` | The gzip size of each web chunk and of the web first load, against a committed baseline. |
+| Performance | `pnpm perf` | Lighthouse budgets and INP on the production web build, with the dense history fixture. |
 | Supply chain | CI only | Tripwires for a trojanized dependency, in `.github/workflows/supply-chain-scan.yml`. It runs on a push to `main`, on each pull request and every day at 03:30 UTC. |
 
 ## Timeouts and workers
@@ -45,7 +47,7 @@ A web page test renders the whole app in jsdom with Testing Library. It uses the
 
 ## Coverage
 
-`pnpm coverage` runs the `coverage` script of each package that has unit tests: api, web, landing, engine, shared and design-tokens. The CI `e2e` job runs it after `supabase start`, so the job log shows the four numbers (statements, branches, functions, lines) of each package.
+`pnpm coverage` runs the `coverage` script of each package that has unit tests: api, web, engine, shared and design-tokens. The CI `e2e` job runs it after `supabase start`, so the job log shows the four numbers (statements, branches, functions, lines) of each package.
 
 - The api coverage runs the unit project and the db project together (`apps/api/vitest.coverage.config.ts`) and counts both. The repos and the encryption code run their SQL only in the db project. Start the local Supabase before you run it on your machine.
 
@@ -188,22 +190,20 @@ The `e2e` job in `.github/workflows/check.yml` runs after the `check` job.
 - It installs the Supabase CLI from a cache, runs `supabase start --workdir apps/e2e`, installs Chromium and runs `pnpm e2e`.
 - The job stops after 10 minutes.
 - When the job fails, it uploads the Playwright report and the traces as the `playwright-report` artifact.
-- The deploy workflows call `check.yml`, so a deploy waits for the `check`, `e2e` and `perf` jobs.
+- The web deploy workflow calls `check.yml`, so a deploy waits for the `check`, `e2e` and `perf` jobs.
 - The `perf` job runs in parallel with the `e2e` job. See [Performance budgets](#performance-budgets).
 
 ## Bundle size
 
-`pnpm size` builds the landing and the web, then runs `scripts/bundle-size.mjs`. The CI `check` job runs it after `pnpm coverage`.
+`pnpm size` builds the web app, then runs `scripts/bundle-size.mjs`. The CI `check` job runs it after `pnpm check`.
 
 - It measures the gzip size of each chunk in the Vite manifest of `apps/web`, and `web first load`, the sum of the files that `index.html` loads.
-- It measures `landing first load`, the scripts in `apps/landing/out/index.html` without the `nomodule` polyfill.
 - A chunk has a name from its source path (a route) or its chunk name (a shared chunk), never from its hash.
 - The baseline is `scripts/bundle-size.json`, in bytes.
 
 The check fails when:
 
 - A chunk grows more than 10% and more than 500 bytes over its baseline. The 500 bytes stop an 85 byte route chunk from failing on a renamed import.
-- `landing first load` is more than 150 kB (150,000 bytes).
 - A chunk is in the build and not in the baseline, or in the baseline and not in the build.
 
 ### Read a failing size check
@@ -227,9 +227,9 @@ Update the baseline only when the growth is necessary, or when a chunk is new, r
 `pnpm perf` runs `apps/e2e/perf/budgets.spec.ts` with `apps/e2e/playwright.perf.config.ts`. The CI `perf` job runs it in parallel with the `e2e` job, after the `check` job.
 
 - It needs the local Supabase of the e2e suite (`supabase start --workdir apps/e2e`). The API is the same as in `pnpm e2e`: `CLAUDE_STUB=true` and no Claude key.
-- It builds the web and the landing for production and serves them with gzip from `apps/e2e/perf/serve.ts`: the web on port 5174, the landing on port 3200. A dev server or an uncompressed build gives scores that are too low.
+- It builds the web app for production. `apps/e2e/perf/serve.ts` serves it with gzip on port 5174. A dev server or an uncompressed build gives scores that are too low.
 - It makes a new user with the dense history fixture (12 reports in 10 weeks, `db:seed-history`).
-- Lighthouse 12.8.2 runs 3 times on Home, the latest report, `/trends` and the landing, with mobile emulation and simulated slow 4G. The test uses the median of the 3 scores in each category.
+- Lighthouse runs 3 times on Home, the latest report and `/trends`, with mobile emulation and simulated slow 4G. The test uses the median of the 3 scores in each category.
 - The CPU slowdown is 4x on a machine with a Lighthouse benchmark index of 2000, and scales with the index of the machine. The log shows the index and the slowdown. The reason is in [DESIGN.md](DESIGN.md#performance-budgets-medi-88).
 - The budgets are in the list of pages in the spec. The numbers and the reason for each are in [DESIGN.md](DESIGN.md#performance-budgets-medi-88).
 - INP: with a 4x CPU throttle, the test clicks every category, direction and status chip and both sort buttons on `/trends` two times, at 1440 by 900 and again at 390 by 844, where the phone tab bar renders. It waits for the paint after each click, as a person does. INP is the slowest interaction (Event Timing). The test does this on 3 page loads and fails when the median is 250 ms or more. The ticket limit is 200 ms. The reason for 250 ms is in [DESIGN.md](DESIGN.md#performance-budgets-medi-88).

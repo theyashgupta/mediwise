@@ -27,8 +27,8 @@ Each report gets a score from 0 to 100 and a tier. Fixed rules make the score, s
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/public/screens/report-dark.webp">
-  <img src="apps/landing/public/screens/report-light.webp" width="260" alt="A MediWise report: 67 of 81 markers sit in the calibrated ranges, and urine albumin is the one to move first. Score 89, Platinum.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/report-dark.webp">
+  <img src="docs/screens/report-light.webp" width="260" alt="A MediWise report: 67 of 81 markers sit in the calibrated ranges, and urine albumin is the one to move first. Score 89, Platinum.">
 </picture>
 </p>
 
@@ -38,8 +38,8 @@ Each marker has its own page. The page tells you what the marker is, why it matt
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/public/screens/marker-dark.webp">
-  <img src="apps/landing/public/screens/marker-light.webp" width="260" alt="The Vitamin B12 page: what the marker is, the value, and where it sits in the range.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/marker-dark.webp">
+  <img src="docs/screens/marker-light.webp" width="260" alt="The Vitamin B12 page: what the marker is, the value, and where it sits in the range.">
 </picture>
 </p>
 
@@ -49,8 +49,8 @@ With two reports, you can see how each marker changes from one visit to the next
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/public/screens/trends-dark.webp">
-  <img src="apps/landing/public/screens/trends-light.webp" width="260" alt="The trends page: each marker with its change since the last report.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/trends-dark.webp">
+  <img src="docs/screens/trends-light.webp" width="260" alt="The trends page: each marker with its change since the last report.">
 </picture>
 </p>
 
@@ -58,23 +58,9 @@ With two reports, you can see how each marker changes from one visit to the next
 
 MediWise copies the words from your ultrasound, X-ray and ECG reports. When a line names a mass, a nodule, a stone or a similar finding, MediWise shows that line first. It tells you to ask your doctor. MediWise links two reports when both have the same study within 90 days. When the later report has no alert line, the earlier line moves to Settled. MediWise also finds reports that may belong together. Put them in one episode to see them in date order.
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/public/screens/settled-dark.webp">
-  <img src="apps/landing/public/screens/settled-light.webp" width="260" alt="The Settled block: a 34 mm cyst on 10 Feb 2025. The repeat ultrasound of 17 Mar 2025 shows no cyst.">
-</picture>
-</p>
-
 ### Read your report in your language
 
 MediWise shows in English and Hindi today. Choose Hindi in Settings or on the sign-in page. The app, the marker explanations and the report summary show in Hindi. Marker names and printed lines stay as the lab prints them.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/public/screens/hindi-dark.webp">
-  <img src="apps/landing/public/screens/hindi-light.webp" width="260" alt="The report summary in Hindi. Marker names such as Urine albumin and Homocysteine stay in English.">
-</picture>
-</p>
 
 Every screen is from the app. The people and the reports are made up.
 
@@ -92,7 +78,7 @@ All the videos are attached to the release [demos-2026-10](https://github.com/th
 
 ## For developers
 
-MediWise is open source under the AGPL-3.0. The sections below tell how the app reads a report, what it is built with, and how to run it.
+The web app, API and analysis engine are open source under the AGPL-3.0. The sections below tell how the app reads a report, what it is built with, and how to run it.
 
 ### How a report becomes a score
 
@@ -131,7 +117,6 @@ A report with scans adds one study pass per scan page. A report with findings ad
 | Web app (`apps/web`)            | Vite, React 19, TanStack Router and Query, Tailwind CSS v4, shadcn/ui |
 | API and job worker (`apps/api`) | Hono on Node 24, zod, Drizzle ORM, Anthropic SDK, poppler             |
 | Engine (`packages/engine`)      | Pure TypeScript, Vitest fixtures                                      |
-| Landing page (`apps/landing`)   | Next.js static export, Motion                                         |
 | Data and auth                   | Supabase Postgres, Supabase Auth (email and Google), Supabase Storage |
 | Monorepo                        | pnpm 11 workspaces, Turborepo                                         |
 
@@ -191,7 +176,7 @@ You can run your own MediWise. You host three parts of this repository:
 - the API and the report worker (`apps/api`), one Docker image
 - the analysis engine (`packages/engine`), which the API image includes
 
-These parts are open source under the AGPL-3.0. The marketing website (`apps/landing`) and the CMS (`apps/cms`) are not part of the self-host offer. Do not deploy them.
+The marketing website and CMS live in the private repository `theyashgupta/mediwise-site`.
 
 **Cost.** The software is free. You pay for an Anthropic API key, a Supabase project and the hosting. Each report read calls Claude, so the Anthropic bill grows with each upload (see Cost above). Free plans have limits. The Render free plan sleeps after 15 minutes with no request. The Supabase free plan pauses a project after about one week with no request. It also has no automatic backup.
 
@@ -254,7 +239,7 @@ The build step `apps/web/scripts/pull-content.ts` reads `CMS_URL` from the shell
    docker build -f apps/api/Dockerfile -t mediwise-api .
    ```
 
-   `render.yaml` is the production Render Blueprint. It also declares the CMS and the production origins. Edit it before you use it.
+   `render.yaml` is the production Render Blueprint. It declares the production origins. Edit it before you use it.
 
 4. Edit `apps/web/public/_headers`. Replace the production API and Supabase origins in the CSP with your own origins. Otherwise the browser blocks every API call.
 5. Replace the operator details. The legal pages in `apps/web/content/legal.en.json` and the `contact` object in `packages/shared/src/index.ts` name the MediWise maintainer.
@@ -283,7 +268,7 @@ The build step `apps/web/scripts/pull-content.ts` reads `CMS_URL` from the shell
 apps/
   api/        Hono API and the report worker
   web/        React app
-  landing/    marketing site
+  e2e/        Playwright tests
 packages/
   engine/     marker library and scoring engine
   shared/     zod schemas shared by web and api
