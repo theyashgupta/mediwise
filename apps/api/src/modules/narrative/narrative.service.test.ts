@@ -86,6 +86,11 @@ describe("validateNarrative", () => {
     expect(validateNarrative(draft([{ ...headline, text }]), allowed)).toEqual([]);
   });
 
+  test("a count with thousands separators passes", () => {
+    const text = "1,200 of 1,500 cells.";
+    expect(validateNarrative(draft([{ ...headline, text }]), allowed)).toEqual([]);
+  });
+
   test("a decimal value does not count as a reversed count", () => {
     const text = "HbA1c is 5.7 of 6 percent.";
     expect(validateNarrative(draft([headline, { ...good, text }]), allowed)).toEqual([]);

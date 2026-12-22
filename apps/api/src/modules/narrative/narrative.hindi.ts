@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { hindiCopyProblems, hindiSentences } from "@mediwise/engine";
+import { devanagariWordCount, hindiCopyProblems, hindiSentences } from "@mediwise/engine";
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
 
@@ -43,7 +43,7 @@ Example, as write_hindi input for the items "1. LDL cholesterol is 162 mg/dL, wh
 const maxFixRounds = 2;
 const diagnosisEn = /\bdiagnos|\bdisease\b/i;
 const diagnosisHi = /निदान|बीमारी/;
-const markerCounts = /(?<!\.)\b(\d+)\s+(?:[\p{L}\p{M}]+\s+)?में\s+से\s+(\d+)\b(?!\.\d)/gu;
+const markerCounts = /(?<![.,\d])\b(\d+)\s+(?:[\p{L}\p{M}\u200D]+\s+){0,2}में\s+से\s+(\d+)\b(?![.,]\d)/gu;
 const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 
 export type HindiProblem = { message: string; index?: number };
@@ -73,7 +73,11 @@ export function validateHindi(english: string[], items: HindiItem[], printedName
         break;
       }
     }
-    if (hindiSentences(text).length > hindiSentences(source).length) {
+    const sentenceLimit = Math.max(
+      hindiSentences(source).length,
+      Math.ceil(devanagariWordCount(text) / 20),
+    );
+    if (hindiSentences(text).length > sentenceLimit) {
       problems.push({ index, message: "It has more sentences than the English text." });
     }
     const key = text.match(rawKey)?.[0];

@@ -13,7 +13,7 @@ import { callTool, type StepUsage } from "../extraction/index.js";
 const maxSentences = 12;
 const maxWords = 20;
 const diagnosisWords = /\byou have\b|\bdiagnos|\bdisease\b/i;
-const markerCounts = /(?<!\.)\b(\d+)\s+of\s+(\d+)\b(?!\.\d)/gi;
+const markerCounts = /(?<![.,\d])\b(\d+)\s+of\s+(\d+)\b(?![.,]\d)/gi;
 const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 const names = new Map([...markers, ...derived].map((entry) => [entry.key, entry.name]));
 const statusOrder = { risk: 0, watch: 1, optimal: 2, unknown: 3 };
