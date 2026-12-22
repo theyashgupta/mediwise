@@ -48,7 +48,7 @@ To check it, open the Actions tab, select Keep-alive and read the summary of the
 If a project pauses:
 
 1. Restore the project in the Supabase dashboard.
-2. Start a manual deploy of `mediwise-api` in Render to reconnect it to the database.
+2. Manually redeploy both `mediwise-api` and `mediwise-cms` in Render so they reconnect to the database. The CMS source lives in the private repository `theyashgupta/mediwise-site`.
 3. Run Keep-alive by hand and make sure that each line shows 200.
 
 ## Environment variables
@@ -412,7 +412,15 @@ The web build runs `apps/web/scripts/pull-content.ts` before `vite build`. The s
 
 ### Publish hook
 
-The CMS sends one `repository_dispatch` with event type `cms-published` to `theyashgupta/mediwise`. It sends it after a publish, an unpublish, or the delete of a published page or FAQ item. A draft save sends nothing. The CMS waits 5 s after the last change, so a burst of saves sends one dispatch. The server log shows `Sent the cms-published dispatch` or `The cms-published dispatch failed (HTTP <status>)`. If the CMS stops during the wait, publish again.
+The CMS sends a `repository_dispatch` event of type `cms-published` to both `theyashgupta/mediwise` and `theyashgupta/mediwise-site`. The `GITHUB_DISPATCH_TOKEN` token needs access to both repositories.
+
+The CMS triggers the hook when you publish, unpublish or delete a published page or FAQ item. A draft save sends nothing. The CMS waits 5 s after the last change, then sends one dispatch per repository. If the CMS stops during the wait, publish again.
+
+The server logs the result for each repository.
+
+- `Sent the cms-published dispatch to ${repository} (HTTP ${response.status}).`
+- `The cms-published dispatch to ${repository} failed (HTTP ${response.status}).`
+- `The cms-published dispatch to ${repository} failed.`
 
 ## Custom domains
 
@@ -698,7 +706,7 @@ Alerts: the worker checks two alerts every 15 minutes: spend at 80% of the month
 
 Users buy report credits through Cashfree Payment Gateway. The packs and prices are in `paymentPacks` in `packages/shared/src/index.ts`. The API reads them through `apps/api/src/modules/payments/payments.config.ts`, and the web app reads the same list. The API takes the amount from that list, never from the web.
 
-The policy pages `/terms`, `/privacy`, `/refunds` and `/contact` are public. Cashfree checks them before it approves the account. The text of the four pages comes from the CMS (see Web legal pages (MEDI-194)). The web build writes it to `apps/web/content/legal.en.json`. To change the text, edit the page in the CMS and publish it. The `contact` object in `packages/shared/src/index.ts` holds brand, company (Codegenix), proprietor, email and phone for the app footer. It does not change the policy pages. When you change a value, change it in the CMS and in the `contact` object. Each of the four pages shows the business name, the proprietor, the email and the phone. No page shows a postal address or a GSTIN. The footers of the app and the policy pages, and the auth emails in `supabase/templates`, show the line "MediWise is a brand of Codegenix."
+The policy pages `/terms`, `/privacy`, `/refunds` and `/contact` are public. Cashfree checks them before it approves the account. The text of the four pages comes from the CMS (see Web legal pages (MEDI-194)). The web build writes it to `apps/web/content/legal.en.json`. To change the text, edit the page in the CMS and publish it. The `contact` object in `packages/shared/src/index.ts` holds brand, company (Codegenix), proprietor, email and phone for the app footer. It does not change the policy pages. When you change a value, change it in the CMS and in the `contact` object. Deploy the API and the web app. In `theyashgupta/mediwise-site`, run `pnpm sync <path to a built checkout of this repository>`. Commit and push the changes there so the website shows the same values. Each of the four pages shows the business name, the proprietor, the email and the phone. No page shows a postal address or a GSTIN. The footers of the app and the policy pages, and the auth emails in `supabase/templates`, show the line "MediWise is a brand of Codegenix."
 
 The web CSP in `apps/web/public/_headers` names the Cashfree hosts. `form-action` must name `https://sandbox.cashfree.com` and `https://api.cashfree.com`, because the checkout sends a form to one of them. Without them the checkout opens empty.
 
@@ -711,7 +719,7 @@ Apply migrations `0013_payment_orders` and `0014_one_purchase_per_order` to `med
 Do the steps in this order. Do not set a flag to `true` before step 6 is complete.
 
 1. Policy pages. Open `/terms`, `/privacy`, `/refunds` and `/contact` on `https://app.mediwise.theyashgupta.me`. Make sure that the contact page shows the legal name of the proprietor, the email and the phone in the +91 form. Make sure that no square brackets show. No page shows a postal address. If Cashfree asks for one, add it to the contact page in the CMS and publish it.
-2. Prices. The packs are 1 credit for 4900 paise, 5 credits for 19900 and 20 credits for 59900. The credits page shows ₹49, ₹199 and ₹599 from the same list. To change a price, edit `paymentPacks` in `packages/shared/src/index.ts` and deploy the API and the web app.
+2. Prices. The packs are 1 credit for 4900 paise, 5 credits for 19900 and 20 credits for 59900. The credits page shows ₹49, ₹199 and ₹599 from the same list. To change a price, edit `paymentPacks` in `packages/shared/src/index.ts` and deploy the API and the web app. In `theyashgupta/mediwise-site`, run `pnpm sync <path to a built checkout of this repository>`. Commit and push the changes there so the website shows the same values.
 3. Production keys. In the Cashfree production dashboard, go to Developers, API Keys. On the Render service, set these variables:
    - `CASHFREE_APP_ID`: the production app id.
    - `CASHFREE_SECRET_KEY`: the production secret key.
