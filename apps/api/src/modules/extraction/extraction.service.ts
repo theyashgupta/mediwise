@@ -336,7 +336,7 @@ function expandReport(report: CompactReport, firstPage: string | undefined): Ext
  * @remarks
  * A result that fails validation gets one more call with the errors appended, then the read fails.
  */
-export async function extractReport(pages: ReportPage[], usage: StepUsage) {
+export async function extractReport(pages: ReportPage[], usage: StepUsage, call = callTool) {
   const blocks = reportContent(pages);
   const ask = "Record every test result printed in this report with the record_extraction tool.";
   let errors = "";
@@ -344,7 +344,7 @@ export async function extractReport(pages: ReportPage[], usage: StepUsage) {
     const prompt = errors
       ? `${ask}\n\nYour previous record_extraction call failed validation:\n${errors}\nCall it again with every test, corrected.`
       : ask;
-    const input = await callTool(
+    const input = await call(
       extractionTool,
       extractionSystem,
       [...blocks, { type: "text", text: prompt }],
