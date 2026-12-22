@@ -155,14 +155,18 @@ The Claude run cost less than 5 US cents, estimated from token counts and the re
 - Text input: E4B, 26B and Claude found all 264 markers, with exact values, units and ranges.
 - Image input: Claude found 283 of 283 markers, E4B found 275 and 26B found 258.
 - E4B image values: 255 of 283 are exact. 18 of the wrong values are UK screenshot values with the unit attached, for example `128 g/L`.
-- E4B dates: it read 2 of 8 printed dates from text and 0 of 9 from images. Its date score comes mostly from blank dates.
-- 26B dates: it read 8 of 8 from text and 8 of 9 from images. It filled both report dates that the PDFs do not print.
+- E4B dates from text: of 8 printed dates it read 2, left out 6 and misread none.
+- E4B dates from images: of 9 printed dates it read none, left out 7 and misread 2.
+- E4B mostly left out the header fields (both dates and the lab name) in schema mode.
+- In the one tools mode answer, E4B did read the collection date and the lab name. The cause is not tested.
+- 26B dates: it read 8 of 8 from text and 8 of 9 from images. For two reports it copied the collection date into the blank report date.
 - 26B image misses: 23 of its 25 missed markers are in one report, `sample-2024`.
 - E4B with thinking took about 3.5 times as long in this run. It found the same markers, with 2 fewer units and 4 fewer ranges.
 - Unit matching is case sensitive. 4 of the 9 E4B image unit misses differ only in letter case, `mg/dL` for a printed `mg/dl`.
 - English narrative: E4B passed 6 of 8, 26B passed 8 of 8 and Claude passed 8 of 8.
 - Hindi narrative: E4B passed 7 of 8, 26B passed 6 of 8 and Claude passed 7 of 8. Two E4B passes use the fixed English text.
 - Time: Claude took about 6 s for each report, 26B about 38 s and E4B about 58 s. The server speed changed between calls, so treat MedGemma times as rough. A phone will differ.
+- E4B wrote pretty-printed JSON and often more tokens than 26B, for example 4723 against 2832 for the `sample-2024` images.
 
 ### Five worst E4B errors
 
@@ -292,13 +296,14 @@ Set `MEDGEMMA_MODEL` to `medgemma2:e4b-q4_K_M` or `medgemma2:26b-q4_K_M`.
 Run these commands from the repository root. Choose one command per run.
 
 ```sh
-pnpm eval:medgemma
-pnpm eval:medgemma --input=text --mode=tools --sample=sample-2024
-pnpm eval:medgemma --input=image --mode=schema --thinking=on
-pnpm eval:medgemma --input=narrative --backend=medgemma
+pnpm eval:medgemma --mode=schema
+pnpm eval:medgemma --mode=schema --input=image --thinking=on
+pnpm eval:medgemma --mode=tools --input=text --sample=sample-2024
+pnpm eval:medgemma --mode=schema --input=narrative
 ```
 
 The default run uses MedGemma function tools for all three inputs.
+Tools mode failed for both MedGemma models, so use `--mode=schema` for them.
 The default `--thinking=off` requests a direct answer. Use `--thinking=on` to keep the Ollama default.
 Use `--sample` with the filename without its extension.
 Without `--input`, a sample runs for each input that contains it. Unknown names stop the run.
@@ -380,4 +385,6 @@ Read each backend's narrative Markdown file for raw drafts, corrections and fina
 - Engine accuracy or medical accuracy of the narrative
 - Hindi quality by a person
 - Repeatability across runs. Each row is one run.
+- Extraction with the header fields required in the schema
+- A row shape that E4B follows in tools mode. It returned the AU rows as objects.
 - Performance under concurrent requests
