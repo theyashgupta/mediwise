@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Checks the gzip size of each web entry and of the landing first load against `scripts/bundle-size.json`.
+ * Checks the gzip size of each web entry against `scripts/bundle-size.json`.
  *
  * @remarks
- * Run after `vite build --manifest` in apps/web and `next build` in apps/landing.
+ * Run after `vite build --manifest` in apps/web.
  * `node scripts/bundle-size.mjs --update` writes the current sizes as the new baseline. Commit that file on purpose.
  * Growth under 500 bytes never fails, because a route wrapper of 85 bytes gains 10% from one renamed import.
  */
@@ -13,10 +13,8 @@ import { gzipSync } from "node:zlib";
 const root = new URL("../", import.meta.url);
 const baselineUrl = new URL("scripts/bundle-size.json", root);
 const webDist = new URL("apps/web/dist/", root);
-const landingOut = new URL("apps/landing/out/", root);
 const maxGrowth = 0.1;
 const minGrowthBytes = 500;
-const landingBudget = 150_000;
 
 /** Returns the gzip size of one built file. */
 function gzipBytes(dir, file) {
@@ -52,16 +50,7 @@ function webSizes() {
   return sizes;
 }
 
-/** Measures the JavaScript the landing page loads before it is interactive. */
-function landingSize() {
-  const html = readFileSync(new URL("index.html", landingOut), "utf8");
-  const scripts = [...html.matchAll(/<script([^>]*) src="\/([^"]+)"([^>]*)>/g)]
-    .filter((match) => !/noModule/i.test(match[1] + match[3]))
-    .map((match) => match[2]);
-  return scripts.reduce((sum, file) => sum + gzipBytes(landingOut, file), 0);
-}
-
-const current = { ...webSizes(), "landing first load": landingSize() };
+const current = webSizes();
 
 if (process.argv.includes("--update")) {
   const sorted = Object.fromEntries(Object.entries(current).sort(([a], [b]) => a.localeCompare(b)));
@@ -96,11 +85,6 @@ for (const [name, bytes] of Object.entries(current)) {
 }
 for (const name of Object.keys(baseline).filter((name) => !(name in current))) {
   failures.push(`${name}: in the baseline but not in the build`);
-}
-if (current["landing first load"] > landingBudget) {
-  failures.push(
-    `landing first load: ${kb(current["landing first load"])}, over the ${kb(landingBudget)} budget`,
-  );
 }
 
 console.table(rows);

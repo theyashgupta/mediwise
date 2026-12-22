@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import { createGzip } from "node:zlib";
 
 const types: Record<string, string> = {
@@ -39,29 +39,20 @@ function findFile(root: string, pathname: string) {
   return undefined;
 }
 
-/** Returns the `404.html` nearest to a request path, as Cloudflare Pages picks it. */
-function findNotFound(root: string, pathname: string) {
-  let dir = dirname(resolve(join(root, decodeURIComponent(pathname))));
-  while (dir.startsWith(root + sep) && !existsSync(join(dir, "404.html"))) dir = dirname(dir);
-  return join(dir.startsWith(root + sep) ? dir : root, "404.html");
-}
-
 /**
- * Serves a built folder with gzip, as Cloudflare Pages serves the web and the landing.
+ * Serves the web build with gzip.
  *
  * @remarks
- * Lighthouse scores an uncompressed build far too low, and neither `vite preview` nor `next start` serves a static export with compression.
- * A single-page app answers an unknown path with `index.html`, the landing with the nearest `404.html`.
+ * Lighthouse underestimates performance when the server sends uncompressed files.
  */
-function serve(dir: string, port: number, spa: boolean) {
+function serve(dir: string, port: number) {
   const root = resolve(dir);
   createServer((req, res) => {
     const { pathname } = new URL(req.url ?? "/", "http://localhost");
-    const found = findFile(root, pathname);
-    const file = found ?? (spa ? join(root, "index.html") : findNotFound(root, pathname));
+    const file = findFile(root, pathname) ?? join(root, "index.html");
     const ext = extname(file);
     const gzip = compressible.has(ext) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "");
-    res.writeHead(found || spa ? 200 : 404, {
+    res.writeHead(200, {
       "content-type": types[ext] ?? "application/octet-stream",
       ...(gzip && { "content-encoding": "gzip", vary: "accept-encoding" }),
     });
@@ -70,6 +61,4 @@ function serve(dir: string, port: number, spa: boolean) {
   }).listen(port);
 }
 
-const [webPort, landingPort] = process.argv.slice(2);
-serve(join(import.meta.dirname, "../../web/dist"), Number(webPort), true);
-serve(join(import.meta.dirname, "../../landing/out"), Number(landingPort), false);
+serve(join(import.meta.dirname, "../../web/dist"), Number(process.argv[2]));
