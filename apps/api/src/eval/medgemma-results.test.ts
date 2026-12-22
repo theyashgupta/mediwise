@@ -29,6 +29,15 @@ test("Each model, mode, input, backend, sample and thinking setting has its own 
     }
     const files = await readdir(dir);
     expect(files).toHaveLength(14);
+    const stem = "medgemma-medgemma2_e4b-q4_K_M-narrative-tools-off";
+    expect(files).toContain(stem + ".json");
+    const check = { ...run, label: "check-1", temperature: 0, requireHeader: true };
+    await writeRun(dir, check, ["second draft"]);
+    const checks = join(dir, "checks");
+    expect((await readdir(checks)).sort()).toEqual([stem + "-check-1.json", stem + "-check-1.md"]);
+    expect(JSON.parse(await readFile(join(checks, stem + "-check-1.json"), "utf8"))).toEqual(check);
+    expect(JSON.parse(await readFile(join(dir, stem + ".json"), "utf8"))).toEqual(run);
+    expect(await readFile(join(dir, stem + ".md"), "utf8")).toBe("draft\n");
     for (const file of files.filter((file) => file.endsWith(".json"))) {
       expect(file).not.toContain(":");
       expect(files).toContain(file.replace(".json", ".md"));

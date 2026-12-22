@@ -234,3 +234,76 @@ test.each([
   const call = openaiCall({ ...local, mode }, [], async () => ({ status, raw }));
   await expect(call(tool, "", [], stepUsage(""))).rejects.toThrow(`HTTP ${status}`);
 });
+
+test.each([undefined, 0, 0.25])(
+  "The client sends temperature %s only when set and records the response identity",
+  async (temperature) => {
+    const records: RequestRecord[] = [];
+    const call = openaiCall(
+      { ...local, temperature, requireHeader: true },
+      records,
+      async (_, payload) => {
+        if (temperature === undefined) expect(payload).not.toHaveProperty("temperature");
+        else expect(payload).toHaveProperty("temperature", temperature);
+        expect(payload).toHaveProperty("tools.0.function.parameters", tool.input_schema);
+        return {
+          status: 200,
+          raw: JSON.stringify({
+            id: "reply",
+            model: "served",
+            choices: [{ message: { content: '{"labName":null}' } }],
+          }),
+        };
+      },
+    );
+    expect(await call(tool, "", [], stepUsage(""))).toEqual({ labName: null });
+    expect(records[0]).toMatchObject({ responseId: "reply", responseModel: "served" });
+  },
+);
+
+test.each(["tools", "schema"] as const)(
+  "Required headers in %s mode affect only the outgoing extraction schema and parsed answer",
+  async (mode) => {
+    const date = { type: "string", format: "date" };
+    const properties = {
+      labName: { type: "string" },
+      collectedAt: date,
+      reportedAt: date,
+      panels: { type: "array" },
+    };
+    const extractionTool = {
+      name: "record_extraction",
+      input_schema: { type: "object" as const, properties, required: ["panels"] },
+    };
+    const original = structuredClone(extractionTool);
+    const content = JSON.stringify({
+      labName: null,
+      collectedAt: "",
+      reportedAt: null,
+      panels: [],
+    });
+    const records: RequestRecord[] = [];
+    const call = openaiCall(
+      { ...local, mode, requireHeader: true },
+      records,
+      async (_, payload) => {
+        const path =
+          mode === "tools" ? "tools.0.function.parameters" : "response_format.json_schema.schema";
+        expect(payload).toHaveProperty(path, {
+          type: "object",
+          required: ["panels", "labName", "collectedAt", "reportedAt"],
+          properties: {
+            panels: properties.panels,
+            labName: { anyOf: [properties.labName, { type: "null" }] },
+            collectedAt: { anyOf: [date, { type: "null" }] },
+            reportedAt: { anyOf: [date, { type: "null" }] },
+          },
+        });
+        return { status: 200, raw: JSON.stringify({ choices: [{ message: { content } }] }) };
+      },
+    );
+    expect(await call(extractionTool, "", [], stepUsage(""))).toEqual({ panels: [] });
+    expect(records[0]?.raw).toBe(content);
+    expect(extractionTool).toEqual(original);
+  },
+);

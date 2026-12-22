@@ -56,9 +56,33 @@ export function options(args: string[]) {
       input: { type: "string" },
       mode: { type: "string" },
       backend: { type: "string" },
+      temperature: { type: "string" },
+      "require-header": { type: "boolean" },
+      run: { type: "string" },
     },
   });
-  if (values["table-only"]) return { tableOnly: true as const };
+  const label = z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional()
+    .parse(values.run);
+  const temperature = z
+    .string()
+    .trim()
+    .min(1)
+    .pipe(z.coerce.number<string>().nonnegative())
+    .optional()
+    .parse(values.temperature);
+  const requireHeader = values["require-header"];
+  if (temperature !== undefined || requireHeader) {
+    if (values.backend === "claude")
+      throw new Error("Use MedGemma for temperature or required headers.");
+    if (!label) throw new Error("Specify a run label for temperature or required headers.");
+  }
+  if (values["table-only"]) {
+    if (label) throw new Error("Remove the run label for table-only mode.");
+    return { tableOnly: true as const };
+  }
   const thinking = z.enum(["on", "off"]).default("off").parse(values.thinking);
   const input = z.enum(inputs).optional().parse(values.input);
   const mode = z.enum(["tools", "schema"]).default("tools").parse(values.mode);
@@ -75,6 +99,8 @@ export function options(args: string[]) {
             baseUrl: z.url().parse(process.env.MEDGEMMA_BASE_URL),
             mode,
             thinking,
+            temperature,
+            requireHeader,
             context: z.coerce
               .number()
               .int()
@@ -90,6 +116,7 @@ export function options(args: string[]) {
     inputs: input ? [input] : inputs,
     config,
     sample: values.sample,
+    label,
   };
 }
 
@@ -381,11 +408,14 @@ async function main() {
       mode: endpoint?.mode ?? "tools",
       thinking: endpoint?.thinking ?? "off",
       context: endpoint?.context,
+      temperature: endpoint?.temperature,
+      requireHeader: endpoint?.requireHeader,
+      label: args.label,
       model: "usage" in first ? first.usage.model : first.english.model,
       rows,
     };
     await writeRun(dir, run, markdown, endpoint?.baseUrl);
-    await updateTable(research, endpoint?.baseUrl);
+    if (!run.label) await updateTable(research, endpoint?.baseUrl);
     if (rows.at(-1)?.stopped) break;
   }
 }

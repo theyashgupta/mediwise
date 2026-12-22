@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Row } from "./eval-medgemma.js";
 
@@ -16,6 +16,9 @@ export type Run = {
   thinking: "on" | "off";
   context?: number;
   sample?: string;
+  temperature?: number;
+  requireHeader?: boolean;
+  label?: string;
   rows: Row[];
 };
 type ReadRow = Extract<Row, { usage: unknown }>;
@@ -42,6 +45,11 @@ export function redact(text: string, baseUrl?: string) {
 export async function writeRun(dir: string, run: Run, markdown: string[], baseUrl?: string) {
   const parts = [run.backend, run.model, run.input, run.mode, run.thinking];
   if (run.sample) parts.push(run.sample);
+  if (run.label) {
+    dir = join(dir, "checks");
+    await mkdir(dir, { recursive: true });
+    parts.push(run.label);
+  }
   const key = parts.map((part) => part.replace(/[^a-zA-Z0-9._-]/g, "_")).join("-");
   const stem = join(dir, key);
   await writeFile(

@@ -287,3 +287,36 @@ test("The fixed source alternates examples with the matching marker keys", () =>
     expect(source.keys.has("vitamin_d")).toBe(i % 2 === 1);
   }
 });
+
+test("A labelled run accepts zero temperature and required headers", () => {
+  vi.stubEnv("MEDGEMMA_MODEL", "e4b");
+  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
+  expect(options(["--temperature=0", "--require-header", "--run=check-1"])).toMatchObject({
+    label: "check-1",
+    config: { endpoint: { temperature: 0, requireHeader: true } },
+  });
+});
+
+test.each(["--temperature=0", "--require-header"])(
+  "The option %s requires a labelled MedGemma run",
+  (flag) => {
+    expect(() => options([flag])).toThrow("run label");
+    expect(() => options([flag, "--run=test", "--backend=claude"])).toThrow("MedGemma");
+  },
+);
+
+test.each([
+  "--run=",
+  "--run=../test",
+  "--run=Test",
+  "--run=a_b",
+  "--temperature=-1",
+  "--temperature=",
+  "--temperature=NaN",
+  "--temperature=Infinity",
+  "--table-only",
+])("Rerun options reject %s", (flag) => {
+  vi.stubEnv("MEDGEMMA_MODEL", "e4b");
+  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
+  expect(() => options(flag.startsWith("--run=") ? [flag] : [flag, "--run=test"])).toThrow();
+});

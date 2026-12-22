@@ -10,6 +10,8 @@ export class ModelFailure extends Error {}
 
 export type RequestRecord = {
   tool: string;
+  responseId?: string;
+  responseModel?: string;
   wallMs: number;
   promptTokens?: number;
   completionTokens?: number;
@@ -27,9 +29,13 @@ export type Endpoint = {
   timeoutMs?: number;
   thinking?: "off" | "on";
   context?: number;
+  temperature?: number;
+  requireHeader?: boolean;
 };
 
 type ResponseBody = {
+  id?: string;
+  model?: string;
   choices?: {
     finish_reason?: string | null;
     message?: {
@@ -95,6 +101,29 @@ function ollamaSchema(value: unknown): unknown {
   return node;
 }
 
+const headerFields = ["labName", "collectedAt", "reportedAt"];
+
+function withRequiredHeader(schema: Parameters<typeof callTool>[0]["input_schema"]) {
+  const properties = { ...(schema.properties as Record<string, unknown>) };
+  for (const key of headerFields) {
+    properties[key] = { anyOf: [properties[key], { type: "null" }] };
+  }
+  return {
+    ...schema,
+    properties,
+    required: [...new Set([...(schema.required ?? []), ...headerFields])],
+  };
+}
+
+/** The production validator expects missing header fields to be absent. */
+function omitEmptyHeader(input: unknown) {
+  if (!input || typeof input !== "object") return;
+  const report = input as Record<string, unknown>;
+  for (const key of headerFields) {
+    if (report[key] === null || report[key] === "") delete report[key];
+  }
+}
+
 export function openaiCall(
   endpoint: Endpoint,
   records: RequestRecord[],
@@ -111,18 +140,18 @@ export function openaiCall(
       throw new Error("Unsupported input block");
     });
     const { name, description, input_schema } = tool;
+    const requireHeader = endpoint.requireHeader && name === "record_extraction";
+    const schema = requireHeader ? withRequiredHeader(input_schema) : input_schema;
     const format =
       endpoint.mode === "schema"
         ? {
             response_format: {
               type: "json_schema",
-              json_schema: { name, description, schema: ollamaSchema(input_schema) },
+              json_schema: { name, description, schema: ollamaSchema(schema) },
             },
           }
         : {
-            tools: [
-              { type: "function", function: { name, description, parameters: input_schema } },
-            ],
+            tools: [{ type: "function", function: { name, description, parameters: schema } }],
           };
     const record: RequestRecord = { tool: name, wallMs: 0, parsed: false };
     records.push(record);
@@ -131,6 +160,7 @@ export function openaiCall(
       const { status, raw } = await send(endpoint, {
         model: usage.model,
         max_tokens: maxTokens,
+        ...(endpoint.temperature !== undefined ? { temperature: endpoint.temperature } : {}),
         ...(endpoint.thinking === "on" ? {} : { reasoning_effort: "none" }),
         messages: [
           { role: "system", content: system },
@@ -150,6 +180,8 @@ export function openaiCall(
       if (status < 200 || status >= 300)
         throw new Error(`Endpoint returned HTTP ${status}. ${raw.slice(0, 500)}`);
       const body: ResponseBody = JSON.parse(raw);
+      record.responseId = body?.id;
+      record.responseModel = body?.model;
       const choice = body?.choices?.[0];
       const message = choice?.message;
       if (!message || typeof message !== "object" || Array.isArray(message))
@@ -170,6 +202,7 @@ export function openaiCall(
       const json = record.raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
       try {
         const input: unknown = JSON.parse(json);
+        if (requireHeader) omitEmptyHeader(input);
         record.parsed = true;
         return input;
       } catch (error) {
