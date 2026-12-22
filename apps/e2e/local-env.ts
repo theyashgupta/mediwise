@@ -9,7 +9,6 @@ const status = JSON.parse(
 
 export const webOrigin = "http://localhost:5174";
 export const shellOrigin = "http://localhost:5175";
-export const landingOrigin = "http://localhost:3200";
 export const apiPort = 3101;
 export const adminUserId = "00000000-0000-4000-8000-00000000ad01";
 

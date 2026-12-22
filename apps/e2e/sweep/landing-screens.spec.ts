@@ -8,7 +8,7 @@ const asked = process.env.SCREENS_LOCALE === "en" || process.env.SCREENS_LOCALE 
 const apiUrl = process.env.SCREENS_API_URL ?? "http://localhost:3001";
 const only = process.env.SCREENS_PAGES?.split(",");
 const outDir = new URL(
-  `../../../${process.env.SCREENS_OUT ?? `apps/landing/public/screens${locale === "en" ? "" : `/${locale}`}`}/`,
+  `../../../${process.env.SCREENS_OUT ?? `docs/screens${locale === "en" ? "" : `/${locale}`}`}/`,
   import.meta.url,
 );
 const resultsDir = new URL("../test-results/screens/", import.meta.url);
