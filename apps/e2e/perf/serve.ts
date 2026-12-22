@@ -43,7 +43,9 @@ function findFile(root: string, pathname: string) {
  * Serves the web build with gzip.
  *
  * @remarks
- * Lighthouse underestimates performance when the server sends uncompressed files.
+ * Lighthouse scores an uncompressed build far too low.
+ * `vite preview` does not serve with compression.
+ * A single-page app answers an unknown path with `index.html`.
  */
 function serve(dir: string, port: number) {
   const root = resolve(dir);

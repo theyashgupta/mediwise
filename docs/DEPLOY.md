@@ -418,9 +418,9 @@ The CMS triggers the hook when you publish, unpublish or delete a published page
 
 The server logs the result for each repository.
 
-- `Sent the cms-published dispatch to ${repository} (HTTP ${response.status}).`
-- `The cms-published dispatch to ${repository} failed (HTTP ${response.status}).`
-- `The cms-published dispatch to ${repository} failed.`
+- `Sent the cms-published dispatch to <repository> (HTTP <status>).`
+- `The cms-published dispatch to <repository> failed (HTTP <status>).`
+- `The cms-published dispatch to <repository> failed.`
 
 ## Custom domains
 
