@@ -120,7 +120,7 @@ Do the steps in this order. The API URL must exist before the web build, and the
 
 1. Sign in at dashboard.render.com with GitHub. No payment card is needed for the free plan.
 2. Click New, Blueprint. Connect the `theyashgupta/mediwise` repository. Give Render access to this repository only.
-3. Use only the `mediwise-api` service from `render.yaml` (Docker, Free, Singapore). The CMS entry refers to source outside this repository.
+3. `render.yaml` declares only `mediwise-api` (Docker, Free, Singapore). Manage `mediwise-cms` separately in the Render dashboard.
 4. Enter the `sync: false` values: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_USER_SALT`. `render.yaml` sets `CORS_ORIGINS`.
 5. Click Apply. Wait for the first deploy to show Live.
 6. Copy the service URL (`https://mediwise-api-ij2v.onrender.com`). This is `VITE_API_URL`.

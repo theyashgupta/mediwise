@@ -239,7 +239,7 @@ The build step `apps/web/scripts/pull-content.ts` reads `CMS_URL` from the shell
    docker build -f apps/api/Dockerfile -t mediwise-api .
    ```
 
-   `render.yaml` is the production Render Blueprint. It also declares the CMS and the production origins. Edit it before you use it.
+   `render.yaml` is the production Render Blueprint. It declares the production origins. Edit it before you use it.
 
 4. Edit `apps/web/public/_headers`. Replace the production API and Supabase origins in the CSP with your own origins. Otherwise the browser blocks every API call.
 5. Replace the operator details. The legal pages in `apps/web/content/legal.en.json` and the `contact` object in `packages/shared/src/index.ts` name the MediWise maintainer.
