@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { text } from "node:stream/consumers";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { stepUsage } from "../modules/extraction/index.js";
-import { ModelFailure, openaiCall, type RequestRecord } from "./openai-client.js";
+import { overContext, ModelFailure, openaiCall, type RequestRecord } from "./openai-client.js";
 
 vi.mock("../lib/anthropic.js", () => ({
   anthropic: {
@@ -43,7 +43,11 @@ test("A function request sends a data URI and reads tool arguments before conten
       choices: [
         {
           finish_reason: "tool_calls",
-          message: { content: "bad", tool_calls: [{ function: { arguments: '{"ok":true}' } }] },
+          message: {
+            reasoning: "abc",
+            content: "bad",
+            tool_calls: [{ function: { arguments: '{"ok":true}' } }],
+          },
         },
       ],
       usage: { prompt_tokens: 40, completion_tokens: 5 },
@@ -59,6 +63,7 @@ test("A function request sends a data URI and reads tool arguments before conten
   expect(requests[0]).toMatchObject({
     path: "/v1/chat/completions",
     body: {
+      reasoning_effort: "none",
       tools: [{ type: "function", function: { name: "test", parameters: tool.input_schema } }],
       messages: [
         { role: "system", content: "system" },
@@ -73,6 +78,7 @@ test("A function request sends a data URI and reads tool arguments before conten
   expect(usage).toMatchObject({ model: "test-model", inputTokens: 40, outputTokens: 5 });
   expect(records).toMatchObject([
     {
+      reasoningChars: 3,
       source: "tool",
       parsed: true,
       promptTokens: 40,
@@ -88,8 +94,14 @@ test("Schema mode accepts fenced JSON without token counts", async () => {
     JSON.stringify({ choices: [{ message: { content: "```json\n{}\n```" } }] }),
   );
   expect(
-    await openaiCall({ ...endpoint, mode: "schema" }, records)(tool, "", [], stepUsage("")),
+    await openaiCall({ ...endpoint, thinking: "on", mode: "schema" }, records)(
+      tool,
+      "",
+      [],
+      stepUsage(""),
+    ),
   ).toEqual({});
+  expect(requests[0]?.body).not.toHaveProperty("reasoning_effort");
   expect(requests[0]?.body).not.toHaveProperty("tools");
   expect(requests[0]?.body).toMatchObject({
     response_format: { type: "json_schema", json_schema: { schema: tool.input_schema } },
@@ -137,4 +149,20 @@ test.each(["not JSON", "null", "{}", '{"choices":[{}]}'])(
 test("Malformed model JSON returns an invalid answer for production retry", async () => {
   const { endpoint } = await stub(JSON.stringify({ choices: [{ message: { content: "{" } }] }));
   expect(await openaiCall(endpoint, [])(tool, "", [], stepUsage(""))).toBeUndefined();
+});
+
+test("Context checks use the request total and early length stops", () => {
+  const record = {
+    tool: "test",
+    wallMs: 1,
+    parsed: false,
+    promptTokens: 32760,
+    completionTokens: 8,
+  };
+  expect(overContext(record)).toBe(true);
+  expect(overContext(record, 65536)).toBe(false);
+  expect(overContext({ ...record, finishReason: "length" }, 65536)).toBe(true);
+  expect(overContext({ ...record, finishReason: "length", completionTokens: 16000 }, 65536)).toBe(
+    false,
+  );
 });

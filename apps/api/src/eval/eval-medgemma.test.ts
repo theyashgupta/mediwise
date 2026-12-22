@@ -1,12 +1,12 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { text } from "node:stream/consumers";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { narrativeExamples } from "../modules/narrative/index.js";
 import { env } from "../config/env.js";
-import { extraction, narrative, options, updateTable } from "./eval-medgemma.js";
+import { extraction, narrative, options, selectSamples, fixedEnglish } from "./eval-medgemma.js";
+
+import { redact } from "./medgemma-results.js";
 
 const forbidden = vi.hoisted(() =>
   vi.fn(() => {
@@ -79,6 +79,7 @@ test("Invalid JSON triggers production retry and an invented marker counts once"
   });
   const row = await extraction("intl-au-hba1c-dual", "text", config, budget);
   expect(row).toMatchObject({
+    requests: [{ raw: "bad" }, { raw: expect.stringContaining("New marker") }],
     jsonFirst: false,
     jsonFinal: true,
     validFirst: false,
@@ -117,6 +118,7 @@ test("Draft rules count separately and Hindi receives the accepted English text"
   const { row, markdown } = await narrative("lipid-only", config, budget);
   expect(row).toMatchObject({
     failures: { absentMarkerNames: 1, long_sentence: 1, semicolon: 1, unknown_key: 1 },
+    hindiSource: "model English",
     englishPassed: true,
     hindiPassed: true,
   });
@@ -125,117 +127,88 @@ test("Draft rules count separately and Hindi receives the accepted English text"
   expect(markdown).toContain("रिपोर्ट में नतीजे हैं।");
 });
 
-test("Rejected English drafts remain available and skip Hindi", async () => {
-  const { bodies, config } = await stub("bad", "worse");
-  const { row, markdown } = await narrative("full-panel", config, budget);
-  expect(bodies).toHaveLength(2);
-  expect(row.failures).toEqual({ invalid_call: 2 });
-  expect(markdown).toContain("worse");
-  expect(markdown).toContain("did not produce Hindi");
+test.each([0, 1])(
+  "Rejected English drafts use fixed example %i with its printed names",
+  async (index) => {
+    const example = narrativeExamples[index]!;
+    const { bodies, config } = await stub(
+      "bad",
+      "worse",
+      { items: [] },
+      { items: [] },
+      { items: [] },
+    );
+    const { row, markdown } = await narrative("full-panel", config, budget, index);
+    expect(row).toMatchObject({
+      englishPassed: false,
+      hindiSource: "fixed English",
+      failures: { invalid_call: 2 },
+    });
+    expect(bodies[2]).toContain(example[0]!.text);
+    const names = JSON.parse(bodies[2]!).messages[1].content[0].text;
+    expect(names).toContain(index ? "Vitamin D" : "LDL cholesterol");
+    expect(markdown).toContain("worse");
+    expect(markdown).toContain("fixed English");
+    expect(markdown).toContain(example[0]!.text);
+  },
+);
+
+test("Sample selection preserves the full fixture index and rejects unknown names", async () => {
+  const optionsList = ["text", "image", "narrative"] as const;
+  const all = await selectSamples(optionsList);
+  expect(await selectSamples(optionsList, "sample-2024")).toEqual(
+    all.slice(0, 2).map((group) => ({
+      ...group,
+      reports: group.reports.filter((row) => row.name === "sample-2024"),
+    })),
+  );
+  const only = await selectSamples(optionsList, "lipid-only");
+  expect(only).toEqual([
+    { input: "narrative", reports: [all[2]!.reports.find((row) => row.name === "lipid-only")] },
+  ]);
+  await expect(selectSamples(["text"], "bogus")).rejects.toThrow("Unknown sample");
 });
 
-test("The table uses both backends and preserves surrounding text", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "eval-"));
-  try {
-    await mkdir(join(dir, "medgemma-2-results"));
-    const doc = join(dir, "medgemma-2-eval.md");
-    await writeFile(doc, "before\n<!-- results:start -->old<!-- results:end -->\nafter");
-    for (const backend of ["medgemma", "claude"]) {
-      await writeFile(
-        join(dir, "medgemma-2-results", backend + "-text.json"),
-        JSON.stringify({
-          mode: "tools",
-          rows: [
-            {
-              sample: "offline",
-              usage: { model: "e4b" },
-              error: "HTTP 400 " + "x".repeat(200),
-              wallMs: 1,
-            },
-            { sample: "cap", usage: { model: "paid" }, stopped: "budget", wallMs: 1 },
-            {
-              sample: "invalid",
-              usage: { model: "e4b" },
-              modelFailure: "invalid answer",
-              jsonFirst: false,
-              jsonFinal: false,
-              wallMs: 1,
-              result: {
-                found: 0,
-                missed: 19,
-                invented: 0,
-                valueExact: 0,
-                unit: 0,
-                range: 0,
-                eitherDate: false,
-              },
-            },
-            {
-              sample: "sample-a",
-              requests: [{ source: "tool" }, { source: "content" }],
-              usage: { model: backend + "-model" },
-              jsonFirst: false,
-              jsonFinal: true,
-              wallMs: 1250,
-              completionTokensPerWallSecond: 8,
-              result: {
-                found: 3,
-                missed: 1,
-                invented: 2,
-                valueExact: 2,
-                unit: 3,
-                eitherDate: true,
-                range: 2,
-              },
-            },
-          ],
-        }),
-      );
-    }
-    await writeFile(
-      join(dir, "medgemma-2-results", "medgemma-narrative.json"),
-      JSON.stringify({
-        mode: "schema",
-        rows: [
-          {
-            sample: "timeout",
-            english: { model: "e4b" },
-            error: "timeout",
-            englishPassed: false,
-            failures: {},
-            wallMs: 500,
-          },
-          {
-            sample: "sample-b",
-            requests: [{ source: "content" }],
-            english: { model: "e4b" },
-            englishPassed: true,
-            hindiPassed: false,
-            failures: { semicolon: 2, unknown_key: 1 },
-            wallMs: 2600,
-          },
-        ],
-      }),
-    );
-    await updateTable(dir);
-    const text = await readFile(doc, "utf8");
-    expect(text).toContain(
-      "| sample-a | MedGemma | medgemma-model | tools | tool, content | no / yes | 3/4 | 1 | 2 | 2 | 3 | 1/1 | 2 | 1.25 | 8.00 |\n| sample-a | Claude | claude-model |",
-    );
-    expect(text).toContain(
-      "| sample-b | MedGemma | e4b | schema | content | yes | no | semicolon 2, unknown_key 1 | 2.60 |\n| sample-b | Claude | no result file |",
-    );
-    expect(text).toContain("| Mode | Answer via |");
-    expect(text).toContain("| offline | MedGemma | e4b | tools | - | Error: HTTP 400");
-    expect(text).not.toContain("x".repeat(101));
-    expect(text).toContain("| timeout | MedGemma | e4b | schema | - | Error: timeout |");
-    expect(text).toContain("| cap | Claude | paid | tools | - | stopped: budget |");
-    expect(text).toContain("| invalid | MedGemma | e4b | tools | - | no / no | 0/19 | 19 |");
-    expect(text).toContain("no result file");
-    expect(text).toMatch(/^before[\s\S]*after$/);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+test("Thinking and context default to direct answers and 32768 tokens", () => {
+  vi.stubEnv("MEDGEMMA_MODEL", "model");
+  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
+  vi.stubEnv("MEDGEMMA_CONTEXT", undefined);
+  expect(options([]).config).toMatchObject({
+    endpoint: { thinking: "off", context: 32768, mode: "tools" },
+  });
+  vi.stubEnv("MEDGEMMA_CONTEXT", "64000");
+  expect(options(["--sample=full-panel", "--thinking=on"])).toMatchObject({
+    sample: "full-panel",
+    config: { endpoint: { thinking: "on", context: 64000 } },
+  });
+  expect(() => options(["--thinking=other"])).toThrow();
+});
+
+test("Error text hides URL origins, bare hosts and ports", () => {
+  expect(
+    redact(
+      "http://test.invalid:1234/v1 and test.invalid:1234 and test.invalid",
+      "http://test.invalid:1234/v1",
+    ),
+  ).toBe("<endpoint>/v1 and <endpoint> and <endpoint>");
+});
+
+test("A full context keeps the raw answer and skips scores and retries", async () => {
+  const { config, bodies } = await stub(
+    new Envelope({
+      choices: [{ message: { content: "{}", reasoning: "abc" } }],
+      usage: { prompt_tokens: 32760, completion_tokens: 8 },
+    }),
+  );
+  const row = await extraction("intl-au-hba1c-dual", "text", config, budget);
+  expect(bodies).toHaveLength(1);
+  expect(row).toMatchObject({
+    overContext: true,
+    validFinal: null,
+    requests: [{ raw: "{}", reasoningChars: 3 }],
+  });
+  expect(row.modelFailure).toBeUndefined();
+  expect(row.result).toBeUndefined();
 });
 
 test("Hindi retries preserve the rejected item and count the failed rule", async () => {
@@ -297,4 +270,13 @@ test("A malformed envelope stops the report without a model score", async () => 
   expect(row.error).toContain("message");
   expect(row.result).toBeUndefined();
   expect(row.validFinal).toBeNull();
+});
+
+test("The fixed source alternates examples with the matching marker keys", () => {
+  for (const i of [0, 1, 2, 3]) {
+    const source = fixedEnglish(i);
+    expect(source.sentences).toEqual(narrativeExamples[i % 2]!.map((sentence) => sentence.text));
+    expect(source.keys.has("ldl_cholesterol")).toBe(i % 2 === 0);
+    expect(source.keys.has("vitamin_d")).toBe(i % 2 === 1);
+  }
 });

@@ -166,3 +166,27 @@ test("Compatibility normalization covers names, units, text values and ranges on
     }),
   ).toMatchObject({ found: 2, valueExact: 2, unit: 2, range: 2 });
 });
+
+test("Evidence retains both sides of wrong fields, dates, missed and invented markers", () => {
+  const markers = [
+    { name: "A", value: "1", unit: "%", range: "> 1" },
+    { name: "B", value: "2", unit: null, range: null },
+  ];
+  const rows = [
+    { rawName: "A", value: 2, unit: "g", pageIndex: 0 },
+    { rawName: "C", value: 3, pageIndex: 0 },
+  ];
+  const evidence: import("./printed.js").Mismatch[] = [];
+  score(
+    { markers, collectedAt: "2024-01-01", reportedAt: null },
+    { markers: rows, reportedAt: "2024-02-02" },
+    evidence,
+  );
+  expect(evidence).toEqual([
+    { field: "collectedAt", truth: "2024-01-01", model: null },
+    { field: "reportedAt", truth: null, model: "2024-02-02" },
+    ...["value", "unit", "range"].map((field) => ({ field, truth: markers[0], model: rows[0] })),
+    { field: "missed", truth: markers[1] },
+    { field: "invented", model: rows[1] },
+  ]);
+});

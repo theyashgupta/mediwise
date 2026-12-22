@@ -93,7 +93,26 @@ function rangeMatches(range: string | null, row: ExtractedReport["markers"][numb
   return !!row.referenceText && collapse(range) === collapse(row.referenceText);
 }
 
-export function score(truth: Printed, report: ExtractedReport) {
+export type Mismatch =
+  | { field: "missed"; truth: Printed["markers"][number] }
+  | { field: "invented"; model: ExtractedReport["markers"][number] }
+  | {
+      field: "value" | "unit" | "range";
+      truth: Printed["markers"][number];
+      model: ExtractedReport["markers"][number];
+    }
+  | {
+      field: "collectedAt" | "reportedAt" | "eitherDate";
+      truth: string | null;
+      model: string | null | { collectedAt: string | null; reportedAt: string | null };
+    };
+
+export function score(
+  truth: Printed,
+  report: ExtractedReport,
+  mismatches: Mismatch[] = [],
+  failed = false,
+) {
   const remaining = [...report.markers];
   const expected = new Set(truth.markers);
   const counts = {
@@ -106,10 +125,23 @@ export function score(truth: Printed, report: ExtractedReport) {
     ...(truth.eitherDate
       ? { eitherDate: [report.collectedAt, report.reportedAt].includes(truth.eitherDate) }
       : {
-          collectedAt: truth.collectedAt === (report.collectedAt ?? null),
-          reportedAt: truth.reportedAt === (report.reportedAt ?? null),
+          collectedAt: !failed && truth.collectedAt === (report.collectedAt ?? null),
+          reportedAt: !failed && truth.reportedAt === (report.reportedAt ?? null),
         }),
   };
+  if ("eitherDate" in counts) {
+    if (!counts.eitherDate)
+      mismatches.push({
+        field: "eitherDate",
+        truth: truth.eitherDate!,
+        model: { collectedAt: report.collectedAt ?? null, reportedAt: report.reportedAt ?? null },
+      });
+  } else {
+    for (const field of ["collectedAt", "reportedAt"] as const) {
+      if ((report[field] ?? null) !== truth[field])
+        mismatches.push({ field, truth: truth[field], model: report[field] ?? null });
+    }
+  }
   /** Reserve all exact unit matches before a missing unit can take another row's result. */
   function match(requireUnit: boolean) {
     for (const marker of expected) {
@@ -125,13 +157,18 @@ export function score(truth: Printed, report: ExtractedReport) {
       expected.delete(marker);
       counts.found++;
       if (valueOfResult(row.value) === valueOfResult(marker.value)) counts.valueExact++;
+      else mismatches.push({ field: "value", truth: marker, model: row });
       if (unitMatches(marker, row.unit)) counts.unit++;
+      else mismatches.push({ field: "unit", truth: marker, model: row });
       if (rangeMatches(marker.range, row)) counts.range++;
+      else mismatches.push({ field: "range", truth: marker, model: row });
     }
   }
   match(true);
   match(false);
   counts.missed = expected.size;
   counts.invented = remaining.length;
+  for (const marker of expected) mismatches.push({ field: "missed", truth: marker });
+  for (const model of remaining) mismatches.push({ field: "invented", model });
   return counts;
 }

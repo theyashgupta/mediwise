@@ -1,5 +1,5 @@
 import { derived, markers, runEngine, type EngineInput } from "@mediwise/engine";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -10,14 +10,32 @@ import { log } from "../middleware/logger.js";
 import { callTool, extractReport, reportUsage, stepUsage } from "../modules/extraction/index.js";
 import { absentMarkerNames } from "../modules/findings/index.js";
 import {
+  narrativeExamples,
   writeHindi,
   writeNarrative,
   type HindiUsage,
   type NarrativeUsage,
 } from "../modules/narrative/index.js";
 import { stepCostCents } from "../modules/spend/claude-cost.js";
-import { ModelFailure, openaiCall, type RequestRecord, type Endpoint } from "./openai-client.js";
-import { pagesFor, readPrinted, samplesFor, score, type Sample } from "./printed.js";
+import {
+  defaultContext,
+  OverContext,
+  ModelFailure,
+  openaiCall,
+  type RequestRecord,
+  type Endpoint,
+} from "./openai-client.js";
+import { pagesFor, readPrinted, samplesFor, score, type Mismatch, type Sample } from "./printed.js";
+import {
+  redact,
+  interruption,
+  writeRun,
+  updateTable,
+  type Run,
+  type Issue,
+} from "./medgemma-results.js";
+
+export { updateTable };
 
 const research = fileURLToPath(new URL("../../../../docs/research/", import.meta.url));
 const engineFixtures = fileURLToPath(
@@ -28,11 +46,18 @@ type Input = (typeof inputs)[number];
 type Backend = { backend: "medgemma"; endpoint: Endpoint } | { backend: "claude" };
 type Budget = { spent: number; largest: number };
 
-export function options(args: string[]): { inputs: readonly Input[]; config: Backend } {
+export function options(args: string[]) {
   const { values } = parseArgs({
     args,
-    options: { input: { type: "string" }, mode: { type: "string" }, backend: { type: "string" } },
+    options: {
+      thinking: { type: "string" },
+      sample: { type: "string" },
+      input: { type: "string" },
+      mode: { type: "string" },
+      backend: { type: "string" },
+    },
   });
+  const thinking = z.enum(["on", "off"]).default("off").parse(values.thinking);
   const input = z.enum(inputs).optional().parse(values.input);
   const mode = z.enum(["tools", "schema"]).default("tools").parse(values.mode);
   const backend = z.enum(["medgemma", "claude"]).default("medgemma").parse(values.backend);
@@ -47,9 +72,18 @@ export function options(args: string[]): { inputs: readonly Input[]; config: Bac
             model: z.string().trim().min(1).parse(process.env.MEDGEMMA_MODEL),
             baseUrl: z.url().parse(process.env.MEDGEMMA_BASE_URL),
             mode,
+            thinking,
+            context: z.coerce
+              .number()
+              .int()
+              .positive()
+              .default(defaultContext)
+              .parse(process.env.MEDGEMMA_CONTEXT),
           },
         };
-  return { inputs: input ? [input] : inputs, config };
+  if (backend === "claude" && thinking === "on")
+    throw new Error("Claude uses the production thinking settings.");
+  return { inputs: input ? [input] : inputs, config, sample: values.sample };
 }
 
 class BudgetStop extends Error {}
@@ -94,23 +128,20 @@ function claudeCall(records: RequestRecord[], budget: Budget): typeof callTool {
   };
 }
 
-type Issue = { error?: string; modelFailure?: string; stopped?: "budget" };
-
-function issueFor(reason: unknown): Issue {
+function issueFor(reason: unknown, config: Backend): Issue {
+  if (reason instanceof OverContext) return { overContext: true };
+  const detail = redact(
+    reason instanceof Error ? reason.message : String(reason),
+    config.backend === "medgemma" ? config.endpoint.baseUrl : undefined,
+  );
   if (reason instanceof BudgetStop) return { stopped: "budget" };
   if (
     reason instanceof ModelFailure ||
     reason instanceof z.ZodError ||
     (reason instanceof AppError && reason.status === 422)
   )
-    return { modelFailure: reason.message };
-  return { error: reason instanceof Error ? reason.message : String(reason) };
-}
-
-function interruption(issue: Issue) {
-  if (issue.stopped) return "stopped: budget";
-  if (issue.error !== undefined) return "Error: " + issue.error.replace(/\s+/g, " ").slice(0, 100);
-  return undefined;
+    return { modelFailure: detail };
+  return { error: detail };
 }
 
 function metrics(records: RequestRecord[], start: number) {
@@ -127,7 +158,7 @@ function metrics(records: RequestRecord[], start: number) {
     completionTokens,
     completionTokensPerWallSecond:
       completionTokens === null ? null : (completionTokens * 1000) / wallMs,
-    requests: records.map((record) => ({ ...record, raw: undefined })),
+    requests: records,
   };
 }
 
@@ -145,6 +176,7 @@ export async function extraction(
       ? claudeCall(records, budget)
       : openaiCall(config.endpoint, records);
   const start = performance.now();
+  const mismatches: Mismatch[] = [];
   let result: ReturnType<typeof score> | undefined;
   let truth: Awaited<ReturnType<typeof readPrinted>> | undefined;
   let issue: Issue = {};
@@ -152,17 +184,17 @@ export async function extraction(
     if (config.backend === "claude") checkBudget(budget);
     truth = await readPrinted(sample);
     const pages = await pagesFor(sample, input);
-    result = score(truth, await extractReport(pages, usage, call));
+    result = score(truth, await extractReport(pages, usage, call), mismatches);
   } catch (reason) {
-    issue = issueFor(reason);
+    issue = issueFor(reason, config);
     if (truth && issue.modelFailure) {
-      result = score(truth, { markers: [] });
-      if ("collectedAt" in result) result.collectedAt = result.reportedAt = false;
+      result = score(truth, { markers: [] }, mismatches, true);
     }
   }
   return {
     sample,
     usage,
+    mismatches,
     ...issue,
     ...metrics(records, start),
     jsonFirst: interruption(issue) ? null : (records[0]?.parsed ?? false),
@@ -178,7 +210,15 @@ export async function extraction(
 const draftItems = z.array(z.object({ text: z.string() }));
 const draftSchema = z.object({ sentences: draftItems.optional(), items: draftItems.optional() });
 
-export async function narrative(sample: string, config: Backend, budget: Budget) {
+export function fixedEnglish(index: number) {
+  const example = narrativeExamples[index % 2]!;
+  return {
+    sentences: example.map((sentence) => sentence.text),
+    keys: new Set(example.flatMap((sentence) => sentence.citedKeys)),
+  };
+}
+
+export async function narrative(sample: string, config: Backend, budget: Budget, index = 0) {
   const records: RequestRecord[] = [];
   const start = performance.now();
   const model = config.backend === "claude" ? reportUsage().narrative.model : config.endpoint.model;
@@ -194,6 +234,8 @@ export async function narrative(sample: string, config: Backend, budget: Budget)
   }
   let en: string[] | undefined;
   let hi: string[] | undefined;
+  let hindiSource: "model English" | "fixed English" | undefined;
+  let sourceText: string[] | undefined;
   let issue: Issue = {};
   try {
     if (config.backend === "claude") checkBudget(budget);
@@ -201,7 +243,7 @@ export async function narrative(sample: string, config: Backend, budget: Budget)
       await readFile(join(engineFixtures, sample + ".json"), "utf8"),
     );
     const output = runEngine(data);
-    const keys = new Set([...output.markers, ...output.derived].map((row) => row.markerKey));
+    let keys = new Set([...output.markers, ...output.derived].map((row) => row.markerKey));
     const call: typeof callTool = async (...args) => {
       const draft = await send(...args);
       const parsed = draftSchema.safeParse(draft);
@@ -214,21 +256,33 @@ export async function narrative(sample: string, config: Backend, budget: Budget)
       }
       return draft;
     };
-    const final = await writeNarrative(output, data.profile, english, call);
-    if (final) {
-      en = final.sections.flatMap((section) => section.sentences.map((sentence) => sentence.text));
-      const names = [
-        ...new Set(
-          [...markers, ...derived]
-            .filter((entry) => keys.has(entry.key))
-            .flatMap((entry) => (entry.shortName ? [entry.name, entry.shortName] : [entry.name])),
-        ),
-      ];
-      const translations = await writeHindi(en, names, hindi, call);
-      if (translations) hi = en.map((text) => translations.get(text)!);
+    try {
+      const final = await writeNarrative(output, data.profile, english, call);
+      en = final?.sections.flatMap((section) => section.sentences.map((sentence) => sentence.text));
+    } catch (reason) {
+      if (!(reason instanceof ModelFailure)) throw reason;
+      issue = issueFor(reason, config);
     }
+    if (en) {
+      hindiSource = "model English";
+      sourceText = en;
+    } else {
+      const example = fixedEnglish(index);
+      hindiSource = "fixed English";
+      sourceText = example.sentences;
+      keys = example.keys;
+    }
+    const names = [
+      ...new Set(
+        [...markers, ...derived]
+          .filter((entry) => keys.has(entry.key))
+          .flatMap((entry) => (entry.shortName ? [entry.name, entry.shortName] : [entry.name])),
+      ),
+    ];
+    const translations = await writeHindi(sourceText, names, hindi, call);
+    if (translations) hi = sourceText.map((text) => translations.get(text)!);
   } catch (reason) {
-    issue = issueFor(reason);
+    issue = issueFor(reason, config);
   }
   english.rejections?.forEach(count);
   hindi.rejections?.forEach((rule) => count("Hindi " + rule.replace(/\d+/g, "#")));
@@ -239,14 +293,11 @@ export async function narrative(sample: string, config: Backend, budget: Budget)
       (r, i) => `### ${r.tool} draft ${i + 1}\n\n${(r.raw ?? "No draft.").replace(/^/gm, "    ")}`,
     ),
     "### Final English",
-    en?.join("\n\n") ?? (interrupted ? "English unavailable." : "English failed."),
+    en?.join("\n\n") ?? (hindiSource ? "English failed." : "English unavailable."),
+    hindiSource ? "Hindi source: " + hindiSource : undefined,
+    hindiSource === "fixed English" ? sourceText?.join("\n\n") : undefined,
     "### Final Hindi",
-    hi?.join("\n\n") ??
-      (interrupted
-        ? "Hindi unavailable."
-        : en
-          ? "Hindi failed."
-          : "English failed. The model did not produce Hindi."),
+    hi?.join("\n\n") ?? (interrupted ? "Hindi unavailable." : "Hindi failed."),
     interrupted ?? issue.modelFailure,
   ]
     .filter(Boolean)
@@ -259,146 +310,20 @@ export async function narrative(sample: string, config: Backend, budget: Budget)
       hindi,
       ...issue,
       failures,
-      englishPassed: !en && interrupted ? null : !!en,
+      hindiSource,
+      englishPassed: !hindiSource && interrupted ? null : !!en,
       hindiPassed: interrupted ? null : !!hi,
       ...metrics(records, start),
     },
   };
 }
 
-type Row = Awaited<ReturnType<typeof extraction>> | Awaited<ReturnType<typeof narrative>>["row"];
+export type Row =
+  Awaited<ReturnType<typeof extraction>> | Awaited<ReturnType<typeof narrative>>["row"];
 
-function yes(value: boolean | null) {
-  if (value === null) return "-";
-  return value ? "yes" : "no";
-}
-
-function cells(row: Row, mode: string) {
-  const via =
-    [...new Set(row.requests?.map((request) => request.source).filter(Boolean))].join(", ") || "-";
-  const status = interruption(row);
-  const wall = (row.wallMs / 1000).toFixed(2);
-  if ("englishPassed" in row) {
-    const failures = Object.entries(row.failures)
-      .map(([rule, count]) => rule + " " + count)
-      .join(", ");
-    return [
-      row.english.model,
-      mode,
-      via,
-      row.englishPassed ? "yes" : (status ?? "no"),
-      row.englishPassed ? (status ?? yes(row.hindiPassed)) : "skipped",
-      failures || (status ? "-" : "none"),
-      wall,
-    ];
-  }
-  const r = row.result;
-  const dates = !r ? [] : "eitherDate" in r ? [r.eitherDate] : [r.collectedAt, r.reportedAt];
-  return [
-    row.usage.model,
-    mode,
-    via,
-    status ?? yes(row.jsonFirst) + " / " + yes(row.jsonFinal),
-    r ? `${r.found}/${r.found + r.missed}` : "-",
-    r?.missed,
-    r?.invented,
-    r?.valueExact,
-    r?.unit,
-    r ? `${dates.filter(Boolean).length}/${dates.length}` : "-",
-    r?.range,
-    wall,
-    row.completionTokensPerWallSecond?.toFixed(2),
-  ];
-}
-
-async function readRows(dir: string, input: Input, backend: string) {
-  try {
-    const file = join(dir, "medgemma-2-results", backend + "-" + input + ".json");
-    const result: { mode: string; rows: Row[] } = JSON.parse(await readFile(file, "utf8"));
-    return new Map(result.rows.map((row) => [row.sample, cells(row, result.mode)]));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return undefined;
-  }
-}
-
-function tableLine(values: (string | number | undefined)[]) {
-  return (
-    "| " +
-    values
-      .map((value) =>
-        String(value ?? "-")
-          .replaceAll("|", "\\|")
-          .replace(/\s+/g, " "),
-      )
-      .join(" | ") +
-    " |"
-  );
-}
-
-export async function updateTable(dir: string) {
-  const path = join(dir, "medgemma-2-eval.md");
-  const doc = await readFile(path, "utf8");
-  const lines = ["<!-- results:start -->"];
-  for (const input of inputs) {
-    const header = [
-      "Report",
-      "Backend",
-      "Model",
-      "Mode",
-      "Answer via",
-      ...(input === "narrative"
-        ? ["English passed", "Hindi passed", "Failures by rule", "Wall s"]
-        : [
-            "Valid JSON first / final",
-            "Found of total",
-            "Missed",
-            "Invented",
-            "Value",
-            "Unit",
-            "Date",
-            "Range",
-            "Wall s",
-            "Tokens per wall second",
-          ]),
-    ];
-    lines.push(
-      "",
-      "### " + input[0]!.toUpperCase() + input.slice(1),
-      "",
-      tableLine(header),
-      tableLine(header.map(() => ":---")),
-    );
-    const files = [
-      { backend: "MedGemma", rows: await readRows(dir, input, "medgemma") },
-      { backend: "Claude", rows: await readRows(dir, input, "claude") },
-    ];
-    const names = new Set(files.flatMap((file) => Array.from(file.rows?.keys() ?? [])));
-    if (!names.size) names.add("-");
-    for (const sample of names) {
-      for (const { backend, rows } of files) {
-        const row = rows?.get(sample);
-        const values = row ?? [rows ? "no report" : "no result file"];
-        lines.push(tableLine(header.map((_, i) => [sample, backend, ...values][i])));
-      }
-    }
-  }
-  lines.push("", "<!-- results:end -->");
-  await writeFile(
-    path,
-    doc.replace(/<!-- results:start -->[\s\S]*?<!-- results:end -->/, () => lines.join("\n")),
-  );
-}
-
-async function main() {
-  const { inputs: selected, config } = options(process.argv.slice(2));
-  const budget = { spent: 0, largest: 0 };
-  const dir = join(research, "medgemma-2-results");
-  await mkdir(dir, { recursive: true });
+export async function selectSamples(selected: readonly Input[], sample?: string) {
+  const groups = [];
   for (const input of selected) {
-    const rows: Row[] = [];
-    const markdown: string[] = [];
-    const stem = join(dir, config.backend + "-" + input);
     const names =
       input === "narrative"
         ? (await readdir(engineFixtures))
@@ -406,28 +331,52 @@ async function main() {
             .sort()
             .map((name) => name.replace(".expected.json", ""))
         : samplesFor(input);
-    for (const sample of names) {
+    const reports = names
+      .map((name, index) => ({ name, index }))
+      .filter((row) => sample === undefined || row.name === sample);
+    if (reports.length) groups.push({ input, reports });
+  }
+  if (!groups.length) throw new Error("Unknown sample for the selected input.");
+  return groups;
+}
+
+async function main() {
+  const { inputs: selected, config, sample } = options(process.argv.slice(2));
+  const groups = await selectSamples(selected, sample);
+  const budget = { spent: 0, largest: 0 };
+  const dir = join(research, "medgemma-2-results");
+  await mkdir(dir, { recursive: true });
+  for (const { input, reports } of groups) {
+    const rows: Row[] = [];
+    const markdown: string[] = [];
+    for (const { name, index } of reports) {
       const before = budget.spent;
       if (input === "narrative") {
-        const result = await narrative(sample, config, budget);
+        const result = await narrative(name, config, budget, index);
         rows.push(result.row);
         markdown.push(result.markdown);
-      } else rows.push(await extraction(sample as Sample, input, config, budget));
+      } else rows.push(await extraction(name as Sample, input, config, budget));
       budget.largest = Math.max(budget.largest, budget.spent - before);
       const last = rows.at(-1)!;
       log.info(
-        `${input} ${sample} ${last.stopped ? "stopped: budget" : last.error || last.modelFailure ? "failed" : "complete"}`,
+        `${input} ${name} ${last.stopped ? "stopped: budget" : last.overContext ? "over context" : last.error || last.modelFailure ? "failed" : "complete"}`,
       );
       if (last.stopped) break;
     }
-    if (!rows.length) break;
-    const mode = config.backend === "claude" ? "tools" : config.endpoint.mode;
-    await writeFile(
-      stem + ".json",
-      JSON.stringify({ backend: config.backend, input, mode, rows }, null, 2) + "\n",
-    );
-    if (markdown.length) await writeFile(stem + ".md", markdown.join("\n\n") + "\n");
-    await updateTable(research);
+    const endpoint = config.backend === "medgemma" ? config.endpoint : undefined;
+    const first = rows[0]!;
+    const run: Run = {
+      backend: config.backend,
+      input,
+      sample,
+      mode: endpoint?.mode ?? "tools",
+      thinking: endpoint?.thinking ?? "off",
+      context: endpoint?.context,
+      model: "usage" in first ? first.usage.model : first.english.model,
+      rows,
+    };
+    await writeRun(dir, run, markdown, endpoint?.baseUrl);
+    await updateTable(research, endpoint?.baseUrl);
     if (rows.at(-1)?.stopped) break;
   }
 }

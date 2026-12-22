@@ -3,6 +3,9 @@ import { request as httpsRequest } from "node:https";
 import { text } from "node:stream/consumers";
 import type { callTool } from "../modules/extraction/index.js";
 
+const maxTokens = 16000;
+export const defaultContext = 32768;
+export class OverContext extends Error {}
 export class ModelFailure extends Error {}
 
 export type RequestRecord = {
@@ -12,6 +15,7 @@ export type RequestRecord = {
   completionTokens?: number;
   source?: "tool" | "content";
   finishReason?: string | null;
+  reasoningChars?: number;
   parsed: boolean;
   raw?: string;
 };
@@ -21,6 +25,8 @@ export type Endpoint = {
   model: string;
   mode?: "tools" | "schema";
   timeoutMs?: number;
+  thinking?: "off" | "on";
+  context?: number;
 };
 
 type ResponseBody = {
@@ -29,6 +35,7 @@ type ResponseBody = {
     message?: {
       tool_calls?: { function: { arguments: string } }[];
       content?: string | null;
+      reasoning?: string | null;
     };
   }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -69,6 +76,15 @@ async function complete(endpoint: Endpoint, payload: unknown): Promise<ResponseB
   }
 }
 
+export function overContext(record: RequestRecord, context = defaultContext) {
+  const { promptTokens, completionTokens, finishReason } = record;
+  return (
+    completionTokens != null &&
+    ((promptTokens != null && promptTokens + completionTokens >= context) ||
+      (finishReason === "length" && completionTokens < maxTokens))
+  );
+}
+
 export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof callTool {
   return async (tool, system, blocks, usage) => {
     usage.model = endpoint.model;
@@ -100,7 +116,8 @@ export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof
     try {
       const body = await complete(endpoint, {
         model: usage.model,
-        max_tokens: 16000,
+        max_tokens: maxTokens,
+        ...(endpoint.thinking === "on" ? {} : { reasoning_effort: "none" }),
         messages: [
           { role: "system", content: system },
           { role: "user", content },
@@ -111,6 +128,7 @@ export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof
       const message = choice?.message;
       if (!message || typeof message !== "object" || Array.isArray(message))
         throw new Error("The endpoint response has no choices[0].message.");
+      record.reasoningChars = message.reasoning?.length ?? 0;
       record.finishReason = choice.finish_reason;
       record.promptTokens = body.usage?.prompt_tokens;
       record.completionTokens = body.usage?.completion_tokens;
@@ -120,6 +138,7 @@ export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof
       const args = message?.tool_calls?.[0]?.function.arguments;
       record.source = args == null ? "content" : "tool";
       record.raw = args ?? message?.content ?? "";
+      if (overContext(record, endpoint.context)) throw new OverContext("over context");
       if (record.finishReason === "length")
         throw new ModelFailure("The answer reached the output token limit.");
       const json = record.raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
