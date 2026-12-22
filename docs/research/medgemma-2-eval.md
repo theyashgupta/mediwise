@@ -4,115 +4,125 @@ Can MedGemma read the printed results and write both report narratives with the 
 The evaluation uses the same tools, validators and retries as the product.
 It sends only made-up data.
 
+## Read these limits first
+
+- **The text set is saturated.** In the first runs, E4B, 26B and Claude each scored 264 of 264 markers on 5 synthetic reports. At temperature 0, E4B scored 260.
+- **Valid JSON comes from Ollama schema mode.** Schema mode forces the JSON shape. Tools mode failed for both MedGemma models.
+- **Phone speed is not measured.** All MedGemma times come from a desktop server.
+- The Claude baseline is `claude-haiku-5-5` for extraction and for narrative.
+- The first runs sent no temperature, so the server default applied.
+- The narrative check reads form, not facts. A wrong value or status can pass.
+- Panel names and page numbers are not scored. The other columns are independent of each other.
+
 ## Results
 
 <!-- results:start -->
 
-| Run (model, input, thinking)               | Mode   | Reports | JSON parses first | JSON parses final | Passes product check | Found   | Missed | Invented | Value   | Unit    | Date  | Range   | Mean s per report | Over context | Errors |
-| :----------------------------------------- | :----- | :------ | :---------------- | :---------------- | :------------------- | :------ | :----- | :------- | :------ | :------ | :---- | :------ | :---------------- | :----------- | :----- |
-| e4b text off                               | schema | 5       | 5/5               | 5/5               | 5/5                  | 264/264 | 0/264  | 0/264    | 264/264 | 264/264 | 4/10  | 264/264 | 60.52             | 0            | 0      |
-| e4b image off                              | schema | 6       | 6/6               | 6/6               | 6/6                  | 275/283 | 8/283  | 7/282    | 255/283 | 266/283 | 2/11  | 268/283 | 56.54             | 0            | 0      |
-| e4b text on                                | schema | 5       | 5/5               | 5/5               | 5/5                  | 264/264 | 0/264  | 0/264    | 264/264 | 262/264 | 2/10  | 260/264 | 209.94            | 0            | 0      |
-| 26b text off                               | schema | 5       | 5/5               | 5/5               | 5/5                  | 264/264 | 0/264  | 0/264    | 264/264 | 264/264 | 8/10  | 264/264 | 39.32             | 0            | 0      |
-| 26b image off                              | schema | 6       | 6/6               | 6/6               | 6/6                  | 258/283 | 25/283 | 19/277   | 257/283 | 253/283 | 8/11  | 248/283 | 37.39             | 0            | 0      |
-| claude-haiku-5-5 text off                  | tools  | 5       | 5/5               | 5/5               | 5/5                  | 264/264 | 0/264  | 0/264    | 264/264 | 264/264 | 10/10 | 264/264 | 6.66              | 0            | 0      |
-| claude-haiku-5-5 image off                 | tools  | 6       | 6/6               | 6/6               | 6/6                  | 283/283 | 0/283  | 0/283    | 283/283 | 283/283 | 11/11 | 283/283 | 6.05              | 0            | 0      |
-| e4b text off intl-au-hba1c-dual (1 report) | tools  | 1       | 1/1               | 0/1               | 0/1                  | 0/14    | 14/14  | 0/0      | 0/14    | 0/14    | 0/2   | 0/14    | 150.64            | 0            | 0      |
-| e4b text on intl-au-hba1c-dual (1 report)  | tools  | 1       | 1/1               | 0/1               | 0/1                  | 0/14    | 14/14  | 0/0      | 0/14    | 0/14    | 0/2   | 0/14    | 219.04            | 0            | 0      |
-| 26b text off intl-au-hba1c-dual (1 report) | tools  | 1       | 0/1               | 0/1               | 0/1                  | 0/14    | 14/14  | 0/0      | 0/14    | 0/14    | 0/2   | 0/14    | 27.09             | 0            | 0      |
+| Run (model, input, thinking) | Mode | Reports | JSON parses first | JSON parses final | Passes product check | Found | Missed | Invented | Value | Unit | Printed dates read | Invented dates | Range bounds | Mean s per report | Over context | Errors |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| e4b text off | schema | 5 | 5/5 | 5/5 | 5/5 | 264/264 | 0/264 | 0/264 | 264/264 | 264/264 | 2/8 | 0 | 264/264 | 60.52 | 0 | 0 |
+| e4b image off | schema | 6 | 6/6 | 6/6 | 6/6 | 275/283 | 8/283 | 7/282 | 255/283 | 266/283 | 0/9 | 0 | 268/283 | 56.54 | 0 | 0 |
+| e4b text on | schema | 5 | 5/5 | 5/5 | 5/5 | 264/264 | 0/264 | 0/264 | 264/264 | 262/264 | 0/8 | 0 | 260/264 | 209.94 | 0 | 0 |
+| 26b text off | schema | 5 | 5/5 | 5/5 | 5/5 | 264/264 | 0/264 | 0/264 | 264/264 | 264/264 | 8/8 | 2 | 264/264 | 39.32 | 0 | 0 |
+| 26b image off | schema | 6 | 6/6 | 6/6 | 6/6 | 258/283 | 25/283 | 19/277 | 257/283 | 253/283 | 8/9 | 3 | 248/283 | 37.39 | 0 | 0 |
+| claude-haiku-5-5 text off | tools | 5 | 5/5 | 5/5 | 5/5 | 264/264 | 0/264 | 0/264 | 264/264 | 264/264 | 8/8 | 0 | 264/264 | 6.66 | 0 | 0 |
+| claude-haiku-5-5 image off | tools | 6 | 6/6 | 6/6 | 6/6 | 283/283 | 0/283 | 0/283 | 283/283 | 283/283 | 9/9 | 0 | 283/283 | 6.05 | 0 | 0 |
+| e4b text off intl-au-hba1c-dual (1 report) | tools | 1 | 1/1 | 0/1 | 0/1 | 0/14 | 14/14 | 0/0 | 0/14 | 0/14 | 0/2 | 0 | 0/14 | 150.64 | 0 | 0 |
+| e4b text on intl-au-hba1c-dual (1 report) | tools | 1 | 1/1 | 0/1 | 0/1 | 0/14 | 14/14 | 0/0 | 0/14 | 0/14 | 0/2 | 0 | 0/14 | 219.04 | 0 | 0 |
+| 26b text off intl-au-hba1c-dual (1 report) | tools | 1 | 0/1 | 0/1 | 0/1 | 0/14 | 14/14 | 0/0 | 0/14 | 0/14 | 0/2 | 0 | 0/14 | 27.09 | 0 | 0 |
 
 ### Narrative summary
 
-| Run (model, input, thinking)   | Mode   | Language | Hindi source                 | Passed                                     | Failures by rule                                                                                                                                                             | Over context | Errors |
-| :----------------------------- | :----- | :------- | :--------------------------- | :----------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :----- |
-| e4b narrative off              | schema | English  | -                            | 6/8                                        | too_many_sentences 4, long_sentence 3                                                                                                                                        | 0            | 0      |
-| e4b narrative off              | schema | Hindi    | model English, fixed English | 7/8 (model English 5/6, fixed English 2/2) | Hindi It changes the numbers . 3                                                                                                                                             | 0            | 0      |
-| 26b narrative off              | schema | English  | -                            | 8/8                                        | none                                                                                                                                                                         | 0            | 0      |
-| 26b narrative off              | schema | Hindi    | model English                | 6/8 (model English 6/8)                    | Hindi It changes the numbers . 6                                                                                                                                             | 0            | 0      |
-| claude-haiku-5-5 narrative off | tools  | English  | -                            | 8/8                                        | absentMarkerNames 1                                                                                                                                                          | 0            | 0      |
-| claude-haiku-5-5 narrative off | tools  | Hindi    | model English                | 7/8 (model English 7/8)                    | Hindi absentMarkerNames 1, Hindi It drops "HDL cholesterol". 1, Hindi It drops "Non-HDL cholesterol". 2, Hindi It drops "Triglycerides". 1, Hindi It changes the numbers . 2 | 0            | 0      |
+| Run (model, input, thinking) | Mode | Language | Hindi source | Passed | Passed strict | Failures by rule | Over context | Errors |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| e4b narrative off | schema | English | - | 6/8 | 4/8 | too_many_sentences 4, long_sentence 3 | 0 | 0 |
+| e4b narrative off | schema | Hindi | model English, fixed English | 7/8 (model English 5/6, fixed English 2/2) | 3/8 | Hindi It changes the numbers . 3 | 0 | 0 |
+| 26b narrative off | schema | English | - | 8/8 | 8/8 | none | 0 | 0 |
+| 26b narrative off | schema | Hindi | model English | 6/8 (model English 6/8) | 6/8 | Hindi It changes the numbers . 6 | 0 | 0 |
+| claude-haiku-5-5 narrative off | tools | English | - | 8/8 | 8/8 | absentMarkerNames 1 | 0 | 0 |
+| claude-haiku-5-5 narrative off | tools | Hindi | model English | 7/8 (model English 7/8) | 7/8 | Hindi absentMarkerNames 1, Hindi It drops "HDL cholesterol". 1, Hindi It drops "Non-HDL cholesterol". 2, Hindi It drops "Triglycerides". 1, Hindi It changes the numbers . 2 | 0 | 0 |
 
 ### Detail per report
 
 #### Text
 
-| Report                | Backend  | Model                | Mode   | Thinking | Answer via | Valid JSON first / final | Found of total | Missed | Invented | Value | Unit | Date | Range | Wall s | Tokens per wall second |
-| :-------------------- | :------- | :------------------- | :----- | :------- | :--------- | :----------------------- | :------------- | :----- | :------- | :---- | :--- | :--- | :---- | :----- | :--------------------- |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 14/14          | 0      | 0        | 14    | 14   | 0/2  | 14    | 9.53   | 52.58                  |
-| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 0/2  | 16    | 22.11  | 31.57                  |
-| intl-us-quest-style   | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 24.01  | 34.36                  |
-| sample-2024           | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 1/2  | 109   | 148.63 | 32.87                  |
-| sample-2025           | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 1/2  | 109   | 98.35  | 33.14                  |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:e4b-q4_K_M | schema | on       | content    | yes / yes                | 14/14          | 0      | 0        | 14    | 14   | 0/2  | 14    | 35.62  | 47.07                  |
-| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | on       | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 0/2  | 16    | 198.39 | 34.23                  |
-| intl-us-quest-style   | MedGemma | medgemma2:e4b-q4_K_M | schema | on       | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 0/2  | 16    | 152.03 | 34.39                  |
-| sample-2024           | MedGemma | medgemma2:e4b-q4_K_M | schema | on       | content    | yes / yes                | 109/109        | 0      | 0        | 109   | 107  | 1/2  | 107   | 332.32 | 32.72                  |
-| sample-2025           | MedGemma | medgemma2:e4b-q4_K_M | schema | on       | content    | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 1/2  | 107   | 331.33 | 40.71                  |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 14/14          | 0      | 0        | 14    | 14   | 2/2  | 14    | 11.82  | 38.67                  |
-| intl-de-decimal-comma | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 17.46  | 43.25                  |
-| intl-us-quest-style   | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 12.94  | 40.42                  |
-| sample-2024           | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 1/2  | 109   | 77.61  | 45.06                  |
-| sample-2025           | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 1/2  | 109   | 76.77  | 41.03                  |
-| intl-au-hba1c-dual    | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 14/14          | 0      | 0        | 14    | 14   | 2/2  | 14    | 3.25   | 229.29                 |
-| intl-de-decimal-comma | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 2.91   | 245.80                 |
-| intl-us-quest-style   | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 3.17   | 276.44                 |
-| sample-2024           | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 2/2  | 109   | 11.36  | 327.51                 |
-| sample-2025           | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 2/2  | 109   | 12.61  | 331.77                 |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:e4b-q4_K_M | tools  | off      | tool       | yes / no                 | 0/14           | 14     | 0        | 0     | 0    | 0/2  | 0     | 150.64 | -                      |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:e4b-q4_K_M | tools  | on       | tool       | yes / no                 | 0/14           | 14     | 0        | 0     | 0    | 0/2  | 0     | 219.04 | -                      |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:26b-q4_K_M | tools  | off      | tool       | no / no                  | 0/14           | 14     | 0        | 0     | 0    | 0/2  | 0     | 27.09  | -                      |
+| Report | Backend | Model | Mode | Thinking | Answer via | Valid JSON first / final | Found of total | Missed | Invented | Value | Unit | Printed dates read | Invented dates | Misread dates | Range bounds | Wall s | Tokens per wall second |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| intl-au-hba1c-dual | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 14/14 | 0 | 0 | 14 | 14 | 0/2 | 0 | 0 | 14 | 9.53 | 52.58 |
+| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 0/2 | 0 | 0 | 16 | 22.11 | 31.57 |
+| intl-us-quest-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 24.01 | 34.36 |
+| sample-2024 | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 0/1 | 0 | 0 | 109 | 148.63 | 32.87 |
+| sample-2025 | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 0/1 | 0 | 0 | 109 | 98.35 | 33.14 |
+| intl-au-hba1c-dual | MedGemma | medgemma2:e4b-q4_K_M | schema | on | content | yes / yes | 14/14 | 0 | 0 | 14 | 14 | 0/2 | 0 | 0 | 14 | 35.62 | 47.07 |
+| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | on | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 0/2 | 0 | 0 | 16 | 198.39 | 34.23 |
+| intl-us-quest-style | MedGemma | medgemma2:e4b-q4_K_M | schema | on | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 0/2 | 0 | 0 | 16 | 152.03 | 34.39 |
+| sample-2024 | MedGemma | medgemma2:e4b-q4_K_M | schema | on | content | yes / yes | 109/109 | 0 | 0 | 109 | 107 | 0/1 | 0 | 0 | 107 | 332.32 | 32.72 |
+| sample-2025 | MedGemma | medgemma2:e4b-q4_K_M | schema | on | content | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 0/1 | 0 | 0 | 107 | 331.33 | 40.71 |
+| intl-au-hba1c-dual | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 14/14 | 0 | 0 | 14 | 14 | 2/2 | 0 | 0 | 14 | 11.82 | 38.67 |
+| intl-de-decimal-comma | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 17.46 | 43.25 |
+| intl-us-quest-style | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 12.94 | 40.42 |
+| sample-2024 | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 1/1 | 1 | 0 | 109 | 77.61 | 45.06 |
+| sample-2025 | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 1/1 | 1 | 0 | 109 | 76.77 | 41.03 |
+| intl-au-hba1c-dual | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 14/14 | 0 | 0 | 14 | 14 | 2/2 | 0 | 0 | 14 | 3.25 | 229.29 |
+| intl-de-decimal-comma | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 2.91 | 245.80 |
+| intl-us-quest-style | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 3.17 | 276.44 |
+| sample-2024 | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 1/1 | 0 | 0 | 109 | 11.36 | 327.51 |
+| sample-2025 | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 1/1 | 0 | 0 | 109 | 12.61 | 331.77 |
+| intl-au-hba1c-dual | MedGemma | medgemma2:e4b-q4_K_M | tools | off | tool | yes / no | 0/14 | 14 | 0 | 0 | 0 | 0/2 | 0 | 0 | 0 | 150.64 | - |
+| intl-au-hba1c-dual | MedGemma | medgemma2:e4b-q4_K_M | tools | on | tool | yes / no | 0/14 | 14 | 0 | 0 | 0 | 0/2 | 0 | 0 | 0 | 219.04 | - |
+| intl-au-hba1c-dual | MedGemma | medgemma2:26b-q4_K_M | tools | off | tool | no / no | 0/14 | 14 | 0 | 0 | 0 | 0/2 | 0 | 0 | 0 | 27.09 | - |
 
 #### Image
 
-| Report                | Backend  | Model                | Mode   | Thinking | Answer via | Valid JSON first / final | Found of total | Missed | Invented | Value | Unit | Date | Range | Wall s | Tokens per wall second |
-| :-------------------- | :------- | :------------------- | :----- | :------- | :--------- | :----------------------- | :------------- | :----- | :------- | :---- | :--- | :--- | :---- | :----- | :--------------------- |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 14/14          | 0      | 0        | 14    | 14   | 0/2  | 14    | 18.34  | 36.21                  |
-| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 15   | 0/2  | 15    | 13.60  | 34.48                  |
-| intl-uk-nhs-app-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 18/19          | 1      | 1        | 0     | 18   | 0/1  | 18    | 33.58  | 35.61                  |
-| intl-us-quest-style   | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 14   | 0/2  | 16    | 16.89  | 37.25                  |
-| sample-2024           | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 105/109        | 4      | 3        | 104   | 102  | 1/2  | 101   | 125.62 | 37.60                  |
-| sample-2025           | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes / yes                | 106/109        | 3      | 3        | 105   | 103  | 1/2  | 104   | 131.22 | 36.75                  |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 14/14          | 0      | 0        | 14    | 13   | 2/2  | 14    | 11.48  | 39.71                  |
-| intl-de-decimal-comma | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 15/16          | 1      | 1        | 15    | 15   | 2/2  | 15    | 14.64  | 34.83                  |
-| intl-uk-nhs-app-style | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 19/19          | 0      | 0        | 19    | 19   | 1/1  | 19    | 22.89  | 28.75                  |
-| intl-us-quest-style   | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 1/2  | 15    | 21.24  | 39.07                  |
-| sample-2024           | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 86/109         | 23     | 17       | 86    | 84   | 1/2  | 81    | 73.66  | 38.44                  |
-| sample-2025           | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes / yes                | 108/109        | 1      | 1        | 107   | 106  | 1/2  | 104   | 80.40  | 39.07                  |
-| intl-au-hba1c-dual    | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 14/14          | 0      | 0        | 14    | 14   | 2/2  | 14    | 3.11   | 221.14                 |
-| intl-de-decimal-comma | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 2.97   | 241.08                 |
-| intl-uk-nhs-app-style | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 19/19          | 0      | 0        | 19    | 19   | 1/1  | 19    | 3.84   | 233.18                 |
-| intl-us-quest-style   | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 16/16          | 0      | 0        | 16    | 16   | 2/2  | 16    | 3.72   | 239.55                 |
-| sample-2024           | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 2/2  | 109   | 10.97  | 326.64                 |
-| sample-2025           | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes / yes                | 109/109        | 0      | 0        | 109   | 109  | 2/2  | 109   | 11.69  | 323.46                 |
+| Report | Backend | Model | Mode | Thinking | Answer via | Valid JSON first / final | Found of total | Missed | Invented | Value | Unit | Printed dates read | Invented dates | Misread dates | Range bounds | Wall s | Tokens per wall second |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| intl-au-hba1c-dual | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 14/14 | 0 | 0 | 14 | 14 | 0/2 | 0 | 2 | 14 | 18.34 | 36.21 |
+| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 15 | 0/2 | 0 | 0 | 15 | 13.60 | 34.48 |
+| intl-uk-nhs-app-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 18/19 | 1 | 1 | 0 | 18 | 0/1 | 0 | 0 | 18 | 33.58 | 35.61 |
+| intl-us-quest-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 14 | 0/2 | 0 | 0 | 16 | 16.89 | 37.25 |
+| sample-2024 | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 105/109 | 4 | 3 | 104 | 102 | 0/1 | 0 | 0 | 101 | 125.62 | 37.60 |
+| sample-2025 | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes / yes | 106/109 | 3 | 3 | 105 | 103 | 0/1 | 0 | 0 | 104 | 131.22 | 36.75 |
+| intl-au-hba1c-dual | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 14/14 | 0 | 0 | 14 | 13 | 2/2 | 0 | 0 | 14 | 11.48 | 39.71 |
+| intl-de-decimal-comma | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 15/16 | 1 | 1 | 15 | 15 | 2/2 | 0 | 0 | 15 | 14.64 | 34.83 |
+| intl-uk-nhs-app-style | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 19/19 | 0 | 0 | 19 | 19 | 1/1 | 1 | 0 | 19 | 22.89 | 28.75 |
+| intl-us-quest-style | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 1/2 | 0 | 1 | 15 | 21.24 | 39.07 |
+| sample-2024 | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 86/109 | 23 | 17 | 86 | 84 | 1/1 | 1 | 0 | 81 | 73.66 | 38.44 |
+| sample-2025 | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes / yes | 108/109 | 1 | 1 | 107 | 106 | 1/1 | 1 | 0 | 104 | 80.40 | 39.07 |
+| intl-au-hba1c-dual | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 14/14 | 0 | 0 | 14 | 14 | 2/2 | 0 | 0 | 14 | 3.11 | 221.14 |
+| intl-de-decimal-comma | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 2.97 | 241.08 |
+| intl-uk-nhs-app-style | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 19/19 | 0 | 0 | 19 | 19 | 1/1 | 0 | 0 | 19 | 3.84 | 233.18 |
+| intl-us-quest-style | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 16/16 | 0 | 0 | 16 | 16 | 2/2 | 0 | 0 | 16 | 3.72 | 239.55 |
+| sample-2024 | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 1/1 | 0 | 0 | 109 | 10.97 | 326.64 |
+| sample-2025 | Claude | claude-haiku-5-5 | tools | off | tool | yes / yes | 109/109 | 0 | 0 | 109 | 109 | 1/1 | 0 | 0 | 109 | 11.69 | 323.46 |
 
 #### Narrative
 
-| Report                | Backend  | Model                | Mode   | Thinking | Answer via | English passed | Hindi source  | Hindi passed | Failures by rule                                                                                                                                  | Wall s |
-| :-------------------- | :------- | :------------------- | :----- | :------- | :--------- | :------------- | :------------ | :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :----- |
-| full-panel            | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | no             | fixed English | yes          | too_many_sentences 2                                                                                                                              | 51.26  |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes            | model English | yes          | too_many_sentences 1                                                                                                                              | 45.42  |
-| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | no             | fixed English | yes          | too_many_sentences 1, long_sentence 3                                                                                                             | 34.47  |
-| intl-uk-nhs-app-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 27.00  |
-| intl-us-quest-style   | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes            | model English | no           | Hindi It changes the numbers . 3                                                                                                                  | 32.85  |
-| lipid-only            | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 24.56  |
-| thyroid-only          | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 16.76  |
-| unknown-units         | MedGemma | medgemma2:e4b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 16.79  |
-| full-panel            | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 19.01  |
-| intl-au-hba1c-dual    | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | no           | Hindi It changes the numbers . 3                                                                                                                  | 18.04  |
-| intl-de-decimal-comma | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 15.23  |
-| intl-uk-nhs-app-style | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 16.10  |
-| intl-us-quest-style   | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 16.25  |
-| lipid-only            | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | no           | Hindi It changes the numbers . 3                                                                                                                  | 15.58  |
-| thyroid-only          | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 14.16  |
-| unknown-units         | MedGemma | medgemma2:26b-q4_K_M | schema | off      | content    | yes            | model English | yes          | none                                                                                                                                              | 12.59  |
-| full-panel            | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | none                                                                                                                                              | 5.61   |
-| intl-au-hba1c-dual    | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | absentMarkerNames 1, Hindi absentMarkerNames 1                                                                                                    | 5.81   |
-| intl-de-decimal-comma | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | none                                                                                                                                              | 5.19   |
-| intl-uk-nhs-app-style | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | no           | Hindi It drops "HDL cholesterol". 1, Hindi It drops "Non-HDL cholesterol". 1, Hindi It drops "Triglycerides". 1, Hindi It changes the numbers . 2 | 9.01   |
-| intl-us-quest-style   | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | none                                                                                                                                              | 5.15   |
-| lipid-only            | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | Hindi It drops "Non-HDL cholesterol". 1                                                                                                           | 5.81   |
-| thyroid-only          | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | none                                                                                                                                              | 3.71   |
-| unknown-units         | Claude   | claude-haiku-5-5     | tools  | off      | tool       | yes            | model English | yes          | none                                                                                                                                              | 6.46   |
+| Report | Backend | Model | Mode | Thinking | Answer via | English passed | Hindi source | Hindi passed | Passed strict | Failures by rule | Wall s |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| full-panel | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | no | fixed English | yes | no / no | too_many_sentences 2 | 51.26 |
+| intl-au-hba1c-dual | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | too_many_sentences 1 | 45.42 |
+| intl-de-decimal-comma | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | no | fixed English | yes | no / no | too_many_sentences 1, long_sentence 3 | 34.47 |
+| intl-uk-nhs-app-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 27.00 |
+| intl-us-quest-style | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes | model English | no | yes / no | Hindi It changes the numbers . 3 | 32.85 |
+| lipid-only | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes | model English | yes | no / no | none | 24.56 |
+| thyroid-only | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 16.76 |
+| unknown-units | MedGemma | medgemma2:e4b-q4_K_M | schema | off | content | yes | model English | yes | no / no | none | 16.79 |
+| full-panel | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 19.01 |
+| intl-au-hba1c-dual | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | no | yes / no | Hindi It changes the numbers . 3 | 18.04 |
+| intl-de-decimal-comma | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 15.23 |
+| intl-uk-nhs-app-style | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 16.10 |
+| intl-us-quest-style | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 16.25 |
+| lipid-only | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | no | yes / no | Hindi It changes the numbers . 3 | 15.58 |
+| thyroid-only | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 14.16 |
+| unknown-units | MedGemma | medgemma2:26b-q4_K_M | schema | off | content | yes | model English | yes | yes / yes | none | 12.59 |
+| full-panel | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | none | 5.61 |
+| intl-au-hba1c-dual | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | absentMarkerNames 1, Hindi absentMarkerNames 1 | 5.81 |
+| intl-de-decimal-comma | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | none | 5.19 |
+| intl-uk-nhs-app-style | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | no | yes / no | Hindi It drops "HDL cholesterol". 1, Hindi It drops "Non-HDL cholesterol". 1, Hindi It drops "Triglycerides". 1, Hindi It changes the numbers . 2 | 9.01 |
+| intl-us-quest-style | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | none | 5.15 |
+| lipid-only | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | Hindi It drops "Non-HDL cholesterol". 1 | 5.81 |
+| thyroid-only | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | none | 3.71 |
+| unknown-units | Claude | claude-haiku-5-5 | tools | off | tool | yes | model English | yes | yes / yes | none | 6.46 |
 
 <!-- results:end -->
 
@@ -157,14 +167,16 @@ The Claude run cost less than 5 US cents, estimated from token counts and the re
 - E4B image values: 255 of 283 are exact. 18 of the wrong values are UK screenshot values with the unit attached, for example `128 g/L`.
 - E4B dates from text: of 8 printed dates it read 2, left out 6 and misread none.
 - E4B dates from images: of 9 printed dates it read none, left out 7 and misread 2.
-- E4B mostly left out the header fields (both dates and the lab name) in schema mode.
-- In the one tools mode answer, E4B did read the collection date and the lab name. The cause is not tested.
+- E4B mostly left out the header fields (both dates and the lab name). The schema did not require them.
+- When the schema required them, E4B returned them, but it misread 6 of 9 printed dates from images. See [Checks](#checks-of-the-first-run).
 - 26B dates: it read 8 of 8 from text and 8 of 9 from images. For two reports it copied the collection date into the blank report date.
 - 26B image misses: 23 of its 25 missed markers are in one report, `sample-2024`.
 - E4B with thinking took about 3.5 times as long in this run. It found the same markers, with 2 fewer units and 4 fewer ranges.
 - Unit matching is case sensitive. 4 of the 9 E4B image unit misses differ only in letter case, `mg/dL` for a printed `mg/dl`.
-- English narrative: E4B passed 6 of 8, 26B passed 8 of 8 and Claude passed 8 of 8.
-- Hindi narrative: E4B passed 7 of 8, 26B passed 6 of 8 and Claude passed 7 of 8. Two E4B passes use the fixed English text.
+- English narrative: E4B passed the product check 6 of 8 and the strict check 4 of 8. 26B and Claude passed 8 of 8 on both.
+- Hindi narrative: E4B passed the product check 7 of 8 and the strict check 3 of 8. 26B passed 6 of 8 and Claude 7 of 8 on both.
+- Two E4B Hindi drafts say "46 of 40" where the English says "40 of 46". The product validator accepts them.
+- One E4B draft shows the raw key `glucose_fasting`. One puts 19 sentences in 12 items. The product validator accepts both.
 - Time: Claude took about 6 s for each report, 26B about 38 s and E4B about 58 s. The server speed changed between calls, so treat MedGemma times as rough. A phone will differ.
 - E4B wrote pretty-printed JSON and often more tokens than 26B, for example 4723 against 2832 for the `sample-2024` images.
 
@@ -180,9 +192,58 @@ All five come from image input.
 | `Collected: 14/03/2025 ... Reported: 15/03/2025` | 2025-04-13 and 2025-05-13 | Invented dates |
 | `Globulin 3 g/dL 2.0 - 3.5` | `GGT`, 3 g/dL, range 2.0 - 3.5 | A value under the wrong test name |
 
+## Checks of the first run
+
+E4B only, schema mode, thinking off. Each rerun sent temperature 0. The files are in `medgemma-2-results/checks/`.
+
+### Source of the answers
+
+- The reruns went through a local proxy that logged each request. See `checks/request-log.jsonl`.
+- All 43 responses in the final result files match the log by response id, token count and answer text.
+- The reruns held a dummy Anthropic key. A fallback to Claude would fail.
+- The first runs have no proxy log. Their result files hold the raw answers and token counts.
+
+### Three repeats
+
+| E4B at temperature 0, 3 repeats | Found, min to max | Invented, min to max | Value, min to max | Printed dates read, min to max |
+| :--- | :--- | :--- | :--- | :--- |
+| Text, 5 reports | 260 to 260 of 264 | 0 to 0 | 260 to 260 of 264 | 2 to 2 of 8 |
+| Image, 6 reports | 274 to 274 of 283 | 7 to 7 | 254 to 254 of 283 | 0 to 0 of 9 |
+
+Each report gave the same answer text in all three repeats.
+Three requests ended with a network read timeout. We repeated those two image runs in full.
+
+### Header fields required in the schema
+
+The product schema requires only the rows. This check also required `collectedAt`, `reportedAt` and `labName`, and allowed null.
+The client removed a null value before the product validator read the answer.
+
+| Run | Found | Printed dates read | Misread | Left out | Invented dates | Lab name returned |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Text, first run | 264/264 | 2/8 | 0 | 6 | 0 | 1/5 |
+| Text, temperature 0 | 260/264 | 2/8 | 0 | 6 | 0 | 1/5 |
+| Text, required | 264/264 | 8/8 | 0 | 0 | 2 | 5/5 |
+| Image, first run | 275/283 | 0/9 | 2 | 7 | 0 | 1/6 |
+| Image, temperature 0 | 274/283 | 0/9 | 0 | 9 | 0 | 0/6 |
+| Image, required | 275/283 | 3/9 | 6 | 0 | 3 | 6/6 |
+
+- With the old date column, which also counted a blank as correct, text moves from 4/10 to 8/10 and image from 2/11 to 3/11.
+- Each invented date is a printed date copied into the other date field.
+- The image misreads include a swapped day and month, and a wrong year.
+- "Lab name returned" counts presence only. The script does not score the name.
+
+### Speed
+
+- A model change costs load time. In one test, E4B loaded in 8.67 s, and that request showed 17.9 tokens per second. The same request, warm, showed 90.
+- In the first runs, single requests ran at 19 to 88 tokens per second.
+- The request for the largest text report ran at 83 tokens per second at 03:41, and at 41 to 42 in two later repeats. Some other requests ran at 21 to 24.
+- For that report, the request, the cached prompt tokens and the context size were the same at both speeds. Schema mode was on each time.
+- **Cause not found** for that change. This card sent one request at a time. We did not read the server log, so another client or the GPU clock is not ruled out.
+
 ## Narrative samples from E4B
 
 These three passed the validator in both languages. A person did not check the Hindi.
+The `lipid-only` sample fails the strict check, because its 12 items hold 19 sentences.
 
 ### intl-au-hba1c-dual
 
@@ -308,6 +369,8 @@ The default `--thinking=off` requests a direct answer. Use `--thinking=on` to ke
 Use `--sample` with the filename without its extension.
 Without `--input`, a sample runs for each input that contains it. Unknown names stop the run.
 Schema mode sends the tool schema as the JSON response format.
+`--temperature=0` sets the temperature. `--require-header` requires the three header fields.
+Both need `--run=<label>`. A labelled run writes to `medgemma-2-results/checks/` and does not change the tables above.
 Ollama 0.40.25 rejects `items: false` beside `prefixItems`.
 In schema mode only, the client removes `items` from these tuples in the outgoing schema.
 It sets `minItems` and `maxItems` to the number of entries in `prefixItems`.
@@ -343,7 +406,10 @@ The script counts exact values, units and reference ranges among matched rows.
 A range matches when its numeric bounds match, even if the model includes the unit.
 For complex ranges, the script compares text after it collapses whitespace.
 Two missing ranges match. A missing range cannot match a printed range.
-The date column shows matches over checks. Other reports have two checks, including checks for missing dates.
+"Printed dates read" counts matches over the dates that the report prints.
+"Invented dates" counts a returned date where the report prints none.
+A report with no returned marker does not count in "Passes product check".
+"Range bounds" compares the numbers only, not the operator or the unit.
 If both answers fail validation, the script counts every marker as missed.
 A request reaches the context limit when prompt and completion tokens together reach the configured limit.
 A length stop before 16000 completion tokens also counts as over context.
@@ -372,6 +438,8 @@ Hindi uses the final English sentences when English passes.
 If English fails validation, the script translates a fixed English example instead.
 The fixture index selects one of two examples. A single sample keeps its original index.
 The Markdown file identifies the source and includes the fixed text when applicable.
+"Passed strict" also fails a draft that reverses "X of Y" in Hindi, holds more than 12 sentences, or shows a raw marker key.
+One fixed English sentence appears already translated in the Hindi system prompt.
 The JSON counts Hindi validator problems by rule across attempts.
 Read each backend's narrative Markdown file for raw drafts, corrections and final sentences.
 
@@ -384,7 +452,9 @@ Read each backend's narrative Markdown file for raw drafts, corrections and fina
 - Lab identification, patient details, page numbers and panel headings
 - Engine accuracy or medical accuracy of the narrative
 - Hindi quality by a person
-- Repeatability across runs. Each row is one run.
-- Extraction with the header fields required in the schema
+- Repeatability for 26B, Claude, thinking runs and narrative. Each of those rows is one run.
+- Accuracy of the lab name
+- Facts in the narrative text, such as values and status words
+- Panel names and page numbers
 - A row shape that E4B follows in tools mode. It returned the AU rows as objects.
 - Performance under concurrent requests
