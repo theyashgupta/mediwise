@@ -42,7 +42,7 @@ type ResponseBody = {
 };
 
 /** Let the evaluation timeout cover slow models that send no headers during generation. */
-async function complete(endpoint: Endpoint, payload: unknown): Promise<ResponseBody> {
+async function complete(endpoint: Endpoint, payload: unknown) {
   const base = endpoint.baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "");
   const url = new URL(base + "/v1/chat/completions");
   const request = url.protocol === "https:" ? httpsRequest : httpRequest;
@@ -65,11 +65,7 @@ async function complete(endpoint: Endpoint, payload: unknown): Promise<ResponseB
       req.on("error", reject);
       req.end(data);
     });
-    const raw = await text(response);
-    const status = response.statusCode ?? 0;
-    if (status < 200 || status >= 300)
-      throw new Error(`Endpoint returned HTTP ${status}. ${raw.slice(0, 500)}`);
-    return JSON.parse(raw);
+    return { status: response.statusCode ?? 0, raw: await text(response) };
   } catch (error) {
     signal.throwIfAborted();
     throw error;
@@ -85,7 +81,25 @@ export function overContext(record: RequestRecord, context = defaultContext) {
   );
 }
 
-export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof callTool {
+/** Ollama rejects false tuple items, so express the tuple length on a separate schema copy. */
+function ollamaSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(ollamaSchema);
+  if (!value || typeof value !== "object") return value;
+  const node = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, ollamaSchema(child)]),
+  );
+  if (node.items === false && Array.isArray(node.prefixItems)) {
+    delete node.items;
+    node.minItems = node.maxItems = node.prefixItems.length;
+  }
+  return node;
+}
+
+export function openaiCall(
+  endpoint: Endpoint,
+  records: RequestRecord[],
+  send = complete,
+): typeof callTool {
   return async (tool, system, blocks, usage) => {
     usage.model = endpoint.model;
     const content = blocks.map((block) => {
@@ -102,7 +116,7 @@ export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof
         ? {
             response_format: {
               type: "json_schema",
-              json_schema: { name, description, schema: input_schema },
+              json_schema: { name, description, schema: ollamaSchema(input_schema) },
             },
           }
         : {
@@ -114,7 +128,7 @@ export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof
     records.push(record);
     const start = performance.now();
     try {
-      const body = await complete(endpoint, {
+      const { status, raw } = await send(endpoint, {
         model: usage.model,
         max_tokens: maxTokens,
         ...(endpoint.thinking === "on" ? {} : { reasoning_effort: "none" }),
@@ -124,6 +138,18 @@ export function openaiCall(endpoint: Endpoint, records: RequestRecord[]): typeof
         ],
         ...format,
       });
+      if (
+        status === 500 &&
+        endpoint.mode !== "schema" &&
+        /\binvalid arguments in call to tool\b/i.test(raw)
+      ) {
+        record.source = "tool";
+        record.raw = raw;
+        return undefined;
+      }
+      if (status < 200 || status >= 300)
+        throw new Error(`Endpoint returned HTTP ${status}. ${raw.slice(0, 500)}`);
+      const body: ResponseBody = JSON.parse(raw);
       const choice = body?.choices?.[0];
       const message = choice?.message;
       if (!message || typeof message !== "object" || Array.isArray(message))

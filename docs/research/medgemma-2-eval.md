@@ -90,6 +90,10 @@ The default `--thinking=off` requests a direct answer. Use `--thinking=on` to ke
 Use `--sample` with the filename without its extension.
 Without `--input`, a sample runs for each input that contains it. Unknown names stop the run.
 Schema mode sends the tool schema as the JSON response format.
+Ollama 0.40.25 rejects `items: false` beside `prefixItems`.
+In schema mode only, the client removes `items` from these tuples in the outgoing schema.
+It sets `minItems` and `maxItems` to the number of entries in `prefixItems`.
+Tools mode keeps the original schema. Both modes use the original Zod validation.
 Each MedGemma request has a ten-minute timeout.
 
 **Claude calls cost money.** Use `pnpm eval:medgemma --backend=claude` only for a paid comparison.
@@ -132,7 +136,9 @@ The JSON shows parse success and schema validity for the first and final attempt
 Each request records the response source, elapsed time and available token counts.
 Each request keeps the raw answer. MedGemma records the finish reason and the character count of the reasoning.
 Each extraction row lists mismatches. These include missed and invented markers, incorrect fields and incorrect dates.
-HTTP errors include the first 500 characters of the response body.
+In tools mode, Ollama can return HTTP 500 with “invalid arguments in call to tool”.
+The script keeps that response as an invalid model answer. The product validator controls retries.
+Other HTTP errors include the first 500 characters of the response body.
 If the model does not support tools, use `--mode=schema`.
 Check prompt counts for possible context truncation. Counts alone cannot prove truncation.
 Completion tokens per wall second include page preparation and retries.

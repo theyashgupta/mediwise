@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { text } from "node:stream/consumers";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { stepUsage } from "../modules/extraction/index.js";
+import { extractReport, stepUsage } from "../modules/extraction/index.js";
 import { overContext, ModelFailure, openaiCall, type RequestRecord } from "./openai-client.js";
 
 vi.mock("../lib/anthropic.js", () => ({
@@ -165,4 +165,72 @@ test("Context checks use the request total and early length stops", () => {
   expect(overContext({ ...record, finishReason: "length", completionTokens: 16000 }, 65536)).toBe(
     false,
   );
+});
+
+const local = { model: "test-model", baseUrl: "http://test.invalid" };
+
+test("Only schema mode rewrites nested fixed tuples and leaves the original schema intact", async () => {
+  const pair = { prefixItems: [{ type: "string" }, { type: "number" }], items: false };
+  const input_schema = {
+    type: "object" as const,
+    properties: {
+      rows: { type: "array", items: { anyOf: [pair, { prefixItems: [pair], items: false }] } },
+      empty: { items: false },
+      open: { prefixItems: [{ type: "string" }], items: true },
+    },
+  };
+  const original = structuredClone(input_schema);
+  const payloads: unknown[] = [];
+  for (const mode of ["schema", "tools"] as const) {
+    const call = openaiCall({ ...local, mode }, [], async (_, payload) => {
+      payloads.push(payload);
+      return { status: 200, raw: JSON.stringify({ choices: [{ message: { content: "{}" } }] }) };
+    });
+    await call({ ...tool, input_schema }, "", [], stepUsage(""));
+  }
+  const fixed = { prefixItems: pair.prefixItems, minItems: 2, maxItems: 2 };
+  expect(payloads[0]).toHaveProperty("response_format.json_schema.schema", {
+    ...original,
+    properties: {
+      ...original.properties,
+      rows: {
+        type: "array",
+        items: { anyOf: [fixed, { prefixItems: [fixed], minItems: 1, maxItems: 1 }] },
+      },
+    },
+  });
+  expect(payloads[1]).toHaveProperty("tools.0.function.parameters", original);
+  expect(input_schema).toEqual(original);
+});
+
+const invalidArguments = JSON.stringify({
+  error: { message: "invalid arguments in call to tool record_extraction" },
+});
+
+test("Ollama tool argument errors keep the raw answer and trigger the production extraction retry", async () => {
+  const records: RequestRecord[] = [];
+  const answer = { panels: [{ name: null, rows: [["HbA1c", 5.4, "%", null, 1]] }] };
+  const call = openaiCall(local, records, async () =>
+    records.length === 1
+      ? { status: 500, raw: invalidArguments }
+      : {
+          status: 200,
+          raw: JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }),
+        },
+  );
+  const report = await extractReport([{ text: "fixture" }], stepUsage(""), call);
+  expect(report.markers).toMatchObject([{ rawName: "HbA1c", value: 5.4 }]);
+  expect(records).toMatchObject([
+    { source: "tool", raw: invalidArguments, parsed: false },
+    { parsed: true },
+  ]);
+});
+
+test.each([
+  ["schema", 500, invalidArguments],
+  ["tools", 400, invalidArguments],
+  ["tools", 500, "internal error"],
+] as const)("%s keeps unrelated HTTP %i responses as errors", async (mode, status, raw) => {
+  const call = openaiCall({ ...local, mode }, [], async () => ({ status, raw }));
+  await expect(call(tool, "", [], stepUsage(""))).rejects.toThrow(`HTTP ${status}`);
 });
