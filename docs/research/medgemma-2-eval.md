@@ -189,7 +189,7 @@ All five come from image input.
 | `Urea 17.9 mg/dL 19.3 - 42.6` | `eGFR by CKD EPI 2021`, 17.9, range 19.3 - 42.6 | A urea value becomes a very low kidney result |
 | `Total Iron Binding Capacity 366.4 µg/dL 265 - 497` | Two TIBC rows: 162.1 with range 49 - 181 (the Iron line), and 366.4 | Iron is missing and TIBC has two values |
 | `Eosinophils 2.3 % 2-6` | 2.6 | A wrong value that looks correct |
-| `Collected: 14/03/2025 ... Reported: 15/03/2025` | 2025-04-13 and 2025-05-13 | Invented dates |
+| `Collected: 14/03/2025 ... Reported: 15/03/2025` | 2025-04-13 and 2025-05-13 | Misread dates |
 | `Globulin 3 g/dL 2.0 - 3.5` | `GGT`, 3 g/dL, range 2.0 - 3.5 | A value under the wrong test name |
 
 ## Checks of the first run
@@ -199,7 +199,7 @@ E4B only, schema mode, thinking off. Each rerun sent temperature 0. The files ar
 ### Source of the answers
 
 - The reruns went through a local proxy that logged each request. See `checks/request-log.jsonl`.
-- All 43 responses in the final result files match the log by response id, token count and answer text.
+- All 44 of 44 responses in the final result files match the log by response id, token count and the start of the answer.
 - The reruns held a dummy Anthropic key. A fallback to Claude would fail.
 - The first runs have no proxy log. Their result files hold the raw answers and token counts.
 
@@ -210,7 +210,8 @@ E4B only, schema mode, thinking off. Each rerun sent temperature 0. The files ar
 | Text, 5 reports | 260 to 260 of 264 | 0 to 0 | 260 to 260 of 264 | 2 to 2 of 8 |
 | Image, 6 reports | 274 to 274 of 283 | 7 to 7 | 254 to 254 of 283 | 0 to 0 of 9 |
 
-Each report gave the same answer text in all three repeats.
+Each report gave the same answer text in all three repeats, so these repeats show no spread at temperature 0.
+The first run used the server default temperature and differs. It scored 264 against 260 on text, 275 against 274 on images, and misread 2 image dates against 0.
 Three requests ended with a network read timeout. We repeated those two image runs in full.
 
 ### Header fields required in the schema
@@ -235,7 +236,9 @@ The client removed a null value before the product validator read the answer.
 ### Speed
 
 - A model change costs load time. In one test, E4B loaded in 8.67 s, and that request showed 17.9 tokens per second. The same request, warm, showed 90.
+- The figure of 77 tokens per second was quoted before the first run. No stored request shows 14. The lowest were 17.9 in the cold load test and 20.6 in a rerun.
 - In the first runs, single requests ran at 19 to 88 tokens per second.
+- In the reruns, requests ran at about 76 to 83 until 03:42, then mostly at about 42.
 - The request for the largest text report ran at 83 tokens per second at 03:41, and at 41 to 42 in two later repeats. Some other requests ran at 21 to 24.
 - For that report, the request, the cached prompt tokens and the context size were the same at both speeds. Schema mode was on each time.
 - **Cause not found** for that change. This card sent one request at a time. We did not read the server log, so another client or the GPU clock is not ruled out.
@@ -452,7 +455,8 @@ Read each backend's narrative Markdown file for raw drafts, corrections and fina
 - Lab identification, patient details, page numbers and panel headings
 - Engine accuracy or medical accuracy of the narrative
 - Hindi quality by a person
-- Repeatability for 26B, Claude, thinking runs and narrative. Each of those rows is one run.
+- Repeatability at the server default temperature, for any model
+- Repeatability for 26B, Claude, thinking runs and narrative
 - Accuracy of the lab name
 - Facts in the narrative text, such as values and status words
 - Panel names and page numbers
