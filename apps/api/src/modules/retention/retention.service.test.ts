@@ -3,6 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 type Sweep = (before: Date) => Promise<number>;
 
 const repo = vi.hoisted(() => ({
+  deleteOldDrafts: vi.fn<Sweep>(async () => {
+    pending.add("draft");
+    return 1;
+  }),
+  deleteEmptyFailures: vi.fn<Sweep>(async () => {
+    pending.add("failed");
+    return 1;
+  }),
   deleteFinishedJobs: vi.fn<Sweep>(async () => 2),
   blankJobErrors: vi.fn<Sweep>(async () => 1),
   deleteClearedQuestions: vi.fn<Sweep>(async () => 3),
@@ -61,4 +69,33 @@ test("a failed sweep waits one hour before the next try", async () => {
   await sweepIfDue();
   expect(repo.deleteFinishedJobs).toHaveBeenCalledTimes(2);
   expect(repo.deleteDeletionLogRows).toHaveBeenCalledTimes(1);
+});
+
+const pending = vi.hoisted(() => new Set<string>());
+vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
+  listRemovablePaths: async (after?: string) => (after ? [] : [...pending]),
+  finishDeletions: async () => {},
+}));
+
+vi.mock("../../lib/storage.js", () => ({
+  remove: async (paths: string[]) => paths.forEach((p) => pending.delete(p)),
+}));
+
+test("the hourly sweep expires hour-old drafts and empty thirty-day failures then drains", async () => {
+  vi.setSystemTime(new Date("2028-09-01T00:00:00Z"));
+  pending.add("retry");
+  await sweepIfDue();
+  expect(cutoff(repo.deleteOldDrafts)).toBe("2028-08-31T23:00:00.000Z");
+  expect(cutoff(repo.deleteEmptyFailures)).toBe("2028-08-02T00:00:00.000Z");
+  expect(pending.size).toBe(0);
+});
+
+test("a failed sweep drains pending files and propagates the original error", async () => {
+  vi.setSystemTime(new Date("2028-10-01T00:00:00Z"));
+  pending.add("retry");
+  const error = new Error("connection lost");
+  repo.deleteFinishedJobs.mockRejectedValueOnce(error);
+
+  await expect(sweepIfDue()).rejects.toBe(error);
+  expect(pending.size).toBe(0);
 });

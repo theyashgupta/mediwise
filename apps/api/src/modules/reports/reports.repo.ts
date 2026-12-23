@@ -423,7 +423,8 @@ export async function updateReportFile(
   id: string,
   file: Pick<typeof reportFiles.$inferInsert, "sha256" | "pageClasses" | "skipReason">,
 ) {
-  await db.update(reportFiles).set(file).where(eq(reportFiles.id, id));
+  const updated = await db.update(reportFiles).set(file).where(eq(reportFiles.id, id));
+  return updated.count > 0;
 }
 
 /**
@@ -632,27 +633,13 @@ export async function queueDraftReport(ownerUserId: string, id: string) {
   });
 }
 
-/**
- * Deletes the owner's reports that match `where`, with their jobs, and returns the storage paths to remove.
- *
- * @remarks
- * Paths are kept only for rows the delete actually removed, so a report that changed status in between keeps its files.
- */
 async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
   return db.transaction(async (tx) => {
     const match = and(where, ownedBy(ownerUserId));
-    const files = await tx
-      .select({ reportId: reportFiles.reportId, storagePath: reportFiles.storagePath })
-      .from(reportFiles)
-      .innerJoin(reports, eq(reports.id, reportFiles.reportId))
-      .where(match);
     const deleted = await tx.delete(reports).where(match).returning({ id: reports.id });
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
-    return {
-      deletedCount: ids.length,
-      paths: files.filter((file) => ids.includes(file.reportId)).map((file) => file.storagePath),
-    };
+    return { deletedCount: ids.length };
   });
 }
 
