@@ -140,14 +140,3 @@ test("a policy page has one footer with the disclaimer, the policy links and the
     ),
   ).toBeTruthy();
 });
-
-test("a visitor can reach account deletion from the privacy policy", async () => {
-  fakeNetwork({});
-  await renderApp("/privacy", { signedIn: false });
-  await userEvent.click(await screen.findByRole("link", { name: "Delete your MediWise account" }));
-  expect(await screen.findByRole("heading", { name: "Delete your MediWise account" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: contact.email }).getAttribute("href")).toBe(
-    `mailto:${contact.email}`,
-  );
-  expect(screen.getByRole("main").textContent).toContain("at least one year");
-});

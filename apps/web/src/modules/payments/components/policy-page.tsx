@@ -221,23 +221,23 @@ export function PolicyPage({ page }: PolicyPageProps) {
   const { disclosure, revealOnClick } = useDisclosure(policy.sections, hash);
 
   return (
-    <PolicyFrame>
+    <div className="safe-area-cover mx-auto flex min-h-svh max-w-measure flex-col gap-10 px-4 pt-[calc(--spacing(12)+var(--safe-top))] pb-12 md:px-8">
+      <Link to="/" className="w-fit">
+        <Logo className="text-lg" />
+      </Link>
       <main onClick={revealOnClick}>
         <PageHeader
           title={policy.title}
           description={`${t.payments.policy.version(policyVersion)} ${t.payments.policy.lastChange(updated)}`}
         />
         {page === "privacy" && (
-          <p className="-mt-4 mb-10 flex flex-col items-start gap-3">
+          <p className="-mt-4 mb-10">
             <a
               href={`#${washingtonSectionId}`}
               className="font-medium underline underline-offset-4"
             >
               {t.payments.policy.washingtonLink}
             </a>
-            <Link to="/delete-account" className="font-medium underline underline-offset-4">
-              {t.payments.deletion.title}
-            </Link>
           </p>
         )}
         {openPages.includes(page) ? (
@@ -282,18 +282,6 @@ export function PolicyPage({ page }: PolicyPageProps) {
           </div>
         )}
       </main>
-    </PolicyFrame>
-  );
-}
-
-export function PolicyFrame({ children }: { children: ReactNode }) {
-  const t = useT();
-  return (
-    <div className="safe-area-cover mx-auto flex min-h-svh max-w-measure flex-col gap-10 px-4 pt-[calc(--spacing(12)+var(--safe-top))] pb-12 md:px-8">
-      <Link to="/" className="w-fit">
-        <Logo className="text-lg" />
-      </Link>
-      {children}
       <footer className="mt-auto flex flex-col gap-3 border-t pt-6">
         <Disclaimer />
         <nav aria-label={t.shell.footer.nav}>
