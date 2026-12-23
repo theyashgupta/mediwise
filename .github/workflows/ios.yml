@@ -1,0 +1,67 @@
+name: iOS simulator
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Check mobile build settings
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          MOBILE_VITE_APP_ORIGIN: ${{ vars.MOBILE_VITE_APP_ORIGIN }}
+        run: |
+          missing=0
+          for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY MOBILE_VITE_APP_ORIGIN; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing ${name}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run sync --filter @mediwise/mobile
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_ORIGIN: ${{ vars.MOBILE_VITE_APP_ORIGIN }}
+          VITE_LANDING_URL: https://mediwise.theyashgupta.me
+          CMS_URL: ${{ vars.CMS_URL }}
+      - name: Build the simulator app
+        run: |
+          xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Check the sign-in page
+        run: node apps/mobile/scripts/ios-smoke.mjs DerivedData/Build/Products/Debug-iphonesimulator/App.app
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-smoke
+          path: ios-smoke.png
