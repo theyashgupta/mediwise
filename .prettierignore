@@ -8,3 +8,6 @@ apps/api/src/db/migrations/meta
 README.md
 CONTRIBUTING.md
 packages/design-tokens/build
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/www/
