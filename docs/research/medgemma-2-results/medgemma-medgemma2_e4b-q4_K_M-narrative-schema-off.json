@@ -1,0 +1,491 @@
+{
+  "backend": "medgemma",
+  "input": "narrative",
+  "mode": "schema",
+  "thinking": "off",
+  "context": 32768,
+  "model": "medgemma2:e4b-q4_K_M",
+  "rows": [
+    {
+      "sample": "full-panel",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 9268,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 1592,
+        "rejections": [
+          "too_many_sentences",
+          "too_many_sentences"
+        ]
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 755,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 290,
+        "rejections": []
+      },
+      "failures": {
+        "too_many_sentences": 2
+      },
+      "hindiSource": "fixed English",
+      "englishPassed": false,
+      "hindiPassed": true,
+      "wallMs": 51259.203624999995,
+      "promptTokens": 10023,
+      "completionTokens": 1882,
+      "completionTokensPerWallSecond": 36.71535776810462,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 27853.139167,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 4616,
+          "completionTokens": 971,
+          "source": "content",
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"63 of 84 markers sit in your calibrated ranges. LDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol is 162 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Triglycerides is 238 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"triglycerides\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"VLDL cholesterol is 47.6 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"vldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Homocysteine is 18.2 µmol/L, which has risk status.\",\n      \"citedKeys\": [\n        \"homocysteine\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HDL cholesterol is 36 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Hemoglobin is 13.4 g/dL, which has optimal status.\",\n      \"citedKeys\": [\n        \"hemoglobin\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"White blood cell count is 7.2 10^3/µL, which has optimal status.\",\n      \"citedKeys\": [\n        \"wbc_count\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Creatinine is 0.96 mg/dL, which has optimal status.\",\n      \"citedKeys\": [\n        \"creatinine\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest LDL cholesterol in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for low Vitamin B12.\",\n      \"citedKeys\": [\n        \"vitamin_b12\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for low Vitamin D.\",\n      \"citedKeys\": [\n        \"vitamin_d\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for low Ferritin.\",\n      \"citedKeys\": [\n        \"ferritin\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest Triglycerides in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"triglycerides\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest VLDL cholesterol in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"vldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest Homocysteine in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"homocysteine\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HDL cholesterol in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    }\n  ]\n}"
+        },
+        {
+          "tool": "write_narrative",
+          "wallMs": 15686.480666999996,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 4652,
+          "completionTokens": 621,
+          "source": "content",
+          "raw": "{\n\"sentences\": [\n{\n\"section\": \"The headline\",\n\"text\": \"63 of 84 markers sit in your calibrated ranges.\",\n\"citedKeys\": []\n},\n{\n\"section\": \"The headline\",\n\"text\": \"LDL cholesterol is the one to move first.\",\n\"citedKeys\": [\"ldl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"LDL cholesterol is 162 mg/dL, which has risk status.\",\n\"citedKeys\": [\"ldl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Triglycerides is 238 mg/dL, which has risk status.\",\n\"citedKeys\": [\"triglycerides\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"VLDL cholesterol is 47.6 mg/dL, which has risk status.\",\n\"citedKeys\": [\"vldl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Homocysteine is 18.2 µmol/L, which has risk status.\",\n\"citedKeys\": [\"homocysteine\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"HDL cholesterol is 36 mg/dL, which has risk status.\",\n\"citedKeys\": [\"hdl_cholesterol\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Hemoglobin is 13.4 g/dL, which is optimal.\",\n\"citedKeys\": [\"hemoglobin\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"White blood cell count is 7.2 10^3/µL, which is optimal.\",\n\"citedKeys\": [\"wbc_count\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Retest LDL cholesterol in 8 to 12 weeks.\",\n\"citedKeys\": [\"ldl_cholesterol\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Retest triglycerides in 8 to 12 weeks.\",\n\"citedKeys\": [\"triglycerides\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Retest VLDL cholesterol in 8 to 12 weeks.\",\n\"citedKeys\": [\"vldl_cholesterol\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Ask your doctor about vitamin B12.\",\n\"citedKeys\": [\"vitamin_b12\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Ask your doctor about vitamin D.\",\n\"citedKeys\": [\"vitamin_d\"]\n}\n]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 7688.520666999997,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 755,
+          "completionTokens": 290,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\n\"n\": 1,\n\"text\": \"40 में से 46 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n},\n{\n\"n\": 2,\n\"text\": \"LDL cholesterol को सबसे पहले बदलने की जरूरत है।\"\n},\n{\n\"n\": 3,\n\"text\": \"LDL cholesterol 162 mg/dL है, जो जोखिम वाली स्थिति में है।\"\n},\n{\n\"n\": 4,\n\"text\": \"Triglycerides और HDL cholesterol ध्यान दें वाली स्थिति में हैं।\"\n},\n{\n\"n\": 5,\n\"text\": \"वे मिलकर मेटाबॉलिक सिंड्रोम लिपिड ट्राइड पैटर्न से मेल खाते हैं।\"\n},\n{\n\"n\": 6,\n\"text\": \"HbA1c और fasting glucose सबसे अच्छी स्थिति में हैं।\"\n},\n{\n\"n\": 7,\n\"text\": \"आपके किडनी और लिवर मार्कर सबसे अच्छी स्थिति में हैं।\"\n},\n{\n\"n\": 8,\n\"text\": \"8 से 12 हफ़्ते में लिपिड प्रोफाइल का दोबारा टेस्ट करें।\"\n},\n{\n\"n\": 9,\n\"text\": \"अपने डॉक्टर से अपनी LDL cholesterol वैल्यू के बारे में पूछें।\"\n}\n]\n}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-au-hba1c-dual",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 3998,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 1416,
+        "rejections": [
+          "too_many_sentences"
+        ]
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 900,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 343,
+        "rejections": []
+      },
+      "failures": {
+        "too_many_sentences": 1
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 45422.447458,
+      "promptTokens": 4898,
+      "completionTokens": 1759,
+      "completionTokensPerWallSecond": 38.72534613258047,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 20921.247417,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1981,
+          "completionTokens": 809,
+          "source": "content",
+          "raw": "{\n\"sentences\": [\n{\n\"section\": \"The headline\",\n\"text\": \"7 of 12 markers sit in your calibrated ranges.\",\n\"citedKeys\": []\n},\n{\n\"section\": \"The headline\",\n\"text\": \"HbA1c is the one to move first.\",\n\"citedKeys\": [\"hba1c\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"HbA1c is 6.6 %. This value has risk status.\",\n\"citedKeys\": [\"hba1c\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Fasting glucose is 115 mg/dL. This value has watch status.\",\n\"citedKeys\": [\"glucose_fasting\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"HDL cholesterol is 43 mg/dL. This value has watch status.\",\n\"citedKeys\": [\"hdl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"LDL cholesterol is 124 mg/dL. This value has watch status.\",\n\"citedKeys\": [\"ldl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Triglycerides is 168 mg/dL. This value has watch status.\",\n\"citedKeys\": [\"triglycerides\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"These markers match the metabolic_lipid_triad pattern.\",\n\"citedKeys\": [\"metabolic_lipid_triad\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Blood urea is 37 mg/dL. This value is optimal.\",\n\"citedKeys\": [\"blood_urea\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Creatinine is 0.92 mg/dL. This value is optimal.\",\n\"citedKeys\": [\"creatinine\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Uric acid is 6.4 mg/dL. This value is optimal.\",\n\"citedKeys\": [\"uric_acid\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Calcium is 9.5 mg/dL. This value is optimal.\",\n\"citedKeys\": [\"calcium\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Hemoglobin is 15.2 g/dL. This value is optimal.\",\n\"citedKeys\": [\"hemoglobin\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Ferritin is 210 ng/mL. This value is optimal.\",\n\"citedKeys\": [\"ferritin\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"LDL to HDL ratio is 2.9 ratio. This value is optimal.\",\n\"citedKeys\": [\"ldl_hdl_ratio\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Urea to creatinine ratio is 40.2 ratio. This value is optimal.\",\n\"citedKeys\": [\"urea_creatinine_ratio\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Retest HbA1c in 8 to 12 weeks.\",\n\"citedKeys\": [\"hba1c\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Ask your doctor about your HbA1c value.\",\n\"citedKeys\": [\"hba1c\"]\n}\n]\n}"
+        },
+        {
+          "tool": "write_narrative",
+          "wallMs": 14901.234666000004,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 2017,
+          "completionTokens": 607,
+          "source": "content",
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"Seven of twelve markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"HbA1c is the marker to move first.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HbA1c is 6.6 percent, which has risk status.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Fasting glucose is 115 mg/dL, which has watch status.\",\n      \"citedKeys\": [\n        \"glucose_fasting\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HDL cholesterol is 43 mg/dL, which has watch status.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol is 124 mg/dL, which has watch status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Triglycerides is 168 mg/dL, which has watch status.\",\n      \"citedKeys\": [\n        \"triglycerides\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Urea is 37 mg/dL, which has optimal status.\",\n      \"citedKeys\": [\n        \"blood_urea\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Creatinine is 0.92 mg/dL, which has optimal status.\",\n      \"citedKeys\": [\n        \"creatinine\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Uric acid is 6.4 mg/dL, which has optimal status.\",\n      \"citedKeys\": [\n        \"uric_acid\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HbA1c in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    }\n  ]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 9560.804000000004,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 900,
+          "completionTokens": 343,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\": 1, \"text\": \"बारह मार्करों में से सात आपके कैलिब्रेटेड रेंज में हैं।\"},\n{\"n\": 2, \"text\": \"HbA1c पहला मार्कर है जिसे बदलना चाहिए।\"},\n{\"n\": 3, \"text\": \"HbA1c 6.6 प्रतिशत है, जो जोखिम वाली स्थिति में है।\"},\n{\"n\": 4, \"text\": \"Fasting glucose 115 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 5, \"text\": \"HDL cholesterol 43 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 6, \"text\": \"LDL cholesterol 124 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 7, \"text\": \"Triglycerides 168 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 8, \"text\": \"Urea 37 mg/dL है, जो सबसे अच्छी स्थिति में है।\"},\n{\"n\": 9, \"text\": \"Creatinine 0.92 mg/dL है, जो सबसे अच्छी स्थिति में है।\"},\n{\"n\": 10, \"text\": \"Uric acid 6.4 mg/dL है, जो सबसे अच्छी स्थिति में है।\"},\n{\"n\": 11, \"text\": \"HbA1c का दोबारा टेस्ट 8 से 12 हफ़्ते में करें।\"}\n]\n}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-de-decimal-comma",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 4092,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 1071,
+        "rejections": [
+          "too_many_sentences",
+          "long_sentence",
+          "long_sentence",
+          "long_sentence"
+        ]
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 755,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 240,
+        "rejections": []
+      },
+      "failures": {
+        "too_many_sentences": 1,
+        "long_sentence": 3
+      },
+      "hindiSource": "fixed English",
+      "englishPassed": false,
+      "hindiPassed": true,
+      "wallMs": 34469.57183300001,
+      "promptTokens": 4847,
+      "completionTokens": 1311,
+      "completionTokensPerWallSecond": 38.033544668080054,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 19267.455625000002,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 2028,
+          "completionTokens": 714,
+          "source": "content",
+          "raw": "{\"sentences\": [{\"section\": \"The headline\", \"text\": \"10 of 16 markers sit in your calibrated ranges.\", \"citedKeys\": []}, {\"section\": \"The headline\", \"text\": \"LDL cholesterol is the one to move first.\", \"citedKeys\": [\"ldl_cholesterol\"]}, {\"section\": \"What stands out\", \"text\": \"LDL cholesterol is 148 mg/dL, which has watch status.\", \"citedKeys\": [\"ldl_cholesterol\"]}, {\"section\": \"What stands out\", \"text\": \"Total cholesterol is 231 mg/dL, which has watch status.\", \"citedKeys\": [\"total_cholesterol\"]}, {\"section\": \"What stands out\", \"text\": \"Triglycerides is 156 mg/dL, which has watch status.\", \"citedKeys\": [\"triglycerides\"]}, {\"section\": \"What stands out\", \"text\": \"HDL cholesterol is 52 mg/dL, which has watch status.\", \"citedKeys\": [\"hdl_cholesterol\"]}, {\"section\": \"What stands out\", \"text\": \"The triglycerides and HDL cholesterol markers match the metabolic_lipid_triad pattern.\", \"citedKeys\": [\"triglycerides\", \"hdl_cholesterol\", \"metabolic_lipid_triad\"]}, {\"section\": \"What looks good\", \"text\": \"Hemoglobin is 14.2 g/dL, which has optimal status.\", \"citedKeys\": [\"hemoglobin\"]}, {\"section\": \"What looks good\", \"text\": \"Creatinine is 1.05 mg/dL, which has optimal status.\", \"citedKeys\": [\"creatinine\"]}, {\"section\": \"What looks good\", \"text\": \"Blood urea is 32 mg/dL, which has optimal status.\", \"citedKeys\": [\"blood_urea\"]}, {\"section\": \"What looks good\", \"text\": \"Uric acid is 6.8 mg/dL, which has optimal status.\", \"citedKeys\": [\"uric_acid\"]}, {\"section\": \"What looks good\", \"text\": \"Sodium is 141 mmol/L, which has optimal status.\", \"citedKeys\": [\"sodium\"]}, {\"section\": \"What looks good\", \"text\": \"Potassium is 4.4 mmol/L, which has optimal status.\", \"citedKeys\": [\"potassium\"]}, {\"section\": \"What looks good\", \"text\": \"AST is 24 U/L, which has optimal status.\", \"citedKeys\": [\"ast\"]}, {\"section\": \"What looks good\", \"text\": \"ALT is 31 U/L, which has optimal status.\", \"citedKeys\": [\"alt\"]}, {\"section\": \"What looks good\", \"text\": \"Thyroid stimulating hormone is 1.85 µIU/mL, which has optimal status.\", \"citedKeys\": [\"tsh\"]}, {\"section\": \"What looks good\", \"text\": \"Ferritin is 120 ng/mL, which has optimal status.\", \"citedKeys\": [\"ferritin\"]}, {\"section\": \"What to do next\", \"text\": \"Ask your doctor about your LDL cholesterol value.\", \"citedKeys\": [\"ldl_cholesterol\"]}, {\"section\": \"What to do next\", \"text\": \"Retest the lipid profile in 8 to 12 weeks.\", \"citedKeys\": [\"ldl_cholesterol\", \"triglycerides\"]}]}"
+        },
+        {
+          "tool": "write_narrative",
+          "wallMs": 8356.638625000007,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 2064,
+          "completionTokens": 357,
+          "source": "content",
+          "raw": "{\"sentences\": [{\"section\": \"The headline\", \"text\": \"Ten of sixteen markers sit in your calibrated ranges. LDL cholesterol is the one to move first.\", \"citedKeys\": [\"ldl_cholesterol\"]}, {\"section\": \"What stands out\", \"text\": \"LDL cholesterol is 148 mg/dL and has watch status. Fasting glucose is 104 mg/dL and has watch status. Total cholesterol is 231 mg/dL and has watch status. HDL cholesterol is 52 mg/dL and has watch status. Triglycerides is 156 mg/dL and has watch status.\", \"citedKeys\": [\"ldl_cholesterol\", \"glucose_fasting\", \"total_cholesterol\", \"hdl_cholesterol\", \"triglycerides\"]}, {\"section\": \"What looks good\", \"text\": \"HbA1c is 5.8 % and has watch status. Triglyceride to HDL ratio is 3 ratio and has risk status. Estimated average glucose is 120 mg/dL and has watch status. Estimated GFR is 83 mL/min/1.73m² and has watch status.\", \"citedKeys\": [\"hba1c\", \"tg_hdl_ratio\", \"estimated_average_glucose\", \"egfr\"]}, {\"section\": \"What to do next\", \"text\": \"Retest LDL cholesterol in 8 to 12 weeks. Ask your doctor about your LDL cholesterol value. Consider checking your waist size and blood pressure. Retest HbA1c and fasting glucose in 3 to 6 months.\", \"citedKeys\": [\"ldl_cholesterol\", \"glucose_fasting\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 6814.856291000004,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 755,
+          "completionTokens": 240,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\":1, \"text\": \"40 में से 46 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"},\n{\"n\":2, \"text\": \"LDL cholesterol को पहले बदला जाना चाहिए।\"},\n{\"n\":3, \"text\": \"LDL cholesterol 162 mg/dL है, जो जोखिम वाली स्थिति में है।\"},\n{\"n\":4, \"text\": \"Triglycerides और HDL cholesterol ध्यान दें वाली स्थिति में हैं।\"},\n{\"n\":5, \"text\": \"वे मिलकर मेटाबॉलिक सिंड्रोम लिपिड ट्रायड पैटर्न से मेल खाते हैं।\"},\n{\"n\":6, \"text\": \"HbA1c और fasting glucose सबसे अच्छी स्थिति में हैं।\"},\n{\"n\":7, \"text\": \"आपके किडनी और लीवर मार्कर सबसे अच्छी स्थिति में हैं।\"},\n{\"n\":8, \"text\": \"लिपिड प्रोफाइल का दोबारा टेस्ट 8 से 12 हफ़्ते में करें।\"},\n{\"n\":9, \"text\": \"अपने डॉक्टर से LDL cholesterol की वैल्यू के बारे में पूछें।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-uk-nhs-app-style",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1991,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 550
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 972,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 394,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 26997.560291,
+      "promptTokens": 2963,
+      "completionTokens": 944,
+      "completionTokensPerWallSecond": 34.966122487545476,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 14844.033292000007,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1991,
+          "completionTokens": 550,
+          "source": "content",
+          "raw": "{\n\"sentences\": [\n{\n\"section\": \"The headline\",\n\"text\": \"14 of 19 markers sit in your calibrated ranges.\",\n\"citedKeys\": []\n},\n{\n\"section\": \"The headline\",\n\"text\": \"HDL cholesterol is the one to move first.\",\n\"citedKeys\": [\"hdl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"HDL cholesterol is 50 mg/dL, which has watch status.\",\n\"citedKeys\": [\"hdl_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"HbA1c is 6.2 %, which has watch status.\",\n\"citedKeys\": [\"hba1c\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Total cholesterol is 217 mg/dL, which has watch status.\",\n\"citedKeys\": [\"total_cholesterol\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Vitamin D (25-OH) is 24.8 ng/mL, which has watch status.\",\n\"citedKeys\": [\"vitamin_d\"]\n},\n{\n\"section\": \"What stands out\",\n\"text\": \"Estimated GFR is 88 mL/min/1.73m², which has watch status.\",\n\"citedKeys\": [\"egfr\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Hemoglobin is 12.8 g/dL, which is optimal.\",\n\"citedKeys\": [\"hemoglobin\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"White blood cell count is 6.2 10^3/µL, which is optimal.\",\n\"citedKeys\": [\"wbc_count\"]\n},\n{\n\"section\": \"What looks good\",\n\"text\": \"Fasting glucose is 97 mg/dL, which is optimal.\",\n\"citedKeys\": [\"glucose_fasting\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Retest HbA1c and fasting glucose in 3 to 6 months.\",\n\"citedKeys\": [\"hba1c\"]\n},\n{\n\"section\": \"What to do next\",\n\"text\": \"Ask your doctor about a supplement for low Vitamin D (25-OH).\",\n\"citedKeys\": [\"vitamin_d\"]\n}\n]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 12116.118292,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 972,
+          "completionTokens": 394,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\": 1, \"text\": \"19 मार्करों में से 14 आपके कैलिब्रेटेड रेंज में हैं।\"},\n{\"n\": 2, \"text\": \"HDL cholesterol पहला बदलाव करने वाला है।\"},\n{\"n\": 3, \"text\": \"HDL cholesterol 50 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 4, \"text\": \"HbA1c 6.2 % है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 5, \"text\": \"Total cholesterol 217 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 6, \"text\": \"Vitamin D (25-OH) 24.8 ng/mL है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 7, \"text\": \"Estimated GFR 88 mL/min/1.73m² है, जो ध्यान दें वाली स्थिति में है।\"},\n{\"n\": 8, \"text\": \"Hemoglobin 12.8 g/dL है, जो सबसे अच्छी स्थिति में है।\"},\n{\"n\": 9, \"text\": \"White blood cell count 6.2 10^3/µL है, जो सबसे अच्छी स्थिति में है।\"},\n{\"n\": 10, \"text\": \"Fasting glucose 97 mg/dL है, जो सबसे अच्छी स्थिति में है।\"},\n{\"n\": 11, \"text\": \"HbA1c और fasting glucose का 3 से 6 महीने में दोबारा टेस्ट करें।\"},\n{\"n\": 12, \"text\": \"कम Vitamin D (25-OH) के लिए डॉक्टर से सप्लीमेंट के बारे में पूछें।\"}\n]\n}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-us-quest-style",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 2099,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 650
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 2551,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 394,
+        "rejections": [
+          "It changes the numbers .",
+          "It changes the numbers .",
+          "It changes the numbers ."
+        ]
+      },
+      "failures": {
+        "Hindi It changes the numbers .": 3
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": false,
+      "wallMs": 32853.97112500001,
+      "promptTokens": 4650,
+      "completionTokens": 1044,
+      "completionTokensPerWallSecond": 31.77698050649272,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 20168.40979199999,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 2099,
+          "completionTokens": 650,
+          "source": "content",
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"Seven of fifteen markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"HDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HDL cholesterol is 44 mg/dL and has risk status.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol is 136 mg/dL and has watch status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Estimated GFR is 82 mL/min/1.73m² and has watch status.\",\n      \"citedKeys\": [\n        \"egfr\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Vitamin D (25-OH) is 24 ng/mL and has watch status.\",\n      \"citedKeys\": [\n        \"vitamin_d\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Triglycerides is 160 mg/dL and has watch status.\",\n      \"citedKeys\": [\n        \"triglycerides\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Blood urea nitrogen and creatinine are optimal.\",\n      \"citedKeys\": [\n        \"bun\",\n        \"creatinine\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"ALT and AST are optimal.\",\n      \"citedKeys\": [\n        \"alt\",\n        \"ast\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HDL cholesterol in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for low Vitamin D (25-OH).\",\n      \"citedKeys\": [\n        \"vitamin_d\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for low Ferritin.\",\n      \"citedKeys\": [\n        \"ferritin\"\n      ]\n    }\n  ]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 10551.32491699999,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 935,
+          "completionTokens": 324,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\":1,\"text\":\"15 में से 7 मार्कर आपके कैलिब्रेटेड रेंज में हैं।\"},\n{\"n\":2,\"text\":\"HDL cholesterol पहला है जो बदलना चाहिए।\"},\n{\"n\":3,\"text\":\"HDL cholesterol 44 mg/dL है और जोखिम वाली स्थिति में है।\"},\n{\"n\":4,\"text\":\"LDL cholesterol 136 mg/dL है और ध्यान दें वाली स्थिति में है।\"},\n{\"n\":5,\"text\":\"Estimated GFR 82 mL/min/1.73m² है और ध्यान दें वाली स्थिति में है।\"},\n{\"n\":6,\"text\":\"Vitamin D (25-OH) 24 ng/mL है और ध्यान दें वाली स्थिति में है।\"},\n{\"n\":7,\"text\":\"Triglycerides 160 mg/dL है और ध्यान दें वाली स्थिति में है।\"},\n{\"n\":8,\"text\":\"Blood urea nitrogen और creatinine सबसे अच्छी स्थिति में हैं।\"},\n{\"n\":9,\"text\":\"ALT और AST सबसे अच्छी स्थिति में हैं।\"},\n{\"n\":10,\"text\":\"HDL cholesterol का 8 से 12 हफ़्ते में दोबारा टेस्ट करें।\"},\n{\"n\":11,\"text\":\"कम Vitamin D (25-OH) के लिए डॉक्टर से सप्लीमेंट के बारे में पूछें।\"},\n{\"n\":12,\"text\":\"कम Ferritin के लिए डॉक्टर से सप्लीमेंट के बारे में पूछें।\"}\n]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1497.6927499999874,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 808,
+          "completionTokens": 43,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\n\"n\": 1,\n\"text\": \"15 में से 7 मार्कर आपके कैलिब्रेटेड रेंज में हैं।\"\n}\n]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 608.8187920000055,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 808,
+          "completionTokens": 27,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"15 में से 7 मार्कर आपके कैलिब्रेटेड रेंज में हैं।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "lipid-only",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1596,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 410
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 879,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 365,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 24557.307833,
+      "promptTokens": 2475,
+      "completionTokens": 775,
+      "completionTokensPerWallSecond": 31.558833943456886,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 13031.734459,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1596,
+          "completionTokens": 410,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"Two of eight markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"LDL cholesterol is the one to move first.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"LDL cholesterol is 138 mg/dL. This value has risk status.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"Non-HDL cholesterol is 164 mg/dL. This value has risk status.\",\"citedKeys\":[\"non_hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"HDL cholesterol is 48 mg/dL. This value has risk status.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"The LDL to HDL ratio is 2.9. This value has watch status.\",\"citedKeys\":[\"ldl_hdl_ratio\"]},{\"section\":\"What stands out\",\"text\":\"The total cholesterol to HDL ratio is 4.4. This value has watch status.\",\"citedKeys\":[\"tc_hdl_ratio\"]},{\"section\":\"What looks good\",\"text\":\"Triglycerides is 128 mg/dL. This value has optimal status.\",\"citedKeys\":[\"triglycerides\"]},{\"section\":\"What looks good\",\"text\":\"VLDL cholesterol is 25.6 mg/dL. This value has optimal status.\",\"citedKeys\":[\"vldl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Retest LDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Retest Non-HDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"non_hdl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Retest HDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"hdl_cholesterol\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 11505.263042000006,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 879,
+          "completionTokens": 365,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\":1, \"text\": \"आठ में से दो मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"},\n{\"n\":2, \"text\": \"LDL cholesterol पहले बदलने वाला मार्कर है।\"},\n{\"n\":3, \"text\": \"LDL cholesterol 138 mg/dL है। इस वैल्यू में जोखिम वाली स्थिति है।\"},\n{\"n\":4, \"text\": \"Non-HDL cholesterol 164 mg/dL है। इस वैल्यू में जोखिम वाली स्थिति है।\"},\n{\"n\":5, \"text\": \"HDL cholesterol 48 mg/dL है। इस वैल्यू में जोखिम वाली स्थिति है।\"},\n{\"n\":6, \"text\": \"LDL to HDL ratio 2.9 है। इस वैल्यू में ध्यान दें वाली स्थिति है।\"},\n{\"n\":7, \"text\": \"total cholesterol to HDL ratio 4.4 है। इस वैल्यू में ध्यान दें वाली स्थिति है।\"},\n{\"n\":8, \"text\": \"Triglycerides 128 mg/dL है। इस वैल्यू में सबसे अच्छी स्थिति है।\"},\n{\"n\":9, \"text\": \"VLDL cholesterol 25.6 mg/dL है। इस वैल्यू में सबसे अच्छी स्थिति है।\"},\n{\"n\":10, \"text\": \"LDL cholesterol का दोबारा टेस्ट 8 से 12 हफ़्ते में करें।\"},\n{\"n\":11, \"text\": \"Non-HDL cholesterol का दोबारा टेस्ट 8 से 12 हफ़्ते में करें।\"},\n{\"n\":12, \"text\": \"HDL cholesterol का दोबारा टेस्ट 8 से 12 हफ़्ते में करें।\"}\n]\n}"
+        }
+      ]
+    },
+    {
+      "sample": "thyroid-only",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1300,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 396
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 715,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 189,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 16763.21083299999,
+      "promptTokens": 2015,
+      "completionTokens": 585,
+      "completionTokensPerWallSecond": 34.89784897582815,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 11139.213208000001,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1300,
+          "completionTokens": 396,
+          "source": "content",
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"Three of four markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"Anti-TPO antibodies is the one to move first.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Anti-TPO antibodies is 62 IU/mL.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"This value has a risk status.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Thyroid stimulating hormone is optimal.\",\n      \"citedKeys\": [\n        \"tsh\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Free T4 is optimal.\",\n      \"citedKeys\": [\n        \"free_t4\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Free T3 is optimal.\",\n      \"citedKeys\": [\n        \"free_t3\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest Anti-TPO antibodies in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    }\n  ]\n}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 5612.489666000009,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 715,
+          "completionTokens": 189,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\":1, \"text\": \"चार में से तीन मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"},\n{\"n\":2, \"text\": \"Anti-TPO antibodies पहला बदलने वाले हैं।\"},\n{\"n\":3, \"text\": \"Anti-TPO antibodies 62 IU/mL है।\"},\n{\"n\":4, \"text\": \"इस वैल्यू का जोखिम वाली स्थिति है।\"},\n{\"n\":5, \"text\": \"Thyroid stimulating hormone सबसे अच्छी स्थिति में है।\"},\n{\"n\":6, \"text\": \"Free T4 सबसे अच्छी स्थिति में है।\"},\n{\"n\":7, \"text\": \"Free T3 सबसे अच्छी स्थिति में है।\"},\n{\"n\":8, \"text\": \"Anti-TPO antibodies का 8 से 12 हफ़्ते में दोबारा टेस्ट करें।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "unknown-units",
+      "english": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1381,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 316
+      },
+      "hindi": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 759,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 245,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 16785.49541600002,
+      "promptTokens": 2140,
+      "completionTokens": 561,
+      "completionTokensPerWallSecond": 33.421712383016825,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 8711.094083999982,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1381,
+          "completionTokens": 316,
+          "source": "content",
+          "raw": "{\"sentences\": [{\"section\": \"The headline\", \"text\": \"Only one marker sits in your calibrated range.\", \"citedKeys\": []}, {\"section\": \"The headline\", \"text\": \"Fasting glucose is the one to move first.\", \"citedKeys\": [\"glucose_fasting\"]}, {\"section\": \"What stands out\", \"text\": \"Fasting glucose is 110 mg/dL.\", \"citedKeys\": [\"glucose_fasting\"]}, {\"section\": \"What stands out\", \"text\": \"This value has watch status.\", \"citedKeys\": [\"glucose_fasting\"]}, {\"section\": \"What stands out\", \"text\": \"The marker is above the optimal range.\", \"citedKeys\": [\"glucose_fasting\"]}, {\"section\": \"What looks good\", \"text\": \"Creatinine is 1.1 mg/dL.\", \"citedKeys\": [\"creatinine\"]}, {\"section\": \"What looks good\", \"text\": \"Creatinine has optimal status.\", \"citedKeys\": [\"creatinine\"]}, {\"section\": \"What looks good\", \"text\": \"Hemoglobin is 14.1.\", \"citedKeys\": [\"hemoglobin\"]}, {\"section\": \"What to do next\", \"text\": \"Ask your doctor about your glucose_fasting value.\", \"citedKeys\": [\"glucose_fasting\"]}, {\"section\": \"What to do next\", \"text\": \"Retest HbA1c and fasting glucose in 3 to 6 months.\", \"citedKeys\": [\"glucose_fasting\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 8062.340250000008,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 759,
+          "completionTokens": 245,
+          "source": "content",
+          "raw": "{\n\"items\": [\n{\"n\": 1, \"text\": \"केवल एक मार्कर आपकी कैलिब्रेटेड रेंज में है।\"},\n{\"n\": 2, \"text\": \"Fasting glucose वह है जो पहले बदलना चाहिए।\"},\n{\"n\": 3, \"text\": \"Fasting glucose 110 mg/dL है।\"},\n{\"n\": 4, \"text\": \"इस वैल्यू की स्थिति ध्यान दें वाली है।\"},\n{\"n\": 5, \"text\": \"यह मार्कर सबसे अच्छी स्थिति में नहीं है।\"},\n{\"n\": 6, \"text\": \"Creatinine 1.1 mg/dL है।\"},\n{\"n\": 7, \"text\": \"Creatinine की स्थिति सबसे अच्छी स्थिति में है।\"},\n{\"n\": 8, \"text\": \"Hemoglobin 14.1 है।\"},\n{\"n\": 9, \"text\": \"अपने डॉक्टर से अपने glucose_fasting वैल्यू के बारे में पूछें।\"},\n{\"n\": 10, \"text\": \"HbA1c और fasting glucose का 3 से 6 महीने में दोबारा टेस्ट करें।\"}]}"
+        }
+      ]
+    }
+  ]
+}

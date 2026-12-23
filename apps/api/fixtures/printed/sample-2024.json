@@ -1,0 +1,662 @@
+{
+  "collectedAt": "2024-03-09",
+  "reportedAt": null,
+  "markers": [
+    {
+      "name": "25 Hydroxy, Vitamin D",
+      "value": "11.8",
+      "unit": "ng/mL",
+      "range": "30 - 100"
+    },
+    {
+      "name": "Folate Serum",
+      "value": "4.9",
+      "unit": "ng/mL",
+      "range": null
+    },
+    {
+      "name": "Vitamin B12",
+      "value": "401.9",
+      "unit": "pg/mL",
+      "range": null
+    },
+    {
+      "name": "A.G. ratio",
+      "value": "1.7",
+      "unit": "ratio",
+      "range": "0.8 - 2.0"
+    },
+    {
+      "name": "Albumin",
+      "value": "5",
+      "unit": "g/dL",
+      "range": "3.5 - 5.2"
+    },
+    {
+      "name": "Alkaline Phosphatase",
+      "value": "66",
+      "unit": "U/L",
+      "range": "40 - 129"
+    },
+    {
+      "name": "AST/ALT Ratio",
+      "value": "0.98",
+      "unit": "ratio",
+      "range": "<1"
+    },
+    {
+      "name": "Bilirubin (Direct)",
+      "value": "0.279",
+      "unit": "mg/dL",
+      "range": "< 0.2"
+    },
+    {
+      "name": "Bilirubin (Indirect)",
+      "value": "0.68",
+      "unit": "mg/dL",
+      "range": "0.0 - 0.8"
+    },
+    {
+      "name": "Bilirubin (Total)",
+      "value": "0.893",
+      "unit": "mg/dL",
+      "range": null
+    },
+    {
+      "name": "GGTP (Gamma GT), Serum",
+      "value": "19",
+      "unit": "U/L",
+      "range": "1 - 60"
+    },
+    {
+      "name": "Globulin",
+      "value": "3",
+      "unit": "g/dL",
+      "range": "2.0 - 3.5"
+    },
+    {
+      "name": "SGOT- Aspartate Transaminase (AST)",
+      "value": "24.1",
+      "unit": "U/L",
+      "range": "0 - 40"
+    },
+    {
+      "name": "SGPT- Alanine Transaminase (ALT)",
+      "value": "21.7",
+      "unit": "U/L",
+      "range": "0 - 40"
+    },
+    {
+      "name": "Total Protein",
+      "value": "7.76",
+      "unit": "g/dL",
+      "range": "6.4 - 8.2"
+    },
+    {
+      "name": "Absolute Basophil Count",
+      "value": "0.02",
+      "unit": "10^3/µL",
+      "range": "20 - 100"
+    },
+    {
+      "name": "Absolute Eosinophil Count",
+      "value": "0.14",
+      "unit": "10^3/µL",
+      "range": "20 - 500"
+    },
+    {
+      "name": "Absolute Lymphocyte Count",
+      "value": "2.05",
+      "unit": "10^3/µL",
+      "range": "1000 - 3000"
+    },
+    {
+      "name": "Absolute Monocyte Count",
+      "value": "0.33",
+      "unit": "10^3/µL",
+      "range": "200 - 1200"
+    },
+    {
+      "name": "Absolute Neutrophil Count",
+      "value": "3.32",
+      "unit": "10^3/µL",
+      "range": "2000 - 7000"
+    },
+    {
+      "name": "Basophils",
+      "value": "0.4",
+      "unit": "%",
+      "range": "0-2"
+    },
+    {
+      "name": "Eosinophils",
+      "value": "2.6",
+      "unit": "%",
+      "range": "2-6"
+    },
+    {
+      "name": "Haemoglobin",
+      "value": "15",
+      "unit": "g/dL",
+      "range": "13 - 17"
+    },
+    {
+      "name": "Lymphocytes",
+      "value": "34.5",
+      "unit": "%",
+      "range": "20 - 40"
+    },
+    {
+      "name": "MCH",
+      "value": "29.5",
+      "unit": "pg",
+      "range": "27 - 32"
+    },
+    {
+      "name": "MCHC",
+      "value": "33.5",
+      "unit": "g/dL",
+      "range": "31.5 - 34.5"
+    },
+    {
+      "name": "MCV",
+      "value": "95.4",
+      "unit": "fL",
+      "range": "81 - 99"
+    },
+    {
+      "name": "Monocytes",
+      "value": "5.4",
+      "unit": "%",
+      "range": "2 - 10"
+    },
+    {
+      "name": "MPV",
+      "value": "13.1",
+      "unit": "fL",
+      "range": "7 - 12"
+    },
+    {
+      "name": "Neutrophils",
+      "value": "57.8",
+      "unit": "%",
+      "range": "40 - 80"
+    },
+    {
+      "name": "Packed Cell, Volume",
+      "value": "51.5",
+      "unit": "%",
+      "range": "40 - 50"
+    },
+    {
+      "name": "Peripheral Smear DLC",
+      "value": "No abnormal cell seen.",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Peripheral Smear Hemoparasite",
+      "value": "No hemoparasite seen on thin smear examined.",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Peripheral Smear Platelets",
+      "value": "Adequate on smear.",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Peripheral Smear RBC",
+      "value": "Normocytic / Normochromic",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Peripheral Smear WBC",
+      "value": "TLC-Normal",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Platelet Count",
+      "value": "195",
+      "unit": "x 1000/µL",
+      "range": "150 - 400"
+    },
+    {
+      "name": "RBC Count",
+      "value": "5.72",
+      "unit": "mill/µL",
+      "range": "4.5 - 5.5"
+    },
+    {
+      "name": "RDW",
+      "value": "12",
+      "unit": "%",
+      "range": "11 - 16"
+    },
+    {
+      "name": "Total Leucocyte Count (TLC)",
+      "value": "5.76",
+      "unit": "10^3/µL",
+      "range": "4000 -10000"
+    },
+    {
+      "name": "Albumin, Urine",
+      "value": "246",
+      "unit": "mg/L",
+      "range": "< 1.9"
+    },
+    {
+      "name": "Albumin/Creatinine Ratio",
+      "value": "22.8",
+      "unit": "mg/g Creatinine",
+      "range": "< 30"
+    },
+    {
+      "name": "Blood Urea Nitrogen",
+      "value": "7",
+      "unit": "mg/dL",
+      "range": "7 - 21"
+    },
+    {
+      "name": "Blood Urea Nitrogen",
+      "value": "7.51",
+      "unit": "mg/dl",
+      "range": null
+    },
+    {
+      "name": "Bun/Creatinine Ratio",
+      "value": "8.5",
+      "unit": "ratio",
+      "range": null
+    },
+    {
+      "name": "Creatinine",
+      "value": "0.85",
+      "unit": "mg/dL",
+      "range": "0.7 - 1.2"
+    },
+    {
+      "name": "Creatinine, Urine",
+      "value": "99.1",
+      "unit": "mg/dL",
+      "range": null
+    },
+    {
+      "name": "eGFR by CKD EPI 2021",
+      "value": "115.43",
+      "unit": null,
+      "range": null,
+      "nameAliases": ["eGFR (CKD-EPI 2021)"]
+    },
+    {
+      "name": "eGFR by MDRD",
+      "value": "111.7",
+      "unit": "mL/min/1.73m²",
+      "range": "> 90",
+      "nameAliases": ["eGFR (MDRD)"]
+    },
+    {
+      "name": "Urea",
+      "value": "18.6",
+      "unit": "mg/dL",
+      "range": "19.3 - 42.6"
+    },
+    {
+      "name": "Anti Hbs Titre",
+      "value": "<2.0",
+      "unit": "mIU/mL",
+      "range": null
+    },
+    {
+      "name": "Creatine Kinase (CPK)",
+      "value": "83",
+      "unit": "U/L",
+      "range": "0 - 190"
+    },
+    {
+      "name": "HBsAg",
+      "value": "Non Reactive",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "HCV, IgG",
+      "value": "NON REACTIVE",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "LDH",
+      "value": "200",
+      "unit": "U/L",
+      "range": "135 - 250"
+    },
+    {
+      "name": "Apo B/ Apo A1 Ratio",
+      "value": "0.69",
+      "unit": "ratio",
+      "range": null
+    },
+    {
+      "name": "Apolipoprotein (A)",
+      "value": "133",
+      "unit": "mg/dL",
+      "range": null
+    },
+    {
+      "name": "Apolipoprotein (B)",
+      "value": "85",
+      "unit": "mg/dL",
+      "range": "101 - 215"
+    },
+    {
+      "name": "Cholesterol",
+      "value": "170.7",
+      "unit": "mg/dL",
+      "range": "0 - 200"
+    },
+    {
+      "name": "HDL Cholesterol",
+      "value": "42",
+      "unit": "mg/dL",
+      "range": "> 60"
+    },
+    {
+      "name": "LDL Cholesterol",
+      "value": "136",
+      "unit": "mg/dL",
+      "range": "0 - 100"
+    },
+    {
+      "name": "Non-HDL Cholesterol",
+      "value": "151.9",
+      "unit": "mg/dL",
+      "range": "< 130"
+    },
+    {
+      "name": "Total Cholesterol/HDL Ratio",
+      "value": "4.5",
+      "unit": "ratio",
+      "range": "3.3 - 4.4"
+    },
+    {
+      "name": "Triglyceride",
+      "value": "71.5",
+      "unit": "mg/dL",
+      "range": "0 - 150"
+    },
+    {
+      "name": "VLDL Cholesterol",
+      "value": "14.5",
+      "unit": "mg/dL",
+      "range": "0 - 40"
+    },
+    {
+      "name": "Average Glucose Value For the Last 3 Months",
+      "value": "100.96",
+      "unit": "mg/dL",
+      "range": null
+    },
+    {
+      "name": "Average Glucose Value For the Last 3 Months IFCC",
+      "value": "6.13",
+      "unit": "mmol/L",
+      "range": null
+    },
+    {
+      "name": "Glucose (Fasting)",
+      "value": "76.2",
+      "unit": "mg/dL",
+      "range": "60 - 100"
+    },
+    {
+      "name": "Glycosylated Haemoglobin(Hb A1c)",
+      "value": "5.1",
+      "unit": "%",
+      "range": "0 - 5.7"
+    },
+    {
+      "name": "Glycosylated Haemoglobin(Hb A1c) IFCC",
+      "value": "36.15",
+      "unit": "mmol/mol",
+      "range": "< 39.0"
+    },
+    {
+      "name": "Bacteria",
+      "value": "ABSENT",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Bilirubin",
+      "value": "ABSENT",
+      "unit": null,
+      "range": "<1.2"
+    },
+    {
+      "name": "Blood",
+      "value": "ABSENT",
+      "unit": null,
+      "range": "7 - 21"
+    },
+    {
+      "name": "Cast",
+      "value": "ABSENT",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Colour",
+      "value": "PALE YELLOW",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Crystals",
+      "value": "ABSENT",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Glucose.",
+      "value": "ABSENT",
+      "unit": "mg/dl",
+      "range": null
+    },
+    {
+      "name": "Ketones",
+      "value": "ABSENT",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Nitrite",
+      "value": "NEGATIVE",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "PH",
+      "value": "6",
+      "unit": "pH",
+      "range": "4.5 - 8.0"
+    },
+    {
+      "name": "Protein",
+      "value": "ABSENT",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Red Blood Cells (RBC)",
+      "value": "ABSENT",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "Specific Gravity",
+      "value": "1.02",
+      "unit": "ratio",
+      "range": "1.005 - 1.03"
+    },
+    {
+      "name": "Squamous Epithelial Cells",
+      "value": "1-2",
+      "unit": null,
+      "range": "1-2"
+    },
+    {
+      "name": "Urobilinogen",
+      "value": "NORMAL",
+      "unit": null,
+      "range": null
+    },
+    {
+      "name": "White Blood Cells",
+      "value": "1-2",
+      "unit": null,
+      "range": "1-2"
+    },
+    {
+      "name": "Bicarbonate",
+      "value": "27",
+      "unit": "mmol/L",
+      "range": "22 - 29"
+    },
+    {
+      "name": "Chloride",
+      "value": "98",
+      "unit": "mmol/L",
+      "range": "100 - 105"
+    },
+    {
+      "name": "Potassium",
+      "value": "5.9",
+      "unit": "mmol/L",
+      "range": "3.8 - 5.2"
+    },
+    {
+      "name": "Sodium",
+      "value": "134",
+      "unit": "mmol/L",
+      "range": "135 - 148"
+    },
+    {
+      "name": "C-Reactive Protein, High Sensitive",
+      "value": "1.16",
+      "unit": "mg/L",
+      "range": "< 5.0"
+    },
+    {
+      "name": "CRP",
+      "value": "1.1",
+      "unit": "mg/L",
+      "range": "<5.0"
+    },
+    {
+      "name": "ESR (Modified Westergren)",
+      "value": "3",
+      "unit": "mm/hr",
+      "range": "0 - 20"
+    },
+    {
+      "name": "Rheumatoid Factor",
+      "value": "< 10.0",
+      "unit": "IU/mL",
+      "range": "0 - 14"
+    },
+    {
+      "name": "Calcium (Total)",
+      "value": "9.03",
+      "unit": "mg/dL",
+      "range": "8.6 - 10.2"
+    },
+    {
+      "name": "Intact, Parathyroid Hormone (PTH)",
+      "value": "46.44",
+      "unit": "pg/mL",
+      "range": "14-65"
+    },
+    {
+      "name": "Phosphorus(inorg)",
+      "value": "3.61",
+      "unit": "mg/dL",
+      "range": "2.5 - 4.5"
+    },
+    {
+      "name": "Cortisol (Random)",
+      "value": "12.9",
+      "unit": "µg/dL",
+      "range": null
+    },
+    {
+      "name": "Ferritin",
+      "value": "88.38",
+      "unit": "ng/mL",
+      "range": "17 - 430"
+    },
+    {
+      "name": "Iron",
+      "value": "162.1",
+      "unit": "µg/dL",
+      "range": "49 - 181"
+    },
+    {
+      "name": "Total Iron Binding Capacity",
+      "value": "366.4",
+      "unit": "µg/dL",
+      "range": "265 - 497"
+    },
+    {
+      "name": "Transferrin Saturation",
+      "value": "40.96",
+      "unit": "%",
+      "range": "30 - 50"
+    },
+    {
+      "name": "UIBC",
+      "value": "228.2",
+      "unit": "µg/dL",
+      "range": "125 - 345"
+    },
+    {
+      "name": "Free Thyroxine (FT4)",
+      "value": "1.39",
+      "unit": "ng/dL",
+      "range": "0.93 - 1.7"
+    },
+    {
+      "name": "Free Triiodothyronine (FT3)",
+      "value": "3.74",
+      "unit": "pg/mL",
+      "range": "2.0 - 4.4"
+    },
+    {
+      "name": "Thyroid Stimulating Hormone",
+      "value": "5.2",
+      "unit": "µIU/mL",
+      "range": "0.27 - 4.2"
+    },
+    {
+      "name": "HDL/LDL",
+      "value": "0.32",
+      "unit": "Ratio",
+      "range": "0.3 - 0.4"
+    },
+    {
+      "name": "Homocysteine, Quantitative",
+      "value": "24.2",
+      "unit": "µmol/L",
+      "range": "0-15"
+    },
+    {
+      "name": "Uric Acid",
+      "value": "4.6",
+      "unit": "mg/dL",
+      "range": "3.4 - 7.0"
+    }
+  ]
+}

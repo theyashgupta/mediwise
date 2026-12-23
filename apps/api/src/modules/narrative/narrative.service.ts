@@ -273,6 +273,7 @@ export async function writeNarrative(
   output: EngineOutput,
   profile: EngineProfile,
   usage: NarrativeUsage,
+  call = callTool,
 ): Promise<Narrative | null> {
   const allowed = new Set([
     ...[...output.markers, ...output.derived].map((result) => result.markerKey),
@@ -290,7 +291,7 @@ export async function writeNarrative(
     usage.rejections = [...(usage.rejections ?? []), ...problems.map(({ rule }) => rule)];
   };
   const draft = async (text: string): Promise<DraftSentence[] | NarrativeProblem> => {
-    const input = await callTool(tool, system, [facts, { type: "text", text }], usage);
+    const input = await call(tool, system, [facts, { type: "text", text }], usage);
     const parsed = draftSchema.safeParse(input);
     if (parsed.success) return parsed.data.sentences;
     const message =
