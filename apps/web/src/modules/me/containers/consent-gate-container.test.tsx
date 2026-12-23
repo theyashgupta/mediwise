@@ -41,7 +41,9 @@ test("a user who never saw the boxes gets both on the upload page and no drop zo
   const requests = network(["terms", "health_data"]);
   await renderApp("/reports/upload");
 
-  await screen.findByTestId("consent-gate");
+  expect((await screen.findByTestId("consent-gate")).textContent).toContain(
+    "Anthropic's AI to read",
+  );
   expect(screen.getByRole("heading", { name: t.gateTitle })).toBeTruthy();
   expect(screen.queryByText(t.gateChanged)).toBeNull();
   expect(screen.queryByTestId("upload-input")).toBeNull();
