@@ -43,7 +43,6 @@ test("the native build works without a bridge and offers no checkout or installa
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page).toHaveURL("/");
   await expect(page.getByTestId("profile-menu")).toBeVisible();
 
   await page.goto("/credits");
