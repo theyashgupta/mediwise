@@ -246,9 +246,23 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   await page.goto(`/reports/${reportId}`);
   const heading = page.getByRole("heading", { level: 1 });
   const longTitle = "Fasting lipid thyroid vitamin and urine albumin panel";
-  await page.getByTestId("overflow-menu").click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
-  await page.getByLabel("Report title").fill(longTitle);
+  const titleInput = page.getByLabel("Report title");
+
+  /**
+   * Opens Rename and waits for the title input to receive focus.
+   *
+   * @remarks
+   * The menu moves focus as it closes, which can interrupt a fill.
+   */
+  async function openRename() {
+    await page.getByTestId("overflow-menu").click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(titleInput).toBeFocused();
+  }
+
+  await openRename();
+  await titleInput.fill(longTitle);
   await page.getByRole("button", { name: "Save title" }).click();
   await expect(heading).toHaveText(longTitle);
 
@@ -263,10 +277,9 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
 
   await page.goto(`/reports/${reportId}`);
   await expect(heading).toHaveText(longTitle);
-  await page.getByTestId("overflow-menu").click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await openRename();
   await page.getByRole("button", { name: "Use the title MediWise made" }).click();
-  await expect(page.getByLabel("Report title")).toHaveCount(0);
+  await expect(titleInput).toHaveCount(0);
   await expect(heading).not.toHaveText(longTitle);
 });
 
