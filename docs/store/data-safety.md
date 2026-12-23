@@ -38,7 +38,7 @@ Use this worksheet for Google Data safety and Apple App Privacy. Resolve OPEN it
 | Purchase history | Web only | Count credits and meet tax obligations | Backend, Cashfree | No | Optional on web | Yes | TLS | Retained after account deletion, duration OPEN | W modules/payments/config/payments.ts:4, db/schema.ts:344, P “How long we keep it” |
 | Card and bank details | No per policy | None in native app | No native checkout | No | N/A | N/A | N/A | N/A | P “What we collect”, W modules/payments/config/payments.ts:4 |
 | Deletion record | Yes | Document deletion time, scope and counts | Backend | No | Automatic on deletion | Pseudonymous account hash, treat as linked | TLS for request | At least one year. Sweep targets rows older than two years | P “How long we keep it”, db/schema.ts:549, M retention/retention.service.ts:21 |
-| Privacy request email | If user sends it outside the app | Handle deletion requests | Mail provider OPEN | OPEN | Optional | Yes | OPEN | Mailbox retention OPEN | P “Your rights”, “Contact”, W modules/payments/containers/delete-account-container.tsx:38 |
+| Privacy request email | If user sends it outside the app | Handle deletion requests | Mail provider OPEN | OPEN | Optional | Yes | OPEN | Mailbox retention OPEN | P “Your rights”, “Contact”, W modules/payments/containers/delete-account-container.tsx:43 |
 
 Anyone with an active share link can see the first name, age when available and report note (M shares/shares.service.ts:64–78).
 
