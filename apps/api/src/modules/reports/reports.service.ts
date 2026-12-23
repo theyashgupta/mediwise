@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { AppError } from "../../common/errors.js";
 import { env } from "../../config/env.js";
-import { createSignedUploadUrl, list, remove } from "../../lib/storage.js";
+import { createSignedUploadUrl, list } from "../../lib/storage.js";
 import { assertHealthDataConsent } from "../consents/index.js";
 import { assertCanAddReport } from "../credits/index.js";
 import { listFindings } from "../findings/index.js";
@@ -35,6 +35,7 @@ import { stepUsage } from "../extraction/index.js";
 import { writeHindi } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
 import { claudeCostCents } from "../spend/index.js";
+import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./reports.repo.js";
 import { countMarkers, ruleTitle } from "./reports.title.js";
 
@@ -651,17 +652,17 @@ export async function retryReport(userId: string, id: string) {
 export async function deleteReport(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status === "processing") throw new AppError(409, "We are reading this report");
-  const { deletedCount, paths } = await repo.deleteReport(userId, id);
+  const { deletedCount } = await repo.deleteReport(userId, id);
   if (deletedCount === 0) throw new AppError(409, "We are reading this report");
-  if (paths.length > 0) await remove(paths);
+  await drainStorageDeletions();
 }
 
 async function deleteStaleDrafts(userId: string) {
-  const { paths } = await repo.deleteDraftsCreatedBefore(
+  const { deletedCount } = await repo.deleteDraftsCreatedBefore(
     userId,
     new Date(Date.now() - draftLifetimeMs),
   );
-  if (paths.length > 0) await remove(paths);
+  if (deletedCount > 0) await drainStorageDeletions();
 }
 
 /**

@@ -9,6 +9,7 @@ import { meRoutes } from "./me.routes.js";
 
 const store = vi.hoisted(() => {
   const state = {
+    queued: [] as string[],
     names: new Map<string, string>(),
     paths: new Map<string, string[]>(),
     removeCalls: [] as string[][],
@@ -32,15 +33,16 @@ const store = vi.hoisted(() => {
         state.names.set(owner, name);
         return name;
       },
-      listStoragePathsByOwner: async (owner: string) => state.paths.get(owner) ?? [],
       listFilesByOwner: async (owner: string) =>
         (state.paths.get(owner) ?? []).map((path, index) => ({
           reportId: "r1",
           path,
           name: index === 0 ? null : `page ${index}.jpg`,
         })),
-      deleteAllByOwner: async (owner: string, log: { userIdHash: string; files: number }) => {
-        state.deletionLog.push(log);
+      deleteAllByOwner: async (owner: string, log: { userIdHash: string }) => {
+        const paths = state.paths.get(owner) ?? [];
+        state.queued.push(...paths);
+        state.deletionLog.push({ ...log, files: paths.length });
         state.names.delete(owner);
         state.paths.delete(owner);
       },
@@ -81,6 +83,11 @@ type ConsentRow = {
 };
 const consents = vi.hoisted(() => [] as ConsentRow[]);
 
+vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
+  listRemovablePaths: async (after?: string) =>
+    store.state.queued.slice(after ? store.state.queued.indexOf(after) + 1 : 0).slice(0, 1000),
+  finishDeletions: async () => {},
+}));
 vi.mock("./me.repo.js", () => store.repo);
 vi.mock("../consents/consents.repo.js", () => ({
   listConsentsByUser: async (userId: string) =>
@@ -166,6 +173,7 @@ function call(method: string, path: string, body?: object, user = "alice", name?
 beforeEach(() => {
   store.state.names.clear();
   store.state.paths.clear();
+  store.state.queued.length = 0;
   store.state.removeCalls.length = 0;
   store.state.deletedUsers.length = 0;
   store.state.deletionLog.length = 0;
@@ -292,7 +300,7 @@ test("DELETE /me without the typed confirm returns 400 and deletes nothing", asy
   expect(store.state.deletionLog).toEqual([]);
 });
 
-test("DELETE /me removes every stored file in batches of 1000, then the rows, then the sign-in", async () => {
+test("DELETE /me removes rows, files in batches of 1000 and the sign-in", async () => {
   await call("GET", "/me");
   await call("GET", "/me", undefined, "bob");
   const paths = Array.from({ length: 2001 }, (_, i) => `alice/r/${i}.jpg`);
@@ -316,14 +324,14 @@ test("DELETE /me logs the deletion with a hash of the user id and the file count
   expect(JSON.stringify(store.state.deletionLog)).not.toContain("alice");
 });
 
-test("DELETE /me keeps the rows when removing the files fails", async () => {
+test("DELETE /me deletes rows and sign-in even when storage fails", async () => {
   await call("GET", "/me");
   store.state.paths.set("alice", ["alice/r1/0.pdf"]);
   const remove = vi.spyOn(store.storage, "remove").mockRejectedValueOnce(new Error("storage down"));
-  expect((await call("DELETE", "/me", { confirm: "DELETE" })).status).toBe(500);
-  expect(store.state.names.has("alice")).toBe(true);
-  expect(store.state.deletedUsers).toEqual([]);
-  expect(store.state.deletionLog).toEqual([]);
+  expect((await call("DELETE", "/me", { confirm: "DELETE" })).status).toBe(204);
+  expect(store.state.names.has("alice")).toBe(false);
+  expect(store.state.deletedUsers).toEqual(["alice"]);
+  expect(store.state.deletionLog).toHaveLength(1);
   remove.mockRestore();
 });
 

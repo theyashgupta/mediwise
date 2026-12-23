@@ -83,7 +83,7 @@ test("account deletion wipes the text of every question, keeps usage, cost and c
     .where(eq(assistantQuestions.userId, userId));
   const userIdHash = `hash-${userId}`;
 
-  await deleteAllByOwner(userId, { userIdHash, files: 0 });
+  await deleteAllByOwner(userId, { userIdHash });
 
   const left = await db
     .select()
@@ -121,7 +121,7 @@ test("consent rows go out with the data download, go away with the account, and 
   expect(consents.find(({ kind }) => kind === "terms")?.userAgentHash).toMatch(/^[0-9a-f]{64}$/);
 
   const userIdHash = `hash-${owner}`;
-  await deleteAllByOwner(owner, { userIdHash, files: 0 });
+  await deleteAllByOwner(owner, { userIdHash });
   expect(await db.select().from(consentRecords).where(eq(consentRecords.userId, owner))).toEqual(
     [],
   );
@@ -167,7 +167,7 @@ test("account deletion removes the user's data key, so a leftover copy of the ci
     .where(eq(profiles.ownerUserId, userId))) as [{ name: string }];
   expect(await db.select().from(userKeys).where(eq(userKeys.userId, userId))).toHaveLength(1);
 
-  await deleteAllByOwner(userId, { userIdHash: randomUUID(), files: 0 });
+  await deleteAllByOwner(userId, { userIdHash: randomUUID() });
 
   expect(await db.select().from(userKeys).where(eq(userKeys.userId, userId))).toHaveLength(0);
   const fresh = await cipherFor(userId);
@@ -198,7 +198,7 @@ test("account deletion leaves no jobs row for the user, in any status, and keeps
     { kind: "process_report", userId: other, payload: { reportId: randomUUID(), userId: other } },
   ]);
 
-  await deleteAllByOwner(owner, { userIdHash: `hash-${owner}`, files: 0 });
+  await deleteAllByOwner(owner, { userIdHash: `hash-${owner}` });
 
   const left = await db
     .select({ userId: jobs.userId })
@@ -236,4 +236,21 @@ test("the file list of the data download names each file as uploaded, not as sto
   expect(await listFilesByOwner(userId)).toEqual([
     { reportId: report!.id, path: `${userId}/${report!.id}/0.pdf`, name: "asha-cbc.pdf" },
   ]);
+});
+
+test("account deletion counts deleted file rows including skipped files", async () => {
+  const owner = await ownerWithQuestions([]);
+  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerUserId, owner));
+  const [report] = await db
+    .insert(reports)
+    .values({ profileId: profile!.id, sourceKind: "pdf" })
+    .returning();
+  const file = { reportId: report!.id, mime: "application/pdf", size: 1 };
+  await db.insert(reportFiles).values([
+    { ...file, storagePath: owner + "/a" },
+    { ...file, storagePath: owner + "/b", skipReason: "duplicate" },
+  ]);
+  await deleteAllByOwner(owner, { userIdHash: owner });
+  const [row] = await db.select().from(deletionLog).where(eq(deletionLog.userIdHash, owner));
+  expect(row?.counts.files).toBe(2);
 });

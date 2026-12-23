@@ -1,6 +1,14 @@
-import { and, eq, exists, inArray, isNotNull, lt, not, or, sql } from "drizzle-orm";
+import { and, eq, exists, gte, inArray, isNotNull, lt, not, notExists, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { assistantQuestions, deletionLog, jobs, profiles } from "../../db/schema.js";
+import {
+  assistantQuestions,
+  deletionLog,
+  jobs,
+  profiles,
+  reports,
+  reportMarkers,
+  studies,
+} from "../../db/schema.js";
 
 /**
  * Deletes done and failed jobs last updated before `before`, and returns how many.
@@ -72,4 +80,41 @@ export async function deleteDeletionLogRows(before: Date) {
     .where(lt(deletionLog.deletedAt, before))
     .returning({ id: deletionLog.id });
   return rows.length;
+}
+
+export async function deleteOldDrafts(before: Date) {
+  const deleted = await db
+    .delete(reports)
+    .where(and(eq(reports.status, "draft"), lt(reports.createdAt, before)));
+  return deleted.count;
+}
+
+export async function deleteEmptyFailures(before: Date) {
+  const deleted = await db.delete(reports).where(
+    and(
+      eq(reports.status, "failed"),
+      lt(reports.createdAt, before),
+      notExists(
+        db
+          .select({ id: jobs.id })
+          .from(jobs)
+          .where(
+            and(
+              sql`${jobs.payload}->>'reportId' = ${reports.id}::text`,
+              gte(jobs.updatedAt, before),
+            ),
+          ),
+      ),
+      notExists(
+        db
+          .select({ id: reportMarkers.id })
+          .from(reportMarkers)
+          .where(eq(reportMarkers.reportId, reports.id)),
+      ),
+      notExists(
+        db.select({ id: studies.id }).from(studies).where(eq(studies.reportId, reports.id)),
+      ),
+    ),
+  );
+  return deleted.count;
 }
