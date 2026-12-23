@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#176B6B</color>
+    <color name="launcher_mark">#FBFAF7</color>
+    <color name="splash_background">#FBFAF7</color>
+    <color name="splash_mark">#176B6B</color>
+</resources>
