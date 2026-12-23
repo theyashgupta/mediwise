@@ -66,7 +66,7 @@ HOME="$HOME/app-lab/home" COLIMA_HOME="$HOME/app-lab/home/.colima" colima stop
 
 ## Continuous integration
 
-The Device lab workflow runs on mobile changes and manual requests. Both jobs upload results, including failed runs.
+The Device lab workflow runs only on manual requests until the iOS header and Android share defects are fixed. Both jobs upload results, including failed runs.
 The iOS lab uses the Intel runner for Colima. Nested virtualization on this runner is unproven.
 
 GitHub Actions runs both smoke workflows for changes in `apps/mobile`, `apps/web` or `packages` on pull requests and pushes to `main`.
