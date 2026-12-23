@@ -103,7 +103,7 @@ export async function smoke(apk) {
       throw new Error(`Crash log contains ${app}`);
   } catch (error) {
     try {
-      process.stderr.write(`Logcat tail:\n${adb("logcat", "-d", "-t", "100")}\n`);
+      process.stderr.write(`Logcat tail:\n${adb("logcat", "-d", "-t", "1000")}\n`);
     } catch (logError) {
       process.stderr.write(`Cannot read logcat: ${logError.message}\n`);
     }

@@ -24,7 +24,7 @@ beforeEach(() => {
       resumed("launcher"),
     ],
     "logcat -b crash -d": ["unrelated"],
-    "logcat -d -t 100": ["diagnostic tail"],
+    "logcat -d -t 1000": ["diagnostic tail"],
   };
   execFileSync.mockImplementation((bin, args, options) => {
     expect(bin).toBe("adb");
