@@ -29,12 +29,13 @@ const statuses = ["queued", "running", "paused_budget", "done", "failed"] as con
 async function insertJob(
   status: (typeof statuses)[number],
   updatedAt: Date | ReturnType<typeof sql>,
+  reportId: string = randomUUID(),
 ) {
   const [job] = await db
     .insert(jobs)
     .values({
       kind: "process_report",
-      payload: { reportId: randomUUID() },
+      payload: { reportId },
       status,
       error: "Claude could not read page 2",
       updatedAt,
@@ -192,4 +193,31 @@ test("all owners lose expired drafts and empty failures while markers or studies
   const ids = rows.map((r) => r.id);
   const kept = await db.select({ id: reports.id }).from(reports).where(inArray(reports.id, ids));
   expect(kept.map((r) => r.id).sort()).toEqual(ids.slice(3).sort());
+});
+
+test("an old empty failure stays when a job was updated yesterday or at the cutoff", async () => {
+  const [profile] = await db
+    .insert(profiles)
+    .values({ ownerUserId: randomUUID(), name: "Test", relation: "self", ancestry: "unknown" })
+    .returning();
+  const before = daysAgo(30);
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  await db.insert(reports).values(
+    ids.map((id) => ({
+      id,
+      profileId: profile!.id,
+      sourceKind: "pdf" as const,
+      status: "failed" as const,
+      createdAt: daysAgo(60),
+    })),
+  );
+  await insertJob("failed", daysAgo(31), ids[0]!);
+  await insertJob("failed", daysAgo(1), ids[0]!);
+  await insertJob("failed", before, ids[1]!);
+  await insertJob("failed", daysAgo(31), ids[2]!);
+
+  await deleteEmptyFailures(before);
+
+  const kept = await db.select({ id: reports.id }).from(reports).where(inArray(reports.id, ids));
+  expect(kept.map((row) => row.id).sort()).toEqual(ids.slice(0, 2).sort());
 });

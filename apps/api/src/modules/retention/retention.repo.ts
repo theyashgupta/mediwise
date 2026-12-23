@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, isNotNull, lt, not, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, gte, inArray, isNotNull, lt, not, notExists, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   assistantQuestions,
@@ -90,22 +90,31 @@ export async function deleteOldDrafts(before: Date) {
 }
 
 export async function deleteEmptyFailures(before: Date) {
-  const deleted = await db
-    .delete(reports)
-    .where(
-      and(
-        eq(reports.status, "failed"),
-        lt(reports.createdAt, before),
-        notExists(
-          db
-            .select({ id: reportMarkers.id })
-            .from(reportMarkers)
-            .where(eq(reportMarkers.reportId, reports.id)),
-        ),
-        notExists(
-          db.select({ id: studies.id }).from(studies).where(eq(studies.reportId, reports.id)),
-        ),
+  const deleted = await db.delete(reports).where(
+    and(
+      eq(reports.status, "failed"),
+      lt(reports.createdAt, before),
+      notExists(
+        db
+          .select({ id: jobs.id })
+          .from(jobs)
+          .where(
+            and(
+              sql`${jobs.payload}->>'reportId' = ${reports.id}::text`,
+              gte(jobs.updatedAt, before),
+            ),
+          ),
       ),
-    );
+      notExists(
+        db
+          .select({ id: reportMarkers.id })
+          .from(reportMarkers)
+          .where(eq(reportMarkers.reportId, reports.id)),
+      ),
+      notExists(
+        db.select({ id: studies.id }).from(studies).where(eq(studies.reportId, reports.id)),
+      ),
+    ),
+  );
   return deleted.count;
 }

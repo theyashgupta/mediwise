@@ -20,14 +20,17 @@ export async function sweepIfDue() {
   const daysAgo = (days: number) => new Date(now - days * dayMs);
   const twoYearsAgo = new Date(now);
   twoYearsAgo.setUTCFullYear(twoYearsAgo.getUTCFullYear() - 2);
-  const jobs = await repo.deleteFinishedJobs(daysAgo(30));
-  const errors = await repo.blankJobErrors(daysAgo(7));
-  const questions = await repo.deleteClearedQuestions(daysAgo(90));
-  const deletions = await repo.deleteDeletionLogRows(twoYearsAgo);
-  const drafts = await repo.deleteOldDrafts(new Date(now - hourMs));
-  const failed = await repo.deleteEmptyFailures(daysAgo(30));
-  await drainStorageDeletions();
-  log.info(
-    `retention sweep jobs=${jobs} job_errors=${errors} questions=${questions} deletion_log=${deletions} drafts=${drafts} failed_reports=${failed}`,
-  );
+  try {
+    const jobs = await repo.deleteFinishedJobs(daysAgo(30));
+    const errors = await repo.blankJobErrors(daysAgo(7));
+    const questions = await repo.deleteClearedQuestions(daysAgo(90));
+    const deletions = await repo.deleteDeletionLogRows(twoYearsAgo);
+    const drafts = await repo.deleteOldDrafts(new Date(now - hourMs));
+    const failed = await repo.deleteEmptyFailures(daysAgo(30));
+    log.info(
+      `retention sweep jobs=${jobs} job_errors=${errors} questions=${questions} deletion_log=${deletions} drafts=${drafts} failed_reports=${failed}`,
+    );
+  } finally {
+    await drainStorageDeletions();
+  }
 }

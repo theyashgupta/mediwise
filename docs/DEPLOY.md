@@ -539,7 +539,7 @@ To rotate the master key:
 
 ### Storage deletions
 
-Apply migration `0033` before deploying the API so file deletions enter the retry queue. The first hourly sweep also deletes drafts older than 1 hour and failed reports older than 30 days that have no markers and no studies.
+Apply migration `0033` before deploying the API so file deletions enter the retry queue. The first hourly sweep also deletes drafts older than 1 hour. It deletes failed reports only if they are older than 30 days and have no markers or studies. A job update for that report within the last 30 days restarts the waiting period.
 
 ## Roll back
 

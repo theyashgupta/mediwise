@@ -89,3 +89,13 @@ test("the hourly sweep expires hour-old drafts and empty thirty-day failures the
   expect(cutoff(repo.deleteEmptyFailures)).toBe("2028-08-02T00:00:00.000Z");
   expect(pending.size).toBe(0);
 });
+
+test("a failed sweep drains pending files and propagates the original error", async () => {
+  vi.setSystemTime(new Date("2028-10-01T00:00:00Z"));
+  pending.add("retry");
+  const error = new Error("connection lost");
+  repo.deleteFinishedJobs.mockRejectedValueOnce(error);
+
+  await expect(sweepIfDue()).rejects.toBe(error);
+  expect(pending.size).toBe(0);
+});

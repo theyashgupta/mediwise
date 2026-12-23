@@ -21,3 +21,11 @@ FOR EACH ROW EXECUTE FUNCTION queue_storage_deletion();
 CREATE TRIGGER queue_skipped_file AFTER UPDATE OF skip_reason ON report_files
 FOR EACH ROW WHEN (OLD.skip_reason IS NULL AND NEW.skip_reason IS NOT NULL)
 EXECUTE FUNCTION queue_storage_deletion();
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mediwise_app') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.storage_deletions TO mediwise_app;
+  END IF;
+END;
+$$;
