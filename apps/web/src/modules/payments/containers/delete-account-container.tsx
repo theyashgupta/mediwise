@@ -11,6 +11,7 @@ export function DeleteAccountContainer() {
         <PageHeader title={copy.title} />
         <section className="space-y-3">
           <ol className="list-decimal space-y-1 pl-6">
+            <li>{copy.signIn}</li>
             <li>{copy.menu}</li>
             <li>{copy.settings}</li>
             <li>{copy.select}</li>
@@ -22,6 +23,10 @@ export function DeleteAccountContainer() {
         <section className="space-y-3">
           <h2>{copy.family}</h2>
           <p>{copy.remove}</p>
+        </section>
+        <section className="space-y-3">
+          <h2>{copy.unreadTitle}</h2>
+          <p>{copy.unread}</p>
         </section>
         <section className="space-y-3">
           <h2>{copy.kept}</h2>

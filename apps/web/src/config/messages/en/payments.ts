@@ -10,20 +10,24 @@ export const payments = {
   },
   deletion: {
     title: "Delete your MediWise account",
+    signIn: "Sign in to the MediWise app.",
     menu: "Select the circle at the top right.",
     settings: "Select Settings.",
     select: "Select Delete account.",
     type: "Type DELETE.",
     confirm: "Select Delete account again.",
     effect:
-      "MediWise deletes your uploaded files, profiles, reports, other account data and sign-in. You cannot undo this.",
+      "MediWise deletes your profiles, reports, uploaded files and sign-in. If a file removal fails, MediWise tries again. You cannot undo this.",
     family: "Remove one family profile",
     remove:
-      "Open Family on your phone or Profiles on a larger screen. Select the trash icon next to the family member’s name. Select Remove. MediWise deletes that profile and its reports. You keep your account.",
+      "Open Family on your phone or Profiles on a larger screen. Select the trash icon next to the family member’s name. Select Remove. MediWise deletes that profile, its reports and their files. You keep your account.",
+    unreadTitle: "Reports that MediWise cannot read",
+    unread:
+      "If MediWise cannot read a report and it has no results, MediWise deletes it. This happens at least 30 days after the last try.",
     kept: "What we keep",
     payments: "We keep payment records because tax law requires them.",
     usage:
-      "We keep credit records and some assistant usage data, including question counts and costs. We delete the questions and answers.",
+      "We keep credit records. We delete your assistant questions and answers. We keep some assistant usage data, such as question counts and costs, for 90 days. These records contain your account ID.",
     record:
       "We keep one record for at least one year to show what we deleted. It includes the time, item counts and a one-way code from your account ID. It contains no name, email address or report value.",
     help: "Can’t sign in?",

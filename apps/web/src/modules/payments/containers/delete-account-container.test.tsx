@@ -15,9 +15,20 @@ test.each(["en", "hi"] as const)(
     const main = await screen.findByRole("main");
     const steps = within(main).getAllByRole("listitem");
     expect(steps[0]?.textContent).toBe(
+      locale === "en" ? "Sign in to the MediWise app." : "MediWise ऐप में साइन इन करें।",
+    );
+    expect(steps[1]?.textContent).toBe(
       locale === "en" ? "Select the circle at the top right." : "ऊपर दाईं ओर बना गोला चुनें।",
     );
-    expect(steps[1]?.textContent).toBe(locale === "en" ? "Select Settings." : "सेटिंग चुनें।");
+    expect(steps[2]?.textContent).toBe(locale === "en" ? "Select Settings." : "सेटिंग चुनें।");
+    expect(
+      within(main).getByRole("heading", {
+        name:
+          locale === "en"
+            ? "Reports that MediWise cannot read"
+            : "वे रिपोर्ट जिन्हें MediWise पढ़ नहीं पाता",
+      }),
+    ).toBeTruthy();
     for (const label of [
       settings.title,
       settings.data.delete,
