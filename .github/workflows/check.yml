@@ -58,7 +58,7 @@ jobs:
               exit 1
             fi
             supabase stop --workdir apps/e2e --no-backup || true
-            sleep 10
+            sleep 30
           done
       # Prints the coverage summary of every package and fails when one drops below its threshold.
       # The api coverage runs the unit and db tests together, the db tests in their own database on this Supabase.
@@ -110,7 +110,7 @@ jobs:
               exit 1
             fi
             supabase stop --workdir apps/e2e --no-backup || true
-            sleep 10
+            sleep 30
           done
       - run: pnpm --filter @mediwise/e2e exec playwright install --with-deps chromium
       - run: pnpm perf
