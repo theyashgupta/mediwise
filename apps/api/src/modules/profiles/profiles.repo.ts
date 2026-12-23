@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
 import {
   assistantQuestions,
   clearedQuestion,
@@ -94,10 +95,13 @@ export async function countProfilesByOwner(ownerUserId: string) {
 
 export async function insertProfile(ownerUserId: string, input: ProfileValues) {
   const cipher = await cipherFor(ownerUserId);
-  const [row] = await db
-    .insert(profiles)
-    .values({ ...sealProfile(cipher, input), ownerUserId })
-    .returning(profileColumns);
+  const [row] = await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
+    return tx
+      .insert(profiles)
+      .values({ ...sealProfile(cipher, input), ownerUserId })
+      .returning(profileColumns);
+  });
   return row && openProfile(cipher)(row);
 }
 
@@ -108,17 +112,26 @@ export async function insertProfile(ownerUserId: string, input: ProfileValues) {
  * The partial unique index on `is_self` makes concurrent first calls safe; the loser inserts nothing.
  */
 export async function insertSelfProfileIfMissing(ownerUserId: string, name: string) {
+  const [existing] = await db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(and(eq(profiles.ownerUserId, ownerUserId), eq(profiles.isSelf, true)))
+    .limit(1);
+  if (existing) return;
   const cipher = await cipherFor(ownerUserId);
-  await db
-    .insert(profiles)
-    .values({
-      ownerUserId,
-      name: cipher.encrypt(name),
-      relation: "self",
-      ancestry: "unknown",
-      isSelf: true,
-    })
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
+    await tx
+      .insert(profiles)
+      .values({
+        ownerUserId,
+        name: cipher.encrypt(name),
+        relation: "self",
+        ancestry: "unknown",
+        isSelf: true,
+      })
+      .onConflictDoNothing();
+  });
 }
 
 export async function updateProfile(

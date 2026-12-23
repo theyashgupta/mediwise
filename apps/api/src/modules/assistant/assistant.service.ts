@@ -239,13 +239,15 @@ async function store(
   try {
     return await repo.insertQuestion(row, canCharge);
   } catch (error) {
+    const deleted = error instanceof AppError && error.status === 401;
     const code = (error as { cause?: { code?: string } }).cause?.code ?? "unknown";
-    if (code === "23503" && row.focusReportId) {
+    if (!deleted && code === "23503" && row.focusReportId) {
       return store({ ...row, focusReportId: null }, canCharge);
     }
-    log.error(`assistant insert failed code=${code}`);
-    if (code === "23503") {
+    if (!deleted) log.error(`assistant insert failed code=${code}`);
+    if (deleted || code === "23503") {
       await repo.insertClearedQuestion(row).catch(() => log.error("assistant usage insert failed"));
+      if (deleted) throw error;
       throw new AppError(404, "We could not find this profile");
     }
     throw new AppError(500, "We could not save this question. Try again.");
@@ -312,7 +314,7 @@ async function assertCanAsk(userId: string) {
 /**
  * Charges a stored answer only when it cites a fact and the account still has a question left.
  *
- * @returns undefined for a free answer, so the row is stored without the credit lock.
+ * @returns undefined for a free answer, so the insert skips the quota recount.
  */
 function chargeRule(answer: AssistantAnswer, refusalKind: AssistantRefusalKind | null) {
   const cited = answer.sentences.some(({ cites }) => cites.length > 0);

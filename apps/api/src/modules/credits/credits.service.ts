@@ -37,9 +37,11 @@ export function assertCanAddReport(usage: repo.CreditUsage) {
   }
 }
 
-/** Debits one credit when the report's read starts, or fails the read when the user has none. */
+/** A deleted owner stops the job quietly, while insufficient credit still fails the read. */
 export async function chargeReport(reportId: string) {
-  if (!(await repo.debitReportCredit(reportId))) throw new AppError(402, noCreditsMessage);
+  const result = await repo.debitReportCredit(reportId);
+  if (!result) throw new AppError(402, noCreditsMessage);
+  return result !== "deleted";
 }
 
 export async function refundReport(reportId: string) {

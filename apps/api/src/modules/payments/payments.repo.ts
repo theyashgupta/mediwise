@@ -1,12 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
 import { creditsLedger, paymentOrders } from "../../db/schema.js";
 import type { Tx } from "../credits/index.js";
 
 type PaymentOrder = typeof paymentOrders.$inferSelect;
 
 export async function insertOrder(order: typeof paymentOrders.$inferInsert) {
-  await db.insert(paymentOrders).values(order);
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, order.userId);
+    await tx.insert(paymentOrders).values(order);
+  });
 }
 
 export async function findUserOrder(userId: string, id: string) {

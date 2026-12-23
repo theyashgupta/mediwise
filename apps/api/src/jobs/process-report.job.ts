@@ -8,7 +8,7 @@ const payloadSchema = z.object({ reportId: z.uuid() });
 /** Debits the report's credit, then reads it. A retry or a resumed job is not debited again. */
 export async function handleProcessReport(payload: unknown, usage: ReportUsage) {
   const { reportId } = payloadSchema.parse(payload);
-  await chargeReport(reportId);
+  if (!(await chargeReport(reportId))) return;
   await processReport(reportId, usage);
 }
 
