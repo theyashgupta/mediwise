@@ -40,8 +40,10 @@ function signInVisible(text) {
 export async function smoke(appPath) {
   if (!appPath) throw new Error("Specify the simulator .app path.");
   const { devices } = JSON.parse(simctl("list", "devices", "available", "-j"));
-  const phones = Object.values(devices)
-    .flat()
+  const phones = Object.keys(devices)
+    .filter((runtime) => /^com\.apple\.CoreSimulator\.SimRuntime\.iOS-\d+(-\d+)*$/.test(runtime))
+    .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+    .flatMap((runtime) => devices[runtime])
     .filter((device) => device.isAvailable && device.name.startsWith("iPhone"));
   const phone = phones.find((device) => /^iPhone \d+$/.test(device.name)) ?? phones[0];
   if (!phone) throw new Error("No iPhone simulator is available.");

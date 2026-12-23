@@ -7,6 +7,7 @@ import { smoke } from "./ios-smoke.mjs";
 vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
 
 const phone = { name: "iPhone 17", udid: "phone", isAvailable: true, state: "Shutdown" };
+const ios27 = "com.apple.CoreSimulator.SimRuntime.iOS-27-0";
 let devices;
 let frames;
 let commands;
@@ -15,7 +16,9 @@ let stderr;
 beforeEach(() => {
   vi.useFakeTimers();
   stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-  devices = [{ name: "iPad" }, { ...phone, isAvailable: false, udid: "offline" }, phone];
+  devices = {
+    [ios27]: [{ name: "iPad" }, { ...phone, isAvailable: false, udid: "offline" }, phone],
+  };
   commands = [];
   frames = ["Sign in", "Password", "Sign in\nForgot your password?", "Sign in\nEmail\nPassword"];
   execFileSync.mockClear();
@@ -23,7 +26,7 @@ beforeEach(() => {
     expect(options.timeout).toBeGreaterThan(0);
     commands.push([bin, ...args].join(" "));
     if (bin !== "xcrun") return frames.length > 1 ? frames.shift() : frames[0];
-    if (args[1] === "list") return JSON.stringify({ devices: { ios: devices } });
+    if (args[1] === "list") return JSON.stringify({ devices });
     if (args[1] === "spawn") return "app diagnostics";
     return "";
   });
@@ -51,7 +54,7 @@ test("the simulator waits for both sign-in labels in the same screenshot", async
 });
 
 test("Google on a booted iPhone fails with the recognized text and app logs", async () => {
-  devices = [{ ...phone, state: "Booted" }];
+  devices[ios27] = [{ ...phone, state: "Booted" }];
   frames = ["Sign in\nContinue with Google\nPassword"];
   const start = Date.now();
   const result = expect(smoke("App.app")).rejects.toThrow(/sign-in/i);
@@ -64,7 +67,7 @@ test("Google on a booted iPhone fails with the recognized text and app logs", as
 });
 
 test("an iPad cannot replace a missing iPhone", async () => {
-  devices = [{ name: "iPad", isAvailable: true }];
+  devices[ios27] = [{ name: "iPad", isAvailable: true }];
   await expect(smoke("App.app")).rejects.toThrow(/iPhone/);
 });
 
@@ -123,7 +126,7 @@ test.each([
 ])(
   "the simulator prefers a numbered iPhone and falls back to any iPhone (%#)",
   async (available, id) => {
-    devices = available;
+    devices[ios27] = available;
     frames = ["Sign in\nPassword"];
     await smoke("App.app");
     expect(commands).toContain(`xcrun simctl boot ${id}`);
@@ -145,3 +148,37 @@ test.each(["screenshot", "reader"])("polling recovers from a temporary %s error"
   await result;
   expect(failed).toBe(true);
 });
+
+test("the newest iOS runtime wins by numeric version and keeps device order", async () => {
+  devices = {
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-9": [{ ...phone, udid: "old" }],
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [{ ...phone, udid: "minor" }],
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-10": [phone, { ...phone, udid: "second" }],
+    [ios27]: [{ ...phone, udid: "base" }],
+  };
+  frames = ["Sign in\nPassword"];
+  await smoke("App.app");
+  expect(commands).toContain("xcrun simctl boot phone");
+});
+
+test("a non-iOS runtime cannot supply an iPhone", async () => {
+  devices = { "com.apple.CoreSimulator.SimRuntime.watchOS-27-0": [phone] };
+  frames = ["Sign in\nPassword"];
+  await expect(smoke("App.app")).rejects.toThrow(/iPhone/);
+});
+
+test.each([
+  [phone, "phone"],
+  [{ ...duo, udid: "older-duo" }, "duo"],
+])(
+  "the newest fallback is used only if no iOS runtime has a numbered iPhone (%#)",
+  async (older, id) => {
+    devices = {
+      "com.apple.CoreSimulator.SimRuntime.iOS-26-5": [older],
+      [ios27]: [{ ...phone, isAvailable: false }, duo],
+    };
+    frames = ["Sign in\nPassword"];
+    await smoke("App.app");
+    expect(commands).toContain(`xcrun simctl boot ${id}`);
+  },
+);
