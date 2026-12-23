@@ -1,6 +1,7 @@
 import type { AssistantAnswer, Narrative } from "@mediwise/shared";
 import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockUserCredits } from "../../db/deleted-accounts.js";
 import {
   assistantQuestions,
   type CachedSentences,
@@ -73,6 +74,7 @@ export async function listFilesByOwner(ownerUserId: string) {
  */
 export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: string }) {
   await db.transaction(async (tx) => {
+    await lockUserCredits(tx, ownerUserId);
     const [profileCount] = await tx
       .select({ total: count() })
       .from(profiles)

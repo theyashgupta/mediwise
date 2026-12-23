@@ -103,6 +103,7 @@ const edge = vi.hoisted(() => ({
   deleteDuringUpload: false,
   queued: [] as string[],
   removed: [] as string[],
+  deleted: false,
   credits: { balance: 1, held: 0 },
   dateOfBirth: "1986-05-20" as string | null,
   filledBirths: [] as unknown[][],
@@ -143,8 +144,10 @@ vi.mock("../middleware/logger.js", () => ({
     error: (...args: unknown[]) => edge.logs.push(args.join(" ")),
   },
 }));
+vi.mock("../db/deleted-accounts.js", () => ({ isAccountDeleted: async () => false }));
 vi.mock("../modules/credits/credits.repo.js", () => ({
   debitReportCredit: async () => {
+    if (edge.deleted) return "deleted";
     if (edge.credits.held < 0) return true;
     if (edge.credits.balance < 1) return false;
     edge.credits.balance--;
@@ -296,6 +299,7 @@ beforeEach(() => {
   edge.removed.length = 0;
   edge.deleteDuringUpload = false;
   edge.queued.length = 0;
+  edge.deleted = false;
   edge.credits = { balance: 1, held: 0 };
   edge.dateOfBirth = "1986-05-20";
   edge.filledBirths.length = 0;
@@ -752,6 +756,14 @@ test("a read that fails after a Claude call still reports the tokens it spent", 
 
   expect(usage.extract).toMatchObject({ inputTokens: 1000, outputTokens: 200 });
   expect(usage.map).toMatchObject({ inputTokens: 0 });
+});
+
+test("Deletion at debit time stops the job without retrying or starting the read.", async () => {
+  edge.deleted = true;
+  await read();
+  expect(edge.statuses).toHaveLength(0);
+  expect(edge.create).not.toHaveBeenCalled();
+  expect(edge.saved).toHaveLength(0);
 });
 
 test("a read without a credit fails with 402 before any Claude call", async () => {

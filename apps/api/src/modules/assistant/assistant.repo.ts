@@ -1,6 +1,7 @@
 import type { AssistantAnswer } from "@mediwise/shared";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
 import {
   type AssistantReviewVerdict,
   assistantQuestions,
@@ -20,7 +21,7 @@ import {
   studyMeasurements,
 } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForProfile } from "../../db/user-keys.js";
-import { findQuestionCounts, lockUserCredits, type QuestionCounts } from "../credits/index.js";
+import { findQuestionCounts, type QuestionCounts } from "../credits/index.js";
 import type { Snapshot } from "./assistant.context.js";
 
 const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
@@ -267,16 +268,9 @@ export async function insertQuestion(
     question: cipher.encrypt(row.question),
     answer: cipher.encryptJson(row.answer),
   };
-  if (!canCharge) {
-    const [inserted] = await db
-      .insert(assistantQuestions)
-      .values(sealed)
-      .returning(questionColumns);
-    return openQuestion(cipher)(inserted!);
-  }
   const inserted = await db.transaction(async (tx) => {
-    await lockUserCredits(tx, row.userId);
-    const charged = canCharge(await findQuestionCounts(row.userId, tx));
+    await lockActiveAccount(tx, row.userId);
+    const charged = canCharge ? canCharge(await findQuestionCounts(row.userId, tx)) : false;
     const [stored] = await tx
       .insert(assistantQuestions)
       .values({ ...sealed, charged })

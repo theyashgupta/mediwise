@@ -1,0 +1,1 @@
+CREATE INDEX "deletion_log_user_id_hash_idx" ON "deletion_log" USING btree ("user_id_hash");
