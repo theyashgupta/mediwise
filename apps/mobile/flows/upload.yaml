@@ -1,0 +1,48 @@
+appId: me.theyashgupta.mediwise
+---
+- startRecording: upload
+- tapOn: "Upload( a report)?"
+- tapOn: ".*choose files.*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Choose Files?|Browse"
+          optional: true
+      - tapOn:
+          text: "Browse"
+          optional: true
+      - tapOn:
+          text: "On My iPhone"
+          optional: true
+      - tapOn: 'sample-2025(\.pdf)?'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Files|Media picker"
+          optional: true
+      - runFlow:
+          when:
+            notVisible: 'sample-2025\.pdf'
+          commands:
+            - tapOn: "Show roots|Show navigation drawer"
+            - tapOn: "Downloads"
+      - tapOn: 'sample-2025\.pdf'
+- tapOn:
+    text: "Open|OPEN|Done|Select"
+    optional: true
+- assertVisible: 'sample-2025\.pdf'
+- takeScreenshot: selected
+- scrollUntilVisible:
+    element: "Read my report"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Read my report"
+- extendedWaitUntil:
+    visible: ".*Sunrise Diagnostics.*"
+    timeout: 120000
+- takeScreenshot: upload
+- stopRecording

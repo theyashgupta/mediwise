@@ -1,0 +1,8 @@
+appId: me.theyashgupta.mediwise
+---
+- startRecording: back
+- back
+- assertVisible: "Ready"
+- assertVisible: 'sample-2025\.pdf'
+- takeScreenshot: back
+- stopRecording

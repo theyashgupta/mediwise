@@ -1,0 +1,20 @@
+appId: me.theyashgupta.mediwise
+---
+- startRecording: sign-in
+- tapOn: "Email"
+- inputText: "${LAB_EMAIL}"
+- tapOn: "Password"
+- inputText: "LabSample2026"
+- hideKeyboard
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Sign in"
+          index: 1
+- extendedWaitUntil:
+    visible: "Family"
+    timeout: 30000
+- takeScreenshot: sign-in
+- stopRecording

@@ -1,0 +1,9 @@
+appId: me.theyashgupta.mediwise
+---
+- startRecording: launch
+- launchApp
+- extendedWaitUntil:
+    visible: "Forgot your password.*"
+    timeout: 600000
+- takeScreenshot: launch
+- stopRecording
