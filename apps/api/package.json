@@ -30,6 +30,7 @@
     "credits:grant": "tsx --conditions=development --env-file-if-exists=.env src/db/grant-credits.ts",
     "eval:mapping": "tsx --conditions=development src/eval/eval-mapping.ts",
     "eval:extraction": "tsx --conditions=development --env-file-if-exists=.env src/eval/eval-extraction.ts",
+    "eval:medgemma": "tsx --conditions=development --env-file-if-exists=.env src/eval/eval-medgemma.ts",
     "eval:narrative": "tsx --conditions=development --env-file-if-exists=.env src/eval/eval-narrative.ts",
     "eval:findings": "tsx --conditions=development --env-file-if-exists=.env src/eval/eval-findings.ts",
     "eval:assistant": "tsx --conditions=development --env-file-if-exists=.env src/eval/eval-assistant.ts",

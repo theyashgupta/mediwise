@@ -1,0 +1,194 @@
+{
+  "backend": "medgemma",
+  "input": "text",
+  "sample": "intl-au-hba1c-dual",
+  "mode": "tools",
+  "thinking": "off",
+  "context": 32768,
+  "model": "medgemma2:26b-q4_K_M",
+  "rows": [
+    {
+      "sample": "intl-au-hba1c-dual",
+      "usage": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 0,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 0
+      },
+      "mismatches": [
+        {
+          "field": "collectedAt",
+          "truth": "2025-03-14",
+          "model": null
+        },
+        {
+          "field": "reportedAt",
+          "truth": "2025-03-15",
+          "model": null
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "HbA1c",
+            "value": "6.6",
+            "unit": "%",
+            "range": "< 6.0"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "HbA1c",
+            "value": "49",
+            "unit": "mmol/mol",
+            "range": "< 42"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Glucose (fasting)",
+            "value": "6.4",
+            "unit": "mmol/L",
+            "range": "3.0 - 6.0"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Urea",
+            "value": "6.2",
+            "unit": "mmol/L",
+            "range": "2.5 - 8.0"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Creatinine",
+            "value": "81",
+            "unit": "umol/L",
+            "range": "60 - 110"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "eGFR (CKD-EPI 2021)",
+            "value": ">90",
+            "unit": "mL/min/1.73m2",
+            "range": "> 60"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Uric acid",
+            "value": "0.38",
+            "unit": "mmol/L",
+            "range": "0.20 - 0.42"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Calcium",
+            "value": "2.38",
+            "unit": "mmol/L",
+            "range": "2.10 - 2.60"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Cholesterol",
+            "value": "5.1",
+            "unit": "mmol/L",
+            "range": "< 5.5"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "HDL cholesterol",
+            "value": "1.1",
+            "unit": "mmol/L",
+            "range": "> 1.0"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "LDL cholesterol",
+            "value": "3.2",
+            "unit": "mmol/L",
+            "range": "< 3.5"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Triglycerides",
+            "value": "1.9",
+            "unit": "mmol/L",
+            "range": "< 1.5"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Haemoglobin",
+            "value": "152",
+            "unit": "g/L",
+            "range": "130 - 180"
+          }
+        },
+        {
+          "field": "missed",
+          "truth": {
+            "name": "Ferritin",
+            "value": "210",
+            "unit": "ug/L",
+            "range": "30 - 500"
+          }
+        }
+      ],
+      "modelFailure": "We could not read the values in this report. Upload clearer photos or a PDF.",
+      "wallMs": 27090.351417,
+      "promptTokens": null,
+      "completionTokens": null,
+      "completionTokensPerWallSecond": null,
+      "requests": [
+        {
+          "tool": "record_extraction",
+          "wallMs": 12880.296124999999,
+          "parsed": false,
+          "source": "tool",
+          "raw": "{\"error\":{\"message\":\"invalid arguments in call to tool \\\"record_extraction\\\": invalid character '\\\\x00' looking for beginning of value\\nrepair failed to produce valid JSON arguments\",\"type\":\"api_error\",\"param\":null,\"code\":null}}\n"
+        },
+        {
+          "tool": "record_extraction",
+          "wallMs": 14104.869707999998,
+          "parsed": false,
+          "source": "tool",
+          "raw": "{\"error\":{\"message\":\"invalid arguments in call to tool \\\"record_extraction\\\": invalid character '\\\\x00' looking for beginning of value\\nrepair failed to produce valid JSON arguments\",\"type\":\"api_error\",\"param\":null,\"code\":null}}\n"
+        }
+      ],
+      "jsonFirst": false,
+      "jsonFinal": false,
+      "validFirst": false,
+      "validFinal": false,
+      "result": {
+        "found": 0,
+        "missed": 14,
+        "invented": 0,
+        "valueExact": 0,
+        "unit": 0,
+        "range": 0,
+        "collectedAt": false,
+        "reportedAt": false
+      }
+    }
+  ]
+}

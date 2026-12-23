@@ -89,14 +89,15 @@ export async function writeHindi(
   english: string[],
   printedNames: string[],
   usage: HindiUsage,
+  call = callTool,
 ): Promise<Map<string, string> | null> {
   if (english.length === 0) return new Map();
   const names: Anthropic.TextBlockParam = {
     type: "text",
     text: `Printed names. Keep each one in Latin script as written: ${printedNames.join(", ") || "none"}.`,
   };
-  const call = async (text: string) => {
-    const input = await callTool(hindiTool, system, [names, { type: "text", text }], usage);
+  const draft = async (text: string) => {
+    const input = await call(hindiTool, system, [names, { type: "text", text }], usage);
     const parsed = hindiSchema.safeParse(input);
     return parsed.success ? parsed.data.items : [];
   };
@@ -109,7 +110,12 @@ export async function writeHindi(
     ];
   };
 
-  let items = await call(`English items:\n${numbered(english, english.map((_, i) => i + 1))}`);
+  let items = await draft(
+    `English items:\n${numbered(
+      english,
+      english.map((_, i) => i + 1),
+    )}`,
+  );
   for (let round = 0; ; round++) {
     const problems = validateHindi(english, items, printedNames);
     reject(problems);
@@ -118,10 +124,12 @@ export async function writeHindi(
     const failed = [...new Set(problems.map(({ index }) => index!))];
     const reasons = failed.map((index) => {
       const found = items.find(({ n }) => n === index + 1);
-      const why = problems.filter((problem) => problem.index === index).map(({ message }) => message);
+      const why = problems
+        .filter((problem) => problem.index === index)
+        .map(({ message }) => message);
       return `${index + 1}. English: ${english[index]}\n   Your Hindi: ${found?.text ?? "none"}\n   ${why.join(" ")}`;
     });
-    const fixes = await call(
+    const fixes = await draft(
       `We rejected these items. Write a new Hindi text for each one that passes every rule.\n${reasons.join("\n")}\nCall write_hindi with exactly these numbers: ${failed.map((index) => index + 1).join(", ")}.`,
     );
     items = [
