@@ -1,8 +1,66 @@
 # MediWise mobile
 
+## Device lab
+
+On a test Mac, install Homebrew and finish Xcode setup first. Select Xcode 27 and install an iOS simulator runtime.
+Use a trusted home network. The results server has no password.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/theyashgupta/mediwise/main/apps/mobile/scripts/device-lab.sh | bash -s --
+```
+
+Append flags after `--`. By default the lab builds both apps from `main` and serves all runs at `http://<Mac LAN address>:4780/`.
+
+| Option | Effect |
+| --- | --- |
+| `--ios`, `--android` | Select one or both platforms. Linux CI runs Android only. |
+| `--flow NAME` | Run the named step and its prerequisites. |
+| `--no-serve` | Return the exit code after the run. |
+| `--watch` | Poll the remote branch every minute. Run again when its commit changes. |
+
+The steps are `launch`, `sign-in`, `upload`, `open-report`, `back`, `deep-link`, `share` and `sign-out`.
+Only Android runs `back` and `share`. A focused `sign-out` needs only launch and sign-in.
+Each device stops at its first failed step. The other platform can still run.
+A failure sets a nonzero exit code. The server stays up until you press Ctrl-C.
+
+Set `LAB_REF` on the Bash command to select a branch or tag for the managed clone.
+For a local checkout, use the following command from the repository root.
+It copies tracked and nonignored files, including local edits, and excludes dotenv files. With `LAB_SOURCE`, watch mode rebuilds your current files when the remote branch changes. It never updates your checkout.
+
+```bash
+LAB_SOURCE="$PWD" bash apps/mobile/scripts/device-lab.sh --android --flow upload --no-serve
+```
+
+Homebrew installs missing tools for the selected platforms. These include Node 24, Corepack, Python 3, OpenJDK 21,
+Docker CLI, Colima, Supabase CLI, Maestro, Poppler and Android command-line tools.
+Corepack runs the repository version of pnpm. The Android SDK needs accepted licenses.
+The SDK manager installs missing emulator tools, platform tools, the Android 37 platform and an Android 36 Google APIs image.
+Gradle can download additional build tools. Use English device settings.
+
+The lab uses a separate Colima VM on macOS, local Supabase and a loopback API on port 3101.
+It creates one fictional account per device and reads the sample PDF with Claude stubs.
+Keep the default Supabase ports, port 3101 and emulator port 5580 free. Run one lab at a time.
+
+- `~/app-lab/mediwise` holds the managed clone. The lab switches this checkout to the requested commit.
+- `~/app-lab/home`, `tmp` and `DerivedData` hold tool state, caches, the VM, Android device data and builds.
+- `~/app-lab/logs/<UTC time>/` holds private build and Maestro diagnostics. Keep these files private.
+- `~/app-lab/results/<UTC time>/` holds the commit, step outcomes and durations in `index.json`, a run log, screenshots, videos and filtered Maestro JUnit reports.
+- Outside the lab, Homebrew writes to its prefix and Android writes to its SDK folder.
+  CoreSimulator also writes device data and logs under the macOS user account.
+
+Press Ctrl-C to stop watching or serving. The runner removes its temporary source copy and stops the API and devices after a run.
+Colima and local Supabase stay available for the next run. To stop the lab VM on the Mac, run this command.
+
+```bash
+HOME="$HOME/app-lab/home" COLIMA_HOME="$HOME/app-lab/home/.colima" colima stop
+```
+
 ## Continuous integration
 
-GitHub Actions runs both workflows for changes in `apps/mobile`, `apps/web` or `packages` on pull requests and pushes to `main`.
+The Device lab workflow runs on mobile changes and manual requests. Both jobs upload results, including failed runs.
+The iOS lab uses the Intel runner for Colima. Nested virtualization on this runner is unproven.
+
+GitHub Actions runs both smoke workflows for changes in `apps/mobile`, `apps/web` or `packages` on pull requests and pushes to `main`.
 You can also start each workflow manually.
 
 - Android builds a debug APK with Gradle. It uploads the APK and checks sign-in and Back on an emulator.

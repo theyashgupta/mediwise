@@ -1,0 +1,8 @@
+appId: me.theyashgupta.mediwise
+---
+- startRecording: sign-out
+- tapOn: "Open user menu"
+- tapOn: "Sign out"
+- assertVisible: "Forgot your password.*"
+- takeScreenshot: sign-out
+- stopRecording
