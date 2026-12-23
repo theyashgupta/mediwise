@@ -102,7 +102,10 @@ function network(list: Question[], extra: Parameters<typeof fakeNetwork>[0] = {}
   });
 }
 
-afterEach(resetApp);
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetApp();
+});
 
 describe.each(["en", "hi"] as const)("the ask page in %s", (locale) => {
   const t = messages[locale];
@@ -625,3 +628,23 @@ test("a question of only invisible characters shows the empty-question copy and 
   expect(await screen.findByText(messages.en.assistant.emptyQuestion)).toBeTruthy();
   expect(requests.some(({ method }) => method === "POST")).toBe(false);
 });
+
+test.each(["en", "hi"] as const)(
+  "native chat shows zero questions without a purchase offer in %s",
+  async (locale) => {
+    vi.stubEnv("MODE", "native");
+    fakeNetwork({
+      "GET /me": () => ({
+        ...meOn,
+        questionsLeft: 0,
+        assistant: { enabled: true, outOfQuestions: "buy" },
+      }),
+      "GET /profiles": () => [selfProfile],
+      [questionsPath(selfProfile.id)]: () => [],
+    });
+    await renderApp("/ask", { locale });
+    const block = await screen.findByTestId("assistant-out");
+    expect(block.textContent).toBe(messages[locale].assistant.left(0));
+    expect(within(block).queryByRole("link")).toBeNull();
+  },
+);

@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { requiredConsentKinds } from "@mediwise/shared";
 import { Link } from "@tanstack/react-router";
+import type { MouseEventHandler } from "react";
 import { useForm } from "react-hook-form";
 import { useInFlight } from "@/common/hooks/use-in-flight";
 import { useT } from "@/common/hooks/use-locale";
@@ -22,10 +23,11 @@ import { FormError } from "./form-error";
 type CredentialsFormProps = {
   mode: "sign-in" | "sign-up";
   error?: string;
+  onForgotPassword?: MouseEventHandler<HTMLAnchorElement>;
   onSubmit: (values: SignUpValues) => Promise<unknown>;
 };
 
-export function CredentialsForm({ mode, error, onSubmit }: CredentialsFormProps) {
+export function CredentialsForm({ mode, error, onForgotPassword, onSubmit }: CredentialsFormProps) {
   const t = useT();
   const submit = useInFlight(onSubmit);
   const submitting = submit.pending;
@@ -65,6 +67,7 @@ export function CredentialsForm({ mode, error, onSubmit }: CredentialsFormProps)
                 {signIn && (
                   <Link
                     to="/forgot-password"
+                    onClick={onForgotPassword}
                     className="text-sm text-muted-foreground underline-offset-4 hover:underline"
                   >
                     {t.auth.fields.forgotPassword}

@@ -7,8 +7,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { queryClient } from "@/config/query-client";
 import { registerServiceWorker } from "./service-worker";
 
-registerServiceWorker();
-listenForInstall();
+if (import.meta.env.MODE !== "native") {
+  registerServiceWorker();
+  listenForInstall();
+}
 
 function ThemedToaster() {
   const { theme } = useTheme();

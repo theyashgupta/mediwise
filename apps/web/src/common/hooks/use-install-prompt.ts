@@ -97,6 +97,7 @@ type InstallState = {
  * Both wait for the second visit, so a new user sees the app before we ask them to install it.
  */
 export function installOffer(state: InstallState): InstallOffer {
+  if (import.meta.env.MODE === "native") return undefined;
   if (state.standalone || state.visits < 2) return undefined;
   if (state.canInstall) {
     const dismissed =
