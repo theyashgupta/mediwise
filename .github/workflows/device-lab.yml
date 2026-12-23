@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p "$HOME/app-lab/bin"
           cd "$HOME/app-lab"
-          curl -fsSL https://github.com/supabase/cli/releases/download/v2.120.0/supabase_linux_amd64.tar.gz | tar -xz -C bin supabase
+          curl -fsSL https://github.com/supabase/cli/releases/download/v2.120.0/supabase_linux_amd64.tar.gz | tar -xz -C bin
           curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o maestro.zip
           unzip -q maestro.zip
           chmod +x maestro/bin/maestro
@@ -40,8 +40,11 @@ jobs:
             apt-get download poppler-utils "$(apt-cache depends poppler-utils | awk '/Depends: libpoppler[0-9]/{print $2; exit}')"
             for deb in ./*.deb; do dpkg-deb -x "$deb" poppler; done
             echo "$PWD/poppler/usr/bin" >> "$GITHUB_PATH"
-            echo "LD_LIBRARY_PATH=$PWD/poppler/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
+            export PATH="$PWD/poppler/usr/bin:$PATH"
+            export LD_LIBRARY_PATH="$PWD/poppler/usr/lib/x86_64-linux-gnu"
+            echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
           fi
+          pdftotext -v
           echo "$PWD/bin" >> "$GITHUB_PATH"
           echo "$PWD/maestro/bin" >> "$GITHUB_PATH"
       - name: Give the emulator access to KVM

@@ -34,7 +34,15 @@ LAB_SOURCE="$PWD" bash apps/mobile/scripts/device-lab.sh --android --flow upload
 
 Homebrew installs missing tools for the selected platforms. These include Node 24, Corepack, Python 3, OpenJDK 21,
 Docker CLI, Colima, Supabase CLI, Maestro, Poppler and Android command-line tools.
-Corepack runs the repository version of pnpm. The Android SDK needs accepted licenses.
+Corepack runs the repository version of pnpm. If the lab reports missing Android SDK licenses, run this command in Terminal to review them, then rerun the lab.
+
+```bash
+prefix=$(brew --prefix)
+sdk="$prefix/share/android-commandlinetools"
+JAVA_HOME="$prefix/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home" \
+  "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --licenses
+```
+
 The SDK manager installs missing emulator tools, platform tools, the Android 37 platform and an Android 36 Google APIs image.
 Gradle can download additional build tools. Use English device settings.
 

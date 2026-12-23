@@ -30,6 +30,7 @@ setup() {
   export TMPDIR="$LAB/tmp" COREPACK_HOME="$HOME/corepack" COLIMA_HOME="$HOME/.colima"
   export GRADLE_USER_HOME="$HOME/.gradle" ANDROID_USER_HOME="$HOME/.android"
   export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd" MAESTRO_OPTS="-Duser.home=$HOME"
+  export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
   export JAVA_TOOL_OPTIONS="-Duser.home=$HOME" MAESTRO_CLI_NO_ANALYTICS=1
   export HOMEBREW_CACHE="$HOME/brew-cache" HOMEBREW_LOGS="$HOME/brew-logs"
   export HUSKY=0 TURBO_TELEMETRY_DISABLED=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -75,6 +76,14 @@ setup() {
     export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
     need sdkmanager
     need avdmanager
+    if [[ ! -f $ANDROID_HOME/licenses/android-sdk-license ]]; then
+      local license_command
+      printf -v license_command '%q --sdk_root=%q --licenses' "$(command -v sdkmanager)" "$ANDROID_HOME"
+      if [[ -n ${JAVA_HOME:-} ]]; then
+        printf -v license_command 'JAVA_HOME=%q %s' "$JAVA_HOME" "$license_command"
+      fi
+      fail "Review the Android SDK licenses, then rerun the lab. Run: $license_command"
+    fi
     abi=x86_64
     if [[ $(uname -m) == arm64 ]]; then abi=arm64-v8a; fi
     system_image="system-images;android-36;google_apis;$abi"
@@ -128,7 +137,11 @@ for name in sys.stdin.buffer.read().split(b"\0"):
   export PATH="$HOME/bin:$PATH"
   echo "Installing workspace dependencies with Corepack" >&3
   corepack pnpm install --frozen-lockfile
-  supabase start --workdir apps/e2e
+  docker network inspect mediwise-lab >/dev/null 2>&1 ||
+    docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 mediwise-lab
+  supabase stop --workdir apps/e2e --no-backup
+  stop_supabase=1
+  supabase start --workdir apps/e2e --network-id mediwise-lab
   port=$(node "$scripts/lab-env.mjs" port)
   echo "Building the native bundle" >&3
   node "$scripts/lab-env.mjs" build
@@ -294,6 +307,12 @@ PY
 cleanup() {
   if [[ -n ${api_pid:-} ]]; then kill "$api_pid" || true; wait "$api_pid" || true; fi
   rm -f "$private/ios.json" "$private/android.json"
+  if ((stop_supabase)); then
+    supabase stop --workdir apps/e2e --no-backup || {
+      echo "Could not stop Supabase. See $private/build.log" >&3
+      exit 1
+    }
+  fi
   rm -rf "$work"
 }
 
@@ -307,6 +326,7 @@ cleanup_device() {
 }
 
 run_lab() {
+  stop_supabase=0
   trap cleanup EXIT
   trap 'exit 130' INT TERM
   failures=0
@@ -334,7 +354,7 @@ run_lab() {
 }
 
 main() {
-  failure='' run_failure='' server='' phase='argument parsing'
+  failure='' server='' phase='argument parsing'
   trap 'finish "$?" "$BASH_COMMAND"' EXIT
   trap 'failure="Interrupted during $BASH_COMMAND"; exit 130' INT TERM
   ios=0 android=0 watch=0 serve=1 flow='' ref=${LAB_REF:-main}
@@ -358,6 +378,21 @@ main() {
     ''|launch|sign-in|upload|open-report|deep-link|sign-out) ;;
     *) fail "Unknown flow $flow" ;;
   esac
+  if ((serve)); then
+    if ! command -v python3 >/dev/null; then
+      if lsof -nP -iTCP:4780 -sTCP:LISTEN >/dev/null; then
+        fail "Port 4780 is in use. Free the port or use --no-serve."
+      fi
+    else
+      python3 -c '
+import socket
+with socket.socket() as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("", 4780))
+    sock.listen()
+' 2>/dev/null || fail "Cannot bind results server to port 4780. Free the port or use --no-serve."
+    fi
+  fi
   if ((watch)) && [[ -n ${LAB_SOURCE:-} ]]; then
     watched=$(git -C "$LAB_SOURCE" ls-remote --exit-code origin "refs/heads/$ref")
   fi
@@ -366,8 +401,8 @@ main() {
   phase="tool setup"
   setup
   exec 3>&1
-  exit_code=0
   while :; do
+    exit_code=0 run_failure='' failure=''
     phase=checkout
     checkout
     phase="lab run"
