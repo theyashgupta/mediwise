@@ -47,9 +47,9 @@ function Content() {
 
 export function SharedReportContainer() {
   return (
-    <div data-theme="light" className="min-h-svh bg-background text-foreground">
+    <div data-theme="light" className="safe-area-cover min-h-svh bg-background text-foreground">
       <meta name="robots" content="noindex, nofollow" />
-      <main className="mx-auto w-full max-w-[210mm] px-4 py-8 print:max-w-none print:p-0">
+      <main className="mx-auto w-full max-w-[210mm] px-4 pt-[calc(--spacing(8)+var(--safe-top))] pb-8 print:max-w-none print:p-0">
         <Content />
       </main>
     </div>

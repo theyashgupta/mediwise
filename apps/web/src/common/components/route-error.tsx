@@ -5,9 +5,15 @@ const chunkError = /dynamically imported module|Importing a module script failed
 
 export function RouteError({ error }: ErrorComponentProps) {
   const t = useT();
-  if (!chunkError.test(String(error))) return <ErrorComponent error={error} />;
+  if (!chunkError.test(String(error))) {
+    return (
+      <div className="[#root>&]:pt-(--safe-top)">
+        <ErrorComponent error={error} />
+      </div>
+    );
+  }
   return (
-    <main role="alert" className="p-6">
+    <main role="alert" className="p-6 [#root>&]:pt-[calc(--spacing(6)+var(--safe-top))]">
       <p>{t.common.newVersion}</p>
       <button
         type="button"

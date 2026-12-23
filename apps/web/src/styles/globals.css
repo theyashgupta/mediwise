@@ -242,6 +242,32 @@
 
 :root {
   color-scheme: light dark;
+  --safe-top: env(safe-area-inset-top, 0px);
+  scroll-padding-top: var(--safe-top);
+}
+
+@media screen {
+  .safe-area-cover::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: var(--safe-top);
+    background: var(--background);
+  }
+}
+
+/** Targets the router's default Not Found paragraph. */
+#root > p {
+  padding-top: var(--safe-top);
+}
+
+[data-slot="sheet-content"]:not([data-side="bottom"]) {
+  top: var(--safe-top);
+}
+
+[data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+  height: calc(100% - var(--safe-top));
 }
 
 :root,

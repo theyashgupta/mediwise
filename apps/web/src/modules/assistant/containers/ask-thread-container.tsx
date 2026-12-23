@@ -278,7 +278,7 @@ export function AskThreadContainer({
         </section>
         {wide && (
           <aside aria-label={t.fact.title}>
-            <div className="sticky top-24 rounded-xl border bg-card p-6">
+            <div className="sticky top-[calc(--spacing(24)+var(--safe-top))] rounded-xl border bg-card p-6">
               {fact ? (
                 <FactCardContainer target={fact} />
               ) : (

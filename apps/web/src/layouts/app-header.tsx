@@ -29,7 +29,7 @@ export function AppHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b px-4 transition-colors duration-(--duration-fast) motion-reduce:transition-none md:hidden",
+        "sticky top-0 z-30 flex h-[calc(--spacing(12)+var(--safe-top))] pt-(--safe-top) shrink-0 items-center gap-2 border-b px-4 transition-colors duration-(--duration-fast) motion-reduce:transition-none md:hidden",
         scrolled ? "border-border bg-glass-bar glass-blur-bar" : "border-transparent",
       )}
     >
