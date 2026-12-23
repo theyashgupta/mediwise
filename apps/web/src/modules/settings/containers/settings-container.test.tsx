@@ -17,7 +17,10 @@ import {
 /** Each test renders the whole app, and the first one loads its route, which can pass 5 s on a loaded 8 GB Mac. */
 vi.setConfig({ testTimeout: 15_000 });
 
-afterEach(resetApp);
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetApp();
+});
 
 const region = (name: string) => screen.getByRole("region", { name });
 
@@ -31,6 +34,20 @@ describe.each(["en", "hi"] as const)("settings in %s", (locale) => {
       }),
     );
   const dateOfBirth = () => within(profile()).findByLabelText(t.profiles.form.dateOfBirth);
+
+  test("only native settings use the credits page title for the balance link", async () => {
+    for (const mode of ["production", "native"]) {
+      vi.stubEnv("MODE", mode);
+      fakeNetwork({ "GET /me": () => me, "GET /profiles": () => [selfProfile] });
+      await renderApp("/settings", { locale });
+
+      const group = await screen.findByRole("region", { name: t.settings.credits.title });
+      const link = within(group).getByRole("link");
+      expect(link.getAttribute("href")).toBe("/credits");
+      expect(link.textContent).toBe(mode === "native" ? t.credits.title : t.settings.credits.more);
+      resetApp();
+    }
+  });
 
   test("the profile group shows a loading state while the profiles load", async () => {
     fakeNetwork({ "GET /me": () => me, "GET /profiles": never });
