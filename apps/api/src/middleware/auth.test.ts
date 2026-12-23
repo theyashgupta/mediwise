@@ -109,7 +109,10 @@ vi.mock("../db/deleted-accounts.js", () => ({ isAccountDeleted: edge.isAccountDe
 vi.mock("../lib/supabase.js", () => ({
   supabase: { auth: { admin: { deleteUser: edge.deleteUser } } },
 }));
-vi.mock("./logger.js", () => ({ log: { warn: edge.warn, error: edge.error, info: edge.info } }));
+vi.mock("./logger.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./logger.js")>()),
+  log: { warn: edge.warn, error: edge.error, info: edge.info },
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -149,9 +152,17 @@ test("An already absent sign-in is rejected without a cleanup warning.", async (
 });
 
 test("A failed deletion lookup never admits a request or deletes a live sign-in.", async () => {
-  edge.isAccountDeleted.mockRejectedValue(new Error("Lookup unavailable"));
-  const response = await call(await sign());
+  const token = await sign();
+  const params = ["user-1", "arjun@example.com", token];
+  const failure = Object.assign(new Error(`Lookup unavailable\nparams: ${params.join(",")}`), {
+    params,
+  });
+  edge.isAccountDeleted.mockRejectedValue(failure);
+  const response = await call(token);
   expect(response.status).toBe(503);
+  expect(edge.error.mock.calls.length).toBe(1);
+  expect(logs().includes("Lookup unavailable")).toBe(true);
+  for (const value of params) expect(logs().includes(value)).toBe(false);
   expect(await response.json()).toMatchObject({
     detail: "We cannot check your session. Try again later.",
   });

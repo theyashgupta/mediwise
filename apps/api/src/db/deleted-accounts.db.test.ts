@@ -1,21 +1,35 @@
 import { eq, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { expect, onTestFinished, test } from "vitest";
+import sharp from "sharp";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { handleProcessReport } from "../jobs/process-report.job.js";
+import * as storage from "../lib/storage.js";
 import { insertClearedQuestion, insertQuestion } from "../modules/assistant/assistant.repo.js";
+import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
   debitReportCredit,
   lockUserCredits,
   refundReportCredit,
 } from "../modules/credits/credits.repo.js";
+import { reportUsage } from "../modules/extraction/index.js";
 import { deleteAllByOwner } from "../modules/me/me.repo.js";
-import { insertDraftReport } from "../modules/reports/reports.repo.js";
+import { insertOrder } from "../modules/payments/payments.repo.js";
+import { insertProfile, insertSelfProfileIfMissing } from "../modules/profiles/profiles.repo.js";
+import {
+  insertDraftReport,
+  queueDraftReport,
+  requeueFailedReport,
+} from "../modules/reports/reports.repo.js";
 import { db } from "./client.js";
 import {
   assistantQuestions,
+  consentRecords,
   creditsLedger,
   deletionLog,
+  jobs,
+  paymentOrders,
   profiles,
   reportFiles,
   reports,
@@ -32,6 +46,9 @@ function testOwner() {
   onTestFinished(async () => {
     await db.delete(assistantQuestions).where(eq(assistantQuestions.userId, userId));
     await db.delete(creditsLedger).where(eq(creditsLedger.userId, userId));
+    await db.delete(consentRecords).where(eq(consentRecords.userId, userId));
+    await db.delete(paymentOrders).where(eq(paymentOrders.userId, userId));
+    await db.delete(jobs).where(eq(jobs.userId, userId));
     await db.delete(profiles).where(eq(profiles.ownerUserId, userId));
     await db.delete(userKeys).where(eq(userKeys.userId, userId));
     await db.delete(deletionLog).where(eq(deletionLog.userIdHash, hash(userId)));
@@ -229,4 +246,89 @@ test("A pending first encryption key is never stored after deletion commits.", a
   const userId = testOwner();
   await race(userId, () => cipherFor(userId));
   expect(await db.$count(userKeys, eq(userKeys.userId, userId))).toBe(0);
+});
+
+test.each(["self", "family"])(
+  "A pending %s profile cannot recreate data after deletion.",
+  async (kind) => {
+    const userId = testOwner();
+    await cipherFor(userId);
+    await race(userId, async () => {
+      if (kind === "self") return insertSelfProfileIfMissing(userId, "Test");
+      return insertProfile(userId, { name: "Test", relation: "partner", ancestry: "unknown" });
+    });
+    expect(await db.$count(profiles, eq(profiles.ownerUserId, userId))).toBe(0);
+  },
+);
+
+test("A pending consent cannot recreate data after deletion.", async () => {
+  const userId = testOwner();
+  await race(userId, () => insertConsents(userId, ["terms"], "2026-10-15", null));
+  expect(await db.$count(consentRecords, eq(consentRecords.userId, userId))).toBe(0);
+});
+
+test("A pending payment order cannot recreate data after deletion.", async () => {
+  const userId = testOwner();
+  await race(userId, () =>
+    insertOrder({ id: randomUUID(), userId, packId: "pack_1", credits: 1, amount: 4900 }),
+  );
+  expect(await db.$count(paymentOrders, eq(paymentOrders.userId, userId))).toBe(0);
+});
+
+test.each(["failed", "draft"] as const)(
+  "A pending queue request leaves a %s report unchanged after deletion.",
+  async (status) => {
+    const { userId, reportId } = await fixture();
+    await db.update(reports).set({ status }).where(eq(reports.id, reportId));
+    const enqueue = status === "failed" ? requeueFailedReport : queueDraftReport;
+    await race(userId, () => enqueue(userId, reportId));
+    expect(await db.$count(jobs, eq(jobs.userId, userId))).toBe(0);
+    const [report] = await db
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, reportId));
+    expect(report?.status).toBe(status);
+  },
+);
+
+test("The job finishes without recreating data when account deletion commits during download.", async () => {
+  const { userId, profileId, reportId } = await fixture();
+  const userIdHash = hash(userId);
+  const payload = { userId, reportId };
+  const image = await sharp({ create: { width: 20, height: 20, channels: 3, background: "white" } })
+    .jpeg()
+    .toBuffer();
+  const download = vi.spyOn(storage, "download").mockImplementation(async () => {
+    await deleteAllByOwner(userId, { userIdHash });
+    return image;
+  });
+  onTestFinished(async () => {
+    download.mockRestore();
+    await db.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, reportId));
+  });
+  await db.insert(reportFiles).values({
+    reportId,
+    storagePath: reportId,
+    mime: "image/jpeg",
+    size: image.length,
+    pageClasses: ["raw_image"],
+  });
+  await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
+  await db.insert(jobs).values({ userId, payload, kind: "process_report", status: "running" });
+
+  await expect(handleProcessReport(payload, reportUsage())).resolves.toBeUndefined();
+
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(await db.$count(deletionLog, eq(deletionLog.userIdHash, userIdHash))).toBe(1);
+  expect(await db.$count(profiles, eq(profiles.ownerUserId, userId))).toBe(0);
+  expect(await db.$count(reports, eq(reports.profileId, profileId))).toBe(0);
+  expect(await db.$count(reportFiles, eq(reportFiles.reportId, reportId))).toBe(0);
+  expect(await db.$count(userKeys, eq(userKeys.userId, userId))).toBe(0);
+  expect(await db.$count(jobs, eq(jobs.userId, userId))).toBe(0);
+  const ledger = await db
+    .select({ reason: creditsLedger.reason })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.userId, userId));
+  expect(ledger.map((row) => row.reason).sort()).toEqual(["grant", "upload"]);
 });

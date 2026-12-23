@@ -541,6 +541,7 @@ export async function saveReportResult(
  */
 export async function requeueFailedReport(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const updated = await tx
       .update(reports)
       .set({ status: "queued", error: null })
@@ -622,6 +623,7 @@ export async function insertDraftReport(
  */
 export async function queueDraftReport(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const updated = await tx
       .update(reports)
       .set({ status: "queued" })

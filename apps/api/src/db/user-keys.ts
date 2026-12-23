@@ -62,8 +62,8 @@ function cipherOf(key: DataKey): Cipher {
  * Loads the data key of a user, and makes and stores one on first use.
  *
  * @remarks
- * Only a missing key needs the account lock. Read again under the lock so concurrent first calls share one key.
- * Callers must load their cipher before taking that lock. A concurrent deletion prevents caching the old key.
+ * Creating a missing key takes the account lock on a separate connection. Load the cipher before taking that lock
+ * so the two transactions cannot wait on each other.
  */
 async function dataKeyOf(userId: string) {
   const cached = cache.get(userId);
