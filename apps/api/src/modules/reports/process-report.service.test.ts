@@ -1,6 +1,7 @@
+import sharp from "sharp";
 import { beforeEach, expect, test, vi } from "vitest";
 import { reportUsage } from "../extraction/index.js";
-import { readReport } from "./process-report.service.js";
+import { processReport, readReport } from "./process-report.service.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 
@@ -134,3 +135,78 @@ test("the AU fixture stores one HbA1c row with the mmol/mol print kept as the al
     }),
   ]);
 });
+
+const files = vi.hoisted(() => ({
+  raw: Buffer.alloc(0) as Buffer,
+  known: false,
+  queued: new Set<string>(),
+  events: [] as string[],
+  remove: vi.fn(),
+}));
+
+vi.mock("./reports.repo.js", () => ({
+  findReportForProcessing: async () => ({
+    id: "r",
+    ownerUserId: "owner",
+    profileId: "p",
+    files: [{ id: "f", storagePath: "path", mime: "image/jpeg", sha256: "hash" }],
+  }),
+  updateReportStatus: async () => {},
+  listProfileFileHashes: async () => (files.known ? ["hash"] : []),
+  updateReportFile: async (_: string, row: { skipReason?: string }) => {
+    if (!row.skipReason) return false;
+    files.events.push(row.skipReason);
+    files.queued.add("path");
+    return true;
+  },
+}));
+
+vi.mock("../../lib/storage.js", () => ({
+  download: async () => files.raw,
+  remove: files.remove,
+}));
+
+vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
+  listRemovablePaths: async (after?: string) => (after ? [] : [...files.queued]),
+  finishDeletions: async () => {},
+}));
+
+function classify(...pages: string[]) {
+  edge.create.mockResolvedValueOnce({
+    content: [{ type: "tool_use", id: "toolu_1", name: "classify_pages", input: { pages } }],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 100, output_tokens: 10 },
+  });
+}
+beforeEach(() => {
+  files.known = false;
+  files.events.length = 0;
+  files.queued.clear();
+  files.remove.mockReset().mockImplementation(async () => {
+    files.events.push("remove");
+  });
+});
+
+test.each(["identity", "duplicate"])(
+  "%s files are marked before removal and retried after a storage outage",
+  async (reason) => {
+    files.raw = await sharp({
+      create: { width: 40, height: 25, channels: 3, background: "#ffffff" },
+    })
+      .jpeg()
+      .toBuffer();
+    files.known = reason === "duplicate";
+    if (!files.known) classify("identity_document");
+    files.remove.mockImplementationOnce(async () => {
+      files.events.push("failed");
+      throw new Error("offline");
+    });
+    await expect(processReport("r", reportUsage())).rejects.toMatchObject({
+      status: files.known ? 409 : 422,
+    });
+    expect(files.events).toEqual([reason, "failed"]);
+    const { drainStorageDeletions } = await import("../storage-deletions/index.js");
+    await drainStorageDeletions();
+    expect(files.remove).toHaveBeenNthCalledWith(2, ["path"]);
+  },
+);

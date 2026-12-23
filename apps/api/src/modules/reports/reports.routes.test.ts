@@ -63,16 +63,18 @@ const store = vi.hoisted(() => {
   });
   const find = (owner: string, id: string) =>
     reports.find((report) => report.id === id && report.owner === owner);
+  const queued: string[] = [];
   const drop = (match: (report: Report) => boolean) => {
     const gone = reports.filter(match);
     gone.forEach((report) => reports.splice(reports.indexOf(report), 1));
     const ids = gone.map((report) => report.id);
-    return {
-      deletedCount: ids.length,
-      paths: files.filter((file) => ids.includes(file.reportId)).map((file) => file.storagePath),
-    };
+    queued.push(
+      ...files.filter((file) => ids.includes(file.reportId)).map((file) => file.storagePath),
+    );
+    return { deletedCount: ids.length };
   };
   return {
+    queued,
     reports,
     files,
     objects,
@@ -177,7 +179,12 @@ const store = vi.hoisted(() => {
           report && {
             collectedAt: "2025-02-01",
             createdAt: report.createdAt,
-            markerKeys: [...Array.from({ length: 44 }, (_, i) => `marker_${i}`), "marker_0", null, "systolic_bp"],
+            markerKeys: [
+              ...Array.from({ length: 44 }, (_, i) => `marker_${i}`),
+              "marker_0",
+              null,
+              "systolic_bp",
+            ],
             studies: [
               { kind: "ultrasound" as const, performedAt: "2025-02-01" },
               { kind: "ultrasound" as const, performedAt: "2025-02-11" },
@@ -204,6 +211,10 @@ const aliceProfile = vi.hoisted(() => "5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a10");
 
 vi.mock("./reports.repo.js", () => store.repo);
 vi.mock("../profiles/profiles.repo.js", () => store.profilesRepo);
+vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
+  listRemovablePaths: async (after?: string) => (after ? [] : store.queued.slice(0, 1000)),
+  finishDeletions: async () => {},
+}));
 vi.mock("../../lib/storage.js", () => store.storage);
 vi.mock("../findings/findings.repo.js", () => store.findingsRepo);
 vi.mock("../links/links.repo.js", () => store.linksRepo);
@@ -267,6 +278,7 @@ beforeEach(() => {
   store.studyRows.length = 0;
   store.insights.current = undefined;
   store.objects.clear();
+  store.queued.length = 0;
   store.credits.clear();
   store.credits.set("alice", { balance: 50, readsToday: 0 });
   consentVersions.clear();

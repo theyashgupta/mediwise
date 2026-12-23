@@ -8,6 +8,7 @@ import {
 } from "@mediwise/shared";
 import { AppError } from "../../common/errors.js";
 import { isVital } from "../studies/index.js";
+import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./profiles.repo.js";
 
 /**
@@ -108,6 +109,7 @@ export async function deleteProfile(userId: string, id: string) {
   const profile = await getOwnedProfile(userId, id);
   if (profile.isSelf) throw new AppError(409, "You cannot remove the self profile");
   await repo.deleteProfile(userId, id);
+  await drainStorageDeletions();
 }
 
 /**
