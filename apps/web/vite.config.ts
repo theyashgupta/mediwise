@@ -64,15 +64,54 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
+function policyOrigin(name: string, value: string | undefined) {
+  const url = value && URL.parse(value);
+  if (!url || !/^https?:$/.test(url.protocol) || !/^[a-z0-9._:[\]-]+$/i.test(url.hostname)) {
+    throw new Error(`The native build requires an exact HTTP or HTTPS origin for ${name}.`);
+  }
+  return url.origin;
+}
+
+/** The WebView loads local files without the website's response headers. */
+function nativePolicy(env: Record<string, string>) {
+  const api = policyOrigin("VITE_API_URL", env.VITE_API_URL || "http://localhost:3001");
+  const supabase = policyOrigin("VITE_SUPABASE_URL", env.VITE_SUPABASE_URL);
+  const headers = readFileSync(new URL("./public/_headers", import.meta.url), "utf8");
+  const policy = headers.match(/Content-Security-Policy: (.+)/)?.[1];
+  if (!policy) throw new Error("Missing Content-Security-Policy in public/_headers.");
+
+  return policy
+    .split(";")
+    .map((directive) => directive.trim())
+    .filter((directive) => directive && !directive.startsWith("frame-ancestors "))
+    .map((directive) => {
+      const [name, ...sources] = directive.split(/\s+/);
+      const allowed = sources.filter((source) => {
+        if (source.endsWith(".cashfree.com")) return false;
+        if (name === "connect-src" || name === "img-src") return !source.includes("://");
+        return true;
+      });
+      if (name === "connect-src") allowed.push(api, supabase);
+      if (name === "img-src") allowed.push(supabase);
+      if (!allowed.length) allowed.push("'none'");
+      return [name, ...allowed].join(" ");
+    })
+    .join("; ");
+}
+
 /** Vite copies public/sw.js even when the service worker plugin is absent. */
-function nativePlugin(): Plugin {
+function nativePlugin(env: Record<string, string>): Plugin {
+  const policy = nativePolicy(env);
   return {
     name: "mediwise-native",
     apply: "build",
     transformIndexHtml(html) {
-      return html
-        .replace(/<link\s+rel="manifest"[^>]*>/, "")
-        .replace("<head>", '<head>\n    <script src="/native-bridge.js"></script>');
+      return html.replace(/<link\s+rel="manifest"[^>]*>/, "").replace(
+        "<head>",
+        `<head>
+    <meta http-equiv="Content-Security-Policy" content="${policy}" />
+    <script src="/native-bridge.js"></script>`,
+      );
     },
     writeBundle({ dir = "dist-native" }) {
       rmSync(join(dir, "sw.js"), { force: true });
@@ -103,16 +142,15 @@ function testWorkers() {
 export default defineConfig(({ mode }) => {
   forceTestNodeEnv(mode);
   const native = mode === "native";
-  const appOrigin = new URL(
-    loadEnv(mode, import.meta.dirname, "VITE_").VITE_APP_ORIGIN || "http://localhost:5173",
-  ).origin;
+  const env = loadEnv(mode, import.meta.dirname, "VITE_");
+  const appOrigin = new URL(env.VITE_APP_ORIGIN || "http://localhost:5173").origin;
   return {
     build: { outDir: native ? "dist-native" : "dist" },
     plugins: [
       tanstackRouter({ target: "react", autoCodeSplitting: true }),
       react(),
       tailwindcss(),
-      ...(native ? [nativePlugin()] : [siteFilesPlugin(appOrigin), serviceWorkerPlugin()]),
+      ...(native ? [nativePlugin(env)] : [siteFilesPlugin(appOrigin), serviceWorkerPlugin()]),
     ],
     define: { "import.meta.env.VITE_APP_ORIGIN": JSON.stringify(appOrigin) },
     resolve: {
