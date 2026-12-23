@@ -1,6 +1,7 @@
 import { eq, not, like } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "./client.js";
+import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import { episodes, profiles, reports, userKeys } from "./schema.js";
 import {
   type DataKey,
@@ -61,33 +62,37 @@ function cipherOf(key: DataKey): Cipher {
  * Loads the data key of a user, and makes and stores one on first use.
  *
  * @remarks
- * The insert does nothing on conflict and the row is read again, so two first calls at once agree on one key. Unwrapped
- * keys stay in memory for up to 1,000 users, the oldest dropped first. A key read while the account delete ran is not
- * cached, so a deleted key never serves a later write.
+ * Only a missing key needs the account lock. Read again under the lock so concurrent first calls share one key.
+ * Callers must load their cipher before taking that lock. A concurrent deletion prevents caching the old key.
  */
 async function dataKeyOf(userId: string) {
   const cached = cache.get(userId);
   if (cached) return cached;
   const deletes = forgotten.get(userId);
-  const select = () =>
-    db
+  const select = (executor: Tx | typeof db = db) =>
+    executor
       .select()
       .from(userKeys)
       .where(eq(userKeys.userId, userId))
       .then(([row]) => row);
   let row = await select();
   if (!row) {
-    const fresh = newDataKey();
-    const master = masterKeys.byId.get(masterKeys.newest)!;
-    await db
-      .insert(userKeys)
-      .values({
-        userId,
-        keyId: fresh.id,
-        wrappedKey: wrapKey(fresh.key, masterKeys.newest, master),
-      })
-      .onConflictDoNothing();
-    row = (await select())!;
+    row = await db.transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
+      const existing = await select(tx);
+      if (existing) return existing;
+      const fresh = newDataKey();
+      const master = masterKeys.byId.get(masterKeys.newest)!;
+      const [created] = await tx
+        .insert(userKeys)
+        .values({
+          userId,
+          keyId: fresh.id,
+          wrappedKey: wrapKey(fresh.key, masterKeys.newest, master),
+        })
+        .returning();
+      return created!;
+    });
   }
   const key = { id: row.keyId, key: unwrapKey(row.wrappedKey, masterKeys.byId) };
   if (forgotten.get(userId) !== deletes) return key;

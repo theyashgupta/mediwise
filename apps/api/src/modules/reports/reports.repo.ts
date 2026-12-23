@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
+import { isAccountDeleted, lockActiveAccount } from "../../db/deleted-accounts.js";
 import {
   findings,
   followUps,
@@ -29,7 +30,7 @@ import {
   studyMeasurements,
 } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForProfile, cipherForReport } from "../../db/user-keys.js";
-import { findCreditUsage, lockUserCredits } from "../credits/index.js";
+import { findCreditUsage } from "../credits/index.js";
 import type { StepUsage } from "../extraction/index.js";
 
 const ownedBy = (ownerUserId: string) =>
@@ -365,6 +366,7 @@ export async function listFollowUps(reportId: string) {
  *
  * @remarks
  * Not scoped by owner: only the worker calls it, with an id taken from a job row.
+ * A null result stops work for a deleted account before loading its key. A missing report still returns undefined.
  */
 export async function findReportForProcessing(id: string) {
   const [report] = await db
@@ -381,6 +383,7 @@ export async function findReportForProcessing(id: string) {
     .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(eq(reports.id, id));
   if (!report) return undefined;
+  if (await isAccountDeleted(report.ownerUserId)) return null;
   const cipher = await cipherFor(report.ownerUserId);
   const files = await db
     .select({
@@ -600,7 +603,7 @@ export async function insertDraftReport(
 ) {
   const cipher = await cipherFor(ownerUserId);
   await db.transaction(async (tx) => {
-    await lockUserCredits(tx, ownerUserId);
+    await lockActiveAccount(tx, ownerUserId);
     check(await findCreditUsage(ownerUserId, tx));
     await tx.insert(reports).values({ ...report, status: "draft" });
     await tx

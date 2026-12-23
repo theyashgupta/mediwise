@@ -1,9 +1,9 @@
 import type { UpdateMeInput } from "@mediwise/shared";
-import { createHash } from "node:crypto";
 import { AppError } from "../../common/errors.js";
-import { createSignedDownloadUrls } from "../../lib/storage.js";
-import { supabase } from "../../lib/supabase.js";
 import { env } from "../../config/env.js";
+import { hashUserId } from "../../db/deleted-accounts.js";
+import { deleteSignIn } from "../../lib/delete-sign-in.js";
+import { createSignedDownloadUrls } from "../../lib/storage.js";
 import { isReviewRequired } from "../assistant/index.js";
 import { hasConsent } from "../consents/index.js";
 import { getCreditBalance, getQuestionsLeft, getQuestionState } from "../credits/index.js";
@@ -47,12 +47,9 @@ export async function updateMe(userId: string, email: string, input: UpdateMeInp
 export async function deleteMe(userId: string) {
   await repo.deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
   await drainStorageDeletions();
-  const { error } = await supabase.auth.admin.deleteUser(userId);
+  const error = await deleteSignIn(userId);
   if (error) throw new AppError(502, "We deleted your data but not your sign-in. Try again.");
 }
-
-/** SHA-256 of the user id, the only trace of the user that the deletion log keeps. */
-const hashUserId = (userId: string) => createHash("sha256").update(userId).digest("hex");
 
 /**
  * Returns a 5-minute download URL for every original file the user still has.

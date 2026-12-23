@@ -2,6 +2,9 @@ import { createMiddleware } from "hono/factory";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { problem } from "../common/problem.js";
 import { env } from "../config/env.js";
+import { isAccountDeleted } from "../db/deleted-accounts.js";
+import { deleteSignIn } from "../lib/delete-sign-in.js";
+import { log } from "./logger.js";
 
 export type AuthEnv = { Variables: { userId: string; email: string; name?: string } };
 
@@ -42,6 +45,21 @@ export const auth = createMiddleware<AuthEnv>(async (c, next) => {
   );
   if (!payload?.sub)
     return problem(c, 401, "Unauthorized", "Your session is not valid. Sign in again.");
+  if (c.req.method !== "DELETE" || c.req.path !== "/me") {
+    const deleted = await isAccountDeleted(payload.sub).catch(() => undefined);
+    if (deleted === undefined)
+      return problem(
+        c,
+        503,
+        "Service Unavailable",
+        "We cannot check your session. Try again later.",
+      );
+    if (deleted) {
+      const failure = await deleteSignIn(payload.sub);
+      if (failure) log.warn("Sign-in deletion failed", failure);
+      return problem(c, 401, "Unauthorized", "Your session is not valid. Sign in again.");
+    }
+  }
   c.set("userId", payload.sub);
   c.set("email", typeof payload.email === "string" ? payload.email : "");
   c.set("name", profileName(payload.user_metadata));

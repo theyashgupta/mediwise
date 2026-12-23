@@ -1,20 +1,16 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import {
+  isAccountDeleted,
+  lockActiveAccount,
+  lockUserCredits,
+  type Tx,
+} from "../../db/deleted-accounts.js";
 import { assistantQuestions, creditsLedger, profiles, reports } from "../../db/schema.js";
 
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export { lockUserCredits, type Tx };
 
 const balance = sql<number>`coalesce(sum(${creditsLedger.delta}), 0)::int`;
-
-/**
- * Holds a lock on one user's credits until the transaction ends.
- *
- * @remarks
- * Two parallel uploads would otherwise both read a balance of 1 and both pass.
- */
-export async function lockUserCredits(tx: Tx, userId: string) {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
-}
 
 export async function findBalance(userId: string) {
   const [row] = await db
@@ -56,6 +52,7 @@ export async function findCreditUsage(userId: string, tx: Tx | typeof db = db) {
  * Debits one credit for a report, and returns false when the owner has none.
  *
  * @remarks
+ * A deleted account stops the job without a retry.
  * A report that already holds a debit is not debited again, so a retried or resumed job costs one credit.
  */
 export async function debitReportCredit(reportId: string) {
@@ -67,6 +64,7 @@ export async function debitReportCredit(reportId: string) {
       .where(eq(reports.id, reportId));
     if (!owner) return false;
     await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return "deleted" as const;
     const [row] = await tx
       .select({
         balance,
@@ -98,6 +96,7 @@ export async function refundReportCredit(reportId: string) {
       .limit(1);
     if (!debit) return;
     await lockUserCredits(tx, debit.userId);
+    if (await isAccountDeleted(debit.userId, tx)) return;
     const [row] = await tx
       .select({ held: balance })
       .from(creditsLedger)
@@ -145,7 +144,7 @@ export async function debitQuestionPack(
   canDebit: (usage: CreditUsage) => boolean,
 ) {
   return db.transaction(async (tx) => {
-    await lockUserCredits(tx, userId);
+    await lockActiveAccount(tx, userId);
     const usage = await findCreditUsage(userId, tx);
     if (!canDebit(usage)) return undefined;
     await tx.insert(creditsLedger).values({ userId, delta: -1, reason: "questions", note });
