@@ -228,7 +228,7 @@ async function share(files: { uri: string; name: string; mimeType: string }[]) {
 
 const pdf = { uri: "one", name: "sample.pdf", mimeType: "application/pdf" };
 
-test("the upload page receives all readable files through the worker cache format", async () => {
+test("the upload page receives failed and readable files in order through the worker cache format", async () => {
   const worker = readFileSync(new URL("../../web/public/sw.js", import.meta.url), "utf8");
   const put = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("caches", { open: vi.fn().mockResolvedValue({ put }) });
@@ -241,16 +241,18 @@ test("the upload page receives all readable files through the worker cache forma
       .mockImplementation(async (url: string) => new Response(url)),
   );
   const photo = { uri: "two", name: "photo.png", mimeType: "image/png" };
-  await share([pdf, pdf, pdf, ...Array(21).fill(photo)]);
+  await share([pdf, photo, pdf, ...Array(21).fill(photo)]);
   expect(caches.open).toHaveBeenCalledWith(worker.match(/const shareCache = "([^"]+)"/)?.[1]);
   const [key, response] = put.mock.calls[0]!;
   expect(key).toBe(worker.match(/const shareKey = "([^"]+)"/)?.[1]);
   const form: FormData = await response.formData();
   const files = form.getAll("files") as File[];
-  expect(files).toHaveLength(22);
-  expect(files[0]).toMatchObject({ name: pdf.name, type: pdf.mimeType });
-  expect(await files[0]?.text()).toBe("local/one");
-  expect(files[1]).toMatchObject({ name: photo.name, type: photo.mimeType });
+  expect(files).toHaveLength(24);
+  expect(files[0]).toMatchObject({ name: pdf.name, type: "application/octet-stream", size: 0 });
+  expect(files[1]).toMatchObject({ name: photo.name, type: "application/octet-stream", size: 0 });
+  expect(files[2]).toMatchObject({ name: pdf.name, type: pdf.mimeType });
+  expect(await files[2]?.text()).toBe("local/one");
+  expect(files[3]).toMatchObject({ name: photo.name, type: photo.mimeType });
   expect(put).toHaveBeenCalledBefore(vi.mocked(location.assign));
   expect(location.assign).toHaveBeenCalledWith("/reports/upload?shared=1");
 });
@@ -267,11 +269,25 @@ test("generic binary shares leave the file type empty for upload detection", asy
   }
 });
 
-test("text and unreadable shares leave the cache and page alone", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("missing")));
+test("the upload page opens with a named type error when every file fails to read", async () => {
+  const put = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("caches", { open: vi.fn().mockResolvedValue({ put }) });
+  const response = new Response("already consumed");
+  await response.text();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  await share([pdf]);
+  expect(location.assign).toHaveBeenCalledWith("/reports/upload?shared=1");
+  const form: FormData = await put.mock.calls[0]![1].formData();
+  expect(form.get("files")).toMatchObject({
+    name: pdf.name,
+    type: "application/octet-stream",
+    size: 0,
+  });
+});
+
+test("text-only shares leave the cache and page alone", async () => {
   vi.stubGlobal("caches", { open: vi.fn() });
   await share([]);
-  await share([pdf]);
   expect(caches.open).not.toHaveBeenCalled();
   expect(location.assign).not.toHaveBeenCalled();
 });

@@ -40,15 +40,16 @@ async function openLink({ url }: { url: string }) {
 async function receiveShare({ files }: ShareReceivedEvent) {
   const form = new FormData();
   for (const file of files) {
+    let shared: File;
     try {
       const response = await fetch(Capacitor.convertFileSrc(file.uri));
-      if (!response.ok) continue;
+      if (!response.ok) throw new Error(response.statusText);
       const type = file.mimeType === "application/octet-stream" ? "" : file.mimeType;
-      const shared = new File([await response.blob()], file.name, { type });
-      form.append("files", shared, shared.name);
+      shared = new File([await response.blob()], file.name, { type });
     } catch {
-      continue;
+      shared = new File([], file.name, { type: "application/octet-stream" });
     }
+    form.append("files", shared, shared.name);
   }
   if (!form.has("files")) return;
   const cache = await caches.open("mediwise-share");
