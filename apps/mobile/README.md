@@ -58,7 +58,7 @@ Keep the default Supabase ports, port 3101 and emulator port 5580 free. Run one 
   CoreSimulator also writes device data and logs under the macOS user account.
 
 Press Ctrl-C to stop watching or serving. The runner removes its temporary source copy and stops the API and devices after a run.
-Colima and local Supabase stay available for the next run. To stop the lab VM on the Mac, run this command.
+Each run stops Supabase and deletes its local data. Colima stays available for the next run. To stop the lab VM on the Mac, run this command.
 
 ```bash
 HOME="$HOME/app-lab/home" COLIMA_HOME="$HOME/app-lab/home/.colima" colima stop

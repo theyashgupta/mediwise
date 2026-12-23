@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 
 const app = "me.theyashgupta.mediwise";
 
@@ -12,7 +13,14 @@ function adb(...args) {
 }
 
 function pid() {
-  const value = adb("shell", "pidof", app);
+  let value;
+  try {
+    value = adb("shell", "pidof", app);
+  } catch (error) {
+    if (error.status === 1 && !error.stderr?.trim()) return "";
+    throw error;
+  }
+  if (!value) return "";
   if (!/^\d+$/.test(value)) throw new Error(`Expected one PID for ${app}, got "${value}"`);
   return value;
 }
@@ -89,19 +97,36 @@ function backgrounded() {
 }
 
 export async function smoke(apk) {
+  let original, current, crashed;
   try {
     if (!apk) throw new Error("Usage: node apps/mobile/scripts/smoke.mjs <apk>");
     adb("install", apk);
     adb("shell", "am", "start", "-W", "-n", `${app}/.MainActivity`);
-    const original = pid();
+    original = pid();
+    if (!original) throw new Error(`No PID for ${app}`);
     const port = adb("forward", "tcp:0", `localabstract:webview_devtools_remote_${original}`);
     await until(() => hasSubmit(port), 60_000, "Timed out waiting for auth-submit in the WebView");
     adb("shell", "input", "keyevent", "BACK");
     await until(backgrounded, 10_000, "Back failed to leave another activity resumed");
-    if (pid() !== original) throw new Error(`Back changed the app PID from ${original}`);
-    if (adb("logcat", "-b", "crash", "-d").includes(app))
-      throw new Error(`Crash log contains ${app}`);
+    current = pid();
+    if (current !== original) throw new Error(`Back changed the app PID from ${original}`);
+    crashed = adb("logcat", "-b", "crash", "-d").includes(app);
+    if (crashed) throw new Error(`Crash log contains ${app}`);
   } catch (error) {
+    if (process.env.GITHUB_OUTPUT) {
+      try {
+        if (original) current ??= pid();
+      } catch (pidError) {
+        process.stderr.write(`Cannot read PID: ${pidError.message}\n`);
+      }
+      try {
+        crashed ??= adb("logcat", "-b", "crash", "-d").includes(app);
+      } catch (logError) {
+        process.stderr.write(`Cannot read crash log: ${logError.message}\n`);
+      }
+      if (crashed || original === "" || (current !== undefined && current !== original))
+        appendFileSync(process.env.GITHUB_OUTPUT, "app_failed=true\n");
+    }
     try {
       process.stderr.write(`Logcat tail:\n${adb("logcat", "-d", "-t", "1000")}\n`);
     } catch (logError) {

@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { smoke } from "./smoke.mjs";
 
 vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
+
+vi.mock("node:fs", () => ({ appendFileSync: vi.fn() }));
 
 const app = "me.theyashgupta.mediwise";
 const ws = "ws://127.0.0.1:9134/devtools/page/1";
@@ -14,6 +17,8 @@ let evaluate;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubEnv("GITHUB_OUTPUT", "step-output");
+  appendFileSync.mockClear();
   commands = [];
   output = {
     [`shell pidof ${app}`]: ["123", "123"],
@@ -32,7 +37,9 @@ beforeEach(() => {
     const cmd = args.join(" ");
     commands.push(cmd);
     const lines = output[cmd];
-    return lines?.length > 1 ? lines.shift() : (lines?.[0] ?? "");
+    const line = lines?.length > 1 ? lines.shift() : (lines?.[0] ?? "");
+    if (line instanceof Error) throw line;
+    return line;
   });
   vi.stubGlobal(
     "fetch",
@@ -68,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -83,6 +91,7 @@ async function run() {
 test("the APK renders sign-in before Back and stays alive as the launcher resumes", async () => {
   fetch.mockRejectedValueOnce(new Error("WebView starting"));
   expect(await run()).toBe("ok");
+  expect(appendFileSync).not.toHaveBeenCalled();
   expect(commands.slice(0, 4)).toEqual([
     "install app-debug.apk",
     `shell am start -W -n ${app}/.MainActivity`,
@@ -128,3 +137,27 @@ test.each(["missing", "unresponsive"])(
     expect(commands).not.toContain("shell input keyevent BACK");
   },
 );
+
+test.each([
+  ["changed PID", `shell pidof ${app}`, ["123", "456"]],
+  ["missing PID", `shell pidof ${app}`, ["123", Object.assign(new Error("pidof"), { status: 1 })]],
+  ["crash log", "logcat -b crash -d", [`Process: ${app}`]],
+])("a WebView timeout with a %s blocks retry", async (_, cmd, lines) => {
+  ready = [false];
+  output[cmd] = lines;
+  expect(await run()).toMatch(/auth-submit/);
+  expect(appendFileSync).toHaveBeenCalledWith("step-output", "app_failed=true\n");
+});
+
+test("a missing launch PID blocks retry", async () => {
+  output[`shell pidof ${app}`] = [""];
+  expect(await run()).toMatch(/PID/);
+  expect(appendFileSync).toHaveBeenCalledWith("step-output", "app_failed=true\n");
+});
+
+test("an unreadable crash log preserves the timeout and allows retry with a stable PID", async () => {
+  ready = [false];
+  output["logcat -b crash -d"] = [new Error("offline")];
+  expect(await run()).toMatch(/auth-submit/);
+  expect(appendFileSync).not.toHaveBeenCalled();
+});

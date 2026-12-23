@@ -98,6 +98,7 @@ setup() {
     colima status >/dev/null 2>&1 || colima start --cpu 4 --memory 8 --disk 40
   fi
   docker info >/dev/null
+  supabase stop --project-id mediwise-e2e --no-backup
 }
 
 checkout() {
@@ -139,6 +140,8 @@ for name in sys.stdin.buffer.read().split(b"\0"):
   corepack pnpm install --frozen-lockfile
   docker network inspect mediwise-lab >/dev/null 2>&1 ||
     docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 mediwise-lab
+  [[ $(docker network inspect -f '{{index .Options "com.docker.network.bridge.host_binding_ipv4"}}' mediwise-lab) == 127.0.0.1 ]] ||
+    fail "Remove the mediwise-lab network with docker network rm mediwise-lab and rerun."
   supabase stop --workdir apps/e2e --no-backup
   stop_supabase=1
   supabase start --workdir apps/e2e --network-id mediwise-lab
@@ -305,6 +308,7 @@ PY
 
 # shellcheck disable=SC2329
 cleanup() {
+  trap '' INT TERM HUP
   if [[ -n ${api_pid:-} ]]; then kill "$api_pid" || true; wait "$api_pid" || true; fi
   rm -f "$private/ios.json" "$private/android.json"
   if ((stop_supabase)); then
@@ -318,6 +322,7 @@ cleanup() {
 
 # shellcheck disable=SC2329
 cleanup_device() {
+  trap '' INT TERM HUP
   if [[ -n ${simulator:-} ]]; then
     xcrun simctl shutdown "$simulator" || true
     xcrun simctl delete "$simulator" || true
@@ -328,7 +333,7 @@ cleanup_device() {
 run_lab() {
   stop_supabase=0
   trap cleanup EXIT
-  trap 'exit 130' INT TERM
+  trap 'exit 130' INT TERM HUP
   failures=0
   stage
   for platform in ios android; do
@@ -356,7 +361,7 @@ run_lab() {
 main() {
   failure='' server='' phase='argument parsing'
   trap 'finish "$?" "$BASH_COMMAND"' EXIT
-  trap 'failure="Interrupted during $BASH_COMMAND"; exit 130' INT TERM
+  trap 'failure="Interrupted during $BASH_COMMAND"; exit 130' INT TERM HUP
   ios=0 android=0 watch=0 serve=1 flow='' ref=${LAB_REF:-main}
   os=$(uname -s)
   while (($#)); do
@@ -402,6 +407,7 @@ with socket.socket() as sock:
   setup
   exec 3>&1
   while :; do
+    trap 'failure="Interrupted during $BASH_COMMAND"; exit 130' INT TERM HUP
     exit_code=0 run_failure='' failure=''
     phase=checkout
     checkout
@@ -431,7 +437,7 @@ with socket.socket() as sock:
     fi
     if [[ ! -f $result/run.log ]]; then echo "Setup $verdict" > "$result/run.log"; fi
     printf '\n=== Device lab %s ===\nCommit %s\nResults %s\nLogs %s\n' "$verdict" "$commit" "$result" "$private"
-    trap 'failure=$run_failure; exit "$exit_code"' INT TERM
+    trap 'failure=$run_failure; exit "$exit_code"' INT TERM HUP
     if ((serve)) && [[ -z ${server:-} ]]; then
       phase="results server"
       python3 -m http.server 4780 --directory "$LAB/results" &
