@@ -17,8 +17,11 @@ vi.mock("@capacitor/app", () => ({
 vi.mock("@capacitor/keyboard", () => ({ Keyboard: { addListener: plugins.keyboardListener } }));
 vi.mock("@capacitor/splash-screen", () => ({ SplashScreen: { hide: plugins.hide } }));
 vi.mock("@capacitor/status-bar", () => ({
-  StatusBar: { setBackgroundColor: plugins.background, setStyle: plugins.style },
-  Style: { Dark: "DARK", Light: "LIGHT" },
+  StatusBar: { setBackgroundColor: plugins.background },
+}));
+vi.mock("@capacitor/core", () => ({
+  SystemBars: { setStyle: plugins.style },
+  SystemBarsStyle: { Dark: "DARK", Light: "LIGHT" },
 }));
 
 const light = { media: "(prefers-color-scheme: light)", content: "#FBFAF7" };
@@ -124,7 +127,7 @@ test("back navigates when possible and minimizes at the root", async () => {
   expect(plugins.minimize).toHaveBeenCalledOnce();
 });
 
-test("the status bar follows the system scheme and explicit theme overrides", async () => {
+test("both system bars follow the system scheme and explicit theme overrides", async () => {
   await start();
   expect(plugins.background).toHaveBeenLastCalledWith({ color: light.content });
   expect(plugins.style).toHaveBeenLastCalledWith({ style: "LIGHT" });

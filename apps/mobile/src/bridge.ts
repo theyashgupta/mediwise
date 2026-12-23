@@ -1,8 +1,9 @@
 import { App, type BackButtonListenerEvent } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Keyboard } from "@capacitor/keyboard";
 import { SplashScreen } from "@capacitor/splash-screen";
-import { StatusBar, Style } from "@capacitor/status-bar";
+import { StatusBar } from "@capacitor/status-bar";
 import type { NativeBridge } from "@mediwise/shared";
 
 declare global {
@@ -36,7 +37,7 @@ function watchTheme() {
   const tags = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
 
-  function updateStatusBar() {
+  function updateSystemBars() {
     const color = tags.find(
       (tag) => !tag.media || tag.media.includes("dark") === dark.matches,
     )?.content;
@@ -44,15 +45,15 @@ function watchTheme() {
 
     const rgb = Number.parseInt(color.slice(1), 16);
     const brightness = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
-    const style = brightness < 128 ? Style.Dark : Style.Light;
+    const style = brightness < 128 ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
     void StatusBar.setBackgroundColor({ color }).catch(() => undefined);
-    void StatusBar.setStyle({ style }).catch(() => undefined);
+    void SystemBars.setStyle({ style }).catch(() => undefined);
   }
 
-  const observer = new MutationObserver(updateStatusBar);
+  const observer = new MutationObserver(updateSystemBars);
   for (const tag of tags) observer.observe(tag, { attributes: true });
-  dark.addEventListener("change", updateStatusBar);
-  updateStatusBar();
+  dark.addEventListener("change", updateSystemBars);
+  updateSystemBars();
 }
 
 function scrollFocusedField() {
