@@ -2,6 +2,10 @@
   "$schema": "https://turborepo.com/schema.json",
   "extends": ["//"],
   "tasks": {
+    "test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/public/sw.js"]
+    },
     "bundle": {
       "dependsOn": ["@mediwise/web#build:native"],
       "outputs": ["www/**"]

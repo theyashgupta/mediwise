@@ -1,10 +1,12 @@
 import { App, type BackButtonListenerEvent } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Keyboard } from "@capacitor/keyboard";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar } from "@capacitor/status-bar";
+import { CapacitorShareTarget, type ShareReceivedEvent } from "@capgo/capacitor-share-target";
 import type { NativeBridge } from "@mediwise/shared";
+import { linkPath } from "./links";
 
 declare global {
   interface Window {
@@ -15,6 +17,47 @@ declare global {
 window.mediwiseNative = {
   openBrowser: (url) => Browser.open({ url }),
 };
+
+async function closeBrowser() {
+  try {
+    await Browser.close();
+  } catch {
+    return;
+  }
+}
+
+async function openLink({ url }: { url: string }) {
+  const path = linkPath(url, location.origin);
+  if (!path) return;
+  if (path.startsWith("/reports/")) {
+    location.assign(path);
+    return;
+  }
+  await closeBrowser();
+  location.replace(path);
+}
+
+async function receiveShare({ files }: ShareReceivedEvent) {
+  const form = new FormData();
+  for (const file of files) {
+    try {
+      const response = await fetch(Capacitor.convertFileSrc(file.uri));
+      if (!response.ok) continue;
+      const type = file.mimeType === "application/octet-stream" ? "" : file.mimeType;
+      const shared = new File([await response.blob()], file.name, { type });
+      form.append("files", shared, shared.name);
+    } catch {
+      continue;
+    }
+  }
+  if (!form.has("files")) return;
+  const cache = await caches.open("mediwise-share");
+  await cache.put("/share-target/files", new Response(form));
+  location.assign("/reports/upload?shared=1");
+}
+
+void App.addListener("appUrlOpen", openLink).catch(() => undefined);
+void CapacitorShareTarget.addListener("shareReceived", receiveShare).catch(() => undefined);
 
 const openOverlay = ["dialog", "alertdialog", "menu", "listbox"]
   .map((role) => `[role="${role}"][data-state="open"]`)
