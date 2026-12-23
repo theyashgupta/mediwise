@@ -7,7 +7,7 @@ import { SiteFooter } from "./site-footer";
 export function AuthLayout() {
   const online = useOnline();
   return (
-    <div className="isolate flex min-h-svh flex-col items-center justify-center gap-6 px-4 py-12 md:gap-8">
+    <div className="isolate flex min-h-svh flex-col items-center justify-center gap-6 px-4 pt-[calc(--spacing(12)+var(--safe-top))] pb-12 md:gap-8">
       <LogoLink size="large" />
       <main className="w-full max-w-auth">
         {!online && <OfflineState />}

@@ -242,6 +242,20 @@
 
 :root {
   color-scheme: light dark;
+  --safe-top: env(safe-area-inset-top, 0px);
+  scroll-padding-top: var(--safe-top);
+}
+
+#root > p {
+  padding-top: var(--safe-top);
+}
+
+[data-slot="sheet-content"]:not([data-side="bottom"]) {
+  top: var(--safe-top);
+}
+
+[data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+  height: calc(100% - var(--safe-top));
 }
 
 :root,

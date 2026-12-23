@@ -85,7 +85,7 @@ function Content() {
 export function ReportExportContainer() {
   return (
     <div data-theme="light" className="min-h-svh">
-      <main className="mx-auto w-full max-w-[210mm] px-4 py-8 print:max-w-none print:p-0">
+      <main className="mx-auto w-full max-w-[210mm] px-4 pt-[calc(--spacing(8)+var(--safe-top))] pb-8 print:max-w-none print:p-0">
         <Content />
       </main>
     </div>

@@ -46,7 +46,7 @@ export function AppTopBar() {
       <header
         data-testid="app-top-bar"
         data-at-top={atTop || undefined}
-        className="@container sticky top-0 z-30 hidden h-16 border-b bg-card data-at-top:border-transparent md:block"
+        className="@container sticky top-0 z-30 hidden h-[calc(--spacing(16)+var(--safe-top))] pt-(--safe-top) border-b bg-card data-at-top:border-transparent md:block"
       >
         <div className="mx-auto grid h-full max-w-content grid-cols-[1fr_auto_1fr] items-center gap-4 px-8">
           <div>

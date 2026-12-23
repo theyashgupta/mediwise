@@ -221,7 +221,7 @@ export function PolicyPage({ page }: PolicyPageProps) {
   const { disclosure, revealOnClick } = useDisclosure(policy.sections, hash);
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-measure flex-col gap-10 px-4 py-12 md:px-8">
+    <div className="mx-auto flex min-h-svh max-w-measure flex-col gap-10 px-4 pt-[calc(--spacing(12)+var(--safe-top))] pb-12 md:px-8">
       <Link to="/" className="w-fit">
         <Logo className="text-lg" />
       </Link>
