@@ -7,6 +7,19 @@ test("an origin list splits on commas and drops spaces, empty entries and traili
   ).toEqual(["https://app.mediwise.theyashgupta.me", "https://mediwise.pages.dev"]);
 });
 
+test("the production list keeps the main web origin first and preserves both native origins", () => {
+  expect(
+    parseOrigins(
+      "https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost",
+    ),
+  ).toEqual([
+    "https://app.mediwise.theyashgupta.me",
+    "https://mediwise.pages.dev",
+    "https://localhost",
+    "capacitor://localhost",
+  ]);
+});
+
 test("one origin with a port parses to itself", () => {
   expect(parseOrigins("http://localhost:5173")).toEqual(["http://localhost:5173"]);
 });

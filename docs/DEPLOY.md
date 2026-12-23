@@ -66,7 +66,7 @@ If a project pauses:
 | `ANTHROPIC_USER_SALT` | yes | Random string of 32 or more characters, for example `openssl rand -hex 32`. Server only. Each Claude call sends an HMAC-SHA256 of the user id with this key as `metadata.user_id`. When it is empty, the calls send no user id. Do not change it, because a new value gives each user a new id at Anthropic. |
 | `DATA_KEY_V1` | yes, until a rotation ends | Master key of the field encryption: 32 random bytes as base64, from `openssl rand -base64 32`. Server only. The API does not start without it. Keep a copy in the password manager: without this key, the encrypted columns cannot be read again. Never change it in place. To rotate, see "Field encryption (MEDI-166)". |
 | `DATA_KEY_V2` | no | Newer master key during a rotation, same format. When it is set, new user keys are wrapped with it. |
-| `CORS_ORIGINS` | yes | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev`, set by `render.yaml`. Origins that CORS allows, separated by commas. The first one is the main app origin, and Cashfree sends the buyer back there. |
+| `CORS_ORIGINS` | yes | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost`, set by `render.yaml`. Origins that CORS allows, separated by commas. The first one is the main app origin, and Cashfree sends the buyer back there. |
 | `WEB_ORIGIN` | no | Old name for one CORS origin. The API reads it only when `CORS_ORIGINS` is empty. Remove it after one release. |
 | `RUN_WORKER` | yes | `true`, set by `render.yaml`. The report worker runs only when this is `true`. |
 | `SUPABASE_JWT_SECRET` | no | Set only if the project signs access tokens with HS256. ES256 and RS256 tokens verify against the public JWKS. |
@@ -436,14 +436,14 @@ The orchestrator did steps 1 to 4 on 2026-10-13. Do them again only for a new do
    - `mediwise-prod`: Site URL `https://app.mediwise.theyashgupta.me`. Redirect URLs `https://app.mediwise.theyashgupta.me/**` and `https://mediwise.pages.dev/**`.
    - `mediwise-dev`: keep Site URL `http://localhost:5173` and Redirect URL `http://localhost:5173/**`.
 4. Google Cloud, Credentials, `mediwise-web`, Authorised JavaScript origins: add `https://app.mediwise.theyashgupta.me`. Keep `https://mediwise.pages.dev` and `http://localhost:5173`. The redirect URIs do not change, because Google returns to Supabase.
-5. Render, `mediwise-api`, Environment: set `CORS_ORIGINS` to `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev`. Do this after the merge of MEDI-50. Until then the API reads `WEB_ORIGIN`.
+5. Render, `mediwise-api`, Environment: set `CORS_ORIGINS` to `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost`. Do this after the merge of MEDI-50. Until then the API reads `WEB_ORIGIN`.
 6. Run the smoke test with `WEB_URL=https://app.mediwise.theyashgupta.me`. Every line must say `PASS`.
 
 ### Values for each deploy
 
 | App | Variable | Value |
 |---|---|---|
-| API (Render) | `CORS_ORIGINS` | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev` |
+| API (Render) | `CORS_ORIGINS` | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost` |
 | Web (`deploy-web.yml`) | `VITE_APP_ORIGIN` | `https://app.mediwise.theyashgupta.me` |
 | Web (`deploy-web.yml`) | `VITE_LANDING_URL` | `https://mediwise.theyashgupta.me` |
 
