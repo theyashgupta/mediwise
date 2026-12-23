@@ -9,3 +9,7 @@ declare global {
 export function getNativeBridge(): NativeBridge | undefined {
   return import.meta.env.MODE === "native" ? window.mediwiseNative : undefined;
 }
+
+export function isIosApp() {
+  return getNativeBridge()?.platform === "ios";
+}

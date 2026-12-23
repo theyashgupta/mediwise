@@ -1,0 +1,8 @@
+appId: me.theyashgupta.mediwise
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Forgot your password.*"
+    timeout: 600000
+- assertNotVisible: "Continue with Google"
+- takeScreenshot: ios-smoke
