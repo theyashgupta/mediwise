@@ -1,0 +1,62 @@
+name: Android debug APK
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check mobile build settings
+        env:
+          VITE_API_URL: ${{ secrets.MOBILE_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.MOBILE_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.MOBILE_VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_ORIGIN: ${{ vars.MOBILE_VITE_APP_ORIGIN }}
+        run: |
+          missing=0
+          for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_APP_ORIGIN; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing MOBILE_${name}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run sync --filter @mediwise/mobile
+        env:
+          VITE_API_URL: ${{ secrets.MOBILE_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.MOBILE_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.MOBILE_VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_ORIGIN: ${{ vars.MOBILE_VITE_APP_ORIGIN }}
+      - run: pnpm --filter @mediwise/mobile android:debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-debug
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
