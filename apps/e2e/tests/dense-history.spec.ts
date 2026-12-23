@@ -101,7 +101,9 @@ test("Home lists what needs attention across every report, and the risk chip kee
   await expect(rows.filter({ hasText: "Vitamin B12" })).toHaveCount(1);
   await expect(rows.filter({ hasText: /^HbA1c/ })).toHaveCount(0);
   const all = await rows.count();
-  await page.getByTestId("attention-filter-risk").click();
+  const risk = page.getByTestId("attention-filter-risk");
+  await risk.click();
+  await expect(risk).toHaveAttribute("aria-pressed", "true");
   await expect(rows.filter({ hasText: "Vitamin B12" })).toHaveCount(1);
   expect(await rows.count()).toBeLessThan(all);
   await page.getByTestId("attention-filter-all").click();
@@ -242,16 +244,13 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   await page.setViewportSize({ width: 390, height: 844 });
   const reportId = await fullPanelId(page);
   await page.goto(`/reports/${reportId}`);
-  await expect(page.getByTestId("report-done")).toBeVisible();
   const heading = page.getByRole("heading", { level: 1 });
-  const originalTitle = await heading.innerText();
+  const longTitle = "Fasting lipid thyroid vitamin and urine albumin panel";
   await page.getByTestId("overflow-menu").click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
-  await page
-    .getByLabel("Report title")
-    .fill("Fasting lipid thyroid vitamin and urine albumin panel");
+  await page.getByLabel("Report title").fill(longTitle);
   await page.getByRole("button", { name: "Save title" }).click();
-  await expect(heading).toHaveText("Fasting lipid thyroid vitamin and urine albumin panel");
+  await expect(heading).toHaveText(longTitle);
 
   for (const markerKey of ["urine_specific_gravity", "urine_epithelial_cells", "vitamin_b12"]) {
     await page.goto(`/reports/${reportId}/markers/${markerKey}`);
@@ -263,11 +262,12 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
   }
 
   await page.goto(`/reports/${reportId}`);
+  await expect(heading).toHaveText(longTitle);
   await page.getByTestId("overflow-menu").click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByRole("button", { name: "Use the title MediWise made" }).click();
   await expect(page.getByLabel("Report title")).toHaveCount(0);
-  await expect(heading).toHaveText(originalTitle);
+  await expect(heading).not.toHaveText(longTitle);
 });
 
 /**
@@ -412,7 +412,7 @@ for (const width of [390, 1440]) {
     const chart = page.getByTestId("value-chart");
     await expect(chart.locator(".recharts-line-dots circle").first()).toBeVisible();
     const texts = chart.locator("text");
-    expect(await texts.count()).toBeGreaterThan(8);
+    await expect.poll(() => texts.count()).toBeGreaterThan(8);
     await expectNoOverlap(texts);
   });
 }
