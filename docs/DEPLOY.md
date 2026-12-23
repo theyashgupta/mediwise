@@ -12,6 +12,26 @@ CI (`.github/workflows/check.yml`) runs `pnpm check` on every push and pull requ
 
 Never commit a secret. Put API values in the Render dashboard only. The web values live in the GitHub repository secrets and variables. `apps/web/.env.prod` in the main checkout holds a copy for the manual deploy, and git ignores it. `apps/api/.env.prod` is the local copy of the API values.
 
+## Test builds use dev
+
+The iOS Debug and Android debug workflows build MediWise Test.
+They use the Render service `mediwise-api-dev` and the Supabase project `mediwise-dev`.
+
+Set these variables on `mediwise-api-dev` in Render.
+
+- `DATABASE_URL`
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ANTHROPIC_API_KEY`
+- `ANTHROPIC_USER_SALT`
+- `DATA_KEY_V1`
+
+Use the existing dev key for `DATA_KEY_V1`. A new key cannot decrypt stored dev data.
+A local API with `RUN_WORKER` enabled on the same dev database can take the same report jobs.
+
+Set the three `DEV_VITE_` GitHub secrets in the [table below](#web-github-settings-secrets-and-variables-actions).
+In Supabase, add `me.theyashgupta.mediwise.test://auth/callback**` to the redirect URLs for `mediwise-dev`.
+
 ## Build
 
 - `pnpm build` from the root builds `packages/engine` and `packages/shared` to `dist` first, then `apps/api` and `apps/web`. Turbo orders the builds through `dependsOn: ["^build"]`.
@@ -101,6 +121,9 @@ The orchestrator sets these. Use the exact names. A workflow never prints a secr
 | `VITE_API_URL` | secret | yes | `https://mediwise-api-ij2v.onrender.com`. No trailing slash. |
 | `VITE_SUPABASE_URL` | secret | yes | `https://adnvhcharmqykmlyrepq.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | secret | yes | Anon (publishable) key of `mediwise-prod`. |
+| `DEV_VITE_API_URL` | secret | Mobile tests | Service URL for `mediwise-api-dev` without a trailing slash. |
+| `DEV_VITE_SUPABASE_URL` | secret | Mobile tests | Project URL for `mediwise-dev`. |
+| `DEV_VITE_SUPABASE_ANON_KEY` | secret | Mobile tests | Anon key for `mediwise-dev`. |
 | `VITE_PAYMENTS_ENABLED` | variable | no | Default `false`. `true` shows the credit packs and the Buy button. Set it with `PAYMENTS_ENABLED=true` on the API, never alone. |
 | `VITE_CASHFREE_MODE` | variable | no | `sandbox` (default) or `production`. Must match `CASHFREE_ENV`. |
 | `CMS_URL` | variable | no | Public URL of `mediwise-cms`, with no trailing slash. The web build uses the committed legal pages if this value is empty. |

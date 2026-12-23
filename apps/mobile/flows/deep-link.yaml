@@ -1,9 +1,9 @@
-appId: me.theyashgupta.mediwise
+appId: me.theyashgupta.mediwise.test
 ---
 - startRecording: deep-link
 - tapOn: "Home"
 - assertNotVisible: "Export for doctor"
-- openLink: "me.theyashgupta.mediwise://reports/${REPORT_ID}"
+- openLink: "me.theyashgupta.mediwise.test://reports/${REPORT_ID}"
 - tapOn:
     text: "Open"
     optional: true

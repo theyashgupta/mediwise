@@ -219,7 +219,7 @@ send_share() {
   id=$(adb shell content query --uri content://media/external/file --projection _id:_display_name |
     sed -n 's/.*_id=\([0-9]*\), _display_name=sample-2025.pdf.*/\1/p')
   [[ $id =~ ^[0-9]+$ ]] || return 1
-  adb shell am start -W -n me.theyashgupta.mediwise/.MainActivity -a android.intent.action.SEND \
+  adb shell am start -W -n me.theyashgupta.mediwise.test/me.theyashgupta.mediwise.MainActivity -a android.intent.action.SEND \
     -d "content://media/external/file/$id" -t application/pdf --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/file/$id" || return 1
 }
 

@@ -72,3 +72,9 @@ test.each([
 ])("the app ignores %s", (url) => {
   expect(linkPath(url, origin)).toBeNull();
 });
+
+test("the test app accepts callbacks and reports only with the exact test suffix", () => {
+  expect(linkPath(`${scheme}.test://auth/callback?code=a`, origin)).toBe("/auth/callback?code=a");
+  expect(linkPath(`${scheme}.test://reports/${id}`, origin)).toBe(`/reports/${id}`);
+  expect(linkPath(`${scheme}.testing://auth/callback`, origin)).toBeNull();
+});

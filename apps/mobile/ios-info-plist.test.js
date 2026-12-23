@@ -17,6 +17,25 @@ test("iOS explains camera and photo library access", () => {
 
 test("iOS opens auth and report links in MediWise", () => {
   expect(plist).toContain(
-    "<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>me.theyashgupta.mediwise</string></array></dict></array>",
+    "<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string></array></dict></array>",
   );
+});
+
+test.each([
+  ["Debug", "me.theyashgupta.mediwise.test", "MediWise Test"],
+  ["Release", "me.theyashgupta.mediwise", "MediWise"],
+])("iOS %s uses its own bundle id and display name", (config, id, name) => {
+  const project = readFileSync(
+    new URL("./ios/App/App.xcodeproj/project.pbxproj", import.meta.url),
+    "utf8",
+  );
+  const target = project
+    .split("isa = XCBuildConfiguration;")
+    .find(
+      (block) =>
+        block.includes("PRODUCT_BUNDLE_IDENTIFIER =") && block.includes(`name = ${config};`),
+    );
+  expect(target).toContain(`PRODUCT_BUNDLE_IDENTIFIER = ${id};`);
+  expect(target).toContain(`APP_DISPLAY_NAME = "${name}";`);
+  expect(plist).toContain("<key>CFBundleDisplayName</key><string>$(APP_DISPLAY_NAME)</string>");
 });

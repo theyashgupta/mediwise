@@ -301,7 +301,8 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = me.theyashgupta.mediwise;
+				APP_DISPLAY_NAME = "MediWise Test";
+				PRODUCT_BUNDLE_IDENTIFIER = me.theyashgupta.mediwise.test;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -322,6 +323,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				APP_DISPLAY_NAME = "MediWise";
 				PRODUCT_BUNDLE_IDENTIFIER = me.theyashgupta.mediwise;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

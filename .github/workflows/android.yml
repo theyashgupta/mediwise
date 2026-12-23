@@ -25,15 +25,14 @@ jobs:
     steps:
       - name: Check mobile build settings
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          MOBILE_VITE_APP_ORIGIN: ${{ vars.MOBILE_VITE_APP_ORIGIN }}
+          VITE_API_URL: ${{ secrets.DEV_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.DEV_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.DEV_VITE_SUPABASE_ANON_KEY }}
         run: |
           missing=0
-          for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY MOBILE_VITE_APP_ORIGIN; do
+          for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Missing ${name}"
+              echo "::error::Missing DEV_${name}"
               missing=1
             fi
           done
@@ -51,10 +50,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run sync --filter @mediwise/mobile
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_APP_ORIGIN: ${{ vars.MOBILE_VITE_APP_ORIGIN }}
+          VITE_API_URL: ${{ secrets.DEV_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.DEV_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.DEV_VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_ORIGIN: http://localhost:5173
+          VITE_PAYMENTS_ENABLED: "false"
           VITE_LANDING_URL: https://mediwise.theyashgupta.me
           CMS_URL: ${{ vars.CMS_URL }}
       - run: pnpm --filter @mediwise/mobile android:debug

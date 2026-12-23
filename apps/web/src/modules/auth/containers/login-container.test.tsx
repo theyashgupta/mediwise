@@ -22,7 +22,7 @@ test("forgot password stays in the app without a bridge and opens the site with 
 
   fakeNetwork({});
   const openBrowser = vi.fn();
-  window.mediwiseNative = { platform: "android", openBrowser };
+  window.mediwiseNative = { platform: "android", getAppId: vi.fn(), openBrowser };
   await renderApp("/login", { signedIn: false });
   await userEvent.click(await screen.findByRole("link", { name }));
   expect(openBrowser).toHaveBeenCalledExactlyOnceWith(
@@ -36,6 +36,7 @@ test("a browser failure keeps the login page open and shows the translated error
   fakeNetwork({});
   window.mediwiseNative = {
     platform: "android",
+    getAppId: vi.fn(),
     openBrowser: vi.fn().mockRejectedValue(new Error("unavailable")),
   };
   await renderApp("/login", { signedIn: false });
@@ -53,7 +54,7 @@ test.each([
   "login in %s mode with an %s bridge shows Google = %s",
   async (mode, platform, visible) => {
     vi.stubEnv("MODE", mode);
-    window.mediwiseNative = { platform, openBrowser: vi.fn() };
+    window.mediwiseNative = { platform, getAppId: vi.fn(), openBrowser: vi.fn() };
     fakeNetwork({});
     await renderApp("/login", { signedIn: false });
     await screen.findByTestId("auth-password");

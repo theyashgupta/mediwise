@@ -79,12 +79,15 @@ export function useGoogleSignIn(next = "/") {
       if (import.meta.env.MODE === "native") {
         const bridge = getNativeBridge();
         if (bridge) {
+          const appId = await bridge.getAppId().catch(() => {
+            throw new Error(authErrorMessage({ code: "oauth_failed" }));
+          });
           const result = await unwrap(
             supabase.auth.signInWithOAuth({
               provider: "google",
               options: {
                 skipBrowserRedirect: true,
-                redirectTo: `me.theyashgupta.mediwise://auth/callback?next=${encodeURIComponent(next)}`,
+                redirectTo: `${appId}://auth/callback?next=${encodeURIComponent(next)}`,
               },
             }),
           );
