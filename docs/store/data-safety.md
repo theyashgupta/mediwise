@@ -38,7 +38,7 @@ Use this worksheet for Google Data safety and Apple App Privacy. Resolve OPEN it
 | Purchase history | Web only | Count credits and meet tax obligations | Backend, Cashfree | No | Optional on web | Yes | TLS | Retained after account deletion, duration OPEN | W modules/payments/config/payments.ts:4, db/schema.ts:344, P “How long we keep it” |
 | Card and bank details | No per policy | None in native app | No native checkout | No | N/A | N/A | N/A | N/A | P “What we collect”, W modules/payments/config/payments.ts:4 |
 | Deletion record | Yes | Document deletion time, scope and counts | Backend | No | Automatic on deletion | Pseudonymous account hash, treat as linked | TLS for request | At least one year. Sweep targets rows older than two years | P “How long we keep it”, db/schema.ts:549, M retention/retention.service.ts:20 |
-| Privacy request email | If user sends it outside the app | Handle deletion requests | Mail provider OPEN | OPEN | Optional | Yes | OPEN | Mailbox retention OPEN | P “Your rights”, “Contact” |
+| Privacy request email | If user sends it outside the app | Handle deletion requests | Mail provider OPEN | OPEN | Optional | Yes | OPEN | Mailbox retention OPEN | P “Your rights”, “Contact”, W modules/payments/containers/delete-account-container.tsx:38 |
 
 Anyone with an active share link can see the first name, age when available and report note (M shares/shares.service.ts:64–78).
 
@@ -51,7 +51,6 @@ Anyone with an active share link can see the first name, age when available and 
 
 ## OPEN policy and implementation checks
 
-- **OPEN** The public page to request account and data deletion is pending (MEDI-219). Google needs its address in the Play data safety form. Do not submit the form before the page is live.
 - **OPEN** Earlier users saw “an AI service” instead of Anthropic. The version and existing records stay unchanged. Current-version consent still counts (M consents/consents.service.ts:14). Decide whether to renew it. P “Consent and how to withdraw it” names Anthropic. Report routes check health consent (M reports/reports.service.ts:63,92,646). Verify renewed consent on existing-report AI paths, including assistant review (M assistant/assistant.service.ts:333).
 - **OPEN** P “What we collect” describes a browser-name code. The API hashes the full User-Agent header. P “Cookies” mentions local language storage. Supabase also receives the language. Reconcile the inventory with IP limits, diagnostics, share opens, assistant review and the age, sex and ancestry context above.
 - **OPEN** P “How long we keep it” and “Consent and how to withdraw it” describe account deletion. The credit ledger retains user IDs and can retain report IDs. Cleared assistant rows retain user IDs, flags, model and usage until eligible for cleanup. Confirm retention grounds and actual sweep operation. Two years satisfies the stated minimum for deletion records.

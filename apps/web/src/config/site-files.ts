@@ -44,7 +44,15 @@ export function webManifest(appOrigin: string) {
   };
 }
 
-const publicPaths = ["/login", "/signup", "/terms", "/privacy", "/refunds", "/contact"];
+const publicPaths = [
+  "/login",
+  "/signup",
+  "/terms",
+  "/privacy",
+  "/delete-account",
+  "/refunds",
+  "/contact",
+];
 
 /** Returns robots.txt for the app: the public pages are open to crawlers, the signed-in pages are not. */
 export function robotsTxt(appOrigin: string) {
