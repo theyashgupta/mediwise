@@ -69,7 +69,7 @@ Capacitor 9 is current (core and cli 9.2.1, Node 24 or later). Toolchain: Xcode 
 
 ## 8. Store rules that affect the build now
 - Disclaimer: `config/messages/en/common.ts:8` in the footer. Google requires "not a medical device and does not diagnose, treat, cure, or prevent any medical condition" in the store description, and the Health apps declaration [S15].
-- Privacy: `/privacy` exists, processors in `content/legal.en.json:12`. Data safety (Google) and the Health privacy label (Apple) go in phase e [S16].
+- Privacy: `/privacy` exists, processors in `content/legal.en.json:12`. Data safety (Google) and the Health privacy label (Apple) go in phase e [S16]. The Android app sets `android:allowBackup="false"` to keep health data out of cloud backups.
 - Apple 5.1.2(i): explicit permission before data goes to a third-party AI. Phase e checks that the consent (`consent-label.tsx:13-18`) names Anthropic [S14].
 - Deletion: in-app exists (`settings-container.tsx:286-302`, `DELETE /me`). Google also needs a public web page to request deletion. None exists, so phase e adds one [S17].
 - Apple 4.8: Google sign-in needs an equivalent private login. Apple 4.2: a plain web wrapper risks rejection [S14].

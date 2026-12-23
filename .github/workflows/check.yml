@@ -25,7 +25,7 @@ jobs:
   e2e:
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       SUPABASE_CLI_VERSION: 2.120.0
     steps:
@@ -48,7 +48,18 @@ jobs:
       - run: echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       # The suite never calls Claude: the API runs with CLAUDE_STUB=true and no ANTHROPIC_API_KEY.
-      - run: supabase start --workdir apps/e2e
+      - name: Start Supabase
+        run: |
+          for attempt in 1 2 3 4; do
+            if supabase start --workdir apps/e2e; then
+              break
+            fi
+            if [[ "$attempt" == 4 ]]; then
+              exit 1
+            fi
+            supabase stop --workdir apps/e2e --no-backup || true
+            sleep 30
+          done
       # Prints the coverage summary of every package and fails when one drops below its threshold.
       # The api coverage runs the unit and db tests together, the db tests in their own database on this Supabase.
       - run: pnpm coverage
@@ -63,11 +74,11 @@ jobs:
             apps/e2e/test-results
           retention-days: 14
 
-  # Lighthouse budgets and INP on production builds. A job of its own, so the e2e job stays under 10 minutes.
+  # Lighthouse budgets and INP on production builds. A separate job lets these checks run alongside e2e.
   perf:
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       SUPABASE_CLI_VERSION: 2.120.0
     steps:
@@ -89,7 +100,18 @@ jobs:
       - run: echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       # The API runs with CLAUDE_STUB=true and no ANTHROPIC_API_KEY, as in the e2e job.
-      - run: supabase start --workdir apps/e2e
+      - name: Start Supabase
+        run: |
+          for attempt in 1 2 3 4; do
+            if supabase start --workdir apps/e2e; then
+              break
+            fi
+            if [[ "$attempt" == 4 ]]; then
+              exit 1
+            fi
+            supabase stop --workdir apps/e2e --no-backup || true
+            sleep 30
+          done
       - run: pnpm --filter @mediwise/e2e exec playwright install --with-deps chromium
       - run: pnpm perf
       # Always, so a passing run still carries the Lighthouse reports for the next tuning pass.
