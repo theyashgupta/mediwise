@@ -23,11 +23,23 @@ android {
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix ".test"
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+}
+
+def checkTestBackend = tasks.register('checkTestBackend', Exec) {
+    commandLine 'sh', '../../scripts/check-test-backend.sh', 'src/main/assets/public'
+    outputs.upToDateWhen { false }
+}
+
+tasks.matching { it.name == 'preDebugBuild' }.configureEach {
+    dependsOn checkTestBackend
 }
 
 dependencies {

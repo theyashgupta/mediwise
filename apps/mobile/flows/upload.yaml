@@ -1,4 +1,4 @@
-appId: me.theyashgupta.mediwise
+appId: me.theyashgupta.mediwise.test
 ---
 - startRecording: upload
 - tapOn: "Upload( a report)?"

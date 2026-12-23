@@ -7,7 +7,7 @@ vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
 
 vi.mock("node:fs", () => ({ appendFileSync: vi.fn() }));
 
-const app = "me.theyashgupta.mediwise";
+const app = "me.theyashgupta.mediwise.test";
 const ws = "ws://127.0.0.1:9134/devtools/page/1";
 const resumed = (pkg) => `topResumedActivity=ActivityRecord{abc u0 ${pkg}/.MainActivity t3}`;
 let output;
@@ -94,7 +94,7 @@ test("the APK renders sign-in before Back and stays alive as the launcher resume
   expect(appendFileSync).not.toHaveBeenCalled();
   expect(commands.slice(0, 4)).toEqual([
     "install app-debug.apk",
-    `shell am start -W -n ${app}/.MainActivity`,
+    `shell am start -W -n ${app}/me.theyashgupta.mediwise.MainActivity`,
     `shell pidof ${app}`,
     "forward tcp:0 localabstract:webview_devtools_remote_123",
   ]);

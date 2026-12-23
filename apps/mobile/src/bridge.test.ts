@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const plugins = vi.hoisted(() => ({
+  getInfo: vi.fn(),
   platform: vi.fn(() => "android"),
   close: vi.fn().mockResolvedValue(undefined),
   shareListener: vi.fn().mockResolvedValue({}),
@@ -16,7 +17,11 @@ const plugins = vi.hoisted(() => ({
 
 vi.mock("@capacitor/browser", () => ({ Browser: { close: plugins.close, open: plugins.open } }));
 vi.mock("@capacitor/app", () => ({
-  App: { addListener: plugins.appListener, minimizeApp: plugins.minimize },
+  App: {
+    getInfo: plugins.getInfo,
+    addListener: plugins.appListener,
+    minimizeApp: plugins.minimize,
+  },
 }));
 vi.mock("@capacitor/keyboard", () => ({ Keyboard: { addListener: plugins.keyboardListener } }));
 vi.mock("@capacitor/splash-screen", () => ({ SplashScreen: { hide: plugins.hide } }));
@@ -102,6 +107,12 @@ function back(canGoBack: boolean) {
   const listener = plugins.appListener.mock.calls.find(([name]) => name === "backButton");
   listener?.[1]({ canGoBack });
 }
+
+test("the bridge reads the installed app id", async () => {
+  plugins.getInfo.mockResolvedValue({ id: "example.app.test" });
+  await import("./bridge");
+  await expect(window.mediwiseNative.getAppId()).resolves.toBe("example.app.test");
+});
 
 test("the browser bridge is available before the document is ready", async () => {
   await import("./bridge");
@@ -203,7 +214,7 @@ test.each(["success", "throw", "reject"])(
         throw new Error("unsupported");
       });
     if (result === "reject") plugins.close.mockRejectedValueOnce(new Error("unsupported"));
-    await openLink("me.theyashgupta.mediwise://auth/callback#code=a");
+    await openLink("me.theyashgupta.mediwise.test://auth/callback#code=a");
     expect(plugins.close).toHaveBeenCalledBefore(vi.mocked(location.replace));
     expect(location.replace).toHaveBeenCalledWith("/auth/callback?code=a");
     expect(location.assign).not.toHaveBeenCalled();
@@ -214,7 +225,7 @@ test("unknown links do nothing and report links add a history entry", async () =
   await openLink("https://auth/callback");
   expect(location.assign).not.toHaveBeenCalled();
   const id = "9d15258a-3280-41a5-a024-010203040506";
-  await openLink(`me.theyashgupta.mediwise://reports/${id}`);
+  await openLink(`me.theyashgupta.mediwise.test://reports/${id}`);
   expect(location.assign).toHaveBeenCalledWith(`/reports/${id}`);
   expect(location.replace).not.toHaveBeenCalled();
   expect(plugins.close).not.toHaveBeenCalled();

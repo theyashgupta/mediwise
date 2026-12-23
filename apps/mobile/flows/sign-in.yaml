@@ -1,4 +1,4 @@
-appId: me.theyashgupta.mediwise
+appId: me.theyashgupta.mediwise.test
 ---
 - startRecording: sign-in
 - tapOn: "Email"

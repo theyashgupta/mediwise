@@ -18,6 +18,7 @@ const platform = Capacitor.getPlatform() === "ios" ? "ios" : "android";
 
 window.mediwiseNative = {
   platform,
+  getAppId: async () => (await App.getInfo()).id,
   openBrowser: (url) => Browser.open({ url }),
 };
 
