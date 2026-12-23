@@ -6,12 +6,6 @@ on:
       - "apps/mobile/**"
       - "apps/web/**"
       - "packages/**"
-  push:
-    branches: [main]
-    paths:
-      - "apps/mobile/**"
-      - "apps/web/**"
-      - "packages/**"
   workflow_dispatch:
 
 permissions:

@@ -1,5 +1,4 @@
 name: Device lab
-# Manual only until the iOS header and Android share defects are fixed; both jobs fail on them.
 on:
   workflow_dispatch:
 
@@ -32,14 +31,7 @@ jobs:
           curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o maestro.zip
           unzip -q maestro.zip
           chmod +x maestro/bin/maestro
-          if ! command -v pdftotext; then
-            apt-get download poppler-utils "$(apt-cache depends poppler-utils | awk '/Depends: libpoppler[0-9]/{print $2; exit}')"
-            for deb in ./*.deb; do dpkg-deb -x "$deb" poppler; done
-            echo "$PWD/poppler/usr/bin" >> "$GITHUB_PATH"
-            export PATH="$PWD/poppler/usr/bin:$PATH"
-            export LD_LIBRARY_PATH="$PWD/poppler/usr/lib/x86_64-linux-gnu"
-            echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
-          fi
+          sudo apt-get update && sudo apt-get install --yes poppler-utils
           pdftotext -v
           echo "$PWD/bin" >> "$GITHUB_PATH"
           echo "$PWD/maestro/bin" >> "$GITHUB_PATH"
