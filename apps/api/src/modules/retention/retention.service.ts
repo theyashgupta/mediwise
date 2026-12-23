@@ -1,7 +1,8 @@
 import { log } from "../../middleware/logger.js";
+import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./retention.repo.js";
 
-const sweepEveryMs = 60 * 60 * 1000;
+const hourMs = 60 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
 
 let nextSweepAt = 0;
@@ -15,7 +16,7 @@ let nextSweepAt = 0;
 export async function sweepIfDue() {
   const now = Date.now();
   if (now < nextSweepAt) return;
-  nextSweepAt = now + sweepEveryMs;
+  nextSweepAt = now + hourMs;
   const daysAgo = (days: number) => new Date(now - days * dayMs);
   const twoYearsAgo = new Date(now);
   twoYearsAgo.setUTCFullYear(twoYearsAgo.getUTCFullYear() - 2);
@@ -23,7 +24,10 @@ export async function sweepIfDue() {
   const errors = await repo.blankJobErrors(daysAgo(7));
   const questions = await repo.deleteClearedQuestions(daysAgo(90));
   const deletions = await repo.deleteDeletionLogRows(twoYearsAgo);
+  const drafts = await repo.deleteOldDrafts(new Date(now - hourMs));
+  const failed = await repo.deleteEmptyFailures(daysAgo(30));
+  await drainStorageDeletions();
   log.info(
-    `retention sweep jobs=${jobs} job_errors=${errors} questions=${questions} deletion_log=${deletions}`,
+    `retention sweep jobs=${jobs} job_errors=${errors} questions=${questions} deletion_log=${deletions} drafts=${drafts} failed_reports=${failed}`,
   );
 }

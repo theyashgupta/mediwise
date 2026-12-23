@@ -47,14 +47,6 @@ export async function updateSelfName(ownerUserId: string, name: string) {
   return row && cipher.decrypt(row.name);
 }
 
-export async function listStoragePathsByOwner(ownerUserId: string) {
-  const rows = await db
-    .select({ storagePath: reportFiles.storagePath })
-    .from(reportFiles)
-    .where(inArray(reportFiles.reportId, ownedReportIds(ownerUserId)));
-  return rows.map((row) => row.storagePath);
-}
-
 export async function listFilesByOwner(ownerUserId: string) {
   const [rows, cipher] = await Promise.all([
     db
@@ -75,14 +67,11 @@ export async function listFilesByOwner(ownerUserId: string) {
  * Deletes the owner's jobs and profiles, and writes one deletion log row with the counts.
  *
  * @remarks
- * Reports, files, markers and follow-ups go with their profile through `on delete cascade`; jobs have no foreign key.
+ * Profile deletion cascades to reports, files, markers and follow-ups. We delete files first only to count them for the log.
  * Jobs also match by report id, because an API older than migration 0031 queues a job with no user id.
  * Assistant questions stay with their text wiped, because their token counts are this month's Claude spend.
  */
-export async function deleteAllByOwner(
-  ownerUserId: string,
-  log: { userIdHash: string; files: number },
-) {
+export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: string }) {
   await db.transaction(async (tx) => {
     const [profileCount] = await tx
       .select({ total: count() })
@@ -109,6 +98,9 @@ export async function deleteAllByOwner(
           ids.length > 0 ? inArray(sql`${jobs.payload}->>'reportId'`, ids) : undefined,
         ),
       );
+    const files = await tx
+      .delete(reportFiles)
+      .where(inArray(reportFiles.reportId, ownedReportIds(ownerUserId)));
     await tx.delete(profiles).where(eq(profiles.ownerUserId, ownerUserId));
     await tx.delete(consentRecords).where(eq(consentRecords.userId, ownerUserId));
     await tx
@@ -122,7 +114,7 @@ export async function deleteAllByOwner(
       counts: {
         profiles: profileCount?.total ?? 0,
         reports: ids.length,
-        files: log.files,
+        files: files.count,
         questions: questionCount?.total ?? 0,
         consents: consentCount?.total ?? 0,
       },

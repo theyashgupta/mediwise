@@ -8,12 +8,18 @@ import {
   deletionLog,
   jobs,
   profiles,
+  reports,
+  reportFiles,
+  reportMarkers,
+  studies,
 } from "../../db/schema.js";
 import {
   blankJobErrors,
   deleteClearedQuestions,
   deleteDeletionLogRows,
   deleteFinishedJobs,
+  deleteEmptyFailures,
+  deleteOldDrafts,
 } from "./retention.repo.js";
 
 const day = 24 * 60 * 60 * 1000;
@@ -138,4 +144,52 @@ test("the sweep deletes cleared questions after 90 days but keeps a charged one 
   expect(
     await db.select().from(assistantQuestions).where(eq(assistantQuestions.userId, deleted)),
   ).toEqual([]);
+});
+
+test("all owners lose expired drafts and empty failures while markers or studies protect failed reads", async () => {
+  const owners = await db
+    .insert(profiles)
+    .values(
+      [0, 1].map(() => ({
+        ownerUserId: randomUUID(),
+        name: "Test",
+        relation: "self" as const,
+        ancestry: "unknown" as const,
+      })),
+    )
+    .returning();
+  const old = {
+    profileId: owners[0]!.id,
+    sourceKind: "pdf" as const,
+    status: "failed" as const,
+    createdAt: daysAgo(31),
+  };
+  const draft = { ...old, status: "draft" as const, createdAt: daysAgo(1) };
+  const rows = await db
+    .insert(reports)
+    .values([
+      old,
+      draft,
+      { ...draft, profileId: owners[1]!.id },
+      old,
+      old,
+      { ...old, createdAt: daysAgo(29) },
+      { ...draft, createdAt: new Date() },
+      { ...old, status: "done" },
+    ])
+    .returning();
+  await db.insert(reportMarkers).values({ reportId: rows[3]!.id, rawName: "Test" });
+  const reportId = rows[4]!.id;
+  const [file] = await db
+    .insert(reportFiles)
+    .values({ reportId, mime: "application/pdf", size: 1, storagePath: randomUUID() })
+    .returning();
+  await db
+    .insert(studies)
+    .values({ reportId, reportFileId: file!.id, kind: "other", pageIndex: 0 });
+  await deleteOldDrafts(daysAgo(1 / 24));
+  await deleteEmptyFailures(daysAgo(30));
+  const ids = rows.map((r) => r.id);
+  const kept = await db.select({ id: reports.id }).from(reports).where(inArray(reports.id, ids));
+  expect(kept.map((r) => r.id).sort()).toEqual(ids.slice(3).sort());
 });

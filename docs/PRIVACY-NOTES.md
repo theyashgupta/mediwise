@@ -83,7 +83,10 @@ This file records what MediWise does with consent, with the data of family membe
 - `jobs.error`: the sweep removes the text 7 days after the last update of the job. The error can quote report content.
 - `assistant_questions`: see Assistant questions.
 - `deletion_log`: see Deletion log.
-- Each sweep writes one log line with the four counts: `retention sweep jobs=<n> job_errors=<n> questions=<n> deletion_log=<n>`.
+- The sweep deletes drafts older than one hour for all accounts. It deletes failed reports created more than 30 days ago only if they have no markers and no studies. This preserves data from an earlier successful read.
+- Deleting or skipping a file queues its storage path in the same transaction. After commit, the API or worker attempts removal. The sweep retries queued paths and leaves any path with a live file alone.
+- Signed uploads can recreate an object for two hours. The queue keeps each path until a removal succeeds in a pass started more than 130 minutes after queueing. Storage failures leave the path queued.
+- The sweep logs counts of jobs, cleared job errors, questions, deletion records, drafts and failed reports. Storage failures log only the batch size.
 
 ### Jobs and account deletion (MEDI-167)
 

@@ -553,3 +553,9 @@ export const deletionLog = pgTable("deletion_log", {
   counts: jsonb().$type<DeletionCounts>().notNull(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const storageDeletions = pgTable("storage_deletions", {
+  storagePath: text("storage_path").primaryKey(),
+  verifyAfter: timestamp("verify_after", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}).enableRLS();

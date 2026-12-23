@@ -100,6 +100,8 @@ const edge = vi.hoisted(() => ({
   hashes: [] as string[],
   fileUpdates: [] as unknown[][],
   uploads: [] as [string, Buffer][],
+  deleteDuringUpload: false,
+  queued: [] as string[],
   removed: [] as string[],
   credits: { balance: 1, held: 0 },
   dateOfBirth: "1986-05-20" as string | null,
@@ -112,6 +114,13 @@ const edge = vi.hoisted(() => ({
 }));
 
 vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../modules/storage-deletions/storage-deletions.repo.js", () => ({
+  queueStorageDeletion: async (path: string) => {
+    edge.queued.push(path);
+  },
+  listRemovablePaths: async (after?: string) => (after ? [] : edge.queued.slice(0, 1000)),
+  finishDeletions: async () => {},
+}));
 vi.mock("../lib/storage.js", () => ({
   download: async (path: string) => {
     const data = edge.objects.get(path);
@@ -119,6 +128,7 @@ vi.mock("../lib/storage.js", () => ({
     return data;
   },
   upload: async (path: string, data: Buffer) => {
+    if (edge.deleteDuringUpload) edge.files.length = 0;
     edge.uploads.push([path, data]);
     edge.objects.set(path, data);
   },
@@ -157,10 +167,15 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
     sex: "female",
     ancestry: "south_asian",
     note: edge.note,
-    files: edge.files,
+    files: [...edge.files],
   }),
   listProfileFileHashes: async () => edge.hashes,
-  updateReportFile: async (...args: unknown[]) => edge.fileUpdates.push(args),
+  updateReportFile: async (id: string, file: { skipReason?: string }) => {
+    edge.fileUpdates.push([id, file]);
+    const row = edge.files.find((f) => f.id === id);
+    if (row && file.skipReason) edge.queued.push(row.storagePath);
+    return !!row;
+  },
   updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
   saveReportResult: async (...args: unknown[]) => edge.saved.push(args),
   fillDateOfBirth: async (...args: unknown[]) => edge.filledBirths.push(args),
@@ -279,6 +294,8 @@ beforeEach(() => {
   edge.fileUpdates.length = 0;
   edge.uploads.length = 0;
   edge.removed.length = 0;
+  edge.deleteDuringUpload = false;
+  edge.queued.length = 0;
   edge.credits = { balance: 1, held: 0 };
   edge.dateOfBirth = "1986-05-20";
   edge.filledBirths.length = 0;
@@ -792,6 +809,20 @@ test("a file already in another report of the profile fails with the duplicate m
     "This file is already in your reports.",
   ]);
   expect(edge.credits).toEqual({ balance: 1, held: 0 });
+});
+
+test("a mixed PDF rewrite whose row vanished is queued, removed and skipped", async () => {
+  edge.files.length = 0;
+  const { storagePath } = addFile(0, textPdf([labPage, idPage]));
+  edge.deleteDuringUpload = true;
+  edge.create.mockResolvedValueOnce(classified("lab_panel", "identity_document"));
+
+  await expect(read()).rejects.toMatchObject({ status: 422 });
+
+  expect(edge.queued).toEqual([storagePath]);
+  expect(edge.removed).toEqual([storagePath]);
+  expect(edge.objects.has(storagePath)).toBe(false);
+  expect(edge.create).toHaveBeenCalledTimes(1);
 });
 
 test("an identity page is cut from the stored PDF and never reaches extraction", async () => {

@@ -537,6 +537,10 @@ To rotate the master key:
 2. Run `(set -a; . ./.env.prod; set +a; pnpm db:rewrap-keys)`. It wraps each user key again with `DATA_KEY_V2` and logs the number of keys. It changes no encrypted row. It refuses to run without `DATA_KEY_V2`. Run it again until it logs 0.
 3. Remove `DATA_KEY_V1` only after step 2 logs 0. The API starts with `DATA_KEY_V2` alone. A user key wrapped by a master key that the API does not have cannot be read. The API then answers 500 for that user and shows no data.
 
+### Storage deletions
+
+Apply migration `0033` before deploying the API so file deletions enter the retry queue. The first hourly sweep also deletes drafts older than 1 hour and failed reports older than 30 days that have no markers and no studies.
+
 ## Roll back
 
 - Web: Cloudflare Pages, the project, Deployments. Open the last good production deploy, click the menu, Rollback to this deployment. This does not rebuild.

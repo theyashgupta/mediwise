@@ -87,6 +87,9 @@ const store = vi.hoisted(() => {
   };
 });
 
+vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
+  listRemovablePaths: async () => [],
+}));
 vi.mock("./profiles.repo.js", () => store.repo);
 
 const app = new Hono<AuthEnv>()

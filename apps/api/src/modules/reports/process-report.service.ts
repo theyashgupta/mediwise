@@ -17,7 +17,7 @@ import sharp from "sharp";
 import { AppError } from "../../common/errors.js";
 import { claudeUser } from "../../lib/claude-user.js";
 import { keepPdfPages } from "../../lib/pdf-pages.js";
-import { download, remove, upload } from "../../lib/storage.js";
+import { download, upload } from "../../lib/storage.js";
 import { log } from "../../middleware/logger.js";
 import { classifyPages } from "../classification/index.js";
 import {
@@ -39,12 +39,8 @@ import {
 } from "../findings/index.js";
 import { loadLaterVisits, proposeLinks } from "../links/index.js";
 import { withHeadline, writeNarrative } from "../narrative/index.js";
-import {
-  readStudies,
-  type StudyDraft,
-  type StudyPage,
-  vitalValues,
-} from "../studies/index.js";
+import { readStudies, type StudyDraft, type StudyPage, vitalValues } from "../studies/index.js";
+import { drainStorageDeletions, queueStorageDeletion } from "../storage-deletions/index.js";
 import * as repo from "./reports.repo.js";
 import { countMarkers, ruleTitle } from "./reports.title.js";
 
@@ -144,7 +140,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
     if (!file.pageClasses) {
       if (known.has(sha256)) {
         await repo.updateReportFile(file.id, { sha256, skipReason: "duplicate" });
-        await remove([file.storagePath]);
+        await drainStorageDeletions();
         duplicates++;
         continue;
       }
@@ -161,14 +157,22 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         pageClass === "identity_document" ? [] : [index],
       );
       if (kept.length === 0) {
-        await remove([file.storagePath]);
         await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
+        await drainStorageDeletions();
         continue;
       }
-      if (kept.length < fresh.length) {
+      const rewritten = kept.length < fresh.length;
+      if (rewritten) {
         await upload(file.storagePath, await keepPdfPages(raw, kept), file.mime);
       }
-      await repo.updateReportFile(file.id, { sha256, pageClasses });
+      const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
+      if (!updated) {
+        if (rewritten) {
+          await queueStorageDeletion(file.storagePath);
+          await drainStorageDeletions();
+        }
+        continue;
+      }
       classes = fresh;
       uploadedIndexes ??= fresh.map((_, index) => index);
     }
