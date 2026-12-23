@@ -45,7 +45,13 @@ export function fileErrors(files: File[]) {
 
 export function useSelectedFiles() {
   const [files, setFiles] = useState<File[]>([]);
-  const add = useCallback((added: File[]) => setFiles((current) => [...current, ...added]), []);
+  /** Chromium can return a new lastModified on each read of a shared file, changing the photo query key on every render. */
+  const add = useCallback((added: File[]) => {
+    const copies = added.map(
+      (file) => new File([file], file.name, { type: file.type, lastModified: file.lastModified }),
+    );
+    setFiles((current) => [...current, ...copies]);
+  }, []);
   return {
     files,
     errors: fileErrors(files),
