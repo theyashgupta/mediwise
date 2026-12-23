@@ -9,7 +9,7 @@ This file records what MediWise does with consent, with the data of family membe
 - Sign-up shows two separate boxes. Both are clear at the start, and the form does not submit until both are ticked.
   - `terms`: "I am 18 or older and I accept the Terms".
   - `health_data`: "I agree MediWise stores my health reports and sends them to Anthropic's AI to read, as the Privacy policy describes." This is the explicit health data consent.
-- The `health_data` box names Anthropic to meet Apple guideline 5.1.2(i) (MEDI-218). It still names no country.
+- The `health_data` box names Anthropic to meet Apple guideline 5.1.2(i) (MEDI-218). It still names no country. A provider change needs a policy edit, a new policy version and a checkbox text change.
 - Each consent is one row in `consent_records`: user id, kind, policy version, accepted time, withdrawn time, and the SHA-256 of the browser user agent. Row level security is on, with no policies.
 - The third kind, `assistant_review`, is the review-month consent of the Ask page. Migration 0029 moved the rows of the old `assistant_consents` table here and dropped that table.
 - The API sets the policy version (`policyVersion` in `packages/shared`). The client sends only the kinds, so no row has a version that the API did not set. A database check refuses an empty version.
