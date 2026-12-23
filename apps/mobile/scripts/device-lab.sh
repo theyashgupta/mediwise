@@ -142,10 +142,15 @@ for name in sys.stdin.buffer.read().split(b"\0"):
   fail "API did not become ready."
 }
 
+reverse_ports() {
+  adb reverse tcp:3101 tcp:3101 || return 1
+  adb reverse "tcp:$port" "tcp:$port"
+}
+
 start_android() {
   (cd apps/mobile/android && ./gradlew --no-daemon assembleDebug)
   echo no | avdmanager create avd --force --name mediwise --package "$system_image" --device pixel_6
-  "${LAB_EMULATOR:-emulator}" -avd mediwise -port 5580 -wipe-data -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect &
+  "${LAB_EMULATOR:-emulator}" -avd mediwise -port 5580 -memory 4096 -cores 4 -wipe-data -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect &
   emulator_pid=$!
   device=emulator-5580
   export ANDROID_SERIAL="$device"
@@ -155,8 +160,8 @@ start_android() {
     sleep 2
   done
   ((i<300)) || fail "Emulator boot timed out."
-  adb reverse tcp:3101 tcp:3101
-  adb reverse "tcp:$port" "tcp:$port"
+  adb logcat -G 16M
+  reverse_ports
   adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
   adb push "$sample" /sdcard/Download/sample-2025.pdf
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/sample-2025.pdf
@@ -199,22 +204,38 @@ send_share() {
     sed -n 's/.*_id=\([0-9]*\), _display_name=sample-2025.pdf.*/\1/p')
   [[ $id =~ ^[0-9]+$ ]] || return 1
   adb shell am start -W -n me.theyashgupta.mediwise/.MainActivity -a android.intent.action.SEND \
-    -t application/pdf --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/file/$id"
+    -d "content://media/external/file/$id" -t application/pdf --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/file/$id" || return 1
 }
 
 run_step() {
   local name=$1 report="" output="$private/$platform/$1"
   mkdir -p "$output" || return 1
   if [[ $name == deep-link ]]; then report=$(node "$scripts/lab-seed.mjs" report "$session") || return 1; fi
-  if [[ $name == share ]]; then send_share || return 1; fi
-  (cd "$output" && maestro --device "$device" test --format junit --output report.xml \
-    --test-output-dir "$output" --debug-output "$output/debug" \
-    -e LAB_EMAIL="$email" -e REPORT_ID="${report:-unused}" "$work/apps/mobile/flows/$name.yaml")
+  if [[ $name == share ]]; then
+    send_share || return 1
+    sleep 20
+    adb logcat -d > "$private/share-logcat.log" || return 1
+  fi
+  local attempt
+  for attempt in 1 2; do
+    if (cd "$output" && maestro --device "$device" test --format junit --output report.xml \
+      --test-output-dir "$output" --debug-output "$output/debug" \
+      -e LAB_EMAIL="$email" -e REPORT_ID="${report:-unused}" "$work/apps/mobile/flows/$name.yaml"); then
+      return 0
+    fi
+    if ((attempt == 2)) || ! grep -Fq "Device server died" "$output/report.xml"; then return 1; fi
+    echo "$platform $name: Device server died, retrying once" >&3
+    mv "$output/report.xml" "$output/first-attempt.xml" || return 1
+    if [[ $platform == android ]]; then
+      adb wait-for-device || return 1
+      reverse_ports || return 1
+    fi
+  done
 }
 
 run_flows() {
   local platform=$1 name start elapsed status email session="$private/$1.json" failed=0
-  local public="$result/$1"
+  local public="$result/$1" uploaded=0 opened=0
   mkdir -p "$public"
   email=$(node "$scripts/lab-seed.mjs" seed "$session")
   node "$scripts/lab-env.mjs" grant "$email"
@@ -222,12 +243,24 @@ run_flows() {
     if [[ $platform == ios && ( $name == back || $name == share ) ]]; then continue; fi
     if [[ $flow == sign-out && $name != launch && $name != sign-in && $name != sign-out ]]; then continue; fi
     start=$(node -p 'Date.now()')
-    if run_step "$name"; then status=pass; else status=fail; failed=1; fi
+    if [[ ( $name == open-report || $name == deep-link ) && $uploaded == 0 ]] ||
+       [[ $name == back && $opened == 0 ]]; then
+      status=skipped
+    elif run_step "$name"; then
+      status=pass
+      case $name in
+        upload) uploaded=1 ;;
+        open-report) opened=1 ;;
+      esac
+    else
+      status=fail
+      failed=1
+    fi
     elapsed=$(( $(node -p 'Date.now()') - start ))
     node "$scripts/lab-index.mjs" "$result/index.json" "$commit" "$platform" "$name" "$status" "$elapsed"
     printf '%s %s %s %d ms\n' "$platform" "$name" "$status" "$elapsed" | tee -a "$result/run.log" >&3
     publish "$private/$platform/$name" "$public" "$name"
-    if [[ $name == "$flow" || $status == fail ]]; then break; fi
+    if [[ $name == "$flow" || ( $status == fail && ( $name == launch || $name == sign-in ) ) ]]; then break; fi
   done
   if ((failed)); then failures=1; fi
 }

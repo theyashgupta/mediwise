@@ -20,7 +20,8 @@ Append flags after `--`. By default the lab builds both apps from `main` and ser
 
 The steps are `launch`, `sign-in`, `upload`, `open-report`, `back`, `deep-link`, `share` and `sign-out`.
 Only Android runs `back` and `share`. A focused `sign-out` needs only launch and sign-in.
-Each device stops at its first failed step. The other platform can still run.
+Only a failed launch or sign-in stops the device run. Steps with failed prerequisites are skipped.
+The lab retries a flow once if Maestro reports `Device server died`.
 A failure sets a nonzero exit code. The server stays up until you press Ctrl-C.
 
 Set `LAB_REF` on the Bash command to select a branch or tag for the managed clone.
@@ -43,7 +44,7 @@ Keep the default Supabase ports, port 3101 and emulator port 5580 free. Run one 
 
 - `~/app-lab/mediwise` holds the managed clone. The lab switches this checkout to the requested commit.
 - `~/app-lab/home`, `tmp` and `DerivedData` hold tool state, caches, the VM, Android device data and builds.
-- `~/app-lab/logs/<UTC time>/` holds private build and Maestro diagnostics. Keep these files private.
+- `~/app-lab/logs/<UTC time>/` holds private build logs, Maestro diagnostics and Android `share-logcat.log`.
 - `~/app-lab/results/<UTC time>/` holds the commit, step outcomes and durations in `index.json`, a run log, screenshots, videos and filtered Maestro JUnit reports.
 - Outside the lab, Homebrew writes to its prefix and Android writes to its SDK folder.
   CoreSimulator also writes device data and logs under the macOS user account.
