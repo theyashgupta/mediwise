@@ -33,3 +33,10 @@ test.each([
   expect(result.success).toBe(false);
   if (value) expect(JSON.stringify(result.error)).not.toContain(value);
 });
+
+test("non-HTTP origins keep their exact spelling and never become the null origin", () => {
+  expect(
+    parseOrigins("https://Example.org/path, capacitor://localhost, wss://Example.org:443"),
+  ).toEqual(["https://example.org", "capacitor://localhost", "wss://Example.org:443"]);
+  expect(() => parseOrigins("null")).toThrow();
+});

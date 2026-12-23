@@ -4,6 +4,11 @@
   "tasks": {
     "build": {
       "env": ["CMS_URL"]
+    },
+    "build:native": {
+      "dependsOn": ["^build"],
+      "env": ["CMS_URL"],
+      "outputs": ["dist-native/**"]
     }
   }
 }

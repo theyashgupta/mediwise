@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv, type Plugin } from "vite";
@@ -64,6 +64,22 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
+/** Vite copies public/sw.js even when the service worker plugin is absent. */
+function nativePlugin(): Plugin {
+  return {
+    name: "mediwise-native",
+    apply: "build",
+    transformIndexHtml(html) {
+      return html
+        .replace(/<link\s+rel="manifest"[^>]*>/, "")
+        .replace("<head>", '<head>\n    <script src="/native-bridge.js"></script>');
+    },
+    writeBundle({ dir = "dist-native" }) {
+      rmSync(join(dir, "sw.js"), { force: true });
+    },
+  };
+}
+
 /**
  * Forces the test mode in Vitest when the shell exports `NODE_ENV=production`.
  *
@@ -86,16 +102,17 @@ function testWorkers() {
 
 export default defineConfig(({ mode }) => {
   forceTestNodeEnv(mode);
+  const native = mode === "native";
   const appOrigin = new URL(
     loadEnv(mode, import.meta.dirname, "VITE_").VITE_APP_ORIGIN || "http://localhost:5173",
   ).origin;
   return {
+    build: { outDir: native ? "dist-native" : "dist" },
     plugins: [
       tanstackRouter({ target: "react", autoCodeSplitting: true }),
       react(),
       tailwindcss(),
-      siteFilesPlugin(appOrigin),
-      serviceWorkerPlugin(),
+      ...(native ? [nativePlugin()] : [siteFilesPlugin(appOrigin), serviceWorkerPlugin()]),
     ],
     define: { "import.meta.env.VITE_APP_ORIGIN": JSON.stringify(appOrigin) },
     resolve: {
