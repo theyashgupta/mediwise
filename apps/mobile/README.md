@@ -81,7 +81,7 @@ You can also start each workflow manually.
 
 1. Install Xcode 27, Node.js 24 and pnpm 11 on your Mac.
 2. Run `pnpm install` in the repository root.
-3. Use the [dev services](../../docs/DEPLOY.md#test-builds-use-dev) for the API and Supabase. Set these variables in `apps/web/.env.native.local`.
+3. A Debug build uses the backend from the web files of the last sync. Replace any production values in `apps/web/.env.native.local` with [dev values](../../docs/DEPLOY.md#test-builds-use-dev). Sync again before you build. Check these settings.
    - `VITE_API_URL`
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
@@ -93,7 +93,7 @@ You can also start each workflow manually.
 6. Add your Apple Account in **Xcode > Settings > Accounts**.
 7. Select the **App** target.
 8. In **Signing & Capabilities**, select your **Personal Team** under **Team**.
-9. Keep the Debug bundle identifier `me.theyashgupta.mediwise.test` for Google sign-in.
+9. Keep the Debug bundle identifier `me.theyashgupta.mediwise.test`. Report links do not work with a different identifier.
 10. Connect your iPhone to the Mac.
 11. If the iPhone asks, trust the Mac.
 12. Enable **Developer Mode** in **Settings > Privacy & Security** on the iPhone.

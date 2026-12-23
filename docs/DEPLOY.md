@@ -17,6 +17,14 @@ Never commit a secret. Put API values in the Render dashboard only. The web valu
 The iOS Debug and Android debug workflows build MediWise Test.
 They use the Render service `mediwise-api-dev` and the Supabase project `mediwise-dev`.
 
+A local Debug build uses the backend from the web files of the last sync.
+Replace any production values in `apps/web/.env.native.local` with dev values.
+Before you build, run the sync again from the repository root.
+
+```sh
+pnpm turbo run sync --filter @mediwise/mobile --force
+```
+
 Set these variables on `mediwise-api-dev` in Render.
 
 - `DATABASE_URL`
@@ -68,14 +76,14 @@ To check it, open the Actions tab, select Keep-alive and read the summary of the
 If a project pauses:
 
 1. Restore the project in the Supabase dashboard.
-2. Manually redeploy both `mediwise-api` and `mediwise-cms` in Render so they reconnect to the database. The CMS source lives in the private repository `theyashgupta/mediwise-site`.
+2. For `mediwise-prod`, redeploy `mediwise-api` and `mediwise-cms` in Render. For `mediwise-dev`, redeploy `mediwise-api-dev`. The CMS source lives in the private repository `theyashgupta/mediwise-site`.
 3. Run Keep-alive by hand and make sure that each line shows 200.
 
 ## Environment variables
 
 ### API (Render service, Environment)
 
-`render.yaml` declares every variable. Render asks for each `sync: false` value when you create the Blueprint.
+This table covers `mediwise-api`. For `mediwise-api-dev`, see [Test builds use dev](#test-builds-use-dev). Render asks for each `sync: false` value when you create the Blueprint.
 
 | Variable | Required | Value in production |
 |---|---|---|
@@ -143,10 +151,10 @@ Do the steps in this order. The API URL must exist before the web build, and the
 
 1. Sign in at dashboard.render.com with GitHub. No payment card is needed for the free plan.
 2. Click New, Blueprint. Connect the `theyashgupta/mediwise` repository. Give Render access to this repository only.
-3. `render.yaml` declares only `mediwise-api` (Docker, Free, Singapore). Manage `mediwise-cms` separately in the Render dashboard.
-4. Enter the `sync: false` values: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_USER_SALT`. `render.yaml` sets `CORS_ORIGINS`.
+3. `render.yaml` declares `mediwise-api` and `mediwise-api-dev`. Both use Docker on the free plan in Singapore. Manage `mediwise-cms` separately in the Render dashboard.
+4. Enter the `sync: false` values for each service separately. Use [Test builds use dev](#test-builds-use-dev) for `mediwise-api-dev`.
 5. Click Apply. Wait for the first deploy to show Live.
-6. Copy the service URL (`https://mediwise-api-ij2v.onrender.com`). This is `VITE_API_URL`.
+6. Copy the `mediwise-api` URL to `VITE_API_URL`. Copy the `mediwise-api-dev` URL to `DEV_VITE_API_URL`.
 7. Check: `curl https://mediwise-api-ij2v.onrender.com/health` returns `{"status":"ok",...}`.
 
 ### 3. Cloudflare Pages (web)
@@ -747,7 +755,7 @@ Do the steps in this order. Do not set a flag to `true` before step 6 is complet
 
 1. Policy pages. Open `/terms`, `/privacy`, `/refunds` and `/contact` on `https://app.mediwise.theyashgupta.me`. Make sure that the contact page shows the legal name of the proprietor, the email and the phone in the +91 form. Make sure that no square brackets show. No page shows a postal address. If Cashfree asks for one, add it to the contact page in the CMS and publish it.
 2. Prices. The packs are 1 credit for 4900 paise, 5 credits for 19900 and 20 credits for 59900. The credits page shows ₹49, ₹199 and ₹599 from the same list. To change a price, edit `paymentPacks` in `packages/shared/src/index.ts` and deploy the API and the web app. In `theyashgupta/mediwise-site`, run `pnpm sync <path to a built checkout of this repository>`. Commit and push the changes there so the website shows the same values.
-3. Production keys. In the Cashfree production dashboard, go to Developers, API Keys. On the Render service, set these variables:
+3. Production keys. In the Cashfree production dashboard, go to Developers, API Keys. On `mediwise-api` in Render, set these variables:
    - `CASHFREE_APP_ID`: the production app id.
    - `CASHFREE_SECRET_KEY`: the production secret key.
    - `CASHFREE_ENV`: `production`.
@@ -761,7 +769,7 @@ Do the steps in this order. Do not set a flag to `true` before step 6 is complet
    Without this step, a refund does not remove credits. `PAYMENTS_WEBHOOK_URL` sends payment events only.
 5. Checkout name. In the Cashfree production dashboard, set the business name and the logo that the checkout shows. The sandbox checkout shows "Business Name" and the letter B. The checkout also shows the phone +91 9999999999, because MediWise sends one placeholder phone with each order.
 6. Database. Make sure that `0013` and `0014` are on `mediwise-prod` (see Before you merge MEDI-33).
-7. API flag. On the Render service, set `PAYMENTS_ENABLED=true`. Restart the service.
+7. API flag. On `mediwise-api` in Render, set `PAYMENTS_ENABLED=true`. Restart the service.
 8. Web flag. In GitHub, Settings, Secrets and variables, Actions, Variables, set `VITE_PAYMENTS_ENABLED` to `true` and `VITE_CASHFREE_MODE` to `production`. Run the deploy again: Actions, `deploy-web`, Run workflow.
 9. Check. Sign in on `https://app.mediwise.theyashgupta.me/credits`. Buy the 1-credit pack with a real payment. Make sure that the browser console shows no Content Security Policy error. Make sure that the balance increases by 1. Refund the payment in the Cashfree dashboard. Make sure that the balance decreases by 1. Call `GET /admin/spend` and make sure that `purchases` is 1.
 
