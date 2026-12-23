@@ -21,7 +21,7 @@ services:
       - key: DATA_KEY_V1
         sync: false
       - key: CORS_ORIGINS
-        value: "https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev"
+        value: "https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost"
       - key: RUN_WORKER
         value: "true"
       - key: CLAUDE_MONTHLY_CAP_CENTS
