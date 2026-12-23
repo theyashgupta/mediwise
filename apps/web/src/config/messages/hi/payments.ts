@@ -12,7 +12,8 @@ export const payments: Messages["payments"] = {
   },
   deletion: {
     title: review("अपना MediWise खाता हटाएँ"),
-    settings: review("सेटिंग खोलें।"),
+    menu: review("ऊपर दाईं ओर बना गोला चुनें।"),
+    settings: review("सेटिंग चुनें।"),
     select: review("“खाता हटाएँ” चुनें।"),
     type: review("DELETE लिखें।"),
     confirm: review("फिर से “खाता हटाएँ” चुनें।"),

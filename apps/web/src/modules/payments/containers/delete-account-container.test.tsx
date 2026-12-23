@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { messages } from "@/config/messages";
 import { fakeNetwork, renderApp, resetApp } from "@/test/render-app";
@@ -13,8 +13,12 @@ test.each(["en", "hi"] as const)(
     await renderApp("/delete-account", { locale, signedIn: false });
     const { settings, profiles, shell } = messages[locale];
     const main = await screen.findByRole("main");
+    const steps = within(main).getAllByRole("listitem");
+    expect(steps[0]?.textContent).toBe(
+      locale === "en" ? "Select the circle at the top right." : "ऊपर दाईं ओर बना गोला चुनें।",
+    );
+    expect(steps[1]?.textContent).toBe(locale === "en" ? "Select Settings." : "सेटिंग चुनें।");
     for (const label of [
-      messages[locale].me.menu.open,
       settings.title,
       settings.data.delete,
       "DELETE",

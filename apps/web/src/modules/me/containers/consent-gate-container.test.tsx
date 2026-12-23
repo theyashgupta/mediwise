@@ -42,7 +42,7 @@ test("a user who never saw the boxes gets both on the upload page and no drop zo
   await renderApp("/reports/upload");
 
   expect((await screen.findByTestId("consent-gate")).textContent).toContain(
-    "the AI company Anthropic",
+    "Anthropic's AI to read",
   );
   expect(screen.getByRole("heading", { name: t.gateTitle })).toBeTruthy();
   expect(screen.queryByText(t.gateChanged)).toBeNull();

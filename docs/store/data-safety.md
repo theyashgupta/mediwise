@@ -16,9 +16,9 @@ Use this worksheet for Google Data safety and Apple App Privacy. Resolve OPEN it
 | Email address | Yes | Authentication and account mail | Supabase, Backend, Resend, Google for Android OAuth | No | Required | Yes | TLS | Account, provider logs OPEN | P “What we collect”, “Who receives your data”, W modules/auth/hooks/use-auth.ts:35 |
 | Password | Yes for email sign-in | Authenticate | Supabase Auth | No | Required for password login | Yes | TLS | Account | W modules/auth/hooks/use-auth.ts:21,35 |
 | User ID | Yes | Ownership and access | Backend, Supabase Auth | No | Required | Yes | TLS | Account with ledger, usage and hash exceptions below | db/schema.ts:66,348,371,445,549 |
-| Name | Yes | Identify profiles | Backend, Google if selected | No | Automatic self name, required for added profiles | Yes | TLS | Profile or account | M profiles/profiles.service.ts:14, S:65 |
+| Name | Yes | Identify profiles | Backend, Google if selected, AI can receive names printed on reports | Yes if user shares a report (first name) | Automatic self name, required for added profiles | Yes | TLS | Profile or account | M profiles/profiles.service.ts:14, S:65, M shares/shares.service.ts:64, P “Who receives your data” |
 | Family relationship | Yes | Separate people | Backend | No | Required for added profiles | Yes | TLS | Profile or account | S:66, db/schema.ts:68 |
-| Birth date and age | Yes | Age ranges and guardian checks | Backend, AI receives age in assistant context | No | Required for added profiles | Yes | TLS | Profile or account | S:67, P “Children”, M assistant/assistant.service.ts:176 |
+| Birth date and age | Yes | Age ranges and guardian checks | Backend, AI receives age for every narrative and in assistant context | Yes if user shares a report (age when available) | Required for added profiles | Yes | TLS | Profile or account | S:67, P “Children”, M assistant/assistant.service.ts:176, M narrative/narrative.service.ts:222, M shares/shares.service.ts:65 |
 | Sex | Yes | Interpret results | Backend, AI | No | Required for added profiles | Yes | TLS | Profile or account | S:68, M narrative/narrative.service.ts:222 |
 | Ancestry (sensitive information) | Yes | Select ranges and provide context | Backend, AI | No | Required for added profiles | Yes | TLS | Profile or account | S:69, M assistant/assistant.repo.ts:43, assistant/assistant.service.ts:180 |
 | Language | Yes | Sync interface choice | Supabase Auth, Render | No | Automatic default, change optional | Yes | TLS | Account, device copy stays locally | W common/hooks/use-locale.ts:38,55,85 |
@@ -27,7 +27,8 @@ Use this worksheet for Google Data safety and Apple App Privacy. Resolve OPEN it
 | Photos | Yes | Read selected report images | Backend, AI | No | Optional | Yes | TLS | Report or account | W modules/reports/components/drop-zone.tsx:59, P “Who receives your data” |
 | Files and documents | Yes | Read PDFs and identify duplicates by hash | Backend, AI receives page content | No | Optional | Yes | TLS | Report or account | db/schema.ts:165, M reports/process-report.service.ts:135,153 |
 | Health information | Yes | Show values, studies, family history, scores and trends | Backend, AI | Yes if user shares a report | Optional | Yes | TLS | Report, profile or account. Recipient copies OPEN | db/schema.ts:95,185,220,406, P “Security” |
-| Notes and episode names | Yes | Organize history | Backend | No | Optional | Yes | TLS | Parent report, profile or account as applicable | db/schema.ts:119,137, S:257 |
+| Report notes | Yes | Add context to a report | Backend | Yes if user shares a report | Optional | Yes | TLS | Report, profile or account | db/schema.ts:119, M shares/shares.service.ts:78 |
+| Episode names and notes | Yes | Organize history | Backend | No | Optional | Yes | TLS | Profile or account | db/schema.ts:137, S:257 |
 | Assistant questions and answers | Yes | Answer questions and review quality with consent | Backend, AI, authorized reviewer for opted-in samples | No | Optional | Yes | TLS | Clear chat, profile or account clears text. Report deletion alone leaves answers | db/schema.ts:435,527, M assistant/assistant.repo.ts:437, P “How long we keep it” |
 | Assistant usage and review verdicts | Yes | Count questions, costs and quality checks | Backend | No | Automatic for assistant use, review conditional | Yes | TLS | Eligible for sweep after 90 days from clearing if uncharged or no profile remains | db/schema.ts:441,513, M retention/retention.repo.ts:45, retention/retention.service.ts:24 |
 | Share links and open times | Yes | Give access and record views | Backend | Yes, link holder sees shared report | Optional | Yes to owner, viewer identity OPEN | TLS | Report cascade. Expiry or revocation stops access | db/schema.ts:406,422, P “Security” |
@@ -37,7 +38,9 @@ Use this worksheet for Google Data safety and Apple App Privacy. Resolve OPEN it
 | Purchase history | Web only | Count credits and meet tax obligations | Backend, Cashfree | No | Optional on web | Yes | TLS | Retained after account deletion, duration OPEN | W modules/payments/config/payments.ts:4, db/schema.ts:344, P “How long we keep it” |
 | Card and bank details | No per policy | None in native app | No native checkout | No | N/A | N/A | N/A | N/A | P “What we collect”, W modules/payments/config/payments.ts:4 |
 | Deletion record | Yes | Document deletion time, scope and counts | Backend | No | Automatic on deletion | Pseudonymous account hash, treat as linked | TLS for request | At least one year. Sweep targets rows older than two years | P “How long we keep it”, db/schema.ts:549, M retention/retention.service.ts:20 |
-| Privacy request email | If user sends it outside the app | Handle deletion requests | Mail provider OPEN | OPEN | Optional | Yes | OPEN | Mailbox retention OPEN | P “Your rights”, “Contact”, W modules/payments/containers/delete-account-container.tsx:37 |
+| Privacy request email | If user sends it outside the app | Handle deletion requests | Mail provider OPEN | OPEN | Optional | Yes | OPEN | Mailbox retention OPEN | P “Your rights”, “Contact”, W modules/payments/containers/delete-account-container.tsx:38 |
+
+Anyone with an active share link can see the first name, age when available and report note (M shares/shares.service.ts:64–78).
 
 ## Native code and permissions
 

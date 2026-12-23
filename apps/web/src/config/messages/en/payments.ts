@@ -10,7 +10,8 @@ export const payments = {
   },
   deletion: {
     title: "Delete your MediWise account",
-    settings: "Open Settings.",
+    menu: "Select the circle at the top right.",
+    settings: "Select Settings.",
     select: "Select Delete account.",
     type: "Type DELETE.",
     confirm: "Select Delete account again.",

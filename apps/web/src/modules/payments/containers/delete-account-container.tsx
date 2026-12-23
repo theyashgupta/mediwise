@@ -4,15 +4,14 @@ import { useT } from "@/common/hooks/use-locale";
 import { PolicyFrame } from "../components/policy-page";
 
 export function DeleteAccountContainer() {
-  const t = useT();
-  const copy = t.payments.deletion;
+  const copy = useT().payments.deletion;
   return (
     <PolicyFrame>
       <main className="min-w-0 space-y-10 wrap-anywhere [&_h2]:text-xl [&_h2]:font-medium">
         <PageHeader title={copy.title} />
         <section className="space-y-3">
           <ol className="list-decimal space-y-1 pl-6">
-            <li>{t.me.menu.open}</li>
+            <li>{copy.menu}</li>
             <li>{copy.settings}</li>
             <li>{copy.select}</li>
             <li>{copy.type}</li>

@@ -17,7 +17,7 @@ export const me = {
     termsLink: "Terms",
     termsAfter: "",
     healthBefore:
-      "I agree MediWise stores my health reports and sends them to the AI company Anthropic, as the ",
+      "I agree MediWise stores my health reports and sends them to Anthropic's AI to read, as the ",
     healthLink: "Privacy policy",
     healthAfter: " describes.",
     required: "Tick this box to continue.",

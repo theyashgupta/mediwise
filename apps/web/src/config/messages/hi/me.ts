@@ -20,7 +20,7 @@ export const me: Messages["me"] = {
     termsLink: review("शर्तें"),
     termsAfter: review(" स्वीकार हैं"),
     healthBefore: review(
-      "मैं सहमत हूँ कि MediWise मेरी हेल्थ रिपोर्ट स्टोर करे और AI कंपनी Anthropic को भेजे। इसका विवरण ",
+      "मैं सहमत हूँ कि MediWise मेरी हेल्थ रिपोर्ट स्टोर करे और पढ़ने के लिए Anthropic के AI को भेजे। इसका विवरण ",
     ),
     healthLink: review("निजता नीति"),
     healthAfter: review(" में है।"),
