@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
 import { adminUserId, apiEnv, apiPort, webEnv } from "../local-env";
+import { runCommand } from "../run-command";
 
 const sample = new URL("../../api/fixtures/golden/sample-2025.pdf", import.meta.url);
 const adminEmail = "arjun.demo@example.com";
@@ -39,7 +39,7 @@ test.describe.configure({ mode: "serial" });
 function sql(query: string) {
   const script =
     'import postgres from "postgres"; const db = postgres(process.env.DATABASE_URL); await db.unsafe(process.argv[1]); await db.end();';
-  execFileSync(
+  runCommand(
     "pnpm",
     ["--filter", "@mediwise/api", "exec", "node", "--input-type=module", "-e", script, query],
     { env: { ...process.env, ...apiEnv }, stdio: ["ignore", "ignore", "pipe"] },
@@ -142,11 +142,11 @@ test("a user who is not the admin gets not found with a link home on /admin, no 
 test("the owner gets the dense history and one failed read with its credit returned", async () => {
   test.setTimeout(150_000);
   const env = { ...process.env, ...apiEnv };
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", ownerEmail], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", ownerEmail], {
     env,
     stdio: "ignore",
   });
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", ownerEmail, "1", "e2e"], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", ownerEmail, "1", "e2e"], {
     env,
     stdio: "ignore",
   });

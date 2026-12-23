@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { apiEnv, apiPort } from "../local-env";
+import { runCommand } from "../run-command";
 
 const top = 62;
 const phone = { width: 390, height: 844 };
@@ -121,7 +121,7 @@ test("comparison, report anchors, export and shared reports clear the status bar
 }) => {
   await setTopInset(page);
   const email = await signUp(page);
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },
     stdio: "ignore",
   });

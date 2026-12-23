@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +12,7 @@ import {
 import lighthouse from "lighthouse";
 import { pageFunctions } from "lighthouse/core/lib/page-functions.js";
 import { apiEnv, webOrigin } from "../local-env";
+import { runCommand } from "../run-command";
 
 type Scores = Record<"performance" | "accessibility" | "best-practices" | "seo", number>;
 
@@ -84,12 +84,12 @@ test.beforeAll(async () => {
   await page.getByTestId("auth-submit").click();
   await expect(page.getByTestId("profile-menu")).toBeVisible();
 
-  const seeded = execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
+  const seeded = runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },
     encoding: "utf8",
   });
   const profileId = /seeded profile=([0-9a-f-]+)/.exec(seeded)?.[1];
-  if (!profileId) throw new Error(`db:seed-history printed no profile id: ${seeded}`);
+  if (!profileId) throw new Error("db:seed-history printed no profile id");
   await page.evaluate((id) => localStorage.setItem("activeProfileId", id), profileId);
 
   await page.addInitScript(() => {

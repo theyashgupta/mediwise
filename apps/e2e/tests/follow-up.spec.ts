@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { apiEnv } from "../local-env";
+import { runCommand } from "../run-command";
 
 const fixture = (path: string) => new URL(`../../api/fixtures/${path}`, import.meta.url).pathname;
 const firstScan = fixture("studies/usg-pelvis-2025-03-18.pdf");
@@ -49,7 +49,7 @@ test("a new user with three credits adds a family member profile", async () => {
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
   await expect(page.getByTestId("profile-menu")).toBeVisible();
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
     env: { ...process.env, ...apiEnv },
     stdio: "ignore",
   });
