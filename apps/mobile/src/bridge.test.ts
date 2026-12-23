@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const plugins = vi.hoisted(() => ({
+  platform: vi.fn(() => "android"),
   close: vi.fn().mockResolvedValue(undefined),
   shareListener: vi.fn().mockResolvedValue({}),
   open: vi.fn().mockResolvedValue(undefined),
@@ -23,7 +24,7 @@ vi.mock("@capacitor/status-bar", () => ({
   StatusBar: { setBackgroundColor: plugins.background },
 }));
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { convertFileSrc: (uri: string) => "local/" + uri },
+  Capacitor: { getPlatform: plugins.platform, convertFileSrc: (uri: string) => "local/" + uri },
   SystemBars: { setStyle: plugins.style },
   SystemBarsStyle: { Dark: "DARK", Light: "LIGHT" },
 }));
@@ -290,4 +291,17 @@ test("text-only shares leave the cache and page alone", async () => {
   await share([]);
   expect(caches.open).not.toHaveBeenCalled();
   expect(location.assign).not.toHaveBeenCalled();
+});
+
+test("the bridge identifies Android", async () => {
+  await import("./bridge");
+  expect(window.mediwiseNative.platform).toBe("android");
+});
+
+test("iOS updates the bar style without setting an Android background", async () => {
+  plugins.platform.mockReturnValueOnce("ios");
+  await start();
+  expect(window.mediwiseNative.platform).toBe("ios");
+  expect(plugins.style).toHaveBeenCalledWith({ style: "LIGHT" });
+  expect(plugins.background).not.toHaveBeenCalled();
 });

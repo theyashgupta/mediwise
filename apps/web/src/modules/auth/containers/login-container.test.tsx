@@ -22,7 +22,7 @@ test("forgot password stays in the app without a bridge and opens the site with 
 
   fakeNetwork({});
   const openBrowser = vi.fn();
-  window.mediwiseNative = { openBrowser };
+  window.mediwiseNative = { platform: "android", openBrowser };
   await renderApp("/login", { signedIn: false });
   await userEvent.click(await screen.findByRole("link", { name }));
   expect(openBrowser).toHaveBeenCalledExactlyOnceWith(
@@ -34,10 +34,30 @@ test("forgot password stays in the app without a bridge and opens the site with 
 test("a browser failure keeps the login page open and shows the translated error", async () => {
   vi.stubEnv("MODE", "native");
   fakeNetwork({});
-  window.mediwiseNative = { openBrowser: vi.fn().mockRejectedValue(new Error("unavailable")) };
+  window.mediwiseNative = {
+    platform: "android",
+    openBrowser: vi.fn().mockRejectedValue(new Error("unavailable")),
+  };
   await renderApp("/login", { signedIn: false });
   const name = messages.en.auth.fields.forgotPassword;
   await userEvent.click(await screen.findByRole("link", { name }));
   expect(await screen.findByText(messages.en.auth.errorFallback)).toBeTruthy();
   expect(screen.getByTestId("auth-password")).toBeTruthy();
 });
+
+test.each([
+  ["native", "ios", false],
+  ["native", "android", true],
+  ["production", "ios", true],
+] as const)(
+  "login in %s mode with an %s bridge shows Google = %s",
+  async (mode, platform, visible) => {
+    vi.stubEnv("MODE", mode);
+    window.mediwiseNative = { platform, openBrowser: vi.fn() };
+    fakeNetwork({});
+    await renderApp("/login", { signedIn: false });
+    await screen.findByTestId("auth-password");
+    const button = screen.queryByRole("button", { name: messages.en.auth.google.continue });
+    expect(Boolean(button)).toBe(visible);
+  },
+);

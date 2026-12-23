@@ -14,7 +14,10 @@ declare global {
   }
 }
 
+const platform = Capacitor.getPlatform() === "ios" ? "ios" : "android";
+
 window.mediwiseNative = {
+  platform,
   openBrowser: (url) => Browser.open({ url }),
 };
 
@@ -90,7 +93,9 @@ function watchTheme() {
     const rgb = Number.parseInt(color.slice(1), 16);
     const brightness = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
     const style = brightness < 128 ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
-    void StatusBar.setBackgroundColor({ color }).catch(() => undefined);
+    if (platform === "android") {
+      void StatusBar.setBackgroundColor({ color }).catch(() => undefined);
+    }
     void SystemBars.setStyle({ style }).catch(() => undefined);
   }
 

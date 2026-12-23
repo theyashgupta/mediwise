@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LanguageSelect } from "@/common/components/language-select";
 import { useT } from "@/common/hooks/use-locale";
+import { isIosApp } from "@/common/platform/native";
 import { AuthCard } from "../components/auth-card";
 import { CredentialsForm } from "../components/credentials-form";
 import { GoogleButton } from "../components/google-button";
@@ -33,13 +34,15 @@ export function LoginContainer() {
           </p>
         }
       >
-        <GoogleButton
-          pending={google.isPending}
-          error={
-            google.error?.message ?? (search.error && authErrorMessage({ code: search.error }))
-          }
-          onClick={() => google.mutate()}
-        />
+        {!isIosApp() && (
+          <GoogleButton
+            pending={google.isPending}
+            error={
+              google.error?.message ?? (search.error && authErrorMessage({ code: search.error }))
+            }
+            onClick={() => google.mutate()}
+          />
+        )}
         <CredentialsForm
           mode="sign-in"
           onForgotPassword={onForgotPassword}
