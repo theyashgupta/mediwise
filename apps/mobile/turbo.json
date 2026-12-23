@@ -4,11 +4,7 @@
   "tasks": {
     "test": {
       "dependsOn": ["transit"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/web/public/sw.js",
-        "$TURBO_ROOT$/apps/web/src/config/messages/en/auth.ts"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/public/sw.js"]
     },
     "bundle": {
       "dependsOn": ["@mediwise/web#build:native"],

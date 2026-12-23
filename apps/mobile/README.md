@@ -6,7 +6,7 @@ GitHub Actions runs both workflows for changes in `apps/mobile`, `apps/web` or `
 You can also start each workflow manually.
 
 - Android builds a debug APK with Gradle. It uploads the APK and checks sign-in and Back on an emulator.
-- iOS builds an unsigned app with Xcode 27. It checks the sign-in page on an iPhone simulator and uploads the last screenshot.
+- iOS builds an unsigned app with Xcode 27. Maestro checks that the sign-in page appears without Google sign-in on an iPhone simulator. The workflow uploads a screenshot and includes Maestro debug output on failure.
 
 ## Run the app on an iPhone with a free Personal Team
 
