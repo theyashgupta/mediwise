@@ -7,10 +7,10 @@ const phone = { width: 390, height: 844 };
 
 test.use({ viewport: phone });
 
-test.beforeEach(async ({ page }) => {
+async function setTopInset(page: Page) {
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { top } });
-});
+}
 
 async function expectSafe(control: Locator, minimum = top) {
   await expect(control).toBeVisible();
@@ -32,18 +32,29 @@ async function signUp(page: Page) {
 }
 
 test("public pages keep their first link below the status bar", async ({ page }) => {
-  for (const path of [
-    "/login",
-    "/signup",
-    "/forgot-password",
-    "/reset-password",
-    "/privacy",
-    "/terms",
-    "/refunds",
-    "/contact",
-  ]) {
+  await setTopInset(page);
+  const logo = page.locator('a[href="/"]').first();
+  for (const path of ["/login", "/signup", "/forgot-password", "/reset-password"]) {
     await page.goto(path);
-    await expectSafe(page.locator('a[href="/"]').first());
+    await expectSafe(logo);
+    await expect(logo.locator("..")).toHaveCSS("padding-top", "110px");
+  }
+  for (const path of ["/privacy", "/terms", "/refunds", "/contact"]) {
+    await page.goto(path);
+    await expectSafe(logo);
+    if (path === "/privacy") {
+      const covered = await logo.evaluate((link) => {
+        const { x, y, width } = link.getBoundingClientRect();
+        window.scrollBy(0, y - 10);
+        return (
+          window.scrollY > 0 &&
+          [1, 30, 61].every(
+            (at) => document.elementFromPoint(x + width / 2, at) === link.parentElement,
+          )
+        );
+      });
+      expect(covered).toBe(true);
+    }
   }
   await page.goto("/login");
   await expect(page.getByTestId("auth-email")).toBeVisible();
@@ -61,9 +72,26 @@ test("public pages keep their first link below the status bar", async ({ page })
   expect(textTop).toBeGreaterThanOrEqual(top);
 });
 
+test("without an inset the headers and profile sheet keep their original sizes", async ({
+  page,
+}) => {
+  await signUp(page);
+  await page.goto("/profiles");
+  await expect(page.locator("header").filter({ has: page.getByTestId("user-menu") })).toHaveCSS(
+    "height",
+    "48px",
+  );
+  await page.setViewportSize({ ...phone, width: 820 });
+  await expect(page.getByTestId("app-top-bar")).toHaveCSS("height", "64px");
+  await page.getByTestId("profile-add").click();
+  const sheet = page.getByRole("dialog");
+  await expect.poll(() => sheet.boundingBox()).toMatchObject({ y: 0, height: phone.height });
+});
+
 for (const width of [390, 820]) {
   test(`the ${width}px header stays usable after scrolling`, async ({ page }) => {
     await page.setViewportSize({ ...phone, width });
+    await setTopInset(page);
     await signUp(page);
     await page.goto("/profiles");
     const menu = page.getByTestId(width === 390 ? "user-menu" : "profile-menu");
@@ -91,6 +119,7 @@ for (const width of [390, 820]) {
 test("comparison, report anchors, export and shared reports clear the status bar", async ({
   page,
 }) => {
+  await setTopInset(page);
   const email = await signUp(page);
   execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },

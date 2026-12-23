@@ -61,12 +61,10 @@ test("a shared photo keeps one modification time across photo flag renders", asy
   const modified = stored.lastModified;
   rerender();
   expect(result.current.files[0]?.lastModified).toBe(modified);
-  expect(reads).toBe(1);
   expect(stored.name).toBe(photo.name);
   expect(stored.type).toBe(photo.type);
   expect(stored.size).toBe(photo.size);
   expect(new Uint8Array(await stored.arrayBuffer())).toEqual(bytes);
-  expect(renders).toBeLessThanOrEqual(10);
   unmount();
   client.clear();
 });

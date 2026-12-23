@@ -246,6 +246,18 @@
   scroll-padding-top: var(--safe-top);
 }
 
+@media screen {
+  .safe-area-cover::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: var(--safe-top);
+    background: var(--background);
+  }
+}
+
+/** Targets the router's default Not Found paragraph. */
 #root > p {
   padding-top: var(--safe-top);
 }
