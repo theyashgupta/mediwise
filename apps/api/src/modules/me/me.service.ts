@@ -1,16 +1,15 @@
 import type { UpdateMeInput } from "@mediwise/shared";
 import { createHash } from "node:crypto";
 import { AppError } from "../../common/errors.js";
-import { createSignedDownloadUrls, remove } from "../../lib/storage.js";
+import { createSignedDownloadUrls } from "../../lib/storage.js";
 import { supabase } from "../../lib/supabase.js";
 import { env } from "../../config/env.js";
 import { isReviewRequired } from "../assistant/index.js";
 import { hasConsent } from "../consents/index.js";
 import { getCreditBalance, getQuestionsLeft, getQuestionState } from "../credits/index.js";
 import { ensureSelfProfile } from "../profiles/index.js";
+import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./me.repo.js";
-
-const removeBatchSize = 1000;
 
 export async function getMe(userId: string, email: string, googleName?: string) {
   await ensureSelfProfile(userId, email, googleName);
@@ -43,15 +42,11 @@ export async function updateMe(userId: string, email: string, input: UpdateMeInp
  * Deletes every profile, report, stored file and job of the user, and logs the deletion.
  *
  * @remarks
- * Files go first, in the batches of 1000 that Supabase Storage allows, so a failed call leaves the rows to retry from.
- * The Supabase auth user goes last, so the user can still sign in and retry when an earlier step fails.
+ * Row deletion commits the retry records before storage runs. Auth goes last so a database failure leaves sign-in available.
  */
 export async function deleteMe(userId: string) {
-  const paths = await repo.listStoragePathsByOwner(userId);
-  for (let i = 0; i < paths.length; i += removeBatchSize) {
-    await remove(paths.slice(i, i + removeBatchSize));
-  }
-  await repo.deleteAllByOwner(userId, { userIdHash: hashUserId(userId), files: paths.length });
+  await repo.deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
+  await drainStorageDeletions();
   const { error } = await supabase.auth.admin.deleteUser(userId);
   if (error) throw new AppError(502, "We deleted your data but not your sign-in. Try again.");
 }
