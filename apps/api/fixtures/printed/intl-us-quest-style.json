@@ -1,0 +1,105 @@
+{
+  "collectedAt": "2025-03-04",
+  "reportedAt": "2025-03-06",
+  "markers": [
+    {
+      "name": "GLUCOSE",
+      "value": "115",
+      "unit": "mg/dL",
+      "range": "65-99"
+    },
+    {
+      "name": "HEMOGLOBIN A1c",
+      "value": "5.9",
+      "unit": "%",
+      "range": "<5.7",
+      "unitAliases": ["% of total Hgb"]
+    },
+    {
+      "name": "UREA NITROGEN (BUN)",
+      "value": "18",
+      "unit": "mg/dL",
+      "range": "7-25"
+    },
+    {
+      "name": "CREATININE",
+      "value": "0.92",
+      "unit": "mg/dL",
+      "range": "0.50-0.99"
+    },
+    {
+      "name": "EGFR",
+      "value": "82",
+      "unit": "mL/min/1.73m2",
+      "range": "> OR = 60",
+      "nameAliases": ["eGFR (CKD-EPI 2021)"]
+    },
+    {
+      "name": "SODIUM",
+      "value": "140",
+      "unit": "mmol/L",
+      "range": "135-146"
+    },
+    {
+      "name": "POTASSIUM",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "range": "3.5-5.3"
+    },
+    {
+      "name": "CHOLESTEROL, TOTAL",
+      "value": "212",
+      "unit": "mg/dL",
+      "range": "<200"
+    },
+    {
+      "name": "HDL CHOLESTEROL",
+      "value": "44",
+      "unit": "mg/dL",
+      "range": "> OR = 50"
+    },
+    {
+      "name": "TRIGLYCERIDES",
+      "value": "160",
+      "unit": "mg/dL",
+      "range": "<150"
+    },
+    {
+      "name": "LDL-CHOLESTEROL",
+      "value": "136",
+      "unit": "mg/dL",
+      "range": "<100",
+      "unitAliases": ["mg/dL (calc)"]
+    },
+    {
+      "name": "ALT",
+      "value": "22",
+      "unit": "U/L",
+      "range": "6-29"
+    },
+    {
+      "name": "AST",
+      "value": "19",
+      "unit": "U/L",
+      "range": "10-35"
+    },
+    {
+      "name": "TSH",
+      "value": "2.10",
+      "unit": "mIU/L",
+      "range": "0.40-4.50"
+    },
+    {
+      "name": "VITAMIN D, 25-OH, TOTAL",
+      "value": "24",
+      "unit": "ng/mL",
+      "range": "30-100"
+    },
+    {
+      "name": "FERRITIN",
+      "value": "38",
+      "unit": "ng/mL",
+      "range": "16-232"
+    }
+  ]
+}

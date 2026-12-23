@@ -1,0 +1,422 @@
+{
+  "backend": "claude",
+  "input": "narrative",
+  "mode": "tools",
+  "thinking": "off",
+  "model": "claude-haiku-5-5",
+  "rows": [
+    {
+      "sample": "full-panel",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 24,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 8119,
+        "outputTokens": 681
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1601,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 1365,
+        "outputTokens": 616,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 5607.4100000000035,
+      "promptTokens": 11109,
+      "completionTokens": 1297,
+      "completionTokensPerWallSecond": 231.3010819611905,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 2777.3677089999983,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"63 of 84 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"LDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol is 162 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Triglycerides and HDL cholesterol have risk status, matching the metabolic syndrome lipid triad pattern.\",\n      \"citedKeys\": [\n        \"triglycerides\",\n        \"hdl_cholesterol\",\n        \"metabolic_lipid_triad\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Homocysteine and vitamin B12 are at risk, matching the B12 deficiency pattern.\",\n      \"citedKeys\": [\n        \"homocysteine\",\n        \"vitamin_b12\",\n        \"b12_deficiency\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HbA1c and fasting glucose have watch status, matching the prediabetes range.\",\n      \"citedKeys\": [\n        \"hba1c\",\n        \"glucose_fasting\",\n        \"prediabetes\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Hemoglobin, white blood cell count and platelet count are optimal.\",\n      \"citedKeys\": [\n        \"hemoglobin\",\n        \"wbc_count\",\n        \"platelet_count\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Kidney marker eGFR and liver marker AST are optimal.\",\n      \"citedKeys\": [\n        \"egfr\",\n        \"ast\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest LDL cholesterol and triglycerides in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\",\n        \"triglycerides\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for low vitamin D and B12.\",\n      \"citedKeys\": [\n        \"vitamin_d\",\n        \"vitamin_b12\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 8143,
+          "completionTokens": 681
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 2789.20812499999,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"84 में से 63 मार्कर अपनी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"LDL cholesterol वह है जिसे सबसे पहले सुधारना है।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"LDL cholesterol 162 mg/dL है, जो जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"Triglycerides और HDL cholesterol जोखिम वाली स्थिति में हैं, जो metabolic syndrome lipid triad पैटर्न से मेल खाता है।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"Homocysteine और Vitamin B12 जोखिम वाली स्थिति में हैं, जो B12 deficiency पैटर्न से मेल खाते हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"HbA1c और Fasting glucose ध्यान दें वाली स्थिति में हैं, जो prediabetes रेंज से मेल खाते हैं।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"Hemoglobin, White blood cell count और Platelet count सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"किडनी मार्कर eGFR और लिवर मार्कर AST सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 9,\n      \"text\": \"8 से 12 हफ़्ते में LDL cholesterol और Triglycerides का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 10,\n      \"text\": \"कम Vitamin D और B12 के लिए किसी supplement के बारे में अपने डॉक्टर से पूछें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 2966,
+          "completionTokens": 616
+        }
+      ]
+    },
+    {
+      "sample": "intl-au-hba1c-dual",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 24,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 3715,
+        "outputTokens": 640
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 632,
+        "cachedInputTokens": 1365,
+        "cacheWriteTokens": 0,
+        "outputTokens": 654,
+        "rejections": []
+      },
+      "failures": {
+        "absentMarkerNames": 1,
+        "Hindi absentMarkerNames": 1
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 5813.865875000003,
+      "promptTokens": 5736,
+      "completionTokens": 1294,
+      "completionTokensPerWallSecond": 222.57135403901958,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 2787.6002080000035,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"7 of 12 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"HbA1c is the one to move first.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HbA1c is 6.6 %, which has risk status against an optimal range of 5.6 or less.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Fasting glucose and HDL cholesterol have watch status in this report.\",\n      \"citedKeys\": [\n        \"glucose_fasting\",\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Triglycerides, HDL cholesterol, fasting glucose and HbA1c together match the metabolic syndrome lipid triad pattern.\",\n      \"citedKeys\": [\n        \"metabolic_lipid_triad\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Fasting glucose sits in the prediabetes range, which many people can lower.\",\n      \"citedKeys\": [\n        \"prediabetes\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Kidney markers are optimal, with creatinine and estimated GFR in good shape.\",\n      \"citedKeys\": [\n        \"creatinine\",\n        \"egfr\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Hemoglobin, ferritin and calcium are all within their calibrated ranges.\",\n      \"citedKeys\": [\n        \"hemoglobin\",\n        \"ferritin\",\n        \"calcium\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HbA1c in 8 to 12 weeks to track the change.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a fasting insulin test and your LDL cholesterol value.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\",\n        \"triglycerides\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 3739,
+          "completionTokens": 640
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 3006.410707999996,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"12 में से 7 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"HbA1c वह मार्कर है जिस पर सबसे पहले ध्यान दें।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"HbA1c 6.6 % है, जो 5.6 या उससे कम की सबसे अच्छी रेंज के मुकाबले जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"इस रिपोर्ट में Fasting glucose और HDL cholesterol ध्यान दें वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"Triglycerides, HDL cholesterol, Fasting glucose और HbA1c मिलकर metabolic syndrome lipid triad पैटर्न से मेल खाते हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"Fasting glucose prediabetes की रेंज में है, जिसे कई लोग कम कर सकते हैं।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"किडनी के मार्कर सबसे अच्छी स्थिति में हैं, creatinine और Estimated GFR भी अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"Hemoglobin, Ferritin और Calcium तीनों अपनी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 9,\n      \"text\": \"बदलाव देखने के लिए 8 से 12 हफ़्ते में HbA1c का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 10,\n      \"text\": \"अपने डॉक्टर से fasting insulin टेस्ट और अपनी LDL cholesterol वैल्यू के बारे में पूछें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1997,
+          "completionTokens": 654
+        }
+      ]
+    },
+    {
+      "sample": "intl-de-decimal-comma",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 23,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 3780,
+        "outputTokens": 646
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 662,
+        "cachedInputTokens": 1365,
+        "cacheWriteTokens": 0,
+        "outputTokens": 598,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 5192.444417000006,
+      "promptTokens": 5830,
+      "completionTokens": 1244,
+      "completionTokensPerWallSecond": 239.57887655516498,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 2550.9146249999903,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"10 of 16 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"LDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol is 148 mg/dL, which has watch status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Triglycerides and HDL cholesterol have watch status.\",\n      \"citedKeys\": [\n        \"triglycerides\",\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Together they match the metabolic syndrome lipid triad pattern, which has risk status.\",\n      \"citedKeys\": [\n        \"metabolic_lipid_triad\",\n        \"triglycerides\",\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Fasting glucose and HbA1c sit in the prediabetes range, with watch status.\",\n      \"citedKeys\": [\n        \"prediabetes\",\n        \"glucose_fasting\",\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Hemoglobin, kidney creatinine and liver AST markers are all optimal.\",\n      \"citedKeys\": [\n        \"hemoglobin\",\n        \"creatinine\",\n        \"ast\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Thyroid TSH and ferritin are optimal in your calibrated ranges.\",\n      \"citedKeys\": [\n        \"tsh\",\n        \"ferritin\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HbA1c and fasting glucose in 3 to 6 months.\",\n      \"citedKeys\": [\n        \"hba1c\",\n        \"glucose_fasting\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor to check your waist size and blood pressure.\",\n      \"citedKeys\": [\n        \"metabolic_lipid_triad\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 3803,
+          "completionTokens": 646
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 2631.1385420000006,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"16 में से 10 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"LDL cholesterol वह है जिस पर सबसे पहले काम करें।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"LDL cholesterol 148 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"Triglycerides और HDL cholesterol ध्यान दें वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"दोनों मिलकर Metabolic syndrome lipid triad पैटर्न से मेल खाते हैं, जो जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"Fasting glucose और HbA1c Prediabetes रेंज में हैं, जो ध्यान दें वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"Hemoglobin, किडनी के Creatinine और लिवर के AST मार्कर सभी सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"Thyroid TSH और Ferritin आपकी कैलिब्रेटेड रेंज में सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 9,\n      \"text\": \"3 से 6 महीने में HbA1c और Fasting glucose का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 10,\n      \"text\": \"अपने डॉक्टर से अपनी कमर का नाप और ब्लड प्रेशर जांचने को कहें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 2027,
+          "completionTokens": 598
+        }
+      ]
+    },
+    {
+      "sample": "intl-uk-nhs-app-style",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 23,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 3657,
+        "outputTokens": 650
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1835,
+        "cachedInputTokens": 4095,
+        "cacheWriteTokens": 0,
+        "outputTokens": 1126,
+        "rejections": [
+          "It drops \"HDL cholesterol\".",
+          "It drops \"Non-HDL cholesterol\".",
+          "It drops \"Triglycerides\".",
+          "It changes the numbers .",
+          "It changes the numbers ."
+        ]
+      },
+      "failures": {
+        "Hindi It drops \"HDL cholesterol\".": 1,
+        "Hindi It drops \"Non-HDL cholesterol\".": 1,
+        "Hindi It drops \"Triglycerides\".": 1,
+        "Hindi It changes the numbers .": 2
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": false,
+      "wallMs": 9013.163249999998,
+      "promptTokens": 9610,
+      "completionTokens": 1776,
+      "completionTokensPerWallSecond": 197.0451383979981,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 2600.1801669999986,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"14 of 19 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"HDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HDL cholesterol is 50 mg/dL, below the optimal range of 60 or more.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HbA1c is 6.2 %, above the optimal range, which matches the prediabetes range pattern.\",\n      \"citedKeys\": [\n        \"hba1c\",\n        \"prediabetes\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Total cholesterol, non-HDL cholesterol and vitamin D also have watch status.\",\n      \"citedKeys\": [\n        \"total_cholesterol\",\n        \"non_hdl_cholesterol\",\n        \"vitamin_d\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Fasting glucose, triglycerides and thyroid markers are all optimal.\",\n      \"citedKeys\": [\n        \"glucose_fasting\",\n        \"triglycerides\",\n        \"tsh\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Your blood count, kidney creatinine and liver ALT markers are optimal.\",\n      \"citedKeys\": [\n        \"hemoglobin\",\n        \"wbc_count\",\n        \"creatinine\",\n        \"alt\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HbA1c and fasting glucose in 3 to 6 months.\",\n      \"citedKeys\": [\n        \"hba1c\",\n        \"glucose_fasting\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a plan to lower your blood sugar.\",\n      \"citedKeys\": [\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a supplement for your low vitamin D value.\",\n      \"citedKeys\": [\n        \"vitamin_d\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 3680,
+          "completionTokens": 650
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 2708.1078750000015,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"19 में से 14 markers आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"HDL cholesterol वह है जिसे सबसे पहले बढ़ाने पर ध्यान दें।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"HDL cholesterol 50 mg/dL है, जो 60 या उससे ज़्यादा की सबसे अच्छी रेंज से कम है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"HbA1c 6.2 % है, जो सबसे अच्छी रेंज से ज़्यादा है और prediabetes रेंज के पैटर्न से मेल खाता है।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"Total cholesterol, Non-HDL और Vit D भी ध्यान दें वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"Fasting glucose, TG और thyroid markers सभी सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"आपका blood count, Creatinine और ALT markers सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"HbA1c और Fasting glucose का 3 से 6 महीने में दोबारा टेस्ट करवाएँ।\"\n    },\n    {\n      \"n\": 9,\n      \"text\": \"अपने डॉक्टर से blood sugar कम करने की योजना के बारे में पूछें।\"\n    },\n    {\n      \"n\": 10,\n      \"text\": \"अपने डॉक्टर से अपनी कम Vit D वैल्यू के लिए supplement के बारे में पूछें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 2026,
+          "completionTokens": 594
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1835.331542,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 5,\n      \"text\": \"Total cholesterol, HDL cholesterol, Non-HDL cholesterol और Vitamin D (25-OH) भी ध्यान दें वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"Fasting glucose, Triglycerides और थायरॉइड मार्कर सभी सबसे अच्छी स्थिति में हैं।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1999,
+          "completionTokens": 301
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1850.0711660000088,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 5,\n      \"text\": \"Total cholesterol, Non-HDL cholesterol और Vitamin D (25-OH) भी ध्यान दें वाली स्थिति में हैं।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1905,
+          "completionTokens": 231
+        }
+      ]
+    },
+    {
+      "sample": "intl-us-quest-style",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 23,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 3899,
+        "outputTokens": 651
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 674,
+        "cachedInputTokens": 1365,
+        "cacheWriteTokens": 0,
+        "outputTokens": 627,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 5146.420874999996,
+      "promptTokens": 5961,
+      "completionTokens": 1278,
+      "completionTokensPerWallSecond": 248.3279216840191,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 2529.900167,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"7 of 15 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"HDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HDL cholesterol is 44 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol and triglycerides have watch status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\",\n        \"triglycerides\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Together they match the metabolic syndrome lipid triad pattern.\",\n      \"citedKeys\": [\n        \"metabolic_lipid_triad\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"HbA1c is 5.9 %, which has watch status and a prediabetes range.\",\n      \"citedKeys\": [\n        \"hba1c\",\n        \"prediabetes\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Creatinine, sodium and potassium are all optimal.\",\n      \"citedKeys\": [\n        \"creatinine\",\n        \"sodium\",\n        \"potassium\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Liver markers ALT and AST are optimal in your calibrated ranges.\",\n      \"citedKeys\": [\n        \"alt\",\n        \"ast\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a fasting insulin test and an HbA1c retest.\",\n      \"citedKeys\": [\n        \"insulin_resistance\",\n        \"hba1c\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HDL cholesterol in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a plan for your low vitamin D marker.\",\n      \"citedKeys\": [\n        \"vitamin_d\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 3922,
+          "completionTokens": 651
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 2602.172417000009,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"15 में से 7 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"HDL cholesterol वह है जिसे सबसे पहले बेहतर करना है।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"HDL cholesterol 44 mg/dL है, जो जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"LDL cholesterol और Triglycerides ध्यान दें वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"ये दोनों मिलकर metabolic syndrome lipid triad पैटर्न से मेल खाते हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"HbA1c 5.9 % है, जो ध्यान दें वाली स्थिति में है और prediabetes रेंज में है।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"Creatinine, Sodium और Potassium तीनों सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"Liver मार्कर ALT और AST आपकी कैलिब्रेटेड रेंज में सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 9,\n      \"text\": \"अपने डॉक्टर से fasting insulin टेस्ट और HbA1c का दोबारा टेस्ट के बारे में पूछें।\"\n    },\n    {\n      \"n\": 10,\n      \"text\": \"8 से 12 हफ़्ते में HDL cholesterol का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 11,\n      \"text\": \"अपने डॉक्टर से अपने कम Vitamin D मार्कर के लिए योजना के बारे में पूछें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 2039,
+          "completionTokens": 627
+        }
+      ]
+    },
+    {
+      "sample": "lipid-only",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 24,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 3096,
+        "outputTokens": 566
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 881,
+        "cachedInputTokens": 2730,
+        "cacheWriteTokens": 0,
+        "outputTokens": 583,
+        "rejections": [
+          "It drops \"Non-HDL cholesterol\"."
+        ]
+      },
+      "failures": {
+        "Hindi It drops \"Non-HDL cholesterol\".": 1
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 5808.702290999994,
+      "promptTokens": 6731,
+      "completionTokens": 1149,
+      "completionTokensPerWallSecond": 197.8066601520035,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 2380.4438329999975,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"2 of 8 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"LDL cholesterol is the one to move first.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"LDL cholesterol is 138 mg/dL, which has risk status.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Non-HDL cholesterol and HDL cholesterol also have risk status.\",\n      \"citedKeys\": [\n        \"non_hdl_cholesterol\",\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Total cholesterol and the three cholesterol ratios have watch status.\",\n      \"citedKeys\": [\n        \"total_cholesterol\",\n        \"tc_hdl_ratio\",\n        \"ldl_hdl_ratio\",\n        \"tg_hdl_ratio\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Triglycerides and VLDL cholesterol are both optimal.\",\n      \"citedKeys\": [\n        \"triglycerides\",\n        \"vldl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest LDL cholesterol, non-HDL cholesterol and HDL cholesterol in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\",\n        \"non_hdl_cholesterol\",\n        \"hdl_cholesterol\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor which further test suits your lipid profile.\",\n      \"citedKeys\": [\n        \"ldl_cholesterol\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 3120,
+          "completionTokens": 566
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 2307.6979589999974,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"8 में से 2 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"LDL cholesterol वह है जिसे सबसे पहले सुधारना है।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"LDL cholesterol 138 mg/dL है, जो जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"Non-HDL cholesterol और HDL cholesterol भी जोखिम वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"Total cholesterol और तीनों cholesterol ratios ध्यान दें वाली स्थिति में हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"Triglycerides और VLDL cholesterol दोनों सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"8 से 12 हफ़्ते में LDL cholesterol, Non-HDL और HDL cholesterol का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"अपने डॉक्टर से पूछें कि आपके lipid profile के लिए कौन सा आगे का टेस्ट सही है।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1828,
+          "completionTokens": 465
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1106.4561250000115,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 7,\n      \"text\": \"8 से 12 हफ़्ते में LDL cholesterol, Non-HDL cholesterol और HDL cholesterol का दोबारा टेस्ट करें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1783,
+          "completionTokens": 118
+        }
+      ]
+    },
+    {
+      "sample": "thyroid-only",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 23,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 2569,
+        "outputTokens": 359
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 302,
+        "cachedInputTokens": 1365,
+        "cacheWriteTokens": 0,
+        "outputTokens": 350,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 3709.086374999999,
+      "promptTokens": 4259,
+      "completionTokens": 709,
+      "completionTokensPerWallSecond": 191.15219445381618,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 1734.0392500000016,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"3 of 4 markers sit in your calibrated ranges.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"Anti-TPO antibodies is the one to move first.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Anti-TPO antibodies is 62 IU/mL, which has risk status.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"TSH, free T4 and free T3 are all optimal.\",\n      \"citedKeys\": [\n        \"tsh\",\n        \"free_t4\",\n        \"free_t3\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest anti-TPO antibodies in 8 to 12 weeks.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about this anti-TPO antibodies test result.\",\n      \"citedKeys\": [\n        \"anti_tpo\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 2592,
+          "completionTokens": 359
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1963.6066250000003,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"4 में से 3 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"Anti-TPO antibodies वह है जिस पर पहले कदम उठाएं।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"Anti-TPO antibodies 62 IU/mL है, जो जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"TSH, Free T4 और Free T3, तीनों सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"8 से 12 हफ़्ते में Anti-TPO antibodies का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"इस Anti-TPO antibodies टेस्ट के नतीजे के बारे में अपने डॉक्टर से पूछें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1667,
+          "completionTokens": 350
+        }
+      ]
+    },
+    {
+      "sample": "unknown-units",
+      "english": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 24,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 2704,
+        "outputTokens": 797
+      },
+      "hindi": {
+        "model": "claude-haiku-5-5",
+        "inputTokens": 404,
+        "cachedInputTokens": 1365,
+        "cacheWriteTokens": 0,
+        "outputTokens": 562,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 6458.070709000007,
+      "promptTokens": 4497,
+      "completionTokens": 1359,
+      "completionTokensPerWallSecond": 210.4343636414648,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 3694.4407090000022,
+          "parsed": true,
+          "raw": "{\n  \"sentences\": [\n    {\n      \"section\": \"The headline\",\n      \"text\": \"1 of 2 markers with a calibrated range sits in range, scoring 70 of 100.\",\n      \"citedKeys\": []\n    },\n    {\n      \"section\": \"The headline\",\n      \"text\": \"Fasting glucose is the one to move first.\",\n      \"citedKeys\": [\n        \"glucose_fasting\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Fasting glucose is 110 mg/dL, which has watch status.\",\n      \"citedKeys\": [\n        \"glucose_fasting\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"The report shows a prediabetes range pattern with watch status.\",\n      \"citedKeys\": [\n        \"prediabetes\"\n      ]\n    },\n    {\n      \"section\": \"What stands out\",\n      \"text\": \"Estimated GFR has watch status, below the optimal 90 or more.\",\n      \"citedKeys\": [\n        \"egfr\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Creatinine is optimal, within its calibrated range.\",\n      \"citedKeys\": [\n        \"creatinine\"\n      ]\n    },\n    {\n      \"section\": \"What looks good\",\n      \"text\": \"Hemoglobin and vitamin D have values but no calibrated range here.\",\n      \"citedKeys\": [\n        \"hemoglobin\",\n        \"vitamin_d\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Retest HbA1c and fasting glucose in 3 to 6 months.\",\n      \"citedKeys\": [\n        \"hba1c\",\n        \"glucose_fasting\"\n      ]\n    },\n    {\n      \"section\": \"What to do next\",\n      \"text\": \"Ask your doctor about a plan to lower your blood sugar.\",\n      \"citedKeys\": [\n        \"prediabetes\"\n      ]\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 2728,
+          "completionTokens": 797
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 2754.024250000002,
+          "parsed": true,
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"2 में से 1 मार्कर की कैलिब्रेटेड रेंज है और वह रेंज में है, 100 में से 70 स्कोर।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"Fasting glucose वह चीज़ है जिसे पहले बदलना है।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"Fasting glucose 110 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"रिपोर्ट में prediabetes रेंज वाला पैटर्न दिखता है, जो ध्यान दें वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"Estimated GFR ध्यान दें वाली स्थिति में है, सबसे अच्छी 90 या उससे ज़्यादा से कम।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"Creatinine सबसे अच्छी स्थिति में है, अपनी कैलिब्रेटेड रेंज के भीतर।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"Hemoglobin और Vitamin D की वैल्यू हैं, पर यहाँ उनकी कैलिब्रेटेड रेंज नहीं है।\"\n    },\n    {\n      \"n\": 8,\n      \"text\": \"3 से 6 महीने में HbA1c और Fasting glucose का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 9,\n      \"text\": \"अपने डॉक्टर से अपना ब्लड शुगर कम करने की योजना के बारे में पूछें।\"\n    }\n  ]\n}",
+          "source": "tool",
+          "promptTokens": 1769,
+          "completionTokens": 562
+        }
+      ]
+    }
+  ]
+}

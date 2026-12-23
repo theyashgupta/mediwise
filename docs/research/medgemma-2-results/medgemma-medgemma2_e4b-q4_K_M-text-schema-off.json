@@ -1,0 +1,254 @@
+{
+  "backend": "medgemma",
+  "input": "text",
+  "mode": "schema",
+  "thinking": "off",
+  "context": 32768,
+  "model": "medgemma2:e4b-q4_K_M",
+  "rows": [
+    {
+      "sample": "intl-au-hba1c-dual",
+      "usage": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1763,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 501
+      },
+      "mismatches": [
+        {
+          "field": "collectedAt",
+          "truth": "2025-03-14",
+          "model": null
+        },
+        {
+          "field": "reportedAt",
+          "truth": "2025-03-15",
+          "model": null
+        }
+      ],
+      "wallMs": 9528.802,
+      "promptTokens": 1763,
+      "completionTokens": 501,
+      "completionTokensPerWallSecond": 52.57743838102628,
+      "requests": [
+        {
+          "tool": "record_extraction",
+          "wallMs": 9431.443874999999,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1763,
+          "completionTokens": 501,
+          "source": "content",
+          "raw": "{\n\"panels\": [\n{\n\"name\": \"Biochemistry\",\n\"rows\": [\n[\n\"HbA1c\",\n\"6.6\",\n\"%\",\n\"< 6.0\",\n1\n],\n[\n\"HbA1c\",\n\"49\",\n\"mmol/mol\",\n\"< 42\",\n1\n],\n[\n\"Glucose (fasting)\",\n\"6.4\",\n\"mmol/L\",\n\"3.0 - 6.0\",\n1\n],\n[\n\"Urea\",\n\"6.2\",\n\"mmol/L\",\n\"2.5 - 8.0\",\n1\n],\n[\n\"Creatinine\",\n\"81\",\n\"umol/L\",\n\"60 - 110\",\n1\n],\n[\n\"eGFR (CKD-EPI 2021)\",\n\">90\",\n\"mL/min/1.73m2\",\n\"> 60\",\n1\n],\n[\n\"Uric acid\",\n\"0.38\",\n\"mmol/L\",\n\"0.20 - 0.42\",\n1\n],\n[\n\"Calcium\",\n\"2.38\",\n\"mmol/L\",\n\"2.10 - 2.60\",\n1\n],\n[\n\"Cholesterol\",\n\"5.1\",\n\"mmol/L\",\n\"< 5.5\",\n1\n],\n[\n\"HDL cholesterol\",\n\"1.1\",\n\"mmol/L\",\n\"> 1.0\",\n1\n],\n[\n\"LDL cholesterol\",\n\"3.2\",\n\"mmol/L\",\n\"< 3.5\",\n1\n],\n[\n\"Triglycerides\",\n\"1.9\",\n\"mmol/L\",\n\"< 1.5\",\n1\n],\n[\n\"Haemoglobin\",\n\"152\",\n\"g/L\",\n\"130 - 180\",\n1],\n[\n\"Ferritin\",\n\"210\",\n\"ug/L\",\n\"30 - 500\",\n1]\n]\n}\n]\n}"
+        }
+      ],
+      "jsonFirst": true,
+      "jsonFinal": true,
+      "validFirst": true,
+      "validFinal": true,
+      "result": {
+        "found": 14,
+        "missed": 0,
+        "invented": 0,
+        "valueExact": 14,
+        "unit": 14,
+        "range": 14,
+        "collectedAt": false,
+        "reportedAt": false
+      }
+    },
+    {
+      "sample": "intl-de-decimal-comma",
+      "usage": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1876,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 698
+      },
+      "mismatches": [
+        {
+          "field": "collectedAt",
+          "truth": "2025-02-03",
+          "model": null
+        },
+        {
+          "field": "reportedAt",
+          "truth": "2025-02-04",
+          "model": null
+        }
+      ],
+      "wallMs": 22107.80325,
+      "promptTokens": 1876,
+      "completionTokens": 698,
+      "completionTokensPerWallSecond": 31.572562506860557,
+      "requests": [
+        {
+          "tool": "record_extraction",
+          "wallMs": 22029.219958,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1876,
+          "completionTokens": 698,
+          "source": "content",
+          "raw": "{\n  \"panels\": [\n    {\n      \"name\": \"Klinische Chemie\",\n      \"rows\": [\n        [\n          \"Hämoglobin\",\n          \"14,2\",\n          \"g/dl\",\n          \"13,5 - 17,5\",\n          1\n        ],\n        [\n          \"Glukose nüchtern\",\n          \"104 H\",\n          \"mg/dl\",\n          \"70 - 100\",\n          1\n        ],\n        [\n          \"HbA1c\",\n          \"5,8\",\n          \"%\",\n          \"4,0 - 6,0\",\n          1\n        ],\n        [\n          \"Kreatinin\",\n          \"1,05\",\n          \"mg/dl\",\n          \"0,70 - 1,20\",\n          1\n        ],\n        [\n          \"Harnstoff\",\n          \"32\",\n          \"mg/dl\",\n          \"17 - 43\",\n          1\n        ],\n        [\n          \"Harnsäure\",\n          \"6,8\",\n          \"mg/dl\",\n          \"3,4 - 7,0\",\n          1\n        ],\n        [\n          \"Natrium\",\n          \"141\",\n          \"mmol/l\",\n          \"135 - 145\",\n          1\n        ],\n        [\n          \"Kalium\",\n          \"4,4\",\n          \"mmol/l\",\n          \"3,5 - 5,1\",\n          1\n        ],\n        [\n          \"Cholesterin gesamt\",\n          \"231 H\",\n          \"mg/dl\",\n          \"< 200\",\n          1\n        ],\n        [\n          \"HDL-Cholesterin\",\n          \"52\",\n          \"mg/dl\",\n          \"> 40\",\n          1\n        ],\n        [\n          \"LDL-Cholesterin\",\n          \"148 H\",\n          \"mg/dl\",\n          \"< 116\",\n          1\n        ],\n        [\n          \"Triglyceride\",\n          \"156 H\",\n          \"mg/dl\",\n          \"< 150\",\n          1\n        ],\n        [\n          \"GOT (ASAT)\",\n          \"24\",\n          \"U/l\",\n          \"< 50\",\n          1\n        ],\n        [\n          \"GPT (ALAT)\",\n          \"31\",\n          \"U/l\",\n          \"< 50\",\n          1\n        ],\n        [\n          \"TSH\",\n          \"1,85\",\n          \"mU/l\",\n          \"0,27 - 4,20\",\n          1\n        ],\n        [\n          \"Ferritin\",\n          \"120\",\n          \"µg/l\",\n          \"30 - 400\",\n          1\n        ]\n      ]\n    }\n  ]\n}"
+        }
+      ],
+      "jsonFirst": true,
+      "jsonFinal": true,
+      "validFirst": true,
+      "validFinal": true,
+      "result": {
+        "found": 16,
+        "missed": 0,
+        "invented": 0,
+        "valueExact": 16,
+        "unit": 16,
+        "range": 16,
+        "collectedAt": false,
+        "reportedAt": false
+      }
+    },
+    {
+      "sample": "intl-us-quest-style",
+      "usage": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 1935,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 825
+      },
+      "mismatches": [],
+      "wallMs": 24009.491917,
+      "promptTokens": 1935,
+      "completionTokens": 825,
+      "completionTokensPerWallSecond": 34.361410181106585,
+      "requests": [
+        {
+          "tool": "record_extraction",
+          "wallMs": 23883.466458000003,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1935,
+          "completionTokens": 825,
+          "source": "content",
+          "raw": "{\n  \"panels\": [\n    {\n      \"name\": \"Complete Blood Count\",\n      \"rows\": [\n        [\n          \"GLUCOSE\",\n          \"115\",\n          \"mg/dL\",\n          \"65-99 mg/dL\",\n          1\n        ],\n        [\n          \"HEMOGLOBIN A1c\",\n          \"5.9\",\n          \"% of total Hgb\",\n          \"<5.7 % of total Hgb\",\n          1\n        ],\n        [\n          \"UREA NITROGEN (BUN)\",\n          \"18\",\n          \"mg/dL\",\n          \"7-25 mg/dL\",\n          1\n        ],\n        [\n          \"CREATININE\",\n          \"0.92\",\n          \"mg/dL\",\n          \"0.50-0.99 mg/dL\",\n          1\n        ],\n        [\n          \"EGFR\",\n          \"82\",\n          \"mL/min/1.73m2\",\n          \"> OR = 60 mL/min/1.73m2\",\n          1\n        ],\n        [\n          \"SODIUM\",\n          \"140\",\n          \"mmol/L\",\n          \"135-146 mmol/L\",\n          1\n        ],\n        [\n          \"POTASSIUM\",\n          \"4.1\",\n          \"mmol/L\",\n          \"3.5-5.3 mmol/L\",\n          1\n        ],\n        [\n          \"CHOLESTEROL, TOTAL\",\n          \"212\",\n          \"mg/dL\",\n          \"<200 mg/dL\",\n          1\n        ],\n        [\n          \"HDL CHOLESTEROL\",\n          \"44\",\n          \"mg/dL\",\n          \"> OR = 50 mg/dL\",\n          1\n        ],\n        [\n          \"TRIGLYCERIDES\",\n          \"160\",\n          \"mg/dL\",\n          \"<150 mg/dL\",\n          1\n        ],\n        [\n          \"LDL-CHOLESTEROL\",\n          \"136\",\n          \"mg/dL\",\n          \"<100 mg/dL (calc)\",\n          1\n        ],\n        [\n          \"ALT\",\n          \"22\",\n          \"U/L\",\n          \"6-29 U/L\",\n          1\n        ],\n        [\n          \"AST\",\n          \"19\",\n          \"U/L\",\n          \"10-35 U/L\",\n          1\n        ],\n        [\n          \"TSH\",\n          \"2.10\",\n          \"mIU/L\",\n          \"0.40-4.50 mIU/L\",\n          1\n        ],\n        [\n          \"VITAMIN D, 25-OH, TOTAL\",\n          \"24\",\n          \"ng/mL\",\n          \"30-100 ng/mL\",\n          1\n        ],\n        [\n          \"FERRITIN\",\n          \"38\",\n          \"ng/mL\",\n          \"16-232 ng/mL\",\n          1\n        ]\n      ]\n    }\n  ],\n  \"labName\": \"Bluepine Clinical Laboratories\",\n  \"referredBy\": \"EXAMPLE, ALEX MD\",\n  \"packageName\": \"Maple Street Family Practice\",\n  \"collectedAt\": \"2025-03-04\",\n  \"reportedAt\": \"2025-03-06\"\n}"
+        }
+      ],
+      "jsonFirst": true,
+      "jsonFinal": true,
+      "validFirst": true,
+      "validFinal": true,
+      "result": {
+        "found": 16,
+        "missed": 0,
+        "invented": 0,
+        "valueExact": 16,
+        "unit": 16,
+        "range": 16,
+        "collectedAt": true,
+        "reportedAt": true
+      }
+    },
+    {
+      "sample": "sample-2024",
+      "usage": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 3870,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 4886
+      },
+      "mismatches": [
+        {
+          "field": "collectedAt",
+          "truth": "2024-03-09",
+          "model": null
+        }
+      ],
+      "wallMs": 148625.13624999998,
+      "promptTokens": 3870,
+      "completionTokens": 4886,
+      "completionTokensPerWallSecond": 32.87465447151104,
+      "requests": [
+        {
+          "tool": "record_extraction",
+          "wallMs": 148514.752375,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 3870,
+          "completionTokens": 4886,
+          "source": "content",
+          "raw": "{\n  \"panels\": [\n    {\n      \"name\": \"Vitamins\",\n      \"rows\": [\n        [\n          \"25 Hydroxy, Vitamin D\",\n          \"11.8\",\n          \"ng/mL\",\n          \"30 - 100\",\n          1\n        ],\n        [\n          \"Folate Serum\",\n          \"4.9\",\n          \"ng/mL\",\n          null,\n          1\n        ],\n        [\n          \"Vitamin B12\",\n          \"401.9\",\n          \"pg/mL\",\n          null,\n          1\n        ]\n      ]\n    },\n    {\n      \"name\": \"Liver\",\n      \"rows\": [\n        [\n          \"A.G. ratio\",\n          \"1.7\",\n          \"ratio\",\n          \"0.8 - 2.0\",\n          1\n        ],\n        [\n          \"Albumin\",\n          \"5\",\n          \"g/dL\",\n          \"3.5 - 5.2\",\n          1\n        ],\n        [\n          \"Alkaline Phosphatase\",\n          \"66\",\n          \"U/L\",\n          \"40 - 129\",\n          1\n        ],\n        [\n          \"AST/ALT Ratio\",\n          \"0.98\",\n          \"ratio\",\n          \"<1\",\n          1\n        ],\n        [\n          \"Bilirubin (Direct)\",\n          \"0.279\",\n          \"mg/dL\",\n          \"< 0.2\",\n          1\n        ],\n        [\n          \"Bilirubin (Indirect)\",\n          \"0.68\",\n          \"mg/dL\",\n          \"0.0 - 0.8\",\n          1\n        ],\n        [\n          \"Bilirubin (Total)\",\n          \"0.893\",\n          \"mg/dL\",\n          null,\n          1\n        ],\n        [\n          \"GGTP (Gamma GT), Serum\",\n          \"19\",\n          \"U/L\",\n          \"1 - 60\",\n          1\n        ],\n        [\n          \"Globulin\",\n          \"3\",\n          \"g/dL\",\n          \"2.0 - 3.5\",\n          1\n        ],\n        [\n          \"SGOT- Aspartate Transaminase (AST)\",\n          \"24.1\",\n          \"U/L\",\n          \"0 - 40\",\n          1\n        ],\n        [\n          \"SGPT- Alanine Transaminase (ALT)\",\n          \"21.7\",\n          \"U/L\",\n          \"0 - 40\",\n          1\n        ],\n        [\n          \"Total Protein\",\n          \"7.76\",\n          \"g/dL\",\n          \"6.4 - 8.2\",\n          1\n        ]\n      ]\n    },\n    {\n      \"name\": \"Blood count\",\n      \"rows\": [\n        [\n          \"Absolute Basophil Count\",\n          \"0.02\",\n          \"10^3/µL\",\n          \"20 - 100\",\n          1\n        ],\n        [\n          \"Absolute Eosinophil Count\",\n          \"0.14\",\n          \"10^3/µL\",\n          \"20 - 500\",\n          1\n        ],\n        [\n          \"Absolute Lymphocyte Count\",\n          \"2.05\",\n          \"10^3/µL\",\n          \"1000 - 3000\",\n          1\n        ],\n        [\n          \"Absolute Monocyte Count\",\n          \"0.33\",\n          \"10^3/µL\",\n          \"200 - 1200\",\n          1\n        ],\n        [\n          \"Absolute Neutrophil Count\",\n          \"3.32\",\n          \"10^3/µL\",\n          \"2000 - 7000\",\n          1\n        ],\n        [\n          \"Basophils\",\n          \"0.4\",\n          \"%\",\n          \"0-2\",\n          1\n        ],\n        [\n          \"Eosinophils\",\n          \"2.6\",\n          \"%\",\n          \"2-6\",\n          1\n        ],\n        [\n          \"Haemoglobin\",\n          \"15\",\n          \"g/dL\",\n          \"13 - 17\",\n          1\n        ],\n        [\n          \"Lymphocytes\",\n          \"34.5\",\n          \"%\",\n          \"20 - 40\",\n          1\n        ],\n        [\n          \"MCH\",\n          \"29.5\",\n          \"pg\",\n          \"27 - 32\",\n          1\n        ],\n        [\n          \"MCHC\",\n          \"33.5\",\n          \"g/dL\",\n          \"31.5 - 34.5\",\n          1\n        ],\n        [\n          \"MCV\",\n          \"95.4\",\n          \"fL\",\n          \"81 - 99\",\n          1\n        ],\n        [\n          \"Monocytes\",\n          \"5.4\",\n          \"%\",\n          \"2 - 10\",\n          1\n        ],\n        [\n          \"MPV\",\n          \"13.1\",\n          \"fL\",\n          \"7 - 12\",\n          1\n        ],\n        [\n          \"Neutrophils\",\n          \"57.8\",\n          \"%\",\n          \"40 - 80\",\n          1\n        ],\n        [\n          \"Packed Cell, Volume\",\n          \"51.5\",\n          \"%\",\n          \"40 - 50\",\n          1\n        ],\n        [\n          \"Peripheral Smear DLC\",\n          \"No abnormal cell seen.\",\n          null,\n          null,\n          1\n        ],\n        [\n          \"Peripheral Smear Hemoparasite\",\n          \"No hemoparasite seen on thin smear examined.\",\n          null,\n          null,\n          1\n        ],\n        [\n          \"Peripheral Smear Platelets\",\n          \"Adequate on smear.\",\n          null,\n          null,\n          1\n        ],\n        [\n          \"Peripheral Smear RBC\",\n          \"Normocytic / Normochromic\",\n          null,\n          null,\n          1\n        ],\n        [\n          \"Peripheral Smear WBC\",\n          \"TLC-Normal\",\n          null,\n          null,\n          1\n        ],\n        [\n          \"Platelet Count\",\n          \"195\",\n          \"x 1000/µL\",\n          \"150 - 400\",\n          1\n        ],\n        [\n          \"RBC Count\",\n          \"5.72\",\n          \"mill/µL\",\n          \"4.5 - 5.5\",\n          1\n        ],\n        [\n          \"RDW\",\n          \"12\",\n          \"%\",\n          \"11 - 16\",\n          1\n        ]\n      ]\n    },\n    {\n      \"name\": \"Total Leucocyte Count (TLC)\",\n      \"rows\": [\n        [\n          \"Total Leucocyte Count (TLC)\",\n          \"5.76\",\n          \"10^3/µL\",\n          \"4000 -10000\",\n          2\n        ]\n      ]\n    },\n    {\n      \"name\": \"Kidney\",\n      \"rows\": [\n        [\n          \"Albumin, Urine\",\n          \"246\",\n          \"mg/L\",\n          \"< 1.9\",\n          2\n        ],\n        [\n          \"Albumin/Creatinine Ratio\",\n          \"22.8\",\n          \"mg/g Creatinine\",\n          \"< 30\",\n          2\n        ],\n        [\n          \"Blood Urea Nitrogen\",\n          \"7\",\n          \"mg/dL\",\n          \"7 - 21\",\n          2\n        ],\n        [\n          \"Blood Urea Nitrogen\",\n          \"7.51\",\n          \"mg/dl\",\n          null,\n          2\n        ],\n        [\n          \"Bun/Creatinine Ratio\",\n          \"8.5\",\n          \"ratio\",\n          null,\n          2\n        ],\n        [\n          \"Creatinine\",\n          \"0.85\",\n          \"mg/dL\",\n          \"0.7 - 1.2\",\n          2\n        ],\n        [\n          \"Creatinine, Urine\",\n          \"99.1\",\n          \"mg/dL\",\n          null,\n          2\n        ],\n        [\n          \"eGFR by CKD EPI 2021\",\n          \"115.43\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"eGFR by MDRD\",\n          \"111.7\",\n          \"mL/min/1.73m²\",\n          \"> 90\",\n          2\n        ],\n        [\n          \"Urea\",\n          \"18.6\",\n          \"mg/dL\",\n          \"19.3 - 42.6\",\n          2\n        ]\n      ]\n    },\n    {\n      \"name\": \"Other\",\n      \"rows\": [\n        [\n          \"Anti Hbs Titre\",\n          \"<2.0\",\n          \"mIU/mL\",\n          null,\n          2\n        ],\n        [\n          \"Creatine Kinase (CPK)\",\n          \"83\",\n          \"U/L\",\n          \"0 - 190\",\n          2\n        ],\n        [\n          \"HBsAg\",\n          \"Non Reactive\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"HCV, IgG\",\n          \"NON REACTIVE\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"LDH\",\n          \"200\",\n          \"U/L\",\n          \"135 - 250\",\n          2\n        ]\n      ]\n    },\n    {\n      \"name\": \"Cholesterol and lipids\",\n      \"rows\": [\n        [\n          \"Apo B/ Apo A1 Ratio\",\n          \"0.69\",\n          \"ratio\",\n          null,\n          2\n        ],\n        [\n          \"Apolipoprotein (A)\",\n          \"133\",\n          \"mg/dL\",\n          null,\n          2\n        ],\n        [\n          \"Apolipoprotein (B)\",\n          \"85\",\n          \"mg/dL\",\n          \"101 - 215\",\n          2\n        ],\n        [\n          \"Cholesterol\",\n          \"170.7\",\n          \"mg/dL\",\n          \"0 - 200\",\n          2\n        ],\n        [\n          \"HDL Cholesterol\",\n          \"42\",\n          \"mg/dL\",\n          \"> 60\",\n          2\n        ],\n        [\n          \"LDL Cholesterol\",\n          \"136\",\n          \"mg/dL\",\n          \"0 - 100\",\n          2\n        ],\n        [\n          \"Non-HDL Cholesterol\",\n          \"151.9\",\n          \"mg/dL\",\n          \"< 130\",\n          2\n        ],\n        [\n          \"Total Cholesterol/HDL Ratio\",\n          \"4.5\",\n          \"ratio\",\n          \"3.3 - 4.4\",\n          2\n        ],\n        [\n          \"Triglyceride\",\n          \"71.5\",\n          \"mg/dL\",\n          \"0 - 150\",\n          2\n        ],\n        [\n          \"VLDL Cholesterol\",\n          \"14.5\",\n          \"mg/dL\",\n          \"0 - 40\",\n          2\n        ]\n      ]\n    },\n    {\n      \"name\": \"Blood sugar\",\n      \"rows\": [\n        [\n          \"Average Glucose Value For the Last 3 Months\",\n          \"100.96\",\n          \"mg/dL\",\n          null,\n          2\n        ],\n        [\n          \"Average Glucose Value For the Last 3 Months IFCC\",\n          \"6.13\",\n          \"mmol/L\",\n          null,\n          2\n        ],\n        [\n          \"Glucose (Fasting)\",\n          \"76.2\",\n          \"mg/dL\",\n          \"60 - 100\",\n          2\n        ],\n        [\n          \"Glycosylated Haemoglobin(Hb A1c)\",\n          \"5.1\",\n          \"%\",\n          \"0 - 5.7\",\n          2\n        ],\n        [\n          \"Glycosylated Haemoglobin(Hb A1c) IFCC\",\n          \"36.15\",\n          \"mmol/mol\",\n          \"< 39.0\",\n          2\n        ]\n      ]\n    },\n    {\n      \"name\": \"Urine\",\n      \"rows\": [\n        [\n          \"Bacteria\",\n          \"ABSENT\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"Bilirubin\",\n          \"ABSENT\",\n          null,\n          \"<1.2\",\n          2\n        ],\n        [\n          \"Blood\",\n          \"ABSENT\",\n          null,\n          \"7 - 21\",\n          2\n        ],\n        [\n          \"Cast\",\n          \"ABSENT\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"Colour\",\n          \"PALE YELLOW\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"Crystals\",\n          \"ABSENT\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"Glucose.\",\n          \"ABSENT\",\n          \"mg/dl\",\n          null,\n          2\n        ],\n        [\n          \"Ketones\",\n          \"ABSENT\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"Nitrite\",\n          \"NEGATIVE\",\n          null,\n          null,\n          2\n        ],\n        [\n          \"PH\",\n          \"6\",\n          \"pH\",\n          \"4.5 - 8.0\",\n          2\n        ],\n        [\n          \"Protein\",\n          \"ABSENT\",\n          null,\n          null,\n          2\n        ]\n      ]\n    },\n    {\n      \"name\": \"Red Blood Cells (RBC)\",\n      \"rows\": [\n        [\n          \"Red Blood Cells (RBC)\",\n          \"ABSENT\",\n          null,\n          null,\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Specific Gravity\",\n      \"rows\": [\n        [\n          \"Specific Gravity\",\n          \"1.02\",\n          \"ratio\",\n          \"1.005 - 1.03\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Squamous Epithelial Cells\",\n      \"rows\": [\n        [\n          \"Squamous Epithelial Cells\",\n          \"1-2\",\n          null,\n          \"1-2\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Urobilinogen\",\n      \"rows\": [\n        [\n          \"Urobilinogen\",\n          \"NORMAL\",\n          null,\n          null,\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"White Blood Cells\",\n      \"rows\": [\n        [\n          \"White Blood Cells\",\n          \"1-2\",\n          null,\n          \"1-2\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Electrolytes\",\n      \"rows\": [\n        [\n          \"Bicarbonate\",\n          \"27\",\n          \"mmol/L\",\n          \"22 - 29\",\n          3\n        ],\n        [\n          \"Chloride\",\n          \"98\",\n          \"mmol/L\",\n          \"100 - 105\",\n          3\n        ],\n        [\n          \"Potassium\",\n          \"5.9\",\n          \"mmol/L\",\n          \"3.8 - 5.2\",\n          3\n        ],\n        [\n          \"Sodium\",\n          \"134\",\n          \"mmol/L\",\n          \"135 - 148\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Inflammation\",\n      \"rows\": [\n        [\n          \"C-Reactive Protein, High Sensitive\",\n          \"1.16\",\n          \"mg/L\",\n          \"< 5.0\",\n          3\n        ],\n        [\n          \"CRP\",\n          \"1.1\",\n          \"mg/L\",\n          \"<5.0\",\n          3\n        ],\n        [\n          \"ESR (Modified Westergren)\",\n          \"3\",\n          \"mm/hr\",\n          \"0 - 20\",\n          3\n        ],\n        [\n          \"Rheumatoid Factor\",\n          \"< 10.0\",\n          \"IU/mL\",\n          \"0 - 14\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Bone and minerals\",\n      \"rows\": [\n        [\n          \"Calcium (Total)\",\n          \"9.03\",\n          \"mg/dL\",\n          \"8.6 - 10.2\",\n          3\n        ],\n        [\n          \"Intact, Parathyroid Hormone (PTH)\",\n          \"46.44\",\n          \"pg/mL\",\n          \"14-65\",\n          3\n        ],\n        [\n          \"Phosphorus(inorg)\",\n          \"3.61\",\n          \"mg/dL\",\n          \"2.5 - 4.5\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Hormones\",\n      \"rows\": [\n        [\n          \"Cortisol (Random)\",\n          \"12.9\",\n          \"µg/dL\",\n          null,\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Iron\",\n      \"rows\": [\n        [\n          \"Ferritin\",\n          \"88.38\",\n          \"ng/mL\",\n          \"17 - 430\",\n          3\n        ],\n        [\n          \"Iron\",\n          \"162.1\",\n          \"µg/dL\",\n          \"49 - 181\",\n          3\n        ],\n        [\n          \"Total Iron Binding Capacity\",\n          \"366.4\",\n          \"µg/dL\",\n          \"265 - 497\",\n          3\n        ],\n        [\n          \"Transferrin Saturation\",\n          \"40.96\",\n          \"%\",\n          \"30 - 50\",\n          3\n        ],\n        [\n          \"UIBC\",\n          \"228.2\",\n          \"µg/dL\",\n          \"125 - 345\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Thyroid\",\n      \"rows\": [\n        [\n          \"Free Thyroxine (FT4)\",\n          \"1.39\",\n          \"ng/dL\",\n          \"0.93 - 1.7\",\n          3\n        ],\n        [\n          \"Free Triiodothyronine (FT3)\",\n          \"3.74\",\n          \"pg/mL\",\n          \"2.0 - 4.4\",\n          3\n        ],\n        [\n          \"Thyroid Stimulating Hormone\",\n          \"5.2\",\n          \"µIU/mL\",\n          \"0.27 - 4.2\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Other tests\",\n      \"rows\": [\n        [\n          \"HDL/LDL\",\n          \"0.32\",\n          \"Ratio\",\n          \"0.3 - 0.4\",\n          3\n        ],\n        [\n          \"Homocysteine, Quantitative\",\n          \"24.2\",\n          \"µmol/L\",\n          \"0-15\",\n          3\n        ]\n      ]\n    },\n    {\n      \"name\": \"Uric acid\",\n      \"rows\": [\n        [\n          \"Uric Acid\",\n          \"4.6\",\n          \"mg/dL\",\n          \"3.4 - 7.0\",\n          3\n        ]\n      ]\n    }\n  ]\n}"
+        }
+      ],
+      "jsonFirst": true,
+      "jsonFinal": true,
+      "validFirst": true,
+      "validFinal": true,
+      "result": {
+        "found": 109,
+        "missed": 0,
+        "invented": 0,
+        "valueExact": 109,
+        "unit": 109,
+        "range": 109,
+        "collectedAt": false,
+        "reportedAt": true
+      }
+    },
+    {
+      "sample": "sample-2025",
+      "usage": {
+        "model": "medgemma2:e4b-q4_K_M",
+        "inputTokens": 4048,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 3259
+      },
+      "mismatches": [
+        {
+          "field": "collectedAt",
+          "truth": "2025-03-29",
+          "model": null
+        }
+      ],
+      "wallMs": 98347.35483300002,
+      "promptTokens": 4048,
+      "completionTokens": 3259,
+      "completionTokensPerWallSecond": 33.13764773372895,
+      "requests": [
+        {
+          "tool": "record_extraction",
+          "wallMs": 98224.86433299998,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 4048,
+          "completionTokens": 3259,
+          "source": "content",
+          "raw": "{\n\"panels\": [\n{\n\"name\": \"Vitamins\",\n\"rows\": [\n[\"25 Hydroxy, Vitamin D\", \"13\", \"ng/mL\", \"30 - 100\", 1],\n[\"Folate Serum\", \"5.2\", \"ng/mL\", null, 1],\n[\"Vitamin B12\", \"380.2\", \"pg/mL\", null, 1]\n]\n},\n{\n\"name\": \"Liver\",\n\"rows\": [\n[\"A.G. ratio\", \"1.9\", \"ratio\", \"0.8 - 2.0\", 1],\n[\"Albumin\", \"4\", \"g/dL\", \"3.5 - 5.2\", 1],\n[\"Alkaline Phosphatase\", \"63\", \"U/L\", \"40 - 129\", 1],\n[\"AST/ALT Ratio\", \"0.89\", \"ratio\", \"<1\", 1],\n[\"Bilirubin (Direct)\", \"0.29\", \"mg/dL\", \"< 0.2\", 1],\n[\"Bilirubin (Indirect)\", \"0.7\", \"mg/dL\", \"0.0 - 0.8\", 1],\n[\"Bilirubin (Total)\", \"0.967\", \"mg/dL\", null, 1],\n[\"GGTP (Gamma GT), Serum\", \"21\", \"U/L\", \"1 - 60\", 1],\n[\"Globulin\", \"3\", \"g/dL\", \"2.0 - 3.5\", 1],\n[\"SGOT- Aspartate Transaminase (AST)\", \"26.5\", \"U/L\", \"0 - 40\", 1],\n[\"SGPT- Alanine Transaminase (ALT)\", \"20.6\", \"U/L\", \"0 - 40\", 1],\n[\"Total Protein\", \"7.21\", \"g/dL\", \"6.4 - 8.2\", 1]\n]\n},\n{\n\"name\": \"Blood count\",\n\"rows\": [\n[\"Absolute Basophil Count\", \"0.02\", \"10^3/µL\", \"20 - 100\", 1],\n[\"Absolute Eosinophil Count\", \"0.16\", \"10^3/µL\", \"20 - 500\", 1],\n[\"Absolute Lymphocyte Count\", \"2.11\", \"10^3/µL\", \"1000 - 3000\", 1],\n[\"Absolute Monocyte Count\", \"0.31\", \"10^3/µL\", \"200 - 1200\", 1],\n[\"Absolute Neutrophil Count\", \"3.04\", \"10^3/µL\", \"2000 - 7000\", 1],\n[\"Basophils\", \"0.4\", \"%\", \"0-2\", 1],\n[\"Eosinophils\", \"2.3\", \"%\", \"2-6\", 1],\n[\"Haemoglobin\", \"16\", \"g/dL\", \"13 - 17\", 1],\n[\"Lymphocytes\", \"31.7\", \"%\", \"20 - 40\", 1],\n[\"MCH\", \"28.8\", \"pg\", \"27 - 32\", 1],\n[\"MCHC\", \"32.1\", \"g/dL\", \"31.5 - 34.5\", 1],\n[\"MCV\", \"98\", \"fL\", \"81 - 99\", 1],\n[\"Monocytes\", \"5.8\", \"%\", \"2 - 10\", 1],\n[\"MPV\", \"13.6\", \"fL\", \"7 - 12\", 1],\n[\"Neutrophils\", \"53.7\", \"%\", \"40 - 80\", 1],\n[\"Packed Cell, Volume\", \"51.5\", \"%\", \"40 - 50\", 1],\n[\"Peripheral Smear DLC\", \"No abnormal cell seen.\", null, null, 1],\n[\"Peripheral Smear Hemoparasite\", \"No hemoparasite seen on thin smear examined.\", null, null, 1],\n[\"Peripheral Smear Platelets\", \"Adequate on smear.\", null, null, 1],\n[\"Peripheral Smear RBC\", \"Normocytic / Normochromic\", null, null, 1],\n[\"Peripheral Smear WBC\", \"TLC-Normal\", null, null, 1],\n[\"Platelet Count\", \"205\", \"x 1000/µL\", \"150 - 400\", 1],\n[\"RBC Count\", \"6.25\", \"mill/µL\", \"4.5 - 5.5\", 1],\n[\"RDW\", \"13\", \"%\", \"11 - 16\", 1]\n]\n},\n{\n\"name\": \"Total Leucocyte Count (TLC)\",\n\"rows\": [\n[\"Total Leucocyte Count (TLC)\", \"5.91\", \"10^3/µL\", \"4000 -10000\", 2]\n]\n},\n{\n\"name\": \"Kidney\",\n\"rows\": [\n[\"Albumin, Urine\", \"273\", \"mg/L\", \"< 1.9\", 2],\n[\"Albumin/Creatinine Ratio\", \"24.8\", \"mg/g Creatinine\", \"< 30\", 2],\n[\"Blood Urea Nitrogen\", \"8\", \"mg/dL\", \"7 - 21\", 2],\n[\"Blood Urea Nitrogen\", \"7.11\", \"mg/dl\", null, 2],\n[\"Bun/Creatinine Ratio\", \"8\", \"ratio\", null, 2],\n[\"Creatinine\", \"0.77\", \"mg/dL\", \"0.7 - 1.2\", 2],\n[\"Creatinine, Urine\", \"89.2\", \"mg/dL\", null, 2],\n[\"eGFR by CKD EPI 2021\", \"109.58\", null, null, 2],\n[\"eGFR by MDRD\", \"120.3\", \"mL/min/1.73m²\", \"> 90\", 2],\n[\"Urea\", \"17.9\", \"mg/dL\", \"19.3 - 42.6\", 2]\n]\n},\n{\n\"name\": \"Other\",\n\"rows\": [\n[\"Anti Hbs Titre\", \"<2.0\", \"mIU/mL\", null, 2],\n[\"Creatine Kinase (CPK)\", \"79\", \"U/L\", \"0 - 190\", 2],\n[\"HBsAg\", \"Non Reactive\", null, null, 2],\n[\"HCV, IgG\", \"NON REACTIVE\", null, null, 2],\n[\"LDH\", \"213\", \"U/L\", \"135 - 250\", 2]\n]\n},\n{\n\"name\": \"Cholesterol and lipids\",\n\"rows\": [\n[\"Apo B/ Apo A1 Ratio\", \"0.66\", \"ratio\", null, 2],\n[\"Apolipoprotein (A)\", \"144\", \"mg/dL\", null, 2],\n[\"Apolipoprotein (B)\", \"93\", \"mg/dL\", \"101 - 215\", 2],\n[\"Cholesterol\", \"186.3\", \"mg/dL\", \"0 - 200\", 2],\n[\"HDL Cholesterol\", \"46\", \"mg/dL\", \"> 60\", 2],\n[\"LDL Cholesterol\", \"150\", \"mg/dL\", \"0 - 100\", 2],\n[\"Non-HDL Cholesterol\", \"142.7\", \"mg/dL\", \"< 130\", 2],\n[\"Total Cholesterol/HDL Ratio\", \"4.5\", \"ratio\", \"3.3 - 4.4\", 2],\n[\"Triglyceride\", \"76.8\", \"mg/dL\", \"0 - 150\", 2],\n[\"VLDL Cholesterol\", \"15.2\", \"mg/dL\", \"0 - 40\", 2]\n]\n},\n{\n\"name\": \"Blood sugar\",\n\"rows\": [\n[\"Average Glucose Value For the Last 3 Months\", \"96.93\", \"mg/dL\", null, 2],\n[\"Average Glucose Value For the Last 3 Months IFCC\", \"5.94\", \"mmol/L\", null, 2],\n[\"Glucose (Fasting)\", \"78.8\", \"mg/dL\", \"60 - 100\", 2],\n[\"Glycosylated Haemoglobin(Hb A1c)\", \"4.6\", \"%\", \"0 - 5.7\", 2],\n[\"Glycosylated Haemoglobin(Hb A1c) IFCC\", \"34.6\", \"mmol/mol\", \"< 39.0\", 2]\n]\n},\n{\n\"name\": \"Urine\",\n\"rows\": [\n[\"Bacteria\", \"ABSENT\", null, null, 2],\n[\"Bilirubin\", \"ABSENT\", null, \"<1.2\", 2],\n[\"Blood\", \"ABSENT\", null, \"7 - 21\", 2],\n[\"Cast\", \"ABSENT\", null, null, 2],\n[\"Colour\", \"PALE YELLOW\", null, null, 2],\n[\"Crystals\", \"ABSENT\", null, null, 2],\n[\"Glucose.\", \"ABSENT\", \"mg/dl\", null, 2],\n[\"Ketones\", \"ABSENT\", null, null, 2],\n[\"Nitrite\", \"NEGATIVE\", null, null, 2],\n[\"PH\", \"5\", \"pH\", \"4.5 - 8.0\", 2],\n[\"Protein\", \"ABSENT\", null, null, 2]\n]\n},\n{\n\"name\": \"Other tests\",\n\"rows\": [\n[\"Red Blood Cells (RBC)\", \"ABSENT\", null, null, 3],\n[\"Specific Gravity\", \"1.02\", \"ratio\", \"1.005 - 1.03\", 3],\n[\"Squamous Epithelial Cells\", \"1-2\", null, \"1-2\", 3],\n[\"Urobilinogen\", \"NORMAL\", null, null, 3],\n[\"White Blood Cells\", \"1-2\", null, \"1-2\", 3]\n]\n},\n{\n\"name\": \"Electrolytes\",\n\"rows\": [\n[\"Bicarbonate\", \"29\", \"mmol/L\", \"22 - 29\", 3],\n[\"Chloride\", \"98\", \"mmol/L\", \"100 - 105\", 3],\n[\"Potassium\", \"5.8\", \"mmol/L\", \"3.8 - 5.2\", 3],\n[\"Sodium\", \"134\", \"mmol/L\", \"135 - 148\", 3]\n]\n},\n{\n\"name\": \"Inflammation\",\n\"rows\": [\n[\"C-Reactive Protein, High Sensitive\", \"1.28\", \"mg/L\", \"< 5.0\", 3],\n[\"CRP\", \"1.2\", \"mg/L\", \"<5.0\", 3],\n[\"ESR (Modified Westergren)\", \"3\", \"mm/hr\", \"0 - 20\", 3],\n[\"Rheumatoid Factor\", \"< 10.0\", \"IU/mL\", \"0 - 14\", 3]\n]\n},\n{\n\"name\": \"Bone and minerals\",\n\"rows\": [\n[\"Calcium (Total)\", \"8.8\", \"mg/dL\", \"8.6 - 10.2\", 3],\n[\"Intact, Parathyroid Hormone (PTH)\", \"44.05\", \"pg/mL\", \"14-65\", 3],\n[\"Phosphorus(inorg)\", \"3.87\", \"mg/dL\", \"2.5 - 4.5\", 3]\n]\n},\n{\n\"name\": \"Hormones\",\n\"rows\": [\n[\"Cortisol (Random)\", \"12.6\", \"µg/dL\", null, 3]\n]\n},\n{\n\"name\": \"Iron\",\n\"rows\": [\n[\"Ferritin\", \"79.77\", \"ng/mL\", \"17 - 430\", 3],\n[\"Iron\", \"152.3\", \"µg/dL\", \"49 - 181\", 3],\n[\"Total Iron Binding Capacity\", \"404.6\", \"µg/dL\", \"265 - 497\", 3],\n[\"Transferrin Saturation\", \"37.84\", \"%\", \"30 - 50\", 3],\n[\"UIBC\", \"239.8\", \"µg/dL\", \"125 - 345\", 3]\n]\n},\n{\n\"name\": \"Thyroid\",\n\"rows\": [\n[\"Free Thyroxine (FT4)\", \"1.48\", \"ng/dL\", \"0.93 - 1.7\", 3],\n[\"Free Triiodothyronine (FT3)\", \"3.53\", \"pg/mL\", \"2.0 - 4.4\", 3],\n[\"Thyroid Stimulating Hormone\", \"5.3\", \"µIU/mL\", \"0.27 - 4.2\", 3]\n]\n},\n{\n\"name\": \"Other tests\",\n\"rows\": [\n[\"HDL/LDL\", \"0.35\", \"Ratio\", \"0.3 - 0.4\", 3],\n[\"Homocysteine, Quantitative\", \"24.9\", \"µmol/L\", \"0-15\", 3]\n]\n},\n{\n\"name\": \"Uric acid\",\n\"rows\": [\n[\"Uric Acid\", \"4.3\", \"mg/dL\", \"3.4 - 7.0\", 3]\n]\n}\n]\n}"
+        }
+      ],
+      "jsonFirst": true,
+      "jsonFinal": true,
+      "validFirst": true,
+      "validFinal": true,
+      "result": {
+        "found": 109,
+        "missed": 0,
+        "invented": 0,
+        "valueExact": 109,
+        "unit": 109,
+        "range": 109,
+        "collectedAt": false,
+        "reportedAt": true
+      }
+    }
+  ]
+}

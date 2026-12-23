@@ -68,6 +68,34 @@ describe("validateNarrative", () => {
     expect(validateNarrative(draft(valid), allowed)).toEqual([]);
   });
 
+  test.each([
+    ["a reversed count", "46 of 40 markers sit in your calibrated ranges.", "reversed_count"],
+    [
+      "two sentences in one item",
+      "LDL cholesterol is 138 mg/dL. This value has risk status.",
+      "several_sentences",
+    ],
+    ["a raw key", "Ask your doctor about your glucose_fasting value.", "raw_key"],
+  ])("the validator rejects %s and reports the item index", (_, text, rule) => {
+    const problems = validateNarrative(draft([headline, { ...stands, text }]), allowed);
+    expect(problems).toMatchObject([{ rule, index: 1 }]);
+  });
+
+  test("a count below the total passes", () => {
+    const text = "40 of 46 markers sit in your calibrated ranges.";
+    expect(validateNarrative(draft([{ ...headline, text }]), allowed)).toEqual([]);
+  });
+
+  test("a count with thousands separators passes", () => {
+    const text = "1,200 of 1,500 cells.";
+    expect(validateNarrative(draft([{ ...headline, text }]), allowed)).toEqual([]);
+  });
+
+  test("a decimal value does not count as a reversed count", () => {
+    const text = "HbA1c is 5.7 of 6 percent.";
+    expect(validateNarrative(draft([headline, { ...good, text }]), allowed)).toEqual([]);
+  });
+
   test("each broken sentence is rejected with its index and rule", () => {
     const broken = [
       headline,
@@ -160,6 +188,22 @@ describe("writeNarrative", () => {
     expect(retry[1]?.text).toContain(`1. [What stands out] "${long.text}"`);
     expect(retry[1]?.text).not.toContain(good.text);
     expect(retry[1]?.text).toContain("exactly 1 sentences");
+  });
+
+  test("a raw key triggers a retry and the corrected sentence appears in the narrative", async () => {
+    const raw = { ...next, text: "Ask your doctor about your free_t4 value." };
+    const fix = { ...next, text: "Ask your doctor about your free T4 value." };
+    edge.create
+      .mockResolvedValueOnce(toolUse([headline, raw]))
+      .mockResolvedValueOnce(toolUse([fix]));
+    const usage: NarrativeUsage = stepUsage("claude-haiku-5-5");
+
+    const narrative = await writeNarrative(output, profile, usage);
+
+    expect(narrative?.sections[3]?.sentences).toEqual([
+      { text: fix.text, markerKeys: fix.citedKeys },
+    ]);
+    expect(usage.rejections).toEqual(["raw_key"]);
   });
 
   test("a draft over the sentence cap is written again in full", async () => {
