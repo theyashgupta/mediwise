@@ -18,6 +18,7 @@ The iOS Debug and Android debug workflows build MediWise Test.
 They use the Render service `mediwise-api-dev` and the Supabase project `mediwise-dev`.
 
 A local Debug build uses the backend from the web files of the last sync.
+The Debug build fails if the synced web files contain a production API or Supabase host.
 Replace any production values in `apps/web/.env.native.local` with dev values.
 Before you build, run the sync again from the repository root.
 
