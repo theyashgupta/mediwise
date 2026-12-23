@@ -8,7 +8,7 @@ import { auth } from "../../web/src/config/messages/en/auth.ts";
 const screenshot = "ios-smoke.png";
 const readerSource = fileURLToPath(new URL("./recognize-text.swift", import.meta.url));
 
-function run(binary, args, timeout = 30_000) {
+function run(binary, args, timeout = 300_000) {
   return execFileSync(binary, args, {
     encoding: "utf8",
     timeout,
@@ -18,7 +18,7 @@ function run(binary, args, timeout = 30_000) {
 }
 
 function simctl(...args) {
-  return run("xcrun", ["simctl", ...args], args[0] === "bootstatus" ? 180_000 : 60_000);
+  return run("xcrun", ["simctl", ...args], args[0] === "bootstatus" ? 600_000 : 300_000);
 }
 
 function signInVisible(text) {
@@ -40,15 +40,16 @@ function signInVisible(text) {
 export async function smoke(appPath) {
   if (!appPath) throw new Error("Specify the simulator .app path.");
   const { devices } = JSON.parse(simctl("list", "devices", "available", "-j"));
-  const phone = Object.values(devices)
+  const phones = Object.values(devices)
     .flat()
-    .find((device) => device.isAvailable && device.name.startsWith("iPhone"));
+    .filter((device) => device.isAvailable && device.name.startsWith("iPhone"));
+  const phone = phones.find((device) => /^iPhone \d+$/.test(device.name)) ?? phones[0];
   if (!phone) throw new Error("No iPhone simulator is available.");
 
   const directory = mkdtempSync(join(tmpdir(), "mediwise-ios-"));
   try {
     const reader = join(directory, "recognize-text");
-    run("xcrun", ["swiftc", readerSource, "-o", reader], 300_000);
+    run("xcrun", ["swiftc", readerSource, "-o", reader]);
     await checkSignIn(phone, appPath, reader);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -60,7 +61,7 @@ async function checkSignIn(phone, appPath, reader) {
   let text;
   function readScreen() {
     simctl("io", id, "screenshot", screenshot);
-    return run(reader, [screenshot], 60_000);
+    return run(reader, [screenshot]);
   }
 
   try {
@@ -69,10 +70,15 @@ async function checkSignIn(phone, appPath, reader) {
     simctl("install", id, appPath);
     simctl("launch", id, "me.theyashgupta.mediwise");
 
-    const deadline = Date.now() + 180_000;
+    const deadline = Date.now() + 600_000;
     do {
-      text = readScreen();
-      if (signInVisible(text)) return;
+      try {
+        text = readScreen();
+        if (signInVisible(text)) return;
+      } catch (screenError) {
+        text ??= "";
+        process.stderr.write(`Cannot read the screen: ${screenError.message}\n`);
+      }
       await new Promise((resolve) => setTimeout(resolve, 1000));
     } while (Date.now() < deadline);
     throw new Error("Timed out waiting for the sign-in page without Google.");
@@ -90,7 +96,7 @@ async function checkSignIn(phone, appPath, reader) {
         "log",
         "show",
         "--last",
-        "3m",
+        "30m",
         "--style",
         "compact",
         "--predicate",

@@ -57,7 +57,7 @@ test("Google on a booted iPhone fails with the recognized text and app logs", as
   const result = expect(smoke("App.app")).rejects.toThrow(/sign-in/i);
   await vi.runAllTimersAsync();
   await result;
-  expect(Date.now() - start).toBe(180_000);
+  expect(Date.now() - start).toBe(600_000);
   expect(commands).not.toContain("xcrun simctl boot phone");
   expect(stderr.mock.calls.flat().join("")).toContain(frames[0]);
   expect(stderr.mock.calls.flat().join("")).toContain("app diagnostics");
@@ -77,6 +77,7 @@ test("a failed launch saves the simulator screen and preserves the launch error"
   await expect(smoke("App.app")).rejects.toThrow("Launch failed");
   expect(commands).toContain("xcrun simctl io phone screenshot ios-smoke.png");
   expect(stderr.mock.calls.flat().join("")).toContain("Sign in");
+  expect(commands).toContainEqual(expect.stringContaining("log show --last 30m "));
 });
 
 test("one compilation before boot supplies the reader for every screenshot", async () => {
@@ -96,6 +97,51 @@ test("one compilation before boot supplies the reader for every screenshot", asy
   const reads = calls.filter(([bin]) => bin !== "xcrun");
   expect(reads).toHaveLength(4);
   for (const read of reads) {
-    expect(read).toEqual([binary, ["ios-smoke.png"], expect.objectContaining({ timeout: 60_000 })]);
+    expect(read).toEqual([
+      binary,
+      ["ios-smoke.png"],
+      expect.objectContaining({ timeout: 300_000 }),
+    ]);
   }
+});
+
+test("simctl allows five minutes per command and ten minutes for bootstatus", async () => {
+  frames = ["Sign in\nPassword"];
+  await smoke("App.app");
+  for (const [, args, options] of execFileSync.mock.calls) {
+    if (args[0] === "simctl") {
+      expect(options.timeout).toBe(args[1] === "bootstatus" ? 600_000 : 300_000);
+    }
+  }
+});
+
+const duo = { ...phone, name: "iPhone Duo", udid: "duo" };
+
+test.each([
+  [[duo, { ...phone, name: "iPhone 17 Pro", udid: "pro" }, phone], "phone"],
+  [[duo], "duo"],
+])(
+  "the simulator prefers a numbered iPhone and falls back to any iPhone (%#)",
+  async (available, id) => {
+    devices = available;
+    frames = ["Sign in\nPassword"];
+    await smoke("App.app");
+    expect(commands).toContain(`xcrun simctl boot ${id}`);
+  },
+);
+
+test.each(["screenshot", "reader"])("polling recovers from a temporary %s error", async (step) => {
+  const run = execFileSync.getMockImplementation();
+  let failed = false;
+  execFileSync.mockImplementation((bin, args, options) => {
+    if (!failed && (step === "screenshot" ? args[1] === "io" : bin !== "xcrun")) {
+      failed = true;
+      throw new Error("Temporary failure");
+    }
+    return run(bin, args, options);
+  });
+  const result = expect(smoke("App.app")).resolves.toBeUndefined();
+  await vi.runAllTimersAsync();
+  await result;
+  expect(failed).toBe(true);
 });
