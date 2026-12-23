@@ -1,6 +1,9 @@
 import { policyVersion, requiredConsentKinds } from "@mediwise/shared";
 import type { AuthError } from "@supabase/supabase-js";
 import { useMutation } from "@tanstack/react-query";
+import type { MouseEventHandler } from "react";
+import { toast } from "sonner";
+import { getNativeBridge } from "@/common/platform/native";
 import { env } from "@/config/env";
 import { supabase } from "@/lib/supabase";
 import { giveConsents } from "@/modules/me";
@@ -33,7 +36,10 @@ export function useSignUp() {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/`,
+            emailRedirectTo:
+              import.meta.env.MODE === "native"
+                ? `${import.meta.env.VITE_APP_ORIGIN}/`
+                : `${window.location.origin}/`,
             data: { consent_version: policyVersion },
           },
         }),
@@ -59,11 +65,38 @@ async function assertGoogleEnabled() {
   if (!settings.external?.google) throw new Error(authErrorMessage({ code: "provider_disabled" }));
 }
 
-/** Starts the Google redirect. The browser leaves the app, so success never resolves here. */
+/**
+ * Starts Google sign-in.
+ *
+ * @remarks
+ * The website and the native app without a bridge redirect the current page.
+ * With a bridge, the native app opens the system browser and the mutation resolves.
+ */
 export function useGoogleSignIn(next = "/") {
   return useMutation({
     mutationFn: async () => {
       await assertGoogleEnabled();
+      if (import.meta.env.MODE === "native") {
+        const bridge = getNativeBridge();
+        if (bridge) {
+          const result = await unwrap(
+            supabase.auth.signInWithOAuth({
+              provider: "google",
+              options: {
+                skipBrowserRedirect: true,
+                redirectTo: `me.theyashgupta.mediwise://auth/callback?next=${encodeURIComponent(next)}`,
+              },
+            }),
+          );
+          if (!result.data.url) throw new Error(authErrorMessage({}));
+          try {
+            await bridge.openBrowser(result.data.url);
+          } catch {
+            throw new Error(authErrorMessage({ code: "oauth_failed" }));
+          }
+          return result;
+        }
+      }
       return unwrap(
         supabase.auth.signInWithOAuth({
           provider: "google",
@@ -76,12 +109,32 @@ export function useGoogleSignIn(next = "/") {
   });
 }
 
+export function useForgotPasswordLink(): MouseEventHandler<HTMLAnchorElement> | undefined {
+  if (import.meta.env.MODE === "native") {
+    const bridge = getNativeBridge();
+    if (!bridge) return undefined;
+
+    return async (event) => {
+      event.preventDefault();
+      try {
+        await bridge.openBrowser(`${import.meta.env.VITE_APP_ORIGIN}/forgot-password`);
+      } catch {
+        toast.error(authErrorMessage({}));
+      }
+    };
+  }
+  return undefined;
+}
+
 export function useSendResetLink() {
   return useMutation({
     mutationFn: ({ email }: EmailInput) =>
       unwrap(
         supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo:
+            import.meta.env.MODE === "native"
+              ? `${import.meta.env.VITE_APP_ORIGIN}/reset-password`
+              : `${window.location.origin}/reset-password`,
         }),
       ),
   });

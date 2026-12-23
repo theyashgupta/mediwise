@@ -9,3 +9,25 @@ test("a route that imports a module's internals fails import/no-restricted-paths
   const [result] = await eslint.lintText(code, { filePath: "src/routes/x.tsx" });
   expect(result?.messages.map((m) => m.ruleId)).toContain("import/no-restricted-paths");
 }, 30_000);
+
+test.each([
+  "@capacitor/core",
+  "@capacitor-community/http",
+  "@capgo/capacitor-share-target",
+  "../../../mobile/src/bridge",
+])(
+  "web code cannot import %s",
+  async (source) => {
+    const eslint = new ESLint({ cwd: import.meta.dirname });
+    const [result] = await eslint.lintText(`import "${source}";\n`, { filePath: "src/lib/x.ts" });
+    expect(result?.messages).toContainEqual(
+      expect.objectContaining({ ruleId: "no-restricted-imports", severity: 2 }),
+    );
+  },
+  30_000,
+);
+
+test("ESLint skips native build output", async () => {
+  const eslint = new ESLint({ cwd: import.meta.dirname });
+  expect(await eslint.isPathIgnored("dist-native/assets/main.js")).toBe(true);
+});

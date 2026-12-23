@@ -40,6 +40,7 @@ function fakeRegistration() {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -85,4 +86,14 @@ test("the app checks for a new build when the tab comes back into view", () => {
   document.dispatchEvent(new Event("visibilitychange"));
 
   expect(registration.update).toHaveBeenCalled();
+});
+
+test("native mode hides the update line even with a waiting worker", () => {
+  vi.stubEnv("MODE", "native");
+  fakeContainer(true);
+  const { registration, installed } = fakeRegistration();
+  render(<UpdateLine />);
+  watchForUpdate(registration);
+  installed();
+  expect(screen.queryByText(text.available)).toBeNull();
 });

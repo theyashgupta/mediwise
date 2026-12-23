@@ -4,11 +4,16 @@ import { z } from "zod";
  * Parses a comma-separated origin list into the exact strings a browser sends in `Origin`.
  *
  * @remarks
- * `new URL().origin` drops a trailing slash or path, which would otherwise never match and block every request.
+ * HTTP origins omit paths, but URL.origin can turn a custom scheme into the literal "null".
  */
 export function parseOrigins(list: string) {
   return z
-    .array(z.url().transform((url) => new URL(url).origin))
+    .array(
+      z.url().transform((value) => {
+        const url = new URL(value);
+        return url.protocol === "http:" || url.protocol === "https:" ? url.origin : value;
+      }),
+    )
     .min(1)
     .parse(
       list

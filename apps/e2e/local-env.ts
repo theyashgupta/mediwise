@@ -9,13 +9,14 @@ const status = JSON.parse(
 
 export const webOrigin = "http://localhost:5174";
 export const shellOrigin = "http://localhost:5175";
+export const nativeOrigin = "http://localhost:5176";
 export const apiPort = 3101;
 export const adminUserId = "00000000-0000-4000-8000-00000000ad01";
 
 export const apiEnv = {
   NODE_ENV: "development",
   PORT: String(apiPort),
-  CORS_ORIGINS: `${webOrigin},${shellOrigin}`,
+  CORS_ORIGINS: `${webOrigin},${shellOrigin},${nativeOrigin}`,
   DATABASE_URL: status.DB_URL,
   SUPABASE_URL: status.API_URL,
   SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,

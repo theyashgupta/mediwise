@@ -1,6 +1,7 @@
-import { cashfreeMode, cashfreeScriptUrl } from "../config/payments";
+import { cashfreeMode } from "../config/payments";
 import type { CashfreeCheckout } from "../types";
 
+const cashfreeScriptUrl = "https://sdk.cashfree.com/js/v3/cashfree.js";
 let loading: Promise<CashfreeCheckout> | undefined;
 
 /**

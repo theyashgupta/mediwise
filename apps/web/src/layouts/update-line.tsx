@@ -5,7 +5,7 @@ import { Button } from "@/common/components/controls/button";
 export function UpdateLine() {
   const t = useT();
   const available = useUpdateAvailable();
-  if (!available) return null;
+  if (import.meta.env.MODE === "native" || !available) return null;
   return (
     <div
       role="status"

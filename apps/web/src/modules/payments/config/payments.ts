@@ -1,11 +1,10 @@
 import { getIntlTag } from "@/common/hooks/use-locale";
 
-export const paymentsEnabled = import.meta.env.VITE_PAYMENTS_ENABLED === "true";
+export const paymentsEnabled =
+  import.meta.env.MODE === "native" ? false : import.meta.env.VITE_PAYMENTS_ENABLED === "true";
 
 export const cashfreeMode: "sandbox" | "production" =
   import.meta.env.VITE_CASHFREE_MODE === "production" ? "production" : "sandbox";
-
-export const cashfreeScriptUrl = "https://sdk.cashfree.com/js/v3/cashfree.js";
 
 export const orderPollMs = 2000;
 export const orderPollLimitMs = 120_000;

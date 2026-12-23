@@ -6,13 +6,14 @@ const modules = readdirSync(new URL("./src/modules", import.meta.url), { withFil
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 const crossAppImports = {
-  regex: "(^|/)(apps|\\.\\.)/(web|landing|api|cms)/src/",
+  regex: "(^|/)(apps|\\.\\.)/(web|landing|api|cms|mobile)/src/",
   message: "Never import another app's source. Move the shared code to a package.",
 };
 const moduleIndexes = modules.map((name) => `./modules/${name}/index.ts`);
 
 export default defineConfig(
   base,
+  { ignores: ["dist-native/**"] },
   {
     rules: {
       "import/no-restricted-paths": [
@@ -61,7 +62,10 @@ export default defineConfig(
             name: `@/components/ui/${name}`,
             message: "Use the control layer in @/common/components/controls.",
           })),
-          patterns: [crossAppImports],
+          patterns: [
+            crossAppImports,
+            { group: ["@capacitor/*", "@capacitor-community/*", "@capgo/*"] },
+          ],
         },
       ],
     },
