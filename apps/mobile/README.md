@@ -18,7 +18,7 @@ You can also start each workflow manually.
    - `VITE_SUPABASE_ANON_KEY`
    - `VITE_APP_ORIGIN`
    - `VITE_LANDING_URL`
-4. Run `pnpm turbo run sync --filter @mediwise/mobile` in the repository root.
+4. Run `pnpm turbo run sync --filter @mediwise/mobile --force` in the repository root. Turbo does not detect changes to the `.env.native.local` file.
 5. Open `apps/mobile/ios/App/App.xcodeproj` in Xcode.
 6. Add your Apple Account in **Xcode > Settings > Accounts**.
 7. Select the **App** target.
