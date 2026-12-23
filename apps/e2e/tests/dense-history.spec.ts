@@ -54,7 +54,7 @@ test.beforeAll(async ({ browser }) => {
 
     runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
       env: { ...process.env, ...apiEnv },
-      stdio: "ignore",
+      stdio: ["ignore", "ignore", "pipe"],
     });
 
     await page.goto("/");
@@ -116,10 +116,12 @@ test("Home leads with what needs attention, puts the advice in one Next steps ca
   await expect(
     page.getByRole("region", { name: "Next steps" }).getByRole("tab").first(),
   ).toBeVisible();
+  const titles = ["Needs attention", "Next steps", "Your family", "More"];
+  for (const name of titles) {
+    await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+  }
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-  const order = ["Needs attention", "Next steps", "Your family", "More"].map((title) =>
-    headings.indexOf(title),
-  );
+  const order = titles.map((title) => headings.indexOf(title));
   expect(
     order.every((index) => index >= 0),
     headings.join(" | "),
@@ -273,7 +275,6 @@ test("the marker crumb at 390 px keeps the whole marker name and truncates the r
  *
  * @remarks
  * A one-shot visibility check can return false while a menu is still closing.
- * After Clear filters, the empty state can outlast the URL change.
  */
 async function showAll(page: Page, region: string) {
   const more = page

@@ -65,7 +65,7 @@ test("a new user signs up with one request after a double click and two Enter pr
 
   runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "1", "e2e"], {
     env: { ...process.env, ...apiEnv },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 });
 

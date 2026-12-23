@@ -144,11 +144,11 @@ test("the owner gets the dense history and one failed read with its credit retur
   const env = { ...process.env, ...apiEnv };
   runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", ownerEmail], {
     env,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
   runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", ownerEmail, "1", "e2e"], {
     env,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 
   await ownerPage.goto("/reports/upload");

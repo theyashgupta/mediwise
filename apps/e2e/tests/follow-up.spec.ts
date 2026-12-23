@@ -51,7 +51,7 @@ test("a new user with three credits adds a family member profile", async () => {
   await expect(page.getByTestId("profile-menu")).toBeVisible();
   runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
     env: { ...process.env, ...apiEnv },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 
   await page.goto("/profiles");

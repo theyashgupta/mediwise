@@ -123,7 +123,7 @@ test("comparison, report anchors, export and shared reports clear the status bar
   const email = await signUp(page);
   runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
   await page.goto("/");
   const switcher = page.locator("header").getByTestId("profile-switcher-inline");
