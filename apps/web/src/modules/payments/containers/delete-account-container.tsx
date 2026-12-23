@@ -21,6 +21,19 @@ export function DeleteAccountContainer() {
           <p>{copy.effect}</p>
         </section>
         <section className="space-y-3">
+          <h2>{copy.help}</h2>
+          <p>
+            {copy.email}
+            <a
+              className="font-medium underline underline-offset-4"
+              href={`mailto:${contact.email}`}
+            >
+              {contact.email}
+            </a>
+          </p>
+          <p>{copy.reply}</p>
+        </section>
+        <section className="space-y-3">
           <h2>{copy.family}</h2>
           <p>{copy.remove}</p>
         </section>
@@ -33,19 +46,7 @@ export function DeleteAccountContainer() {
           <p>{copy.payments}</p>
           <p>{copy.usage}</p>
           <p>{copy.record}</p>
-        </section>
-        <section className="space-y-3">
-          <h2>{copy.help}</h2>
-          <p>
-            {copy.email}
-            <a
-              className="font-medium underline underline-offset-4"
-              href={`mailto:${contact.email}`}
-            >
-              {contact.email}
-            </a>
-          </p>
-          <p>{copy.reply}</p>
+          <p>{copy.backups}</p>
         </section>
       </main>
     </PolicyFrame>

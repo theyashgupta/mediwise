@@ -13,6 +13,16 @@ test.each(["en", "hi"] as const)(
     await renderApp("/delete-account", { locale, signedIn: false });
     const { settings, profiles, shell } = messages[locale];
     const main = await screen.findByRole("main");
+    expect(within(main).getAllByRole("heading", { level: 2 })[0]?.textContent).toBe(
+      locale === "en" ? "Request deletion by email" : "ईमेल से खाता हटाने का अनुरोध करें",
+    );
+    expect(
+      within(main).getByText(
+        locale === "en"
+          ? "Our backup copies of the database can contain your data for up to 3 months."
+          : "हमारे डेटाबेस की बैकअप कॉपियों में आपका डेटा 3 महीने तक रह सकता है।",
+      ),
+    ).toBeTruthy();
     const steps = within(main).getAllByRole("listitem");
     expect(steps[0]?.textContent).toBe(
       locale === "en" ? "Sign in to the MediWise app." : "MediWise ऐप में साइन इन करें।",
