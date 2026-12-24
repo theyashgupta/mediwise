@@ -16,7 +16,7 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Wordmark({ className }: { className?: string }) {
+function Wordmark({ className }: { className?: string }) {
   return <span className={cn("font-semibold tracking-tight", className)}>MediWise</span>;
 }
 

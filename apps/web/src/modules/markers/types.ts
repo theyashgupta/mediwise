@@ -6,6 +6,4 @@ export type MarkerDetail = InferResponseType<
   200
 >;
 
-export type HistoryPoint = MarkerDetail["history"][number];
-
 export type Bounds = { low: number | null; high: number | null };

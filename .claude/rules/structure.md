@@ -33,7 +33,7 @@ lib/                api client, supabase auth client.
 styles/             globals.css with the Tailwind tokens.
 ```
 
-Create a module subfolder only when it has a file. `modules/health` is the reference for the web.
+Create a module subfolder only when it has a file. `modules/year-review` is the reference for the web.
 
 ## API: `apps/api/src`
 

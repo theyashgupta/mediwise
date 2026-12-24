@@ -12,6 +12,25 @@
       ],
       "project": ["src/**/*.ts"],
       "vitest": false
+    },
+    "apps/web": {
+      "entry": [
+        "src/main.tsx",
+        "src/routes/**/*.tsx",
+        "src/**/*.test.{ts,tsx}",
+        "src/test/setup.ts",
+        "scripts/*.ts",
+        "vite.config.ts",
+        "eslint.config.test.js"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "scripts/*.ts"],
+      "ignore": ["src/routeTree.gen.ts"],
+      "ignoreDependencies": ["tailwindcss", "tw-animate-css", "shadcn", "@mediwise/design-tokens"],
+      "vite": false,
+      "vitest": false
     }
+  },
+  "ignoreIssues": {
+    "apps/web/src/components/ui/**": ["exports", "types"]
   }
 }

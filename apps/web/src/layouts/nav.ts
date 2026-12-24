@@ -12,13 +12,13 @@ export const navItems = [
   { to: "/settings", name: "settings", icon: Settings, key: "s" },
 ] as const;
 
-export type NavPath = (typeof navItems)[number]["to"];
+type NavPath = (typeof navItems)[number]["to"];
 
 type AppRouteId = Extract<keyof FileRoutesById, `/_app/${string}`>;
 
 type Page = { name: keyof Messages["shell"]["pages"]; parent?: AppRouteId };
 
-export const pages: Record<AppRouteId, Page> = {
+const pages: Record<AppRouteId, Page> = {
   "/_app/": { name: "home" },
   "/_app/reports/": { name: "reports" },
   "/_app/reports/upload": { name: "upload", parent: "/_app/reports/" },
@@ -61,7 +61,7 @@ export function fillPath(path: string, params: Record<string, string | undefined
   return path.replace(/\$(\w+)/g, (_, name: string) => params[name] ?? "");
 }
 
-export type Shortcut =
+type Shortcut =
   { action: "go"; to: NavPath } | { action: "wait-for-destination" } | { action: "show-shortcuts" };
 
 /**

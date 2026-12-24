@@ -16,5 +16,4 @@ export { UploadReportContainer } from "./containers/upload-report-container";
 export { ReportFailed } from "./components/report-failed";
 export { ReportStatusBadge } from "./components/report-status-badge";
 export { useRetryReport } from "./hooks/use-retry-report";
-export { FollowUpList } from "./components/follow-up-list";
 export { MarkerValue } from "./components/marker-value";

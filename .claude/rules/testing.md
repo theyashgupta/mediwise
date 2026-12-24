@@ -1,7 +1,7 @@
 # Testing
 
 - Use Vitest. `pnpm test` runs every package; `pnpm check` runs it with typecheck and lint.
-- Put one test file next to the file it tests: `use-health.ts` and `use-health.test.ts`.
+- Put one test file next to the file it tests: `use-year-review.ts` and `use-year-review.test.ts`.
 - Test behaviour, not implementation. Assert on inputs and outputs (an HTTP response, a returned value, rendered text), never on private calls or internal state.
 - Name each test as a sentence that states the behaviour: `test("an unknown path returns a 404 problem", ...)`.
 - API routes: call `app.request(path)`, or mount `<feature>Routes` in a test app with a user and `.onError(handleError)`. A bare `<feature>Routes.request(path)` answers 500 where the app answers 404. Use `testClient` from `hono/testing` when you need typed input.

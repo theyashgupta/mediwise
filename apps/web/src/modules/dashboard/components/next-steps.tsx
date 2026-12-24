@@ -4,7 +4,7 @@ import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export type NextStepsTab = {
+type NextStepsTab = {
   value: string;
   label: string;
   count: number;

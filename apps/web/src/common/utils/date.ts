@@ -9,7 +9,7 @@ const formats = new Map<string, Intl.DateTimeFormat>();
  * One formatter per locale and options is kept, because `toLocaleDateString` builds a new one on each call, which
  * slows a long list and a tab tap.
  */
-export function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
+function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
   const tag = getIntlTag();
   const key = `${tag} ${JSON.stringify(options)}`;
   let format = formats.get(key);

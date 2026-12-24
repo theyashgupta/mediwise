@@ -55,7 +55,7 @@ const publicPaths = [
 ];
 
 /** Returns robots.txt for the app: the public pages are open to crawlers, the signed-in pages are not. */
-export function robotsTxt(appOrigin: string) {
+function robotsTxt(appOrigin: string) {
   return [
     "User-agent: *",
     ...publicPaths.map((path) => `Allow: ${path}`),
@@ -67,7 +67,7 @@ export function robotsTxt(appOrigin: string) {
 }
 
 /** Returns sitemap.xml with the public pages of the app. */
-export function sitemapXml(appOrigin: string) {
+function sitemapXml(appOrigin: string) {
   const urls = publicPaths.map((path) => `  <url><loc>${appOrigin}${path}</loc></url>`);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

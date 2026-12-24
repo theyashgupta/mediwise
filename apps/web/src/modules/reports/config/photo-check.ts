@@ -45,7 +45,7 @@ export function photoWarnings(flags: PhotoFlags | undefined) {
 }
 
 /** Returns the variance of the 4-neighbour Laplacian over the inner pixels of a grey image. */
-export function laplacianVariance(width: number, height: number, grey: ArrayLike<number>) {
+function laplacianVariance(width: number, height: number, grey: ArrayLike<number>) {
   const at = (x: number, y: number) => grey[y * width + x] ?? 0;
   let sum = 0;
   let squares = 0;

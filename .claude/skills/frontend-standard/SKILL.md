@@ -41,7 +41,7 @@ Data flows one way: `api/` to `hooks/` to `containers/` to `components/`. A rout
 9. Add a test next to every file with logic.
 10. Run `pnpm check`.
 
-Copy `src/modules/health` as the starting point.
+Copy `src/modules/year-review` as the starting point.
 
 ## How to add a route
 

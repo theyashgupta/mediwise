@@ -78,7 +78,7 @@ function useCanInstall() {
   );
 }
 
-export type InstallOffer = "banner" | "ios-hint" | undefined;
+type InstallOffer = "banner" | "ios-hint" | undefined;
 
 type InstallState = {
   visits: number;

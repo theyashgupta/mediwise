@@ -6,13 +6,4 @@ export type Messages = typeof en;
 
 export const messages: Record<Locale, Messages> = { en, hi };
 
-export {
-  defaultLocale,
-  formatCount,
-  intlTag,
-  isLocale,
-  localeNames,
-  locales,
-  type Locale,
-} from "./locales";
-export { plural } from "./plural";
+export { defaultLocale, intlTag, isLocale, localeNames, locales, type Locale } from "./locales";
