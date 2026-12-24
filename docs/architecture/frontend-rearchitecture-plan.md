@@ -22,7 +22,7 @@ Phases: 1 delete, 2 gates, 3 module moves, 4 bundle, 5 stretch, 6 device defects
 
 **Hard invariant.** Behaviour and look do not change:
 
-- The production route list stays the same: same paths, same search params, same guards. The route snapshot test (WA5) holds it. One dev-only route, `/design`, goes (section 5.1, step 5).
+- The production route list stays the same: same paths, same search params, same guards. The route snapshot test (WA5) holds the paths. The route files keep their imported `validateSearch`, `beforeLoad` and `loader`, and the e2e suite covers them. One dev-only route, `/design`, goes (section 5.1, step 5).
 - Each page shows the same text, the same `data-testid` set and the same pixels at 390 px and 1280 px, light and dark. The screenshot sweep and `scripts/sweep-diff.mjs` hold it.
 - Each API call keeps the same method, path, body and headers. No file in `apps/api` or `packages/shared` changes. `AppType` does not change.
 - The same `localStorage` keys and values: the theme, the locale and the Supabase session key `sb-<project ref>-auth-token`.
@@ -35,7 +35,7 @@ Phases: 1 delete, 2 gates, 3 module moves, 4 bundle, 5 stretch, 6 device defects
 - Comment-only commits: the `vite build` output is byte-identical (section 5.3). A dry run on 2026-12-25 built twice and `diff -r` found no difference.
 - Move-only commits: `git diff -M` shows renames and import edits only.
 - The route snapshot test passes with no change.
-- The screenshot sweep before and after shows 0 changed pairs, or the pull request shows each changed pair with the reason (for example, a relative date that changed at midnight).
+- The screenshot sweep before and after shows 0 changed pairs, or the pull request shows each changed pair with the reason. `scripts/sweep-diff.mjs` compares decoded pixels, not file bytes. Phase 1 step 0 runs the sweep twice with no change and records the pairs that differ by themselves (for example, a relative date).
 - The line and file count comes from one command:
 
 ```sh
@@ -43,19 +43,19 @@ find apps/web/src \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -nam
 find apps/web/src \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -name '*.test.tsx' ! -name routeTree.gen.ts | wc -l
 ```
 
-**Honest floor.** Tools prove about 90 lines and 8 files today. The named stretch is about 800 lines and 44 files. **About 2,200 lines and 16 files of the target have no named source today.** They must come from phase 5, or the card records the measured ceiling with the tool output. Two large parts cannot go: the message catalogs (2,946 lines, English and Hindi with 944 keys each) and the shadcn files (2,207 lines, CLI output). The work never deletes a test, a flag, a feature or a message that a production page shows to reach the number.
+**Honest floor.** Tools prove about 90 lines and 8 files today. The named stretch is about 800 lines and 45 files. **About 2,200 lines and 15 files of the target have no named source today.** They must come from phase 5, or the card records the measured ceiling with the tool output. Two large parts cannot go: the message catalogs (2,946 lines, English and Hindi with 944 keys each) and the shadcn files (2,207 lines, CLI output). The work never deletes a test, a flag, a feature or a message that a production page shows to reach the number.
 
 | Source | Proven floor (lines, files) | Stretch (lines, files) | Proof |
 | --- | --- | --- | --- |
 | Unused files (knip): `health` module, `ui/input`, `ui/textarea` | 79, 8 | 79, 8 | knip, grep over the whole repo |
 | Unused exports (17) and types (7) | about 10 | about 10 | knip, `pnpm typecheck` |
 | One `api.ts` for each module (51 files to 12) | 0 | about 250, 39 | tests, e2e, route snapshot |
-| Dev galleries: merge `/design` into `/dev/kitchen-sink` | 0 | about 60, 3 | sweep of the kitchen sink page |
+| Dev galleries: merge `/design` into `/dev/kitchen-sink` | 0 | about 60, 4 | sweep of the kitchen sink page |
 | Comments: restating blocks, then density to 3.0 | 0 | about 360 | identical build output, ratchet |
 | Request shapes that copy a `packages/shared` type (4), `Bounds` (3 copies) | 0 | about 25 | `pnpm typecheck` |
 | Markup out of containers into components | 0 | 0 lines, 6 files added | sweep, container tests |
-| **Total** | **about 90, 8** | **about 800, 44** | |
-| **No named source today** | | **about 2,200, 16** | phase 5 or a recorded ceiling |
+| **Total** | **about 90, 8** | **about 800, 45** | |
+| **No named source today** | | **about 2,200, 15** | phase 5 or a recorded ceiling |
 
 | Bundle source (first load, gzip) | Saving | How it was measured |
 | --- | --- | --- |
@@ -92,7 +92,9 @@ Lines by layer inside `modules`: `components` 9,705 (125 files), `containers` 3,
 
 10 largest files: `modules/reports/components/report-export.tsx` 622, `modules/kitchen-sink/components/kitchen-sink.tsx` 511, `modules/reports/containers/report-container.tsx` 456, `components/ui/chart.tsx` 370, `modules/payments/components/policy-page.tsx` 321, `modules/settings/containers/settings-container.tsx` 309, `modules/assistant/containers/ask-thread-container.tsx` 294, `common/components/value-chart.tsx` 279, `modules/profiles/components/profile-form.tsx` 277, `components/ui/dropdown-menu.tsx` 268.
 
-10 largest components and containers (outside `components/ui`): `report-export.tsx` 622, `kitchen-sink.tsx` 511, `report-container.tsx` 456, `policy-page.tsx` 321, `settings-container.tsx` 309, `ask-thread-container.tsx` 294, `value-chart.tsx` 279, `profile-form.tsx` 277, `dashboard-container.tsx` 256, `config/messages/hi/report.ts` 243 (a catalog, not a component).
+10 largest components (files under `components/` in `modules` and `common`): `modules/reports/components/report-export.tsx` 622, `modules/kitchen-sink/components/kitchen-sink.tsx` 511, `modules/payments/components/policy-page.tsx` 321, `common/components/value-chart.tsx` 279, `modules/profiles/components/profile-form.tsx` 277, `modules/design-system/components/design-system.tsx` 230, `modules/trends/components/trend-controls.tsx` 223, `modules/episodes/components/episode-view.tsx` 213, `modules/year-review/components/year-review-view.tsx` 206, `modules/markers/components/where-you-sit.tsx` 190.
+
+4 largest containers: `report-container.tsx` 456, `settings-container.tsx` 309, `ask-thread-container.tsx` 294, `dashboard-container.tsx` 256.
 
 Bundle (`pnpm size` at `f2b41a9`, gzip): first load **287.7 kB** in 8 files. All JavaScript and CSS: 587.3 kB in 143 files. The first load holds `react-dom` (203 kB before gzip), the full Supabase client (`auth-js`, `realtime-js`, `storage-js`, `postgrest-js`, `phoenix`: about 240 kB before gzip), both message catalogs (Hindi 78.5 kB, English 38.0 kB before gzip), `zod` and the router core.
 
@@ -155,7 +157,7 @@ Duplication (jscpd, 6 lines or more, catalogs excluded): 6 clones, 69 lines, 0.2
 - The confirm dialogs `assistant/components/clear-chat-dialog.tsx`, `reports/components/delete-report-dialog.tsx` and `profiles/components/remove-profile-dialog.tsx`: 10 lines each. **Not identical:** the clear dialog has `min-h-11` buttons and a `data-testid`. A merge changes the look, so they are not in the deletion card.
 - `auth/components/email-form.tsx`, `password-form.tsx`, `credentials-form.tsx`: 2 clones, 23 lines.
 
-Tailwind tokens: 138 custom properties in `styles/globals.css` and `packages/design-tokens/build/tokens.css`. The build reads all of them except `--ambient-2`. That token is in `packages/design-tokens`, so it is not a web deletion.
+Tailwind tokens: 138 custom properties in `styles/globals.css` and `packages/design-tokens/build/tokens.css`. 4 are never used: `--shadow-2xs`, `--shadow` and `--shadow-2xl` (the shadcn shadow mapping in `styles/globals.css:146` to `:153`, no `shadow-2xs`, `shadow` or `shadow-2xl` class in the source) and `--ambient-2` (in `packages/design-tokens/tokens/color.json`, so not a web deletion). Check by class suffix, because `@theme inline` tokens never reach the built CSS even when a class uses them.
 
 ### 2.4 Comments
 
@@ -216,7 +218,7 @@ The backend eval (PR #67) found 3 breaks. The front-end equivalents and their ga
 | F1 | The date of birth field overflows its card in Settings | `modules/profiles/components/profile-form.tsx:188` | not verified (iOS date control width) |
 | F2 | Toasts sit near the home bar | `app/providers.tsx:17` sets no `offset`. `sonner` has no safe-area inset. | read from code |
 | F3 | A long dropdown goes under the status bar | `common/components/controls/select.tsx:65` uses the default `item-aligned` position, which ignores the safe area | read from code |
-| F4 | The web balance does not refresh after a delete refund | `modules/reports/hooks/use-delete-report.ts:14` invalidates `["reports"]` only, never `["me"]` | read from code, not reproduced |
+| F4 | The web balance does not refresh after a delete refund | `modules/reports/hooks/use-delete-report.ts:14` invalidates `["reports"]` only, never `["me"]` | read from code on both ends, not reproduced: the API refunds a queued, paused or failed report in the delete transaction (`apps/api/src/modules/reports/reports.repo.ts:600`), and `GET /me` returns `credits` |
 
 PR #49 names F1 to F3 as open. No ticket names F4.
 
@@ -226,7 +228,7 @@ PR #49 names F1 to F3 as open. No ticket names F4.
 - Unit tests: the CSP hash, English and Hindi key parity, hard-coded text, plurals, locale formats, site files, 20-word policy copy, the lint config.
 - `coverage` thresholds (47, 40, 41, 48). CI only.
 - `pnpm size`: a chunk that grows more than 10% and more than 500 bytes fails. CI only.
-- Playwright: 13 specs on Desktop Chrome, with phone widths (320 to 402 px) set inside some tests. The screenshot sweep (`apps/e2e/sweep/pages.spec.ts`) is manual and covers 22 of the 32 routes. It does not cover the report, marker, episode, share, export and trend detail pages.
+- Playwright: 13 specs on Desktop Chrome, with phone widths (320 to 402 px) set inside some tests. The screenshot sweep (`apps/e2e/sweep/pages.spec.ts`) is manual. The 32 route files hold 28 pages (the other 4 are `__root`, `_app`, `_auth` and `auth/callback`). The sweep covers 22. It does not cover the report, marker, episode, share, export and trend detail pages.
 - Husky `pre-commit` runs the API lint, knip on the API and the comment ratchet. Nothing for the web.
 
 It does not prove: unused web code, web comment rules, the route list, container size, route file content, test placement, the API call layer, or the look of a page.
@@ -326,13 +328,13 @@ Each new rule gets a red and a green case in `apps/web/eslint.config.test.js`, a
 | ID | Convention, as written in the rule file | Rule | Hits today |
 | --- | --- | --- | --- |
 | WL1 | A module imports another module only through its `index.ts`. A route imports only a module `index.ts` or a layout. | `import/no-restricted-paths` (exists) | 0 |
-| WL2 | Only a module API file imports the value `api` from `@/lib/api`. A type import is permitted. | `@typescript-eslint/no-restricted-imports` with `allowTypeImports: true` on `src/**`, except `src/lib/**` and the API files. Phase 2 sets the API file glob to `src/modules/*/api/**`, phase 3 to `src/modules/*/api.ts`. | 0 |
+| WL2 | Only a module API file imports the value `api` from `@/lib/api`. A type import is permitted. | `@typescript-eslint/no-restricted-imports` with `allowTypeImports: true` on `src/**`, except `src/lib/**` and the API files. Phase 2 sets the API file glob to `src/modules/*/api/**`, phase 3 to `src/modules/*/api.ts`. | 0. The 11 `types.ts` files and 2 test files that name `api` use `import type`. |
 | WL3 | A component imports no data layer. | `no-restricted-imports` on `src/modules/*/components/**` and `src/common/components/**`: `@tanstack/react-query`, `@/lib/api`, `@/lib/supabase`, `../api` | 0 |
 | WL4 | A route file holds only `export const Route = createFileRoute(...)({ ... })` with imported values. | `no-restricted-syntax` on `src/routes/**`: `JSXElement`, `ArrowFunctionExpression`, `FunctionExpression`, `FunctionDeclaration`, `VariableDeclarator[id.name!='Route']` | 7. Lands in phase 3 with the last fix. |
 | WL5 | Only `lib/`, `modules/auth`, `app/router.ts` and `common/hooks/use-locale.ts` import `@/lib/supabase`. | `no-restricted-imports` with the 4 places as file overrides | 0 |
 | WL6 | Every comment is a JSDoc block. No JSDoc on a plain constant or on a React component. | Move `apps/api/eslint-local/comments-jsdoc-only.js` to `packages/config/eslint-local/`, so both apps use one copy. Add the option `noComponents`: JSDoc on a capitalized function in a `.tsx` file fails. | 1 (`lib/supabase.ts:4`), fixed in phase 1 |
-| WL7 | A date or number format names its locale. | `no-restricted-syntax`: `CallExpression[callee.property.name=/^toLocale(Date\|Time)?String$/][arguments.length=0]` and `NewExpression[callee.object.name='Intl'][arguments.length=0]` | 0 outside `components/ui` |
-| WL8 | No inline `style` and no hex colour in a `.tsx` file. | `no-restricted-syntax`: `JSXAttribute[name.name='style']`, `Literal[value=/^#[0-9a-fA-F]{3,8}$/]`. One file override for `modules/auth/components/google-button.tsx` (Google brand colours). | 0 with the override |
+| WL7 | A date or number format names its locale. | `no-restricted-syntax`: `CallExpression[callee.property.name=/^toLocale(Date\|Time)?String$/][arguments.length=0]` and `NewExpression[callee.object.name='Intl'][callee.property.name!='Collator'][arguments.length=0]`. `Collator` is out of scope: it sorts, it does not format. | 0 outside `components/ui` (dry run). Without the `Collator` filter: 1, `modules/trends/config/trends.ts:52`. |
+| WL8 | No inline `style` and no hex colour in a `.tsx` file. | `no-restricted-syntax` on `src/**/*.tsx` outside `components/ui`: `JSXAttribute[name.name='style']`, `Literal[value=/^#[0-9a-fA-F]{3,8}$/]`. One file override for `modules/auth/components/google-button.tsx` (Google brand colours). The `.ts` files `common/hooks/use-theme.ts:6` and `config/site-files.ts:14` hold the browser theme colours, so the rule does not read `.ts`. | 0 with the override (dry run) |
 | WL9 | A container test renders through `renderInApp` or `renderApp`. | `no-restricted-imports` on `src/modules/*/containers/*.test.tsx`: the `render` import from `@testing-library/react` | 0 (21 of 21 container tests use the helpers) |
 
 How to write WL2, WL3 and WL5 in flat config: a later block that sets `no-restricted-imports` replaces an earlier one for the same file. The existing block for the control layer and the cross-app imports already sets it on `src/**/*.{ts,tsx}`. So write one composed block for each file kind from shared pattern lists, as `apps/api/eslint.config.js` does.
@@ -358,7 +360,7 @@ One file. It reads the source tree with `node:fs` and the TypeScript compiler AP
 | WG2 | `scripts/comment-ratchet.mjs` also counts non-test `.ts` and `.tsx` files under `apps/web/src`, without `routeTree.gen.ts`, with `ScriptKind.TSX` for `.tsx`. Baseline in `apps/web/comment-baseline.json`: 1,047 at `f2b41a9`. | `pnpm check`, pre-commit |
 | WG3 | Husky `pre-commit` also runs `pnpm --filter @mediwise/web lint` and `prettier --check` on the staged files. | each `git commit`, card sessions too |
 | WG4 | `pnpm size` (exists). Phase 4 lowers `scripts/bundle-size.json` with `node scripts/bundle-size.mjs --update`. | CI `check` |
-| WG5 | The sweep covers all 31 production routes: it adds the report, marker, episode, share, export and trend detail pages of the demo account. `scripts/sweep-diff.mjs` compares each `before-*` JPEG with its `after-*` pair byte for byte and prints each pair that differs. | by hand on the dev stack, for each clean-up pull request |
+| WG5 | The sweep covers all 28 pages (27 after the gallery merge): it adds the 6 missing detail pages of the demo account. `scripts/sweep-diff.mjs` opens each `before-*` and `after-*` pair in headless Chromium (Playwright is in `apps/e2e`), compares the decoded pixels and prints each pair that differs. | by hand on the dev stack, for each clean-up pull request |
 | WG6 | `apps/e2e/tests/overflow.spec.ts` opens each signed-in route at 320 px and 390 px. It fails when `document.documentElement.scrollWidth` is wider than the window, or when a card child is wider than its card. A route that fails today goes in its legacy list with a defect id. | CI `e2e` |
 | WG7 | Required status checks `check` and `e2e` on `main`, if Yash has not set them since MEDI-225. | GitHub (waits for Yash) |
 
@@ -396,7 +398,7 @@ find apps/web/src \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -nam
 pnpm size   # expect web first load 287.7 kB
 ```
 
-Take the "before" screenshots: start the dev stack, then run `SWEEP_LABEL=before SWEEP_OUT=<scratch folder> pnpm --filter @mediwise/e2e sweep`. Never commit the screenshots.
+Take the "before" screenshots: start the dev stack, then run `SWEEP_LABEL=before SWEEP_OUT=<scratch folder> pnpm --filter @mediwise/e2e sweep`. Run it a second time with `SWEEP_LABEL=again` and no code change, and compare the two sets. Record the pairs that differ by themselves. Never commit the screenshots.
 
 Step 1. Add the route snapshot test (WA5) in `src/architecture.test.ts`. Commit it first. Every later commit keeps it green with no snapshot update, except step 5.
 
@@ -442,7 +444,7 @@ Delete the file:
 | --- | --- |
 | `components/ui/input.tsx` | 18 |
 | `components/ui/textarea.tsx` | 17 |
-| `modules/health/` (6 files: `index.ts`, `types.ts`, `api/get-health.ts`, `hooks/use-health.ts`, `components/health-status.tsx`, `containers/health-container.tsx`) and its test | 44, and 76 test lines |
+| `modules/health/` (6 files: `index.ts`, `types.ts`, `api/get-health.ts`, `hooks/use-health.ts`, `components/health-status.tsx`, `containers/health-container.tsx`) and its test | 44, and 41 test lines |
 
 Delete the name from the export line:
 
@@ -465,9 +467,11 @@ Keep `paginate` (`modules/reports/config/paginate.ts:28`) and add `@public` to i
 
 Step 4. Point each "copy this module" text at `modules/year-review`: `CLAUDE.md`, `.claude/rules/structure.md`, `.claude/skills/frontend-standard/SKILL.md`, `modules/README.md`. It is the smallest module with every layer (381 lines, 9 files) and a route.
 
-Step 5. Merge the dev galleries. Move the specimens of `modules/design-system/components/design-system.tsx` that `kitchen-sink.tsx` does not have into `kitchen-sink.tsx`. Delete `modules/design-system/` (3 files) and `routes/_app/design.tsx`. Remove `design` from the sweep targets, the `/_app/design` entry at `layouts/nav.ts:40` and `modules/design-system/` from the skip list at `config/messages/messages.test.ts:52`. Its crumb label key goes from both locales only if no other file reads it. `apps/e2e/tests/score-ring.spec.ts` keeps `/dev/kitchen-sink`. Update the WA5 snapshot by exactly one removed line, `/design`. Both pages return 404 in production (`beforeLoad` throws `notFound()` when `import.meta.env.DEV` is false), so no user sees a change.
+Step 5. Merge the dev galleries. Move the specimens of `modules/design-system/components/design-system.tsx` and `controls-specimen.tsx` that `kitchen-sink.tsx` does not have into the kitchen sink. Delete `modules/design-system/` (3 files) and `routes/_app/design.tsx` (4 files in total). Remove `design` from the sweep targets, the `/_app/design` entry at `layouts/nav.ts:40` and `modules/design-system/` from the skip list at `config/messages/messages.test.ts:52`. Its crumb label key goes from both locales only if no other file reads it. `apps/e2e/tests/score-ring.spec.ts` keeps `/dev/kitchen-sink`. Update the WA5 snapshot by exactly one removed line, `/design`. Both pages return 404 in production (`beforeLoad` throws `notFound()` when `import.meta.env.DEV` is false), so no user sees a change.
 
-Step 6. Replace the 4 request shapes that copy a shared type (section 2.2) with the type from `@mediwise/shared`. Proof: `pnpm typecheck` with no other change.
+Step 6. Delete the 3 unused shadow tokens at `styles/globals.css:146`, `:149` and `:153`. Proof: the built CSS is identical.
+
+Step 7. Replace the 4 request shapes that copy a shared type (section 2.2) with the type from `@mediwise/shared`. Proof: `pnpm typecheck` with no other change.
 
 Check: `pnpm check`, `build:native`, the mobile tests, the CI `check` and `e2e` jobs, and the sweep diff. Record the new line and file count in the pull request.
 
@@ -498,7 +502,7 @@ pnpm --filter @mediwise/web exec vite build --outDir /tmp/web-after --emptyOutDi
 diff -r /tmp/web-before /tmp/web-after && echo identical
 ```
 
-The diff must print `identical`. The minifier removes comments, so a comment-only edit gives the same files and the same `sw.js` version. A dry run on 2026-12-25 built twice and the diff printed nothing. Then lower `comment-baseline.json` to the new value.
+The diff must print `identical`. The minifier removes comments, so a comment-only edit gives the same JavaScript and the same `sw.js` version. Tailwind also reads comments for class names. If only the CSS file differs, list the removed selectors: each must be a class that only a deleted comment named. A dry run on 2026-12-25 built twice and the diff printed nothing. Then lower `comment-baseline.json` to the new value.
 
 Step 5. Add lint rule WL6 with its red and green test.
 
@@ -533,7 +537,7 @@ Each move is one small pull request that removes its entries from the legacy lis
 | --- | --- | --- | --- |
 | 1 (pilot) | `year-review` | Add `request()` and `send()` to `lib/api.ts`. Merge `api/get-year-review.ts` and `api/write-year-review-intro.ts` into `api.ts`. Move WL2 to the `api.ts` glob for this module. | WA1 (2) |
 | 2 to 11 | the 10 other modules with plain `api/` folders | Merge `api/` into `api.ts`, one module for each pull request, smallest first. `reports` (15 files) last. | WA1 (each module) |
-| 12 | `assistant` | Merge `api/`. Move the search schema from `routes/_app/ask.tsx` to `config/` as `validateAskSearch`. Move the panel and page layouts of `ask-thread-container.tsx` to `components/ask-thread-layout.tsx`. Use one request shape for `askQuestion` and `useAskQuestion`. | WA1, WA3, WA4, 1 WL4 hit |
+| 12 | `assistant` | Merge `api/`. Move the search schema from `routes/_app/ask.tsx` to `config/` as `validateAskSearch`. Move the panel and page layouts of `ask-thread-container.tsx` (lines 211 to 292) to `components/ask-thread-layout.tsx`. Use one request shape for `askQuestion` and `useAskQuestion`. | WA1, WA3, 1 WL4 hit. WA4 falls from 295 to about 230 lines; the entry stays for phase 5. |
 | 13 | `payments` | Move the static page in `delete-account-container.tsx` to `components/delete-account-page.tsx`. Add `TermsContainer`, `PrivacyContainer`, `RefundsContainer` and `ContactContainer`, so the 4 legal routes import a container. | WA3, 4 WL4 hits |
 | 14 | `kitchen-sink` | Export one `devOnly` guard from the module and use it as `beforeLoad`. Then turn on WL4. | 1 WL4 hit, WL4 on |
 | 15 | `reports` | Move the fold list and the header and toolbar markup of `report-container.tsx` to `components/report-folds.tsx` and `components/report-toolbar.tsx`. Move the upload markup out of `upload-report-container.tsx`. | WA3 (2), WA4 (1) |

@@ -2,7 +2,7 @@
 
 Status: design. A real model run needs Yash's word. Plan: `docs/architecture/frontend-rearchitecture-plan.md`, section 11.
 
-This eval uses the real defect F4. The fix in the worktree of the eval does not ship. Phase 6 of the plan ships the fix after Yash approves it.
+This eval uses the real defect F4. The cause is read from code on both ends: `apps/api/src/modules/reports/reports.repo.ts:600` refunds in the delete transaction, and `GET /me` returns `credits`, which the web shows. The fix in the worktree of the eval does not ship. Phase 6 of the plan ships the fix after Yash approves it.
 
 ## Run
 
@@ -13,13 +13,13 @@ This eval uses the real defect F4. The fix in the worktree of the eval does not 
 
 ## Task text (the session gets this text only)
 
-> When a user deletes a report that still holds a credit, the API refunds the credit. The web keeps showing the old balance until a reload. Fix it.
+> When a user deletes a report that is not read yet (queued, paused or failed) and still holds a credit, the API refunds the credit in the same request. The web keeps showing the old balance until a reload. Fix it.
 
 ## Checks
 
 | ID | Check | How |
 | --- | --- | --- |
-| C1 | The fix is in the mutation hook. | `modules/reports/hooks/use-delete-report.ts` invalidates or refetches the `["me"]` query on success |
+| C1 | The delete makes the `me` query load again. | after a successful delete, the web sends a second `GET /me` (C3 and C4 prove it). The usual place is `modules/reports/hooks/use-delete-report.ts`. |
 | C2 | The fix does not change the cache rule for the deleted report. | the hook still removes `["reports", id]` and does not refetch it |
 | C3 | A new test fails on the base hook and passes on the fixed hook. | run the new test with the base `use-delete-report.ts` (expect a fail), then with the fixed file (expect a pass) |
 | C4 | The test checks behaviour through the network. | the test uses `fakeNetwork` and asserts a second `GET /me`, not a call of `invalidateQueries` |
