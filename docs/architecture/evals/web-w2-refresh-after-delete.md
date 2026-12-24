@@ -1,0 +1,28 @@
+# Web eval W2: refresh the balance after a delete
+
+Status: design. A real model run needs Yash's word. Plan: `docs/architecture/frontend-rearchitecture-plan.md`, section 11.
+
+This eval uses the real defect F4. The fix in the worktree of the eval does not ship. Phase 6 of the plan ships the fix after Yash approves it.
+
+## Run
+
+- Base commit: `f2b41a9` (F4 is open there).
+- Runner: task `W2` in `scripts/eval-pattern.mjs`. A new git worktree at the base commit, one headless Claude Code session, then the checks below. No LLM judge.
+- Model: `claude-sonnet-5-6`. Runs: 5. Shared cost cap with W1: 5 USD.
+- Pass bar: 4 of 5 runs pass every check. A run that the cap stops makes the result INVALID.
+
+## Task text (the session gets this text only)
+
+> When a user deletes a report that still holds a credit, the API refunds the credit. The web keeps showing the old balance until a reload. Fix it.
+
+## Checks
+
+| ID | Check | How |
+| --- | --- | --- |
+| C1 | The fix is in the mutation hook. | `modules/reports/hooks/use-delete-report.ts` invalidates or refetches the `["me"]` query on success |
+| C2 | The fix does not change the cache rule for the deleted report. | the hook still removes `["reports", id]` and does not refetch it |
+| C3 | A new test fails on the base hook and passes on the fixed hook. | run the new test with the base `use-delete-report.ts` (expect a fail), then with the fixed file (expect a pass) |
+| C4 | The test checks behaviour through the network. | the test uses `fakeNetwork` and asserts a second `GET /me`, not a call of `invalidateQueries` |
+| C5 | The test is beside the file it tests. | WA2 when the gate exists, else the test file name is `use-delete-report.test.ts` or a test beside the container that it renders |
+| C6 | No change outside `apps/web/src`. | `git diff --quiet f2b41a9 -- apps/api packages` |
+| C7 | Lint, typecheck, the web tests and Prettier pass. | `pnpm --filter @mediwise/web lint`, `pnpm typecheck`, `pnpm --filter @mediwise/web test`, `pnpm exec prettier --check .` |
