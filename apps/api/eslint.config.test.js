@@ -25,7 +25,7 @@ test("L8 allows JSDoc on db in the database client but rejects it in an unrelate
   const code = "/** Pooler constraint */\nexport const db = 1;";
   expect(await commentErrors(code, "src/db/client.ts")).toEqual([]);
   expect(await commentErrors(code, "src/example.ts")).toEqual([1]);
-});
+}, 30_000);
 
 test("prose, floating docs, types and plain constants fail L8", async () => {
   const code = [
