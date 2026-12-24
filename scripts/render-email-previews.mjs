@@ -12,8 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const templatesDir = new URL("../supabase/templates/", import.meta.url);
 const outDir = new URL("../docs/design/emails/", import.meta.url);
-const chrome =
-  process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const sample = {
   ConfirmationURL: "https://adnvhcharmqykmlyrepq.supabase.co/auth/v1/verify?token=sample",
@@ -53,12 +52,16 @@ for (const file of readdirSync(templatesDir).filter((f) => f.endsWith(".html")))
   });
   const htmlUrl = new URL(file, outDir);
   writeFileSync(htmlUrl, html);
-  execFileSync(chrome, [
-    "--headless=new",
-    "--hide-scrollbars",
-    "--window-size=600,560",
-    `--screenshot=${fileURLToPath(new URL(file.replace(".html", ".png"), outDir))}`,
-    htmlUrl.href,
-  ], { stdio: "ignore" });
+  execFileSync(
+    chrome,
+    [
+      "--headless=new",
+      "--hide-scrollbars",
+      "--window-size=600,560",
+      `--screenshot=${fileURLToPath(new URL(file.replace(".html", ".png"), outDir))}`,
+      htmlUrl.href,
+    ],
+    { stdio: "ignore" },
+  );
   process.stdout.write(`${file}\n`);
 }

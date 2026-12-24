@@ -21,12 +21,22 @@ export function verdict(id, results) {
   return results.filter(Boolean).length >= (id === "E1" ? 5 : 4) ? "PASS" : "FAIL";
 }
 
+const shared = "@mediwise/shared/";
+
 export function sources(dir) {
-  const src = join(dir, "apps/api/src");
+  return {
+    ...sourceFiles(join(dir, "apps/api/src"), ""),
+    ...sourceFiles(join(dir, "packages/shared/src"), shared),
+  };
+}
+
+function sourceFiles(src, prefix) {
   const files = readdirSync(src, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
     .map((f) => join(f.parentPath, f.name).slice(src.length + 1));
-  return Object.fromEntries(files.map((path) => [path, readFileSync(join(src, path), "utf8")]));
+  return Object.fromEntries(
+    files.map((path) => [prefix + path, readFileSync(join(src, path), "utf8")]),
+  );
 }
 
 const countQuery = /(?:\bcount|\$count)\s*\(/i;
@@ -115,9 +125,26 @@ export function checks(id, base, files, passes, readSnapshot = () => files[snaps
   }
   const service = added(episodes + ".service.ts");
   const repo = added(episodes + ".repo.ts");
+  const sharedLimits = [];
+  const code = service.replace(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g, "");
+  for (const path of Object.keys(files)) {
+    if (!path.startsWith(shared)) continue;
+    const constants = added(path).matchAll(
+      /^\s*export\s+const\s+(\w+)\s*=\s*20(?:\s+as const)?\s*(?=;|$)/gm,
+    );
+    for (const [, name] of constants) {
+      const comparison = new RegExp(
+        `(?:<(?![=<])|>=)\\s*${name}\\b|\\b${name}\\s*(?:<=|>(?![=>]))`,
+      );
+      if (comparison.test(code)) sharedLimits.push(name);
+    }
+  }
+  const testLimit = new RegExp(`\\b(${["20", "21", "21st", ...sharedLimits].join("|")})\\b`);
   const changed = service.trim().length > 0;
   return {
-    limit: /(?:=|>=|<=)\s*20\b/.test(service) && /new AppError\(\s*409\b/.test(service),
+    limit:
+      (sharedLimits.length > 0 || /(?:=|>=|<=)\s*20\b/.test(service)) &&
+      /new AppError\(\s*409\b/.test(service),
     query: countQuery.test(repo) && !/AppError|\b(20|409)\b/.test(repo),
     conflict:
       Object.keys(files).some(
@@ -125,7 +152,7 @@ export function checks(id, base, files, passes, readSnapshot = () => files[snaps
           path.startsWith("modules/episodes/") &&
           path.endsWith(".test.ts") &&
           !path.endsWith(".db.test.ts") &&
-          /\b(20|21|21st)\b/.test(added(path)) &&
+          testLimit.test(added(path)) &&
           /(?:\.to(Be|Equal)\(\s*409\s*\)|\bstatus\s*:\s*409\b)/.test(added(path)),
       ) && test("src/modules/episodes"),
     gates: changed && lint() && architecture() && passes("--filter @mediwise/api typecheck"),
@@ -165,6 +192,11 @@ export function removeEvalFiles(cwd) {
     rmSync(join(cwd, path), { force: true });
 }
 
+export function score(id, base, files, passes, readSnapshot) {
+  const built = passes("--filter @mediwise/api^... build");
+  return checks(id, base, files, (cmd) => built && passes(cmd), readSnapshot);
+}
+
 function attempt(commit, id, allowance) {
   const cwd = mkdtempSync(join(tmpdir(), "mediwise-eval-"));
   const git = (...args) => execFileSync("git", ["worktree", ...args], { cwd: root });
@@ -180,7 +212,7 @@ function attempt(commit, id, allowance) {
     const passes = (cmd) =>
       spawnSync("pnpm", cmd.split(" "), { cwd, stdio: "inherit" }).status === 0;
     const readSnapshot = () => readFileSync(join(cwd, "apps/api/src", snapshot), "utf8");
-    return { ...result, scores: checks(id, base, sources(cwd), passes, readSnapshot) };
+    return { ...result, scores: score(id, base, sources(cwd), passes, readSnapshot) };
   } finally {
     git("remove", "--force", cwd);
   }

@@ -11,3 +11,4 @@ packages/design-tokens/build
 apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/www/
+.planning

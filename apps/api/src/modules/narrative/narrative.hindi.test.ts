@@ -59,7 +59,9 @@ describe("validateHindi", () => {
       "Triglycerides have watch status, LDL cholesterol has risk status, and your liver and kidney markers have optimal status.";
     const text =
       "Triglycerides ध्यान दें वाली स्थिति में हैं और LDL cholesterol जोखिम वाली स्थिति में है। आपके लिवर और किडनी के मार्कर सबसे अच्छी स्थिति में हैं।";
-    expect(validateHindi([source], [{ n: 1, text }], ["LDL cholesterol", "Triglycerides"])).toEqual([]);
+    expect(validateHindi([source], [{ n: 1, text }], ["LDL cholesterol", "Triglycerides"])).toEqual(
+      [],
+    );
   });
 
   test("both Hindi count forms and a retest interval pass", () => {
@@ -112,7 +114,12 @@ describe("writeHindi", () => {
     edge.create.mockResolvedValueOnce(toolUse(hindi));
     const usage = stepUsage("claude-haiku-5-5");
     const result = await writeHindi(english, names, usage);
-    expect(result).toEqual(new Map([[english[0], hindi[0]!.text], [english[1], hindi[1]!.text]]));
+    expect(result).toEqual(
+      new Map([
+        [english[0], hindi[0]!.text],
+        [english[1], hindi[1]!.text],
+      ]),
+    );
     expect(usage).toMatchObject({ inputTokens: 800, outputTokens: 300 });
   });
 
