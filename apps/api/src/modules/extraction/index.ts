@@ -3,7 +3,6 @@ export {
   callTool,
   extractReport,
   mapMarkers,
-  type MarkerMapping,
   type ReportFileData,
   type ReportPage,
   printedRange,

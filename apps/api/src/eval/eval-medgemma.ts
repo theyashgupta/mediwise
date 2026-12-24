@@ -35,8 +35,6 @@ import {
   type Issue,
 } from "./medgemma-results.js";
 
-export { updateTable };
-
 const research = fileURLToPath(new URL("../../../../docs/research/", import.meta.url));
 const engineFixtures = fileURLToPath(
   new URL("../../../../packages/engine/fixtures/", import.meta.url),

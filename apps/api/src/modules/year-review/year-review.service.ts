@@ -13,13 +13,13 @@ import * as repo from "./year-review.repo.js";
 
 type Loaded = Awaited<ReturnType<typeof listSeries>>;
 type Point = Loaded["series"][number]["points"][number];
-export type YearReview = NonNullable<ReturnType<typeof buildYearReview>>;
+type YearReview = NonNullable<ReturnType<typeof buildYearReview>>;
 
 const windowMonths = 13;
 const maxIntroSentences = 4;
 
 /** Returns the ISO date a number of calendar months before an ISO date. */
-export function monthsBefore(date: string, months: number) {
+function monthsBefore(date: string, months: number) {
   const day = new Date(`${date}T00:00:00Z`);
   day.setUTCMonth(day.getUTCMonth() - months);
   return day.toISOString().slice(0, 10);
@@ -99,7 +99,7 @@ function plural(count: number, word: string) {
 }
 
 /** Writes the intro from the review data alone, for when Claude gives no intro that passes the validator. */
-export function engineIntro(review: YearReview) {
+function engineIntro(review: YearReview) {
   const { score, moved, stillAtRisk, reportCount, labCount } = review;
   const better = moved.filter(({ direction }) => direction === "improved").length;
   const worse = moved.length - better;
@@ -181,7 +181,7 @@ function introTool(keys: string[]): Anthropic.Tool {
 }
 
 /** Writes the review data as short lines with every marker key, the only facts Claude may use. */
-export function reviewFacts(review: YearReview) {
+function reviewFacts(review: YearReview) {
   const value = (reading: { value: number; status: string }, unit: string | null) =>
     `${reading.value}${unit ? ` ${unit}` : ""} (${reading.status === "unknown" ? "no status" : reading.status})`;
   const lines = [

@@ -134,12 +134,9 @@ export type FindingRule =
   | "unknown_key"
   | "unknown_marker"
   | "settled_as_current";
-export type FindingProblem = { rule: FindingRule; message: string };
+type FindingProblem = { rule: FindingRule; message: string };
 export type FindingsUsage = StepUsage & { rejections?: FindingRule[]; dropped?: number };
-export type Finding = Omit<
-  FindingDraft,
-  "facts" | "note" | "askDoctor" | "direction" | "settlement"
-> & {
+type Finding = Omit<FindingDraft, "facts" | "note" | "askDoctor" | "direction" | "settlement"> & {
   body: string;
 };
 

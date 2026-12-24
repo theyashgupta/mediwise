@@ -3,7 +3,7 @@ import { env } from "../../config/env.js";
 import { supabase } from "../../lib/supabase.js";
 import * as repo from "./credits.repo.js";
 
-export const noCreditsMessage = "You have no report credits left.";
+const noCreditsMessage = "You have no report credits left.";
 const noFreeCreditMessage = "You have no free credits.";
 const readsPerDay = 5;
 const questionsPerRead = 5;
@@ -48,7 +48,7 @@ export async function refundReport(reportId: string) {
   await repo.refundReportCredit(reportId);
 }
 
-export type QuestionsNextStep = "use_credit" | "buy" | "add_report";
+type QuestionsNextStep = "use_credit" | "buy" | "add_report";
 
 /**
  * Picks the next step open to a user with no questions left.

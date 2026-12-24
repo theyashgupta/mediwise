@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    "apps/api": {
+      "entry": [
+        "src/index.ts",
+        "src/app.ts",
+        "src/db/schema.ts",
+        "src/**/*.test.ts",
+        "vitest.*.ts",
+        "eslint.config.test.js"
+      ],
+      "project": ["src/**/*.ts"],
+      "vitest": false
+    }
+  }
+}

@@ -135,7 +135,7 @@ function plural(count: number, one: string, other: string) {
 }
 
 /** Writes the summary from the grouped episode alone, for when Claude gives no summary that passes the validator. */
-export function engineSummary(episode: Episode) {
+function engineSummary(episode: Episode) {
   const { timeline, repeated, outstanding, from, to } = episode;
   if (!from || !to) return ["This episode has no reports yet."];
   const sentences = [
@@ -235,7 +235,7 @@ function studyKey(index: number) {
  * @remarks
  * Takes the engine output alone, so the episode name and the user's note can never reach a prompt.
  */
-export function episodeFacts(episode: Episode) {
+function episodeFacts(episode: Episode) {
   const status = (value: string | null) => (value ? value : "no status");
   const lines = [
     `Episode: ${episode.timeline.length} reports from ${episode.from} to ${episode.to}.`,
@@ -263,7 +263,7 @@ export function episodeFacts(episode: Episode) {
 type Problem = { message: string; index?: number };
 
 /** Lists every reason a summary breaks the narrative copy rules, cites an unknown key, or suggests a test. */
-export function validateSummary(sentences: Sentence[], allowed: Set<string>): Problem[] {
+function validateSummary(sentences: Sentence[], allowed: Set<string>): Problem[] {
   const problems: Problem[] = validateNarrative(
     sentences.map((sentence) => ({ ...sentence, section: "The headline" as const })),
     allowed,

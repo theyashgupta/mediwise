@@ -1,7 +1,7 @@
 import { maxReportTitleLength, type StudyKind } from "@mediwise/shared";
 import { isVital } from "../studies/index.js";
 
-export type TitleFacts = {
+type TitleFacts = {
   markerCount: number;
   markerDate: string | null;
   studies: { kind: StudyKind; performedAt: string | null }[];

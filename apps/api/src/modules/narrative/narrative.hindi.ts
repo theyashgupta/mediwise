@@ -43,10 +43,11 @@ Example, as write_hindi input for the items "1. LDL cholesterol is 162 mg/dL, wh
 const maxFixRounds = 2;
 const diagnosisEn = /\bdiagnos|\bdisease\b/i;
 const diagnosisHi = /निदान|बीमारी/;
-const markerCounts = /(?<![.,\d])\b(\d+)\s+(?:[\p{L}\p{M}\u200D]+\s+){0,2}में\s+से\s+(\d+)\b(?![.,]\d)/gu;
+const markerCounts =
+  /(?<![.,\d])\b(\d+)\s+(?:[\p{L}\p{M}\u200D]+\s+){0,2}में\s+से\s+(\d+)\b(?![.,]\d)/gu;
 const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 
-export type HindiProblem = { message: string; index?: number };
+type HindiProblem = { message: string; index?: number };
 export type HindiUsage = StepUsage & { rejections?: string[] };
 
 /**
