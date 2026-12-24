@@ -49,7 +49,6 @@ const skipped = [
   "components/ui/",
   "config/messages/",
   "modules/admin/",
-  "modules/design-system/",
   "modules/kitchen-sink/",
   "modules/payments/config/policies.ts",
   "routeTree.gen.ts",

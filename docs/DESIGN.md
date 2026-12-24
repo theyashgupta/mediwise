@@ -468,7 +468,7 @@ They live in `apps/web/src/common/components/surface/`, not in a `packages/ui` p
 | `StatTile` | `dt` and `dd` in a `dl` | One number with a label, an optional unit and an optional status mark. Always solid. The dashboard shows the marker counts by status with it. |
 | `PageHeader glass` | `GlassSurface` | The report page header. |
 
-`/design` (dev builds only) shows every component in both themes, over a backdrop with content under the glass. "Show the solid fallback" turns glass off for the page, the same way a slow device does.
+`/dev/kitchen-sink` (dev builds only) shows every component in both themes, over a backdrop with content under the glass. "Show the solid fallback" turns glass off for the page, the same way a slow device does.
 
 | Do | Do not |
 | - | - |
@@ -486,7 +486,7 @@ Screenshots use the demo account (made-up profile "Arjun Mehta", the two sample 
 | Dashboard | [after](design/pages/after-v2-dashboard-light-phone.jpg) | [after](design/pages/after-v2-dashboard-light.jpg) | [after](design/pages/after-v2-dashboard-dark-phone.jpg) | [after](design/pages/after-v2-dashboard-dark.jpg) |
 | Report header | [after](design/pages/after-v2-report-light-phone.jpg) | [after](design/pages/after-v2-report-light.jpg) | [after](design/pages/after-v2-report-dark-phone.jpg) | [after](design/pages/after-v2-report-dark.jpg) |
 | Sign in | [before](design/pages/before-v2-login-light-phone.jpg), [after](design/pages/after-v2-login-light-phone.jpg) | [before](design/pages/before-v2-login-light.jpg), [after](design/pages/after-v2-login-light.jpg) | [before](design/pages/before-v2-login-dark-phone.jpg), [after](design/pages/after-v2-login-dark-phone.jpg) | [before](design/pages/before-v2-login-dark.jpg), [after](design/pages/after-v2-login-dark.jpg) |
-| `/design` | | [after](design/pages/after-v2-design-light.jpg) | | [after](design/pages/after-v2-design-dark.jpg) |
+| Former component gallery | | [after](design/pages/after-v2-design-light.jpg) | | [after](design/pages/after-v2-design-dark.jpg) |
 
 At 390 px and 1440 px no page scrolls sideways.
 

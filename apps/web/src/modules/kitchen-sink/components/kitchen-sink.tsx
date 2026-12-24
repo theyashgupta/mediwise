@@ -4,10 +4,14 @@ import {
   Inbox,
   MoreHorizontal,
   Plus,
+  Printer,
+  Search,
+  Share,
   Share2,
+  Upload,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Disclaimer } from "@/common/components/disclaimer";
@@ -77,7 +81,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { locales, messages } from "@/config/messages";
 
+import {
+  GlassBadge,
+  GlassButton,
+  GlassCard,
+  GlassDialogContent,
+  GlassSurface,
+} from "@/common/components/surface/glass";
+import { StatTile } from "@/common/components/surface/stat-tile";
+import { cn } from "@/lib/utils";
+import { Mascot, type MascotState } from "@/modules/mascot";
+import { Textarea } from "@/common/components/controls/textarea";
+
 const themes = ["light", "dark"] as const;
+
+const mascotStates: MascotState[] = ["idle", "listening", "thinking", "talking"];
 
 const swatches = [
   { name: "background", className: "bg-background" },
@@ -143,6 +161,19 @@ function SampleForm() {
         </Button>
       </form>
     </Form>
+  );
+}
+
+function Backdrop({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("relative overflow-hidden rounded-xl border bg-background p-4", className)}>
+      <div className="pointer-events-none absolute inset-x-4 top-6 space-y-2" aria-hidden>
+        <div className="h-8 w-40 rounded-md bg-primary" />
+        <p className="text-sm">Content under the glass shows through the blur.</p>
+        <div className="h-3 w-3/4 rounded-full bg-chart-2" />
+      </div>
+      <div className="relative">{children}</div>
+    </div>
   );
 }
 
@@ -226,9 +257,28 @@ function Specimens() {
           <Button size="sm">Small</Button>
           <Button>Default</Button>
           <Button size="lg">Large</Button>
+          <Button>
+            <Upload aria-hidden />
+            Upload a report
+          </Button>
+          <IconButton label="Share this report">
+            <Share aria-hidden />
+          </IconButton>
+          <IconButton label="Print" size="sm">
+            <Printer aria-hidden />
+          </IconButton>
           <IconButton variant="outline" label="Add">
             <Plus aria-hidden />
           </IconButton>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button loading>Saving</Button>
+          <Button variant="outline" loading>
+            Loading
+          </Button>
+          <Button variant="outline" disabled>
+            Export
+          </Button>
         </div>
       </Specimen>
 
@@ -244,7 +294,7 @@ function Specimens() {
         </div>
       </Specimen>
 
-      <Specimen title="Input, Label and Select">
+      <Specimen title="Input, Label, Select and Textarea">
         <div className="grid gap-4 @lg:grid-cols-2">
           <Field label="Email">
             <Input id={`${id}-email`} type="email" placeholder="you@example.com" />
@@ -262,6 +312,36 @@ function Specimens() {
               <SelectItem value="child">Child</SelectItem>
             </Select>
           </Field>
+          <Field label="Name" hint="MediWise shows this name on every page.">
+            <Input defaultValue="Arjun Mehta" />
+          </Field>
+          <Field label="Email" error="Type an email address.">
+            <Input type="email" defaultValue="arjun.demo@" />
+          </Field>
+          <Field label="Ancestry" hint="MediWise calibrates some ranges by ancestry.">
+            <Select defaultValue="south-asian">
+              <SelectItem value="south-asian">South Asian</SelectItem>
+              <SelectItem value="east-asian">East Asian</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
+            </Select>
+          </Field>
+          <Field label="Sex" error="Select a sex.">
+            <Select placeholder="Select">
+              <SelectItem value="female">Female</SelectItem>
+              <SelectItem value="male">Male</SelectItem>
+            </Select>
+          </Field>
+          <Field label="Note" hint="Only you can see this note.">
+            <Textarea defaultValue="Fasting sample, taken at 8 in the morning." />
+          </Field>
+          <Field label="Email" hint="You cannot change your email.">
+            <Input disabled defaultValue="arjun.demo@example.com" />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Input size="sm" aria-label="Small" placeholder="Search markers" className="w-48" />
+          <Input aria-label="Medium" placeholder="Search markers" className="w-48" />
+          <Input size="lg" aria-label="Large" placeholder="Search markers" className="w-48" />
         </div>
       </Specimen>
 
@@ -480,16 +560,147 @@ function Specimens() {
         <SourceList sources={sources} />
         <Disclaimer />
       </Specimen>
+
+      <Specimen title="GlassSurface: bar, surface and overlay layers">
+        <Backdrop className="grid gap-3 pt-14">
+          {(["bar", "surface", "overlay"] as const).map((layer) => (
+            <GlassSurface key={layer} layer={layer} className="rounded-xl border px-4 py-3">
+              <p className="font-mono text-sm">layer=&quot;{layer}&quot;</p>
+              <p className="text-sm text-muted-foreground">Muted text passes 4.5:1 on this tint.</p>
+            </GlassSurface>
+          ))}
+        </Backdrop>
+      </Specimen>
+
+      <Specimen title="Phone top bar skin">
+        <Backdrop className="h-72 p-0">
+          <div className="flex h-full">
+            <div className="min-w-0 flex-1">
+              <GlassSurface
+                layer="bar"
+                className="flex h-12 items-center gap-2 border-b px-4 text-sm"
+              >
+                <span className="text-muted-foreground">Reports</span>
+                <span className="text-muted-foreground">/</span>
+                <span>Sunrise Diagnostics</span>
+                <Search className="ml-auto size-4 text-muted-foreground" aria-hidden />
+              </GlassSurface>
+            </div>
+          </div>
+        </Backdrop>
+      </Specimen>
+
+      <Specimen title="GlassCard">
+        <Backdrop className="pt-14">
+          <GlassCard>
+            <CardHeader>
+              <CardTitle>Sign in</CardTitle>
+              <CardDescription>Sign in to see your reports.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm">A frame, never a result.</CardContent>
+            <CardFooter className="gap-2">
+              <Button size="sm">Sign in</Button>
+              <GlassButton size="sm">Create an account</GlassButton>
+            </CardFooter>
+          </GlassCard>
+        </Backdrop>
+      </Specimen>
+
+      <Specimen title="PageHeader with glass, GlassButton and GlassBadge">
+        <Backdrop className="pt-14">
+          <PageHeader
+            glass
+            title="Sunrise Diagnostics"
+            description="18 May 2025 · 36 markers"
+            actions={
+              <GlassButton>
+                <FileDown aria-hidden />
+                Export for doctor
+              </GlassButton>
+            }
+          />
+          <div className="flex flex-wrap gap-2">
+            <GlassBadge>Latest</GlassBadge>
+            <GlassBadge>6 files</GlassBadge>
+          </div>
+        </Backdrop>
+      </Specimen>
+
+      <Specimen title="GlassDialog (opens in the page theme)">
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="outline">Open the glass dialog</Button>
+          </DialogTrigger>
+          <GlassDialogContent>
+            <DialogHeader>
+              <DialogTitle>Keyboard shortcuts</DialogTitle>
+              <DialogDescription>Press G, then a letter, to go to a page.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Close</Button>
+              </DialogClose>
+            </DialogFooter>
+          </GlassDialogContent>
+        </Dialog>
+      </Specimen>
+
+      <Specimen title="Mascot: 96 px on desktop, 48 px on a phone">
+        {[96, 48].map((size) => (
+          <ul key={size} className="flex flex-wrap items-end gap-6">
+            {mascotStates.map((state) => (
+              <li key={state} className="grid justify-items-center gap-2">
+                <Mascot state={state} size={size} />
+                <span className="font-mono text-xs text-muted-foreground">{state}</span>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </Specimen>
+
+      <Specimen title="StatTile: always solid, results only">
+        <dl
+          className="grid grid-cols-2 gap-2 @lg:grid-cols-4"
+          aria-label="Sample markers by status"
+        >
+          <StatTile label="Optimal" value={21} status="optimal" />
+          <StatTile label="Watch" value={8} status="watch" />
+          <StatTile label="Risk" value={7} status="risk" />
+          <StatTile label="Fasting glucose" value="118" unit="mg/dL" />
+        </dl>
+      </Specimen>
     </div>
   );
 }
 
+/**
+ * Turns glass off for the whole page, the same way a slow device does.
+ */
+function useSolidFallback() {
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (solid) root.dataset.glass = "off";
+    else delete root.dataset.glass;
+    return () => {
+      delete root.dataset.glass;
+    };
+  }, [solid]);
+  return [solid, setSolid] as const;
+}
+
 export function KitchenSink() {
+  const [solid, setSolid] = useSolidFallback();
   return (
     <>
       <PageHeader
         title="Kitchen sink"
         description="Every primitive and common component, in both themes. Dev builds only."
+        actions={
+          <Button variant="outline" aria-pressed={solid} onClick={() => setSolid(!solid)}>
+            {solid ? "Show glass" : "Show the solid fallback"}
+          </Button>
+        }
       />
       <div className="grid gap-6 xl:grid-cols-2">
         {themes.map((theme) => (

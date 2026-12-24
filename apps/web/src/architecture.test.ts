@@ -25,7 +25,6 @@ test("the generated route list matches the expected full paths", () => {
       "/contact",
       "/credits",
       "/delete-account",
-      "/design",
       "/dev/kitchen-sink",
       "/episodes/$episodeId",
       "/forgot-password",

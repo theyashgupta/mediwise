@@ -21,7 +21,6 @@ import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppAskRouteImport } from './routes/_app/ask'
 import { Route as AppCompareRouteImport } from './routes/_app/compare'
 import { Route as AppCreditsRouteImport } from './routes/_app/credits'
-import { Route as AppDesignRouteImport } from './routes/_app/design'
 import { Route as AppProfilesRouteImport } from './routes/_app/profiles'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppYearReviewRouteImport } from './routes/_app/year-review'
@@ -97,11 +96,6 @@ const AppCompareRoute = AppCompareRouteImport.update({
 const AppCreditsRoute = AppCreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDesignRoute = AppDesignRouteImport.update({
-  id: '/design',
-  path: '/design',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProfilesRoute = AppProfilesRouteImport.update({
@@ -207,7 +201,6 @@ export interface FileRoutesByFullPath {
   '/ask': typeof AppAskRoute
   '/compare': typeof AppCompareRoute
   '/credits': typeof AppCreditsRoute
-  '/design': typeof AppDesignRoute
   '/profiles': typeof AppProfilesRoute
   '/settings': typeof AppSettingsRoute
   '/year-review': typeof AppYearReviewRoute
@@ -238,7 +231,6 @@ export interface FileRoutesByTo {
   '/ask': typeof AppAskRoute
   '/compare': typeof AppCompareRoute
   '/credits': typeof AppCreditsRoute
-  '/design': typeof AppDesignRoute
   '/profiles': typeof AppProfilesRoute
   '/settings': typeof AppSettingsRoute
   '/year-review': typeof AppYearReviewRoute
@@ -271,7 +263,6 @@ export interface FileRoutesById {
   '/_app/ask': typeof AppAskRoute
   '/_app/compare': typeof AppCompareRoute
   '/_app/credits': typeof AppCreditsRoute
-  '/_app/design': typeof AppDesignRoute
   '/_app/profiles': typeof AppProfilesRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/year-review': typeof AppYearReviewRoute
@@ -305,7 +296,6 @@ export interface FileRouteTypes {
     | '/ask'
     | '/compare'
     | '/credits'
-    | '/design'
     | '/profiles'
     | '/settings'
     | '/year-review'
@@ -336,7 +326,6 @@ export interface FileRouteTypes {
     | '/ask'
     | '/compare'
     | '/credits'
-    | '/design'
     | '/profiles'
     | '/settings'
     | '/year-review'
@@ -368,7 +357,6 @@ export interface FileRouteTypes {
     | '/_app/ask'
     | '/_app/compare'
     | '/_app/credits'
-    | '/_app/design'
     | '/_app/profiles'
     | '/_app/settings'
     | '/_app/year-review'
@@ -487,13 +475,6 @@ declare module '@tanstack/react-router' {
       path: '/credits'
       fullPath: '/credits'
       preLoaderRoute: typeof AppCreditsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/design': {
-      id: '/_app/design'
-      path: '/design'
-      fullPath: '/design'
-      preLoaderRoute: typeof AppDesignRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/profiles': {
@@ -630,7 +611,6 @@ interface AppRouteChildren {
   AppAskRoute: typeof AppAskRoute
   AppCompareRoute: typeof AppCompareRoute
   AppCreditsRoute: typeof AppCreditsRoute
-  AppDesignRoute: typeof AppDesignRoute
   AppProfilesRoute: typeof AppProfilesRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppYearReviewRoute: typeof AppYearReviewRoute
@@ -650,7 +630,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAskRoute: AppAskRoute,
   AppCompareRoute: AppCompareRoute,
   AppCreditsRoute: AppCreditsRoute,
-  AppDesignRoute: AppDesignRoute,
   AppProfilesRoute: AppProfilesRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppYearReviewRoute: AppYearReviewRoute,
