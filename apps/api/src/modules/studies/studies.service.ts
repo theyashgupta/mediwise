@@ -155,7 +155,7 @@ function withoutLabel(text: string | null) {
  * unit takes the catalog unit only when the value is plausible in it, because a handwritten form often prints the unit
  * in the field label. A printed range without a number, such as "(Bazett)", is a note and is dropped.
  */
-export function toMeasurement(
+function toMeasurement(
   key: string,
   value: number | string,
   unit: string | null,

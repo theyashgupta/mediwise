@@ -507,7 +507,7 @@ export const userKeys = pgTable("user_keys", {
   createdAt: createdAt(),
 });
 
-export const assistantReviewVerdicts = ["pass", "minor", "critical"] as const;
+const assistantReviewVerdicts = ["pass", "minor", "critical"] as const;
 export type AssistantReviewVerdict = (typeof assistantReviewVerdicts)[number];
 
 export const assistantReviews = pgTable(
@@ -532,7 +532,7 @@ export const clearedQuestion = {
   clearedAt: sql`now()`,
 };
 
-export type DeletionCounts = {
+type DeletionCounts = {
   profiles: number;
   reports: number;
   files: number;

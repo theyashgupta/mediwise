@@ -1,7 +1,6 @@
 export {
   findCreditUsage,
   findQuestionCounts,
-  lockUserCredits,
   type QuestionCounts,
   type Tx,
 } from "./credits.repo.js";

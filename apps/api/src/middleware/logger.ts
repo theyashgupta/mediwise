@@ -37,7 +37,7 @@ export function errorMessage(error: unknown) {
  * The share token is the whole credential of a share link, so the path segment after `/share/` never reaches a log.
  * An error object can carry query values and report text, so production logs only its name and the first 500 characters of its message.
  */
-export function redact(arg: unknown): unknown {
+function redact(arg: unknown): unknown {
   if (typeof arg === "string") return arg.replace(/(\/share\/)[^/\s?#]+/g, "$1***");
   if (!(arg instanceof Error)) return arg;
   const message = errorMessage(arg);

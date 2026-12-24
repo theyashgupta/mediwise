@@ -1,4 +1,4 @@
-export type PrintedTest = { name: string; result: string; panel?: string; page: number };
+type PrintedTest = { name: string; result: string; panel?: string; page: number };
 
 const number = String.raw`(?:[<>]=?\s*)?\d[\d,]*(?:\.\d+)?`;
 const result = new RegExp(

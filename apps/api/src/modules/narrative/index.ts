@@ -7,9 +7,4 @@ export {
   withHeadline,
   writeNarrative,
 } from "./narrative.service.js";
-export {
-  type HindiProblem,
-  type HindiUsage,
-  validateHindi,
-  writeHindi,
-} from "./narrative.hindi.js";
+export { type HindiUsage, writeHindi } from "./narrative.hindi.js";

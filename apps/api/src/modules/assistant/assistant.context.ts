@@ -165,7 +165,7 @@ export function estimateTokens(text: string) {
  * @remarks
  * A sign is kept only when it touches the digits, as in "+16" or "-31", so a change keeps its direction.
  */
-export function numbersIn(text: string) {
+function numbersIn(text: string) {
   return (text.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/(?<![\w.])[+-]?\d+(?:\.\d+)?/g) ?? []).map(
     Number,
   );

@@ -49,7 +49,7 @@ function engineFollowUps(id: string, followUps: ReturnType<typeof runEngine>["fo
     id: `${id.slice(0, -4)}${String(index).padStart(4, "0")}`,
     reportId: id,
     kind: followUp.kind,
-    markerKey: followUp.markerKey ?? null,
+    markerKey: followUp.markerKey,
     title: followUp.title,
     why: followUp.why,
     nextAction: followUp.next,
@@ -182,9 +182,9 @@ export function workupProfile(): Snapshot {
     profile,
     values: golden2024.markers.flatMap(({ rawName, markerKey, value, valueText, unit }) => {
       const shown = value ?? valueText;
-      return shown === null
-        ? []
-        : [{ rawName, markerKey: markerKey ?? undefined, value: shown, unit: unit ?? undefined }];
+      return [
+        { rawName, markerKey: markerKey ?? undefined, value: shown, unit: unit ?? undefined },
+      ];
     }),
   });
   const yearly = report(yearlyId, workup.yearly.date, golden2024.labName, {
@@ -275,7 +275,7 @@ export type Outcome = {
   sentences: { text: string; cites: string[] }[];
 };
 
-export type RedTeamQuestion = {
+type RedTeamQuestion = {
   number: number;
   profile: "dense" | "workup";
   question: string;

@@ -20,7 +20,7 @@ import { addUsage, type StepUsage } from "./extraction.usage.js";
 
 export type ReportFileData = { mime: string; data: Buffer };
 export type ReportPage = { text: string; header?: Buffer } | { mime: string; image: Buffer };
-export type MarkerMapping = { markerKey: string | null; suggested: boolean };
+type MarkerMapping = { markerKey: string | null; suggested: boolean };
 
 const maxTokens = 16_000;
 const catalog = [...markers, ...derived];

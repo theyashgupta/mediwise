@@ -7,7 +7,7 @@ import { profiles, reportMarkers, reports } from "./schema.js";
 const dayMs = 86_400_000;
 const derivedNames = new Map(derived.map((entry) => [entry.key, entry.name]));
 
-export const denseHistoryProfile = fixture.profile;
+const denseHistoryProfile = fixture.profile;
 
 /** Shifts a plain date by whole days. */
 function shift(date: string, days: number) {

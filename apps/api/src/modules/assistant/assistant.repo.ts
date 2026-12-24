@@ -222,7 +222,7 @@ const questionColumns = {
   createdAt: assistantQuestions.createdAt,
 };
 
-export type QuestionRow = Omit<
+type QuestionRow = Omit<
   typeof assistantQuestions.$inferInsert,
   "charged" | "question" | "answer"
 > & { question: string; answer: AssistantAnswer };
