@@ -306,7 +306,7 @@ The A5 legacy list at `HEAD`: `assistant.insertClearedQuestion` (on purpose), `a
 | ID | Gate | Where it runs |
 |---|---|---|
 | G1 | `pnpm deadcode` runs knip on `apps/api` (config in section 5.1). | `pnpm check` (root script, after turbo) |
-| G2 | `node scripts/comment-ratchet.mjs` fails when comment lines per 100 code lines in `apps/api/src` go above `apps/api/comment-baseline.json`. | `pnpm check` |
+| G2 | `node scripts/comment-ratchet.mjs` fails when the comment line count in non-test `.ts` files under `apps/api/src` differs from the integer baseline in `apps/api/comment-baseline.json`. | `pnpm check` |
 | G3 | Husky `pre-commit` runs ESLint on the staged `.ts` files. | each `git commit`, card sessions too |
 | G4 | Required status checks `check` and `e2e` on `main`. | GitHub (waits for Yash, section 9) |
 
@@ -412,7 +412,7 @@ Check: `pnpm check`, then the CI `check` and `e2e` jobs. Record the new line and
 
 Title: `chore(api): cut comments to the rule and add the comment ratchet`
 
-Step 1. Add `scripts/comment-ratchet.mjs` and `apps/api/comment-baseline.json` with the value after pull request 1. The script counts comment lines and code lines in `apps/api/src` non-test files with the TypeScript scanner. It fails when the ratio goes up. Add it to `pnpm check`.
+Step 1. Add `scripts/comment-ratchet.mjs` and `apps/api/comment-baseline.json` with the value after pull request 1. The script uses TypeScript to count comment lines in non-test `.ts` files under `apps/api/src`. It passes only when the count equals the baseline. If the count falls, lower the baseline to match. If it rises, remove other comment lines or raise the baseline in the same commit and explain why in the commit message. Add it to `pnpm check`.
 
 Step 2. Take the build output before the edit:
 
@@ -440,7 +440,7 @@ The diff must print `identical`. A dry run on 2026-12-24 built 158 files twice w
 
 Step 5. Add lint rule L8 (`comments-jsdoc-only`) with its red and green test.
 
-Target: 6.0 comment lines per 100 code lines. If the pass stops above 6.0, record the value and keep the ratchet at it.
+Target: 6.0 comment lines per 100 code lines. If the pass stops above 6.0, record the density. Set the baseline to the final comment line count.
 
 ### 5.3 Proof per kind of change
 
@@ -498,7 +498,7 @@ Decisions taken (each one: to change it, tell the orchestrator):
 1. **Module shape: Option A**, because the drift is in 4 repos and 4 index files, not in the shape, and Option B costs about 108 file moves.
 2. **Deletion before structure**, as Dispatch did with LOCAL-284 before LOCAL-285.
 3. **knip as a dev dependency and a gate**, because it is the only tool that keeps unused exports at 0 by gate. It adds no runtime dependency.
-4. **Comment density target 6.0 per 100 code lines with a ratchet**, because 258 `@remarks` blocks cost 6 lines each and the rule allows `@remarks` only when a reviewer would ask why.
+4. **Comment density target 6.0 per 100 code lines with a ratchet on the total comment line count**, because 258 `@remarks` blocks cost 6 lines each and the rule allows `@remarks` only when a reviewer would ask why.
 5. **No Claude Code hooks**, because card sessions do not run them. Husky `pre-commit` and CI are the gates.
 6. **Pilot: `shares`**, for the reasons in section 7.
 7. **`callTool` stays in `modules/extraction`**, because moving it also moves the usage types. Rule L7 holds the single Claude entry.

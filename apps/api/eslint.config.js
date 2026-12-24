@@ -15,6 +15,12 @@ export default defineConfig(
     rules: { "local/comments-jsdoc-only": "error" },
   },
   {
+    files: ["src/db/client.ts", "src/lib/anthropic.ts", "src/lib/supabase.ts"],
+    rules: {
+      "local/comments-jsdoc-only": ["error", { allowConstants: ["db", "anthropic", "supabase"] }],
+    },
+  },
+  {
     rules: {
       "import/no-restricted-paths": [
         "error",

@@ -2,7 +2,6 @@ import { supabase } from "./supabase.js";
 
 export const reportsBucket = "reports";
 
-/** The `supabase` service role bypasses RLS, so each caller scopes the path to the owner. */
 const bucket = () => supabase.storage.from(reportsBucket);
 
 /** Surface storage failures as bare 500s to hide provider details. */

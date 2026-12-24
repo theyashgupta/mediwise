@@ -29,31 +29,37 @@ function allowsValue(value) {
   );
 }
 
-function allowsNode(node) {
+function allowsNode(node, allowConstants) {
   switch (node.type) {
     case "ExportNamedDeclaration":
     case "ExportDefaultDeclaration":
-      return node.declaration && allowsNode(node.declaration);
+      return node.declaration && allowsNode(node.declaration, allowConstants);
     case "FunctionDeclaration":
     case "TSDeclareFunction":
     case "ClassDeclaration":
     case "MethodDefinition":
       return true;
     case "VariableDeclaration":
-      return node.kind === "const" && node.declarations.every(({ init }) => allowsValue(init));
+      return (
+        node.kind === "const" &&
+        node.declarations.every(
+          ({ id, init }) =>
+            (id.type === "Identifier" && allowConstants.includes(id.name)) || allowsValue(init),
+        )
+      );
     default:
       return isFunctionProperty(node);
   }
 }
 
-function isAttached(source, comment) {
+function isAttached(source, comment, allowConstants) {
   const next = source.getTokenAfter(comment, { includeComments: true });
   if (!next || next.loc.start.line !== comment.loc.end.line + 1) return false;
   const previous = source.getTokenBefore(comment, { includeComments: true });
   if (previous?.loc.end.line === comment.loc.start.line) return false;
   let node = source.getNodeByRangeIndex(next.range[0]);
   while (node && node.range[0] === next.range[0]) {
-    if (allowsNode(node)) return true;
+    if (allowsNode(node, allowConstants)) return true;
     node = node.parent;
   }
   return false;
@@ -63,16 +69,26 @@ const pragma =
   /^\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?|globals?|@ts-(?:expect-error|ignore|check|nocheck)|prettier-ignore|v8 ignore|istanbul ignore|\/\s*<reference)\b/;
 
 const rule = {
-  meta: { type: "problem", schema: [] },
+  meta: {
+    type: "problem",
+    schema: [
+      {
+        type: "object",
+        properties: { allowConstants: { type: "array", items: { type: "string" } } },
+        additionalProperties: false,
+      },
+    ],
+  },
   create(context) {
     const source = context.sourceCode;
+    const allowConstants = context.options[0]?.allowConstants ?? [];
     return {
       "Program:exit"() {
         for (const comment of source.getAllComments()) {
           if (["Hashbang", "Shebang"].includes(comment.type) || pragma.test(comment.value))
             continue;
           const jsdoc = comment.type === "Block" && comment.value.startsWith("*");
-          if (jsdoc && isAttached(source, comment)) continue;
+          if (jsdoc && isAttached(source, comment, allowConstants)) continue;
           context.report({
             loc: comment.loc,
             message: jsdoc

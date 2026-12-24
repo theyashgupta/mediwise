@@ -130,9 +130,7 @@ function thinkingOff(model: string): Anthropic.ThinkingConfigParam {
  * Name the tool in the system prompt and use `auto`, because Sonnet 5.5 rejects a forced tool.
  *
  * @remarks
- * Strict mode returned no markers on a 25-page report, so Zod validates the input. The `anthropic` client has a
- * 3 minute timeout to keep stuck calls inside the worker's 10 minute stale-job window. Its lazy stub import
- * keeps fixtures out of production.
+ * Strict mode returned no markers on a 25-page report, so Zod validates the input.
  */
 export async function callTool(
   tool: Anthropic.Tool,

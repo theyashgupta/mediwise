@@ -12,14 +12,20 @@ test("a service that imports app.ts and Hono fails the boundary rules", async ()
   );
 }, 30_000);
 
-async function commentErrors(code) {
+async function commentErrors(code, filePath = "src/example.ts") {
   const eslint = new ESLint({ cwd: import.meta.dirname });
-  const [result] = await eslint.lintText(code, { filePath: "src/example.ts" });
+  const [result] = await eslint.lintText(code, { filePath });
   expect(result.fatalErrorCount).toBe(0);
   return result.messages
     .filter((message) => message.ruleId === "local/comments-jsdoc-only")
     .map((message) => message.line);
 }
+
+test("L8 allows JSDoc on db in the database client but rejects it in an unrelated file", async () => {
+  const code = "/** Pooler constraint */\nexport const db = 1;";
+  expect(await commentErrors(code, "src/db/client.ts")).toEqual([]);
+  expect(await commentErrors(code, "src/example.ts")).toEqual([1]);
+});
 
 test("prose, floating docs, types and plain constants fail L8", async () => {
   const code = [
