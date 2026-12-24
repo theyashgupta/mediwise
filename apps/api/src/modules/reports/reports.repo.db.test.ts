@@ -91,7 +91,7 @@ test("a worker result stores title, narrative, doctor questions and findings enc
   const { userId, id } = await draft();
   await updateReportTitle(userId, id, "My own title", true);
 
-  await saveReportResult(
+  const saved = await saveReportResult(
     id,
     {
       title: "Blood panel, 1 March 2025",
@@ -116,6 +116,7 @@ test("a worker result stores title, narrative, doctor questions and findings enc
       },
     ],
   );
+  expect(saved).toBe(true);
 
   const raw = await rawReport(id);
   for (const column of [raw.title, raw.narrative, raw.doctorQuestions]) expect(column).toMatch(v1);
@@ -160,7 +161,14 @@ test("the marker count lists a repeat print once and counts calculated rows and 
   });
   await db
     .insert(reportMarkers)
-    .values([row("hba1c"), row("hba1c"), row("hba1c"), row("ldl"), row(null), row("ldl_hdl_ratio", true)]);
+    .values([
+      row("hba1c"),
+      row("hba1c"),
+      row("hba1c"),
+      row("ldl"),
+      row(null),
+      row("ldl_hdl_ratio", true),
+    ]);
 
   expect((await findReportById(userId, id))?.markerCount).toBe(4);
   expect((await findTitleFacts(id))?.markerKeys).toHaveLength(6);

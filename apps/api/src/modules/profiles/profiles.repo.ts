@@ -142,6 +142,7 @@ export async function updateProfile(
 /** Delete first so questions inserted while waiting also lose their profile and get wiped. */
 export async function deleteProfile(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const deleted = await tx
       .delete(profiles)
       .where(and(eq(profiles.id, id), eq(profiles.ownerUserId, ownerUserId)))

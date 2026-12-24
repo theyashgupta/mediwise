@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ReportUsage } from "../modules/extraction/index.js";
-import { chargeReport } from "../modules/credits/index.js";
+import { chargeReport, refundReport } from "../modules/credits/index.js";
 import { failReport, pauseReport, processReport } from "../modules/reports/index.js";
 
 const payloadSchema = z.object({ reportId: z.uuid() });
@@ -8,8 +8,10 @@ const payloadSchema = z.object({ reportId: z.uuid() });
 /** Retries and resumed jobs reuse the original debit. */
 export async function handleProcessReport(payload: unknown, usage: ReportUsage) {
   const { reportId } = payloadSchema.parse(payload);
-  if (!(await chargeReport(reportId))) return;
-  await processReport(reportId, usage);
+  const charged = await chargeReport(reportId);
+  if (!charged || !(await processReport(reportId, usage))) {
+    await refundReport(reportId);
+  }
 }
 
 export async function failProcessReport(payload: unknown, error: unknown) {

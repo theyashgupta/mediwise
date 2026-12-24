@@ -17,6 +17,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
 import { isAccountDeleted, lockActiveAccount, lockUserCredits } from "../../db/deleted-accounts.js";
 import {
+  creditsLedger,
   findings,
   followUps,
   type ReportTranslations,
@@ -444,9 +445,9 @@ export async function saveReportResult(
   }[] = [],
   findingRows: (typeof findings.$inferInsert)[] = [],
   fileLabs: { id: string; labName: string | null }[] = [],
-) {
+): Promise<boolean> {
   const cipher = await cipherForReport(id);
-  if (!cipher) return;
+  if (!cipher) return false;
   const { title: plainTitle, doctorQuestions, narrative, ...rest } = report;
   const title = cipher.encrypt(plainTitle);
   const sealedFindings = findingRows.map((row) => ({
@@ -454,16 +455,21 @@ export async function saveReportResult(
     title: cipher.encrypt(row.title),
     body: cipher.encrypt(row.body),
   }));
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [owner] = await tx
       .select({ userId: profiles.ownerUserId })
       .from(reports)
       .innerJoin(profiles, eq(profiles.id, reports.profileId))
       .where(eq(reports.id, id));
-    if (owner) {
-      await lockUserCredits(tx, owner.userId);
-      if (await isAccountDeleted(owner.userId, tx)) return;
-    }
+    if (!owner) return false;
+    await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return false;
+    const [locked] = await tx
+      .select({ id: reports.id })
+      .from(reports)
+      .where(eq(reports.id, id))
+      .for("no key update");
+    if (!locked) return false;
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)
@@ -498,6 +504,7 @@ export async function saveReportResult(
         translations: null,
       })
       .where(eq(reports.id, id));
+    return true;
   });
 }
 
@@ -593,8 +600,35 @@ export async function queueDraftReport(ownerUserId: string, id: string) {
 
 async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
   return db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const match = and(where, ownedBy(ownerUserId));
-    const deleted = await tx.delete(reports).where(match).returning({ id: reports.id });
+    const deleted = await tx
+      .delete(reports)
+      .where(match)
+      .returning({ id: reports.id, status: reports.status });
+    const unfinished = deleted
+      .filter(({ status }) => status === "queued" || status === "paused" || status === "failed")
+      .map(({ id }) => id);
+    if (unfinished.length > 0) {
+      const charged = await tx
+        .select({ reportId: creditsLedger.reportId })
+        .from(creditsLedger)
+        .where(
+          and(eq(creditsLedger.userId, ownerUserId), inArray(creditsLedger.reportId, unfinished)),
+        )
+        .groupBy(creditsLedger.reportId)
+        .having(sql`sum(${creditsLedger.delta}) < 0`);
+      if (charged.length > 0) {
+        await tx.insert(creditsLedger).values(
+          charged.map(({ reportId }) => ({
+            userId: ownerUserId,
+            reportId,
+            delta: 1,
+            reason: "refund" as const,
+          })),
+        );
+      }
+    }
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
     return { deletedCount: ids.length };

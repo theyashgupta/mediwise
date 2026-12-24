@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
@@ -10,30 +10,44 @@ import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
   debitReportCredit,
+  findBalance,
   insertGrant,
   lockUserCredits,
   refundReportCredit,
+  type Tx,
 } from "../modules/credits/credits.repo.js";
+import { deleteEpisode, setReportEpisode } from "../modules/episodes/episodes.service.js";
 import { reportUsage } from "../modules/extraction/index.js";
+import { insertDetectedLinks, upsertUserLink } from "../modules/links/links.repo.js";
 import { deleteAllByOwner } from "../modules/me/me.repo.js";
 import { insertOrder } from "../modules/payments/payments.repo.js";
-import { insertProfile, insertSelfProfileIfMissing } from "../modules/profiles/profiles.repo.js";
 import {
+  deleteProfile,
+  insertProfile,
+  insertSelfProfileIfMissing,
+} from "../modules/profiles/profiles.repo.js";
+import {
+  deleteDraftsCreatedBefore,
+  deleteReport,
   insertDraftReport,
   queueDraftReport,
   requeueFailedReport,
   saveReportResult,
 } from "../modules/reports/reports.repo.js";
+import { processReport } from "../modules/reports/process-report.service.js";
+import { deleteOldDrafts } from "../modules/retention/retention.repo.js";
 import { db } from "./client.js";
 import {
   assistantQuestions,
   consentRecords,
   creditsLedger,
   deletionLog,
+  episodes,
   jobs,
   paymentOrders,
   profiles,
   reportFiles,
+  reportLinks,
   reports,
   storageDeletions,
   studies,
@@ -196,22 +210,139 @@ test.each(["report debit", "report refund", "question pack"] as const)(
   },
 );
 
-test("A report save fails when the profile is deleted before it writes.", async () => {
+test("A report save returns false when the profile is deleted before it writes.", async () => {
   const { userId, profileId, reportId } = await fixture();
   await cipherFor(userId);
   const transaction = db.transaction.bind(db);
   const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (callback, config) => {
-    await db.delete(profiles).where(eq(profiles.id, profileId));
+    await deleteProfile(userId, profileId);
     return transaction(callback, config);
   });
   try {
     await expect(
       saveReportResult(reportId, {}, [{ reportId, rawName: "Test" }], [], []),
-    ).rejects.toMatchObject({ cause: { code: "23503" } });
+    ).resolves.toBe(false);
   } finally {
     spy.mockRestore();
   }
 });
+
+async function reportWithFile() {
+  const owner = await fixture();
+  const id = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.id, id));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, id));
+  });
+  await db.insert(reportFiles).values({
+    id,
+    reportId: owner.reportId,
+    storagePath: id,
+    mime: "application/pdf",
+    size: 1,
+  });
+  return { ...owner, fileId: id };
+}
+
+async function blockedPid(tx: Tx, blocker = sql`pg_backend_pid()`, lock?: "advisory") {
+  return vi.waitFor(
+    async () => {
+      const [row] = await tx.execute<{ pid: number }>(sql`
+        select pid from pg_locks
+        where not granted and ${blocker} = any(pg_blocking_pids(pid))
+        ${lock ? sql`and locktype = ${lock}` : sql``}
+      `);
+      expect(row).toBeDefined();
+      return row!.pid;
+    },
+    { interval: 10, timeout: 2000 },
+  );
+}
+
+async function raceAfterWrite(
+  target: typeof reports | typeof reportFiles,
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+  lock?: "advisory",
+) {
+  let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
+  const transaction = db.transaction.bind(db);
+  const spy = vi.spyOn(db, "transaction").mockImplementationOnce((callback, config) =>
+    transaction(async (tx) => {
+      function pauseAfter<T extends unknown[], R>(execute: (...args: T) => Promise<R>) {
+        return async (...args: T) => {
+          const result = await execute(...args);
+          pending = Promise.allSettled([second()]);
+          await blockedPid(tx, undefined, lock);
+          return result;
+        };
+      }
+
+      const update = tx.update.bind(tx);
+      tx.update = (table) => {
+        const builder = update(table);
+        if (Object.is(table, target)) {
+          const set = builder.set.bind(builder);
+          builder.set = (values) => {
+            const query = set(values);
+            query.execute = pauseAfter(query.execute);
+            return query;
+          };
+        }
+        return builder;
+      };
+      const remove = tx.delete.bind(tx);
+      tx.delete = (table) => {
+        const query = remove(table);
+        if (Object.is(table, target)) {
+          query.execute = pauseAfter(query.execute);
+        }
+        return query;
+      };
+      return callback(tx);
+    }, config),
+  );
+  try {
+    const [firstResult] = await Promise.allSettled([first()]);
+    const secondResults = await pending;
+    return [firstResult, ...(secondResults ?? [])];
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test("A report save and profile deletion both finish without deadlocking.", async () => {
+  const { userId, profileId, reportId, fileId } = await reportWithFile();
+  await cipherFor(userId);
+  const markers = [{ reportId, rawName: "Test" }];
+  const labs = [{ id: fileId, labName: "Test" }];
+  const results = await raceAfterWrite(
+    reportFiles,
+    () => saveReportResult(reportId, {}, markers, [], [], [], [], labs),
+    () => deleteProfile(userId, profileId),
+  );
+  expect(results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
+});
+
+test.each(["retention sweep", "owner draft deletion"])(
+  "Account deletion finishes without deadlocking with %s.",
+  async (kind) => {
+    const { userId, reportId } = await reportWithFile();
+    const createdAt = new Date("1900-01-01T00:00:00Z");
+    const cutoff = new Date(createdAt.getTime() + 1);
+    await db.update(reports).set({ status: "draft", createdAt }).where(eq(reports.id, reportId));
+    const sweep = kind === "retention sweep";
+    const results = await raceAfterWrite(
+      reportFiles,
+      () => deleteAllByOwner(userId, { userIdHash: hash(userId) }),
+      () => (sweep ? deleteOldDrafts(cutoff) : deleteDraftsCreatedBefore(userId, cutoff)),
+    );
+    expect(results).toMatchObject([
+      { status: "fulfilled" },
+      sweep ? { status: "fulfilled" } : { status: "rejected", reason: { status: 401 } },
+    ]);
+  },
+);
 
 test("A report save does not deadlock with account deletion.", async () => {
   const { userId, reportId } = await fixture();
@@ -227,7 +358,7 @@ test("A report save does not deadlock with account deletion.", async () => {
     { id: film, reportId, storagePath: film, mime: "image/jpeg", size: 1, pageIndex: 1 },
   ]);
 
-  let pending: Promise<PromiseSettledResult<void>[]> | undefined;
+  let pending: Promise<PromiseSettledResult<boolean>[]> | undefined;
   const deletion = db.transaction(async (tx) => {
     await lockUserCredits(tx, userId);
     await tx.select().from(reportFiles).where(eq(reportFiles.id, film)).for("update");
@@ -271,7 +402,7 @@ test("A report save does not deadlock with account deletion.", async () => {
   const results = await Promise.allSettled([deletion]);
   const saves = await pending;
   expect(results).toMatchObject([{ status: "fulfilled" }]);
-  expect(saves).toMatchObject([{ status: "fulfilled" }]);
+  expect(saves).toMatchObject([{ status: "fulfilled", value: false }]);
   expect(await db.$count(studies, eq(studies.reportId, reportId))).toBe(0);
   expect(await db.$count(reportFiles, eq(reportFiles.reportId, reportId))).toBe(0);
 });
@@ -394,17 +525,117 @@ test.each(["failed", "draft"] as const)(
   },
 );
 
-test("The job finishes without recreating data when account deletion commits during download.", async () => {
+test.each(["queued", "paused"] as const)(
+  "Deleting a charged %s report restores the credit and removes the job.",
+  async (status) => {
+    const { userId, reportId } = await fixture();
+    await insertGrant(userId, 1, "Test");
+    expect(await debitReportCredit(reportId)).toBe(true);
+    await db.update(reports).set({ status }).where(eq(reports.id, reportId));
+    await db.insert(jobs).values({
+      userId,
+      kind: "process_report",
+      payload: { userId, reportId },
+      status: status === "paused" ? "paused_budget" : "queued",
+    });
+
+    expect(await deleteReport(userId, reportId)).toEqual({ deletedCount: 1 });
+    expect(await db.$count(jobs, eq(jobs.userId, userId))).toBe(0);
+    expect(await findBalance(userId)).toBe(1);
+    expect(await refundCount(reportId)).toBe(1);
+  },
+);
+
+test("Deleting a failed report with an outstanding debit restores the credit.", async () => {
+  const { userId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "failed" }).where(eq(reports.id, reportId));
+
+  expect(await deleteReport(userId, reportId)).toEqual({ deletedCount: 1 });
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
+function refundCount(reportId: string) {
+  return db.$count(
+    creditsLedger,
+    and(eq(creditsLedger.reportId, reportId), eq(creditsLedger.reason, "refund")),
+  );
+}
+
+test.each(["done", "failed", "draft", "queued", "paused"] as const)(
+  "Deleting a %s report leaves its settled ledger unchanged.",
+  async (status) => {
+    const { userId, reportId } = await fixture();
+    await insertGrant(userId, 1, "Test");
+    expect(await debitReportCredit(reportId)).toBe(true);
+    await db.update(reports).set({ status }).where(eq(reports.id, reportId));
+    if (status === "failed" || status === "queued" || status === "paused") {
+      await db.insert(creditsLedger).values({ userId, reportId, reason: "refund", delta: 1 });
+    }
+    const ledger = () =>
+      db
+        .select()
+        .from(creditsLedger)
+        .where(eq(creditsLedger.userId, userId))
+        .orderBy(creditsLedger.id);
+    const before = await ledger();
+    expect(await deleteReport(userId, reportId)).toEqual({ deletedCount: 1 });
+    expect(await ledger()).toEqual(before);
+  },
+);
+
+test("A debit waiting for report deletion takes no credit after the deletion commits.", async () => {
+  const { userId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  const results = await raceAfterWrite(
+    reports,
+    () => deleteReport(userId, reportId),
+    () => debitReportCredit(reportId),
+    "advisory",
+  );
+  expect(results).toMatchObject([
+    { status: "fulfilled", value: { deletedCount: 1 } },
+    { status: "fulfilled" },
+  ]);
+  expect(await db.$count(creditsLedger, eq(creditsLedger.reportId, reportId))).toBe(0);
+  expect(results[1]).toMatchObject({ value: "deleted" });
+});
+
+test("A job refunds a previous debit when profile deletion removed the report before retry.", async () => {
   const { userId, profileId, reportId } = await fixture();
-  const userIdHash = hash(userId);
+  await insertGrant(userId, 1, "Test");
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await deleteProfile(userId, profileId);
+
+  await expect(handleProcessReport({ userId, reportId }, reportUsage())).resolves.toBeUndefined();
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
+test("Rereading a completed report never refunds its debit when deletion interrupts the download.", async () => {
+  const { userId, profileId, reportId, image, download } = await film();
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  download.mockImplementationOnce(async () => {
+    await deleteProfile(userId, profileId);
+    return image;
+  });
+
+  expect(await processReport(reportId, reportUsage())).toBe(false);
+  expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+  expect(await refundCount(reportId)).toBe(0);
+  expect(await findBalance(userId)).toBe(0);
+});
+
+async function film() {
+  const { userId, profileId, reportId } = await fixture();
   const payload = { userId, reportId };
   const image = await sharp({ create: { width: 20, height: 20, channels: 3, background: "white" } })
     .jpeg()
     .toBuffer();
-  const download = vi.spyOn(storage, "download").mockImplementation(async () => {
-    await deleteAllByOwner(userId, { userIdHash });
-    return image;
-  });
+  const download = vi.spyOn(storage, "download").mockResolvedValue(image);
   onTestFinished(async () => {
     download.mockRestore();
     await db.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
@@ -419,7 +650,41 @@ test("The job finishes without recreating data when account deletion commits dur
   });
   await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
   await db.insert(jobs).values({ userId, payload, kind: "process_report", status: "running" });
+  return { userId, profileId, reportId, payload, image, download };
+}
 
+test.each(["during download", "before the save transaction"])(
+  "The job refunds a film read when the profile is deleted %s.",
+  async (timing) => {
+    const { userId, profileId, reportId, payload, image, download } = await film();
+    download.mockImplementationOnce(async () => {
+      expect(await findBalance(userId)).toBe(0);
+      if (timing === "during download") {
+        await deleteProfile(userId, profileId);
+      } else {
+        const transaction = db.transaction.bind(db);
+        const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (callback, config) => {
+          await deleteProfile(userId, profileId);
+          return transaction(callback, config);
+        });
+        onTestFinished(() => spy.mockRestore());
+      }
+      return image;
+    });
+
+    await expect(handleProcessReport(payload, reportUsage())).resolves.toBeUndefined();
+    expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+    expect(await findBalance(userId)).toBe(1);
+  },
+);
+
+test("The job finishes without recreating data when account deletion commits during download.", async () => {
+  const { userId, profileId, reportId, payload, image, download } = await film();
+  const userIdHash = hash(userId);
+  download.mockImplementationOnce(async () => {
+    await deleteAllByOwner(userId, { userIdHash });
+    return image;
+  });
   await expect(handleProcessReport(payload, reportUsage())).resolves.toBeUndefined();
 
   expect(download).toHaveBeenCalledTimes(1);
@@ -435,3 +700,95 @@ test("The job finishes without recreating data when account deletion commits dur
     .where(eq(creditsLedger.userId, userId));
   expect(ledger.map((row) => row.reason).sort()).toEqual(["grant", "upload"]);
 });
+
+async function groupedReport() {
+  const owner = await fixture();
+  const cipher = await cipherFor(owner.userId);
+  const episodeId = randomUUID();
+  await db.insert(episodes).values({
+    id: episodeId,
+    profileId: owner.profileId,
+    name: cipher.encrypt("Test"),
+    startedOn: "2025-01-01",
+  });
+  await db.update(reports).set({ status: "done", episodeId }).where(eq(reports.id, owner.reportId));
+  return { ...owner, episodeId };
+}
+
+/** Hold the report so the profile cascade queues first and the episode deletion queues behind it. */
+async function raceEpisodeDeletion() {
+  const { userId, profileId, reportId, episodeId } = await groupedReport();
+  const pending: Promise<PromiseSettledResult<void>[]>[] = [];
+  let results;
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: reports.id })
+        .from(reports)
+        .where(eq(reports.id, reportId))
+        .for("update");
+      pending.push(Promise.allSettled([deleteProfile(userId, profileId)]));
+      const profilePid = await blockedPid(tx);
+      pending.push(Promise.allSettled([deleteEpisode(userId, episodeId)]));
+      await blockedPid(tx, sql`${profilePid}::int`);
+    });
+  } finally {
+    results = await Promise.all(pending);
+  }
+  return results.flat();
+}
+
+test("Profile and episode deletion finish without deadlocking over a grouped report.", async () => {
+  expect(await raceEpisodeDeletion()).toMatchObject([
+    { status: "fulfilled" },
+    { status: "fulfilled" },
+  ]);
+});
+
+test("Ungrouping a report and deleting its episode finish without deadlocking.", async () => {
+  const { userId, reportId, episodeId } = await groupedReport();
+  const results = await raceAfterWrite(
+    reports,
+    () => setReportEpisode(userId, reportId, null),
+    () => deleteEpisode(userId, episodeId),
+  );
+  expect(results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
+});
+
+test("Assigning a report to an episode waits for the account lock.", async () => {
+  const { userId, profileId, episodeId } = await groupedReport();
+  const id = randomUUID();
+  await db.insert(reports).values({ id, profileId, sourceKind: "pdf", status: "done" });
+  await race(userId, () => setReportEpisode(userId, id, episodeId), true);
+  const [report] = await db
+    .select({ episodeId: reports.episodeId })
+    .from(reports)
+    .where(eq(reports.id, id));
+  expect(report?.episodeId).toBe(episodeId);
+});
+
+test.each(["detector", "user"] as const)(
+  "A %s link waits for the account lock.",
+  async (createdBy) => {
+    const { userId, profileId, reportId } = await fixture();
+    const laterReportId = randomUUID();
+    await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+    await db
+      .insert(reports)
+      .values({ id: laterReportId, profileId, sourceKind: "pdf", status: "done" });
+    const link = { earlierReportId: reportId, laterReportId, kind: "repeat" as const };
+    await race(
+      userId,
+      () =>
+        createdBy === "detector"
+          ? insertDetectedLinks(userId, [link])
+          : upsertUserLink(userId, link),
+      true,
+    );
+    const rows = await db
+      .select()
+      .from(reportLinks)
+      .where(eq(reportLinks.laterReportId, laterReportId));
+    expect(rows).toMatchObject([{ ...link, createdBy }]);
+  },
+);

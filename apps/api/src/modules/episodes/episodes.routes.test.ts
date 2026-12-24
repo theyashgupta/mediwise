@@ -116,7 +116,7 @@ const store = vi.hoisted(() => {
           if (value !== undefined) Object.assign(episode, { [key]: value });
         }
       },
-      deleteEpisode: async (id: string) => {
+      deleteEpisode: async (_owner: string, id: string) => {
         episodes.splice(
           episodes.findIndex((row) => row.id === id),
           1,
@@ -128,7 +128,11 @@ const store = vi.hoisted(() => {
           .filter((r) => r.episodeId === episodeId && r.status === "done")
           .toSorted((a, b) => a.date.localeCompare(b.date))
           .map(({ id, markerCount }) => ({ id, markerCount: markerCount ?? 0 })),
-      setReportEpisode: async (reportId: string, episode: { id: string; date: string } | null) => {
+      setReportEpisode: async (
+        _owner: string,
+        reportId: string,
+        episode: { id: string; date: string } | null,
+      ) => {
         const report = reports.find((r) => r.id === reportId)!;
         const left = episodes.find((row) => row.id === report.episodeId);
         report.episodeId = episode?.id ?? null;

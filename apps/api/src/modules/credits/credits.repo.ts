@@ -51,9 +51,14 @@ export async function debitReportCredit(reportId: string) {
       .from(reports)
       .innerJoin(profiles, eq(profiles.id, reports.profileId))
       .where(eq(reports.id, reportId));
-    if (!owner) return false;
+    if (!owner) return "deleted" as const;
     await lockUserCredits(tx, owner.userId);
     if (await isAccountDeleted(owner.userId, tx)) return "deleted" as const;
+    const [report] = await tx
+      .select({ id: reports.id })
+      .from(reports)
+      .where(eq(reports.id, reportId));
+    if (!report) return "deleted" as const;
     const [row] = await tx
       .select({
         balance,

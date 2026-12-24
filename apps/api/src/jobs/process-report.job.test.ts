@@ -180,7 +180,10 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
     return !!row;
   },
   updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
-  saveReportResult: async (...args: unknown[]) => edge.saved.push(args),
+  saveReportResult: async (...args: unknown[]) => {
+    edge.saved.push(args);
+    return true;
+  },
   fillDateOfBirth: async (...args: unknown[]) => edge.filledBirths.push(args),
 }));
 
@@ -195,7 +198,7 @@ vi.mock("../modules/links/links.repo.js", () => ({
   listNearReports: async () => edge.near,
   listReportsAfter: async () => [],
   listVisitDates: async () => [],
-  insertDetectedLinks: async (rows: typeof edge.links) => edge.links.push(...rows),
+  insertDetectedLinks: async (_owner: string, rows: typeof edge.links) => edge.links.push(...rows),
   listLinks: async (reportId: string) =>
     edge.links.map((link, index) => ({
       ...link,
@@ -755,9 +758,11 @@ test("a read that fails after a Claude call still reports the tokens it spent", 
   expect(usage.map).toMatchObject({ inputTokens: 0 });
 });
 
-test("Deletion at debit time stops the job without retrying or starting the read.", async () => {
+test("A missing report at debit time returns the held credit without starting the read.", async () => {
   edge.deleted = true;
+  edge.credits = { balance: 0, held: -1 };
   await read();
+  expect(edge.credits).toEqual({ balance: 1, held: 0 });
   expect(edge.statuses).toHaveLength(0);
   expect(edge.create).not.toHaveBeenCalled();
   expect(edge.saved).toHaveLength(0);
