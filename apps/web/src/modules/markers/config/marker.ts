@@ -2,7 +2,6 @@ import { getIntlTag, getT } from "@/common/hooks/use-locale";
 import type { Status } from "@/common/utils/status";
 import type { Bounds } from "../types";
 
-/** Formats a number with the marker's precision. */
 export function formatValue(value: number, precision: number) {
   return value.toLocaleString(getIntlTag(), { maximumFractionDigits: precision });
 }
@@ -45,7 +44,6 @@ export function statusSentence(
   }
 }
 
-/** Formats the change from one value to the next with an explicit sign. */
 export function formatDelta(current: number, previous: number, precision: number) {
   const delta = Number((current - previous).toFixed(precision));
   if (delta === 0) return getT().markers.noChange;

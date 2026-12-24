@@ -1,7 +1,7 @@
 import { setWaitingWorker } from "@/common/hooks/use-app-update";
 
 /**
- * Registers `/sw.js` after the page loads. The worker keeps the app shell for offline use and receives files that another app shares on Android.
+ * Registers `/sw.js` after page load to cache the app shell for offline use and receive files shared by other apps on Android.
  *
  * @remarks
  * The first install downloads the whole shell, so it waits until the page has its own files.

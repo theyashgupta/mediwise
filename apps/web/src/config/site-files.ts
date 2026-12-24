@@ -66,7 +66,6 @@ function robotsTxt(appOrigin: string) {
   ].join("\n");
 }
 
-/** Returns sitemap.xml with the public pages of the app. */
 function sitemapXml(appOrigin: string) {
   const urls = publicPaths.map((path) => `  <url><loc>${appOrigin}${path}</loc></url>`);
   return [

@@ -40,9 +40,6 @@ const pages: Record<AppRouteId, Page> = {
   "/_app/admin": { name: "admin" },
 };
 
-/**
- * Lists the pages from the top section down to the given page.
- */
 export function pageTrail(routeId: string) {
   const trail: { id: AppRouteId; page: Page }[] = [];
   let id = routeId in pages ? (routeId as AppRouteId) : undefined;
@@ -53,9 +50,6 @@ export function pageTrail(routeId: string) {
   return trail;
 }
 
-/**
- * Fills the `$param` parts of a route path, such as `/reports/$reportId`.
- */
 export function fillPath(path: string, params: Record<string, string | undefined>) {
   return path.replace(/\$(\w+)/g, (_, name: string) => params[name] ?? "");
 }
@@ -79,9 +73,6 @@ export function resolveShortcut(key: string, afterG: boolean): Shortcut | undefi
   return undefined;
 }
 
-/**
- * Returns true when a key press belongs to a text field, not to the shell.
- */
 export function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);

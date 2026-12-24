@@ -39,7 +39,6 @@ export function applyUpdate() {
   waiting.postMessage("skip-waiting");
 }
 
-/** Returns true when a new build waits for the user to start it. */
 export function useUpdateAvailable() {
   return useSyncExternalStore(
     (listener) => {

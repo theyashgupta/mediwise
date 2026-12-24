@@ -33,7 +33,6 @@ export function photoFlags(width: number, height: number, grey: ArrayLike<number
   };
 }
 
-/** Returns one warning per flag, in a fixed order: small, dark, blurred. */
 export function photoWarnings(flags: PhotoFlags | undefined) {
   if (!flags) return [];
   const { photo } = getT().reports.upload;

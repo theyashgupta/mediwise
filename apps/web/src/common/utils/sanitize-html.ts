@@ -17,7 +17,6 @@ const tagPattern = /<(\/?)([a-z][a-z0-9]*)\b([^<>]*)>|[<>]/gi;
 const safeHref = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
 const safeId = /^[a-z][a-z0-9-]*$/;
 
-/** Returns the one attribute a tag may keep: `href` on a link, `id` on a span. */
 function keptAttribute(tag: string, attributes: string) {
   const name = tag === "a" ? "href" : tag === "span" ? "id" : undefined;
   if (!name) return "";

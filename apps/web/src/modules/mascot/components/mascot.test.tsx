@@ -15,7 +15,6 @@ test("the mascot draws at the size it is given and stays hidden from screen read
   expect(svg?.getAttribute("aria-hidden")).toBe("true");
 });
 
-/** Returns the motion classes the mascot renders in one state. */
 function motionClasses(state: MascotState) {
   const { container } = render(<Mascot state={state} />);
   expect(container.querySelector("svg")?.dataset.state).toBe(state);

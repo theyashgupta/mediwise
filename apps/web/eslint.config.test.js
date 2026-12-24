@@ -31,3 +31,29 @@ test("ESLint skips native build output", async () => {
   const eslint = new ESLint({ cwd: import.meta.dirname });
   expect(await eslint.isPathIgnored("dist-native/assets/main.js")).toBe(true);
 });
+
+test.each([
+  ["vi.setConfig({ testTimeout: 15000 });", false],
+  ["Object.defineProperty(window, 'name', {});", false],
+  ["vi.resetAllMocks();", true],
+  ["other.setConfig({});", true],
+  ["/** Second block. */\nvi.setConfig({});", true],
+  ["function Card() { return <div />; }", true],
+  ["const Card = () => <div />;", true],
+  ["const label = 'Card';", true],
+  ["function useCard() { return null; }", false],
+  ["const open = useCallback(() => {}, []);", false],
+])(
+  "the comment rule checks JSDoc on %s",
+  async (code, rejected) => {
+    const eslint = new ESLint({ cwd: import.meta.dirname });
+    const [result] = await eslint.lintText(`/** Explanation. */\n${code}`, {
+      filePath: "src/lib/card.tsx",
+    });
+    expect(result.fatalErrorCount).toBe(0);
+    expect(result.messages.some((message) => message.ruleId === "local/comments-jsdoc-only")).toBe(
+      rejected,
+    );
+  },
+  30_000,
+);

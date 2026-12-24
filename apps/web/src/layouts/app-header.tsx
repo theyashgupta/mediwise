@@ -8,9 +8,6 @@ import { UserMenuContainer } from "@/modules/me";
 import { ProfileSwitcherContainer } from "@/modules/profiles";
 import { focusRing } from "./nav";
 
-/**
- * Returns true once the window scrolls away from the top.
- */
 function useScrolled() {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {

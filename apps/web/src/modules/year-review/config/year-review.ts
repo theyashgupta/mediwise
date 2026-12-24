@@ -1,6 +1,5 @@
 import { formatPlainDate } from "@/common/utils/date";
 
-/** Keeps only a string `profileId` from the URL search. */
 export function validateYearReviewSearch(search: Record<string, unknown>) {
   return { profileId: typeof search.profileId === "string" ? search.profileId : undefined };
 }

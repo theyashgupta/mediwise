@@ -21,7 +21,6 @@ export const loginSearchSchema = z.object({
   error: z.string().optional(),
 });
 
-/** A new password typed twice. */
 export const newPasswordSchema = z
   .object({ password: newPassword, confirm: z.string() })
   .refine((values) => values.password === values.confirm, {

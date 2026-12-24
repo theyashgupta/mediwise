@@ -16,9 +16,6 @@ function shape(tree: object, prefix = ""): string[] {
   });
 }
 
-/**
- * Reads the leaf at a dotted path of a message tree.
- */
 function leaf(tree: object, path: string) {
   return path
     .split(".")
@@ -69,9 +66,6 @@ const copyAttributes = new Set([
 const copyProperties = new Set(["label", "title", "description", "message", "body", "placeholder"]);
 const allowedText = new Set(["MediWise"]);
 
-/**
- * Lists the non-test TypeScript files under a folder.
- */
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -82,9 +76,6 @@ function sourceFiles(dir: string): string[] {
 
 const isCopy = (text: string) => /\p{L}/u.test(text) && !allowedText.has(text.trim());
 
-/**
- * Returns the text of a string-like node, or undefined for any other node.
- */
 function literalText(node: ts.Node) {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
   if (ts.isTemplateExpression(node)) {

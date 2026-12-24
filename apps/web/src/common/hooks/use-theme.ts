@@ -54,9 +54,6 @@ function setTheme(theme: Theme) {
   listeners.forEach((listener) => listener());
 }
 
-/**
- * Returns the active theme choice and a setter shared by every caller.
- */
 export function useTheme() {
   const theme = useSyncExternalStore(
     (listener) => {
