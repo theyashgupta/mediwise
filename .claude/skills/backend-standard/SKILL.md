@@ -25,7 +25,7 @@ description: Coding standard for apps/api (Hono on Node, zod, Drizzle, in-proces
 5. Add `<feature>.routes.ts`: `export const <feature>Routes = new Hono<AuthEnv>()` with chained inline handlers.
 6. Add `index.ts`. Export the routes and the service functions that another module needs.
 7. Mount the routes in `app.ts` with `.route("/<feature>", <feature>Routes)` in the chain, after `.use(auth)`.
-8. Add the tests: routes through `<feature>Routes.request()`, a `*.db.test.ts` for a new query.
+8. Add the tests. `<feature>.routes.test.ts` mounts `<feature>Routes` in a test app that sets the user and `.onError(handleError)`, with the repo files mocked (copy `shares.routes.test.ts`). It covers the success answer and the 404. A new query also gets a `*.db.test.ts`.
 9. Update the snapshot in `routes.snapshot.test.ts`. Only the lines of the new route change.
 10. Run `pnpm check`.
 
@@ -57,7 +57,7 @@ export const reportsRoutes = new Hono<AuthEnv>()
 ## How to return errors
 
 - Every error response is RFC 9457 problem details: `{ type, title, status, detail? }` with `Content-Type: application/problem+json`.
-- In a service: `throw new AppError(404, "Report not found")`. `handleError` in `common/problem.ts` turns it into the response.
+- In a service: `throw new AppError(404, "Report not found")`. `handleError` in `common/problem.ts` turns it into the response. The message becomes the `title` of the problem body. `detail` stays empty.
 - In a route or middleware: `return problem(c, 403, "Forbidden", "optional detail")`.
 - Unknown errors become a bare 500 and are logged. Never put a stack, SQL or a secret in `title` or `detail`.
 - Do not catch an error only to rethrow or log it. Let it reach `handleError`.
