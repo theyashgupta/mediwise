@@ -6,4 +6,4 @@ export type MarkerDetail = InferResponseType<
   200
 >;
 
-export type Bounds = { low: number | null; high: number | null };
+export type { Bounds } from "@/common/utils/chart-domain";
