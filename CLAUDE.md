@@ -18,7 +18,7 @@ See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
 ## Commands
 
 - `pnpm dev` - api and web together. `pnpm build`, `pnpm format`.
-- `pnpm check` - typecheck, lint and test. Run it before you report done.
+- `pnpm check` - Prettier check, typecheck, lint and test. Run it before you report done.
 - 8 GB RAM: never run `pnpm check` and `pnpm dev` at the same time.
 - `pnpm eval:mapping` - maps the printed test names of every PDF in `~/Work/mediwise-samples` by alias. No Claude call, no cost.
 - `pnpm eval:extraction [sample.pdf]` - runs the real read pipeline on the made-up samples in `apps/api/fixtures/golden` and on the real ones in `~/Work/mediwise-samples/golden` (never in the repo), and prints each difference and the cost. It calls Claude and stops before it can pass $1. Never run it in CI.

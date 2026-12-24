@@ -12,7 +12,7 @@
     "prepare": "husky",
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "check": "turbo run typecheck lint test --concurrency 2 && pnpm deadcode && pnpm comment:ratchet",
+    "check": "prettier --check . && turbo run typecheck lint test --concurrency 2 && pnpm deadcode && pnpm comment:ratchet",
     "comment:ratchet": "node scripts/comment-ratchet.mjs",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
