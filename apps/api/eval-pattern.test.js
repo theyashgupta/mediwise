@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { expect, test, vi } from "vitest";
@@ -7,15 +7,111 @@ import {
   checks,
   evaluate,
   removeEvalFiles,
+  score,
   sessionResult,
   sources,
   verdict,
 } from "../../scripts/eval-pattern.mjs";
 
-const base = sources(resolve(import.meta.dirname, "../.."));
 const pass = () => true;
 const episode = "modules/episodes/episodes";
 const snapshot = "routes.snapshot.test.ts";
+
+const base = {
+  "app.ts": "app.use(auth)",
+  "architecture.test.ts": "architecture",
+  "module-boundaries.test.ts": "boundaries",
+  [snapshot]:
+    '  "GET /health",\n    GET /health\n    GET /share/:token\n    ALL /*\n    GET /dashboard"\n  `);',
+  [episode + ".repo.ts"]: "  reportIds: string[],\n    const [episode] = await tx.insert",
+  [episode + ".service.ts"]: "",
+  [episode + ".routes.test.ts"]: "",
+};
+
+test("the live route snapshot contains the authentication boundary used by E1", () => {
+  const routes = readFileSync(resolve(import.meta.dirname, "src", snapshot), "utf8");
+  expect(routes).toContain("    GET /share/:token\n    ALL /*");
+});
+
+test("sources keeps API and shared files with the same name separate", ({ onTestFinished }) => {
+  const cwd = mkdtempSync(resolve(tmpdir(), "eval-sources-"));
+  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+  for (const dir of ["apps/api", "packages/shared"]) {
+    mkdirSync(resolve(cwd, dir, "src"), { recursive: true });
+    writeFileSync(resolve(cwd, dir, "src/index.ts"), dir);
+  }
+  expect(sources(cwd)).toEqual({
+    "index.ts": "apps/api",
+    "@mediwise/shared/index.ts": "packages/shared",
+  });
+});
+
+test("scoring rebuilds dependencies first and fails command checks if the build fails", () => {
+  const files = {
+    ...base,
+    [episode + ".service.ts"]: "const limit = 20; throw new AppError(409);",
+    [episode + ".service.test.ts"]: 'test("21st", () => expect(status).toBe(409));',
+  };
+  const build = "--filter @mediwise/api^... build";
+  const commands = vi.fn(pass);
+  expect(score("E2", base, files, commands)).toMatchObject({ conflict: true, gates: true });
+  expect(commands).toHaveBeenNthCalledWith(1, build);
+  expect(score("E2", base, files, (cmd) => cmd !== build)).toMatchObject({
+    limit: true,
+    conflict: false,
+    gates: false,
+  });
+});
+
+test("E2 requires the shared limit of 20 to be used alongside a service conflict", () => {
+  const shared = "@mediwise/shared/limits.ts";
+  const service = episode + ".service.ts";
+  const files = {
+    ...base,
+    [shared]: "export const maxEpisodes = 20;",
+    [service]:
+      'import { maxEpisodes } from "@mediwise/shared";\nif (n >= maxEpisodes) throw new AppError(409);',
+  };
+  const limit = (changes) => checks("E2", base, { ...files, ...changes }, pass).limit;
+  expect(limit({})).toBe(true);
+  expect(limit({ [service]: "if (maxEpisodes <= n) throw new AppError(409);" })).toBe(true);
+  expect(limit({ [shared]: "export const maxEpisodes = 30;" })).toBe(false);
+  expect(
+    limit({ [service]: files[service].replace(">= maxEpisodes", ">= maxEpisodesOther") }),
+  ).toBe(false);
+  expect(limit({ [service]: "if (n >= maxEpisodes) return;" })).toBe(false);
+  expect(checks("E2", { ...base, [shared]: files[shared] }, files, pass).limit).toBe(false);
+});
+
+test.each([
+  ["n < maxEpisodes", true],
+  ["maxEpisodes > n", true],
+  ["n > maxEpisodes", false],
+  ["n <= maxEpisodes", false],
+  ["maxEpisodes >= n", false],
+  ["maxEpisodes => n", false],
+  ["full", false],
+])("E2 scores the shared comparison %s as %s", (condition, expected) => {
+  const files = {
+    ...base,
+    "@mediwise/shared/limits.ts": "export const maxEpisodes = 20;",
+    [episode + ".service.ts"]: `if (${condition}) throw new AppError(409, "maxEpisodes");`,
+  };
+  expect(checks("E2", base, files, pass).limit).toBe(expected);
+});
+
+test("E2 accepts a conflict test that uses the same shared limit as the service", () => {
+  const routes = episode + ".routes.test.ts";
+  const files = {
+    ...base,
+    "@mediwise/shared/limits.ts": "export const maxEpisodes = 20;\nexport const other = 20;",
+    [episode + ".service.ts"]: "if (n >= maxEpisodes) throw new AppError(409);",
+    [routes]: "await seed(maxEpisodes); expect((await create()).status).toBe(409);",
+  };
+  expect(checks("E2", base, files, pass).conflict).toBe(true);
+  files[routes] = files[routes].replace("maxEpisodes", "other");
+  expect(checks("E2", base, files, pass).conflict).toBe(false);
+});
 
 for (const [id, keys] of [
   ["E1", ["lint", "architecture", "layout", "count", "responses", "snapshot", "web"]],
