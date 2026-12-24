@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
@@ -22,6 +22,7 @@ import {
   insertDraftReport,
   queueDraftReport,
   requeueFailedReport,
+  saveReportResult,
 } from "../modules/reports/reports.repo.js";
 import { db } from "./client.js";
 import {
@@ -35,6 +36,7 @@ import {
   reportFiles,
   reports,
   storageDeletions,
+  studies,
   userKeys,
 } from "./schema.js";
 import { cipherFor, forgetUserKey } from "./user-keys.js";
@@ -193,6 +195,69 @@ test.each(["report debit", "report refund", "question pack"] as const)(
     expect(await ledger()).toEqual(before);
   },
 );
+
+test("A report save does not deadlock with account deletion.", async () => {
+  const { userId, reportId } = await fixture();
+  await cipherFor(userId);
+  const lab = randomUUID();
+  const film = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
+    await db.delete(storageDeletions).where(inArray(storageDeletions.storagePath, [lab, film]));
+  });
+  await db.insert(reportFiles).values([
+    { id: lab, reportId, storagePath: lab, mime: "application/pdf", size: 1, pageIndex: 0 },
+    { id: film, reportId, storagePath: film, mime: "image/jpeg", size: 1, pageIndex: 1 },
+  ]);
+
+  let pending: Promise<PromiseSettledResult<void>[]> | undefined;
+  const deletion = db.transaction(async (tx) => {
+    await lockUserCredits(tx, userId);
+    await tx.select().from(reportFiles).where(eq(reportFiles.id, film)).for("update");
+    const study = {
+      reportId,
+      kind: "xray" as const,
+      reportFileId: lab,
+      filmFileId: film,
+      pageIndex: 0,
+    };
+    pending = Promise.allSettled([
+      saveReportResult(
+        reportId,
+        {},
+        [],
+        [],
+        [],
+        [{ study, measurements: [] }],
+        [],
+        [{ id: lab, labName: "Test" }],
+      ),
+    ]);
+    await vi.waitFor(
+      async () => {
+        const waiting = await tx.execute(sql`
+        select 1 from pg_locks
+        where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+        expect(waiting.length).toBeGreaterThan(0);
+      },
+      { interval: 10, timeout: 2000 },
+    );
+    await tx.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
+    await tx.insert(deletionLog).values({
+      userIdHash: hash(userId),
+      scope: "account",
+      counts: { profiles: 1, reports: 1, files: 2 },
+    });
+  });
+
+  const results = await Promise.allSettled([deletion]);
+  const saves = await pending;
+  expect(results).toMatchObject([{ status: "fulfilled" }]);
+  expect(saves).toMatchObject([{ status: "fulfilled" }]);
+  expect(await db.$count(studies, eq(studies.reportId, reportId))).toBe(0);
+  expect(await db.$count(reportFiles, eq(reportFiles.reportId, reportId))).toBe(0);
+});
 
 test("A pending draft creates neither report nor file after deletion commits.", async () => {
   const { userId, profileId } = await fixture();

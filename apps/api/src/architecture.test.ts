@@ -9,7 +9,8 @@ const exemptions: Record<string, string> = {
     "The spend cap needs this text-free usage record even after deletion.",
   "modules/assistant/assistant.repo.ts#upsertReview":
     "Each question has at most one review containing only a verdict.",
-  "modules/episodes/episodes.repo.ts#insertEpisode": "Profile deletion cascades to episodes.",
+  "modules/episodes/episodes.repo.ts#insertEpisode":
+    "Profile deletion cascades to episodes. Two concurrent creates give the same result as two sequential creates.",
   "modules/links/links.repo.ts#insertDetectedLinks":
     "Deletion of either report cascades to the link. A unique index covers the pair.",
   "modules/links/links.repo.ts#upsertUserLink":
@@ -20,20 +21,36 @@ const exemptions: Record<string, string> = {
     "Refusing the write would lose the retained record of a real payment.",
   "modules/payments/payments.repo.ts#recordRefund":
     "Refusing the write would lose the retained record of a real refund.",
-  "modules/reports/reports.repo.ts#saveReportResult":
-    "Report deletion cascades to every child row through foreign keys.",
   "modules/shares/shares.repo.ts#insertShare": "Report deletion cascades to shares.",
   "modules/shares/shares.repo.ts#insertShareOpen": "Share deletion cascades to share opens.",
   "modules/storage-deletions/storage-deletions.repo.ts#queueStorageDeletion":
     "The table has no owner and cleanup must run for deleted accounts.",
 };
 
-/** Call presence alone cannot prove lock order or that the insert uses the locked transaction. */
+/**
+ * Flag inserts that lack the account lock calls.
+ *
+ * @remarks
+ * Only call presence is checked, so review lock order and use of the locked transaction.
+ * Calls are pooled per top-level declaration, including nested callbacks.
+ * An exemption covers the whole function.
+ */
 function insertsWithoutAccountLock(node: ts.Node) {
   let inserts = false;
   const calls = new Set<string>();
 
   function visit(child: ts.Node) {
+    if (
+      ts.isTaggedTemplateExpression(child) &&
+      ts.isIdentifier(child.tag) &&
+      child.tag.text === "sql"
+    ) {
+      const template = child.template;
+      const parts = ts.isTemplateExpression(template)
+        ? [template.head.text, ...template.templateSpans.map((span) => span.literal.text)]
+        : [template.text];
+      if (parts.some((part) => /\binsert\s+into\b/i.test(part))) inserts = true;
+    }
     if (ts.isCallExpression(child)) {
       const callee = child.expression;
       if (ts.isPropertyAccessExpression(callee) && callee.name.text === "insert") inserts = true;

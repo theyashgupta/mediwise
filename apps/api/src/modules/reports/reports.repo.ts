@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
-import { isAccountDeleted, lockActiveAccount } from "../../db/deleted-accounts.js";
+import { isAccountDeleted, lockActiveAccount, lockUserCredits } from "../../db/deleted-accounts.js";
 import {
   findings,
   followUps,
@@ -455,6 +455,14 @@ export async function saveReportResult(
     body: cipher.encrypt(row.body),
   }));
   await db.transaction(async (tx) => {
+    const [owner] = await tx
+      .select({ userId: profiles.ownerUserId })
+      .from(reports)
+      .innerJoin(profiles, eq(profiles.id, reports.profileId))
+      .where(eq(reports.id, id));
+    if (!owner) return;
+    await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return;
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)

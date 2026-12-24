@@ -295,11 +295,11 @@ One file. It reads the source tree with `node:fs` and the TypeScript compiler AP
 | A2 | A module `index.ts` exports nothing from a `*.repo.js` file. | 4: `credits`, `findings`, `reports`, `storage-deletions` |
 | A3 | `src/jobs/` imports no `drizzle-orm` and no `db/`. | 1: `jobs/worker.ts` |
 | A4 | Only `lib/` imports `lib/supabase.js`. | 1: `modules/credits/credits.service.ts:3` |
-| A5 | Across API source files, each `.insert()` requires `lockActiveAccount` or both `lockUserCredits` and `isAccountDeleted`, unless exempt. | 0 |
+| A5 | Across API source files, each `.insert()` or raw `INSERT INTO` in a `sql` template requires `lockActiveAccount` or both `lockUserCredits` and `isAccountDeleted`, unless exempt. | 0 |
 | A6 | Only `/health`, `/payments/webhook` and `/share/:token` are mounted before `auth` in `app.ts`. | 0 |
 | A7 | `process.env` is read only in `config/env.ts`. | 1: `eval/eval-medgemma.ts` |
 
-All 13 audited cases are resolved. `insertGrant` now locks the account and checks for deletion. The other 12 need no additional lock. The exemption map in `src/architecture.test.ts` records the reasons and also covers the dense history seeder. The A5 legacy list is empty.
+All 13 audited cases are resolved. `insertGrant` and `saveReportResult` now lock the account and check for deletion. The other 11 need no additional lock. The exemption map in `src/architecture.test.ts` records the reasons and also covers the dense history seeder. The A5 legacy list is empty.
 
 ### 4.3 Gate scripts and git hooks
 
