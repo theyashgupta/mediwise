@@ -344,3 +344,18 @@
     --glass-overlay: var(--popover);
   }
 }
+
+/**
+ * Prevent focus zoom and match dropdown text to adjacent fields on touch devices.
+ *
+ * @remarks
+ * iOS zooms fields below 16px and can keep that zoom after navigation.
+ */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  [data-slot="select-trigger"] {
+    font-size: max(16px, 1rem);
+  }
+}
