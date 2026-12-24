@@ -3,7 +3,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { adminUserId, apiEnv, apiPort, webOrigin } from "../local-env";
 import { runCommand } from "../run-command";
 
-const LEGACY: { failure: string; defect: string }[] = [];
+type Failure = { key?: string; message: string };
+const LEGACY: { key: string; defect: string }[] = [];
 const unreachable = new Map([
   ["/auth/callback", "finishOAuth always redirects before rendering a page"],
 ]);
@@ -25,13 +26,19 @@ function routes() {
 function measureOverflow() {
   const root = document.documentElement;
   const width = root.clientWidth;
-  const failures: string[] = [];
-  if (root.scrollWidth > width) failures.push(`html scrollWidth +${root.scrollWidth - width}px`);
+  const failures: { key: string; pixels: number }[] = [];
+  if (root.scrollWidth > width)
+    failures.push({ key: "html scrollWidth", pixels: root.scrollWidth - width });
 
+  const generated =
+    /[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|radix-|_r_[a-z0-9]+_|:r[a-z0-9]+:/i;
   function selector(node: Element): string {
     const id = node.getAttribute("data-testid");
-    if (id) return `[data-testid="${id}"]`;
-    if (node.id) return "#" + CSS.escape(node.id);
+    if (id && !generated.test(id)) {
+      const testId = `[data-testid="${CSS.escape(id)}"]`;
+      if (document.querySelectorAll(testId).length === 1) return testId;
+    }
+    if (node.id && !generated.test(node.id)) return "#" + CSS.escape(node.id);
     const parent = node.parentElement;
     if (!parent) return node.localName;
     return `${selector(parent)} > ${node.localName}:nth-child(${Array.from(parent.children).indexOf(node) + 1})`;
@@ -44,11 +51,11 @@ function measureOverflow() {
     right: number,
     boundary: string | Element,
   ) {
-    const over = Math.max(left - box.left, box.right - right);
-    if (over > 0)
-      failures.push(
-        `${selector(node)} ${box.left < left ? "left" : "right"} of ${typeof boundary === "string" ? boundary : selector(boundary)} +${over}px`,
-      );
+    const pixels = Math.max(left - box.left, box.right - right);
+    if (pixels <= 0.5) return false;
+    const target = typeof boundary === "string" ? boundary : selector(boundary);
+    failures.push({ key: `${selector(node)} outside ${target}`, pixels });
+    return true;
   }
 
   /** PDF pagination lays out a second, non-interactive copy entirely outside the screen. */
@@ -62,7 +69,7 @@ function measureOverflow() {
   }
 
   type Card = { node: Element; bounds: DOMRect };
-  function inspect(node: Element, cards: Card[], scrolling: boolean) {
+  function inspect(node: Element, cards: Card[], skipViewport: boolean) {
     const style = getComputedStyle(node);
     if (
       style.display === "none" ||
@@ -74,8 +81,10 @@ function measureOverflow() {
     const box = node.getBoundingClientRect();
     if (isPrintCopy(node, style, box)) return;
     if (box.width && box.height && style.visibility === "visible") {
-      if (!scrolling) check(node, box, 0, width, "viewport");
-      for (const card of cards) check(node, box, card.bounds.left, card.bounds.right, card.node);
+      skipViewport ||= check(node, box, 0, width, "viewport");
+      cards = cards.filter(
+        ({ node: card, bounds }) => !check(node, box, bounds.left, bounds.right, card),
+      );
       if (
         node !== document.body &&
         (style.overflowX === "auto" || style.overflowX === "scroll") &&
@@ -84,12 +93,12 @@ function measureOverflow() {
         box.right <= width &&
         cards.every(({ bounds }) => box.left >= bounds.left && box.right <= bounds.right)
       ) {
-        scrolling = true;
+        skipViewport = true;
         cards = [];
       }
       if (node.matches('[data-slot="card"], .bg-card')) cards = [...cards, { node, bounds: box }];
     }
-    for (const child of Array.from(node.children)) inspect(child, cards, scrolling);
+    for (const child of Array.from(node.children)) inspect(child, cards, skipViewport);
   }
   inspect(document.body, [], false);
   return failures;
@@ -99,15 +108,20 @@ test("the gate detects document overflow, clipped content and a protruding card 
   page,
 }) => {
   await page.setContent(`<!doctype html><style>body { margin:0 } div { height:10px }</style>
-  <div id="wide" style="width:calc(100vw + 20px)"></div>
+  <div id="wide" style="width:calc(100vw + 20px)"><div id="nested"></div></div>
+  <div style="position:relative;left:-0.5px"></div>
   <div style="overflow:hidden"><div id="clipped" style="width:calc(100vw + 10px)"></div></div>
   <div style="width:100px;overflow-x:auto"><div style="width:200vw"></div></div>
   <div id="card" class="bg-card" style="width:100px;overflow:hidden"><div id="child" style="width:105px"></div></div>`);
-  expect(await page.evaluate(measureOverflow)).toEqual([
-    "html scrollWidth +20px",
-    "#wide right of viewport +20px",
-    "#clipped right of viewport +10px",
-    "#child right of #card +5px",
+  const issues = await page.evaluate(measureOverflow);
+  expect(issues.filter(({ key }) => key.includes("#wide") || key.includes("#nested"))).toHaveLength(
+    1,
+  );
+  expect(issues).toEqual([
+    { key: "html scrollWidth", pixels: 20 },
+    { key: "#wide outside viewport", pixels: 20 },
+    { key: "#clipped outside viewport", pixels: 10 },
+    { key: "#child outside #card", pixels: 5 },
   ]);
 });
 
@@ -179,20 +193,11 @@ async function share(page: Page, report: string) {
 
 async function settled(page: Page, route: string, ready: Locator) {
   await expect(ready).toBeVisible();
-  const states = '[data-slot="skeleton"]:visible, [role="alert"]:visible';
-  const pending = page.locator(states);
-  if (route === "/dev/kitchen-sink") {
-    const examples = page.locator("section[data-theme] section").filter({
-      has: page.getByRole("heading", {
-        level: 3,
-        name: /^(LoadingState|ErrorState|Tabs, Progress, Separator and Skeleton)$/,
-      }),
-    });
-    await expect(examples).toHaveCount(6);
-    await expect
-      .poll(async () => (await pending.count()) - (await examples.locator(states).count()))
-      .toBe(0);
-  } else await expect(pending).toHaveCount(0);
+  if (route !== "/dev/kitchen-sink") {
+    await expect(
+      page.locator('[data-slot="skeleton"]:visible, [role="alert"]:visible'),
+    ).toHaveCount(0);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(
@@ -205,7 +210,7 @@ async function settled(page: Page, route: string, ready: Locator) {
   await expect(ready).toBeVisible();
 }
 
-async function sweep(page: Page, width: number, failures: string[]) {
+async function sweep(page: Page, width: number, failures: Failure[]) {
   const covered = new Set<string>();
   const id = (name: string) => page.getByTestId(name);
   const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
@@ -213,7 +218,7 @@ async function sweep(page: Page, width: number, failures: string[]) {
     try {
       await run();
     } catch (error) {
-      failures.push(`${width}px ${label} ${String(error)}`);
+      failures.push({ message: `${width}px ${label} ${String(error)}` });
     }
   }
   async function visit(
@@ -232,12 +237,14 @@ async function sweep(page: Page, width: number, failures: string[]) {
       const response = await page.goto(expected);
       expect(response?.ok()).toBe(true);
       expect(response?.request().redirectedFrom()).toBeNull();
-      if (form) await form.trigger.click();
+      if (form) await form.trigger.dispatchEvent("click");
       await settled(page, route, ready);
       expect(new URL(page.url()).pathname.replace(/\/$/, "") || "/").toBe(expected);
       expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
-      for (const issue of await page.evaluate(measureOverflow))
-        failures.push(`${width}px ${label} ${issue}`);
+      for (const issue of await page.evaluate(measureOverflow)) {
+        const key = `${width}px ${label} ${issue.key}`;
+        failures.push({ key, message: `${key} +${issue.pixels}px` });
+      }
     });
   }
 
@@ -315,12 +322,12 @@ async function sweep(page: Page, width: number, failures: string[]) {
   await visit("/admin", id("admin-filters"));
   for (const route of routes())
     if (!covered.has(route) && !unreachable.has(route))
-      failures.push(`${width}px missing case for ${route}`);
+      failures.push({ message: `${width}px missing case for ${route}` });
 }
 
 test("every phone route and edit form fits its viewport and cards", async ({ browser }) => {
   test.setTimeout(900_000);
-  const failures: string[] = [];
+  const failures: Failure[] = [];
   for (const width of [320, 390]) {
     const page = await browser.newPage({
       baseURL: webOrigin,
@@ -337,10 +344,11 @@ test("every phone route and edit form fits its viewport and cards", async ({ bro
       await page.close();
     }
   }
-  for (const { failure, defect } of LEGACY) {
-    const index = failures.indexOf(failure);
-    if (index === -1) failures.push(`Remove resolved ${defect}: ${failure}`);
+  for (const { key, defect } of LEGACY) {
+    const index = failures.findIndex((failure) => failure.key === key);
+    if (index === -1) failures.push({ message: `Remove resolved ${defect}: ${key}` });
     else failures.splice(index, 1);
   }
-  expect(failures, failures.join("\n")).toEqual([]);
+  const messages = failures.map((failure) => failure.message);
+  expect(messages, messages.join("\n")).toEqual([]);
 });

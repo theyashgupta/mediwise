@@ -221,10 +221,20 @@ test("the long report picker stays between the status and home bars", async ({ p
   const list = page.getByRole("listbox");
   await expect(list).toBeVisible();
   await expect(last).toHaveAttribute("data-state", "checked");
+  await expect(last).toBeVisible();
+  await expect(last).toBeInViewport({ ratio: 1 });
   const bounds = await list.evaluate((node) => {
-    const { top, bottom } = node.getBoundingClientRect();
-    return { top, bottom };
+    const { top, bottom, left, right } = node.getBoundingClientRect();
+    return { top, bottom, left, right };
   });
   expect.soft(bounds.top).toBeGreaterThanOrEqual(top);
   expect(bounds.bottom).toBeLessThanOrEqual(phone.height - bottom);
+  const selected = await last.evaluate((node) => {
+    const { top, bottom, left, right } = node.getBoundingClientRect();
+    return { top, bottom, left, right };
+  });
+  expect(selected.top).toBeGreaterThanOrEqual(bounds.top);
+  expect(selected.bottom).toBeLessThanOrEqual(bounds.bottom);
+  expect(selected.left).toBeGreaterThanOrEqual(bounds.left);
+  expect(selected.right).toBeLessThanOrEqual(bounds.right);
 });
