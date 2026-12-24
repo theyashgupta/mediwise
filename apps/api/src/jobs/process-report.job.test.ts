@@ -180,7 +180,10 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
     return !!row;
   },
   updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
-  saveReportResult: async (...args: unknown[]) => edge.saved.push(args),
+  saveReportResult: async (...args: unknown[]) => {
+    edge.saved.push(args);
+    return true;
+  },
   fillDateOfBirth: async (...args: unknown[]) => edge.filledBirths.push(args),
 }));
 

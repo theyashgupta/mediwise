@@ -444,9 +444,9 @@ export async function saveReportResult(
   }[] = [],
   findingRows: (typeof findings.$inferInsert)[] = [],
   fileLabs: { id: string; labName: string | null }[] = [],
-) {
+): Promise<boolean> {
   const cipher = await cipherForReport(id);
-  if (!cipher) return;
+  if (!cipher) return false;
   const { title: plainTitle, doctorQuestions, narrative, ...rest } = report;
   const title = cipher.encrypt(plainTitle);
   const sealedFindings = findingRows.map((row) => ({
@@ -454,16 +454,21 @@ export async function saveReportResult(
     title: cipher.encrypt(row.title),
     body: cipher.encrypt(row.body),
   }));
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [owner] = await tx
       .select({ userId: profiles.ownerUserId })
       .from(reports)
       .innerJoin(profiles, eq(profiles.id, reports.profileId))
       .where(eq(reports.id, id));
-    if (owner) {
-      await lockUserCredits(tx, owner.userId);
-      if (await isAccountDeleted(owner.userId, tx)) return;
-    }
+    if (!owner) return false;
+    await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return false;
+    const [locked] = await tx
+      .select({ id: reports.id })
+      .from(reports)
+      .where(eq(reports.id, id))
+      .for("no key update");
+    if (!locked) return false;
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)
@@ -498,6 +503,7 @@ export async function saveReportResult(
         translations: null,
       })
       .where(eq(reports.id, id));
+    return true;
   });
 }
 
@@ -593,6 +599,7 @@ export async function queueDraftReport(ownerUserId: string, id: string) {
 
 async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
   return db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const match = and(where, ownedBy(ownerUserId));
     const deleted = await tx.delete(reports).where(match).returning({ id: reports.id });
     const ids = deleted.map((row) => row.id);

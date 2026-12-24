@@ -10,6 +10,7 @@ import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
   debitReportCredit,
+  findBalance,
   insertGrant,
   lockUserCredits,
   refundReportCredit,
@@ -17,13 +18,19 @@ import {
 import { reportUsage } from "../modules/extraction/index.js";
 import { deleteAllByOwner } from "../modules/me/me.repo.js";
 import { insertOrder } from "../modules/payments/payments.repo.js";
-import { insertProfile, insertSelfProfileIfMissing } from "../modules/profiles/profiles.repo.js";
 import {
+  deleteProfile,
+  insertProfile,
+  insertSelfProfileIfMissing,
+} from "../modules/profiles/profiles.repo.js";
+import {
+  deleteDraftsCreatedBefore,
   insertDraftReport,
   queueDraftReport,
   requeueFailedReport,
   saveReportResult,
 } from "../modules/reports/reports.repo.js";
+import { deleteOldDrafts } from "../modules/retention/retention.repo.js";
 import { db } from "./client.js";
 import {
   assistantQuestions,
@@ -196,22 +203,126 @@ test.each(["report debit", "report refund", "question pack"] as const)(
   },
 );
 
-test("A report save fails when the profile is deleted before it writes.", async () => {
+test("A report save returns false when the profile is deleted before it writes.", async () => {
   const { userId, profileId, reportId } = await fixture();
   await cipherFor(userId);
   const transaction = db.transaction.bind(db);
   const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (callback, config) => {
-    await db.delete(profiles).where(eq(profiles.id, profileId));
+    await deleteProfile(userId, profileId);
     return transaction(callback, config);
   });
   try {
     await expect(
       saveReportResult(reportId, {}, [{ reportId, rawName: "Test" }], [], []),
-    ).rejects.toMatchObject({ cause: { code: "23503" } });
+    ).resolves.toBe(false);
   } finally {
     spy.mockRestore();
   }
 });
+
+async function reportWithFile() {
+  const owner = await fixture();
+  const id = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.id, id));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, id));
+  });
+  await db.insert(reportFiles).values({
+    id,
+    reportId: owner.reportId,
+    storagePath: id,
+    mime: "application/pdf",
+    size: 1,
+  });
+  return { ...owner, fileId: id };
+}
+
+async function raceAfterFileWrite(first: () => Promise<unknown>, second: () => Promise<unknown>) {
+  let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
+  const transaction = db.transaction.bind(db);
+  const spy = vi.spyOn(db, "transaction").mockImplementationOnce((callback, config) =>
+    transaction(async (tx) => {
+      function pauseAfter<T extends unknown[], R>(execute: (...args: T) => Promise<R>) {
+        return async (...args: T) => {
+          const result = await execute(...args);
+          pending = Promise.allSettled([second()]);
+          await vi.waitFor(
+            async () => {
+              const waiting = await tx.execute(sql`
+              select 1 from pg_locks
+              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+            `);
+              expect(waiting.length).toBeGreaterThan(0);
+            },
+            { interval: 10, timeout: 2000 },
+          );
+          return result;
+        };
+      }
+
+      const update = tx.update.bind(tx);
+      tx.update = (table) => {
+        const builder = update(table);
+        if (Object.is(table, reportFiles)) {
+          const set = builder.set.bind(builder);
+          builder.set = (values) => {
+            const query = set(values);
+            query.execute = pauseAfter(query.execute);
+            return query;
+          };
+        }
+        return builder;
+      };
+      const remove = tx.delete.bind(tx);
+      tx.delete = (table) => {
+        const query = remove(table);
+        if (Object.is(table, reportFiles)) {
+          query.execute = pauseAfter(query.execute);
+        }
+        return query;
+      };
+      return callback(tx);
+    }, config),
+  );
+  try {
+    const [firstResult] = await Promise.allSettled([first()]);
+    const secondResults = await pending;
+    return [firstResult, ...(secondResults ?? [])];
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test("A report save and profile deletion both finish without deadlocking.", async () => {
+  const { userId, profileId, reportId, fileId } = await reportWithFile();
+  await cipherFor(userId);
+  const markers = [{ reportId, rawName: "Test" }];
+  const labs = [{ id: fileId, labName: "Test" }];
+  const results = await raceAfterFileWrite(
+    () => saveReportResult(reportId, {}, markers, [], [], [], [], labs),
+    () => deleteProfile(userId, profileId),
+  );
+  expect(results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
+});
+
+test.each(["retention sweep", "owner draft deletion"])(
+  "Account deletion finishes without deadlocking with %s.",
+  async (kind) => {
+    const { userId, reportId } = await reportWithFile();
+    const createdAt = new Date("1900-01-01T00:00:00Z");
+    const cutoff = new Date(createdAt.getTime() + 1);
+    await db.update(reports).set({ status: "draft", createdAt }).where(eq(reports.id, reportId));
+    const sweep = kind === "retention sweep";
+    const results = await raceAfterFileWrite(
+      () => deleteAllByOwner(userId, { userIdHash: hash(userId) }),
+      () => (sweep ? deleteOldDrafts(cutoff) : deleteDraftsCreatedBefore(userId, cutoff)),
+    );
+    expect(results).toMatchObject([
+      { status: "fulfilled" },
+      sweep ? { status: "fulfilled" } : { status: "rejected", reason: { status: 401 } },
+    ]);
+  },
+);
 
 test("A report save does not deadlock with account deletion.", async () => {
   const { userId, reportId } = await fixture();
@@ -227,7 +338,7 @@ test("A report save does not deadlock with account deletion.", async () => {
     { id: film, reportId, storagePath: film, mime: "image/jpeg", size: 1, pageIndex: 1 },
   ]);
 
-  let pending: Promise<PromiseSettledResult<void>[]> | undefined;
+  let pending: Promise<PromiseSettledResult<boolean>[]> | undefined;
   const deletion = db.transaction(async (tx) => {
     await lockUserCredits(tx, userId);
     await tx.select().from(reportFiles).where(eq(reportFiles.id, film)).for("update");
@@ -271,7 +382,7 @@ test("A report save does not deadlock with account deletion.", async () => {
   const results = await Promise.allSettled([deletion]);
   const saves = await pending;
   expect(results).toMatchObject([{ status: "fulfilled" }]);
-  expect(saves).toMatchObject([{ status: "fulfilled" }]);
+  expect(saves).toMatchObject([{ status: "fulfilled", value: false }]);
   expect(await db.$count(studies, eq(studies.reportId, reportId))).toBe(0);
   expect(await db.$count(reportFiles, eq(reportFiles.reportId, reportId))).toBe(0);
 });
@@ -394,17 +505,13 @@ test.each(["failed", "draft"] as const)(
   },
 );
 
-test("The job finishes without recreating data when account deletion commits during download.", async () => {
+async function film() {
   const { userId, profileId, reportId } = await fixture();
-  const userIdHash = hash(userId);
   const payload = { userId, reportId };
   const image = await sharp({ create: { width: 20, height: 20, channels: 3, background: "white" } })
     .jpeg()
     .toBuffer();
-  const download = vi.spyOn(storage, "download").mockImplementation(async () => {
-    await deleteAllByOwner(userId, { userIdHash });
-    return image;
-  });
+  const download = vi.spyOn(storage, "download").mockResolvedValue(image);
   onTestFinished(async () => {
     download.mockRestore();
     await db.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
@@ -419,7 +526,41 @@ test("The job finishes without recreating data when account deletion commits dur
   });
   await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
   await db.insert(jobs).values({ userId, payload, kind: "process_report", status: "running" });
+  return { userId, profileId, reportId, payload, image, download };
+}
 
+test.each(["during download", "before the save transaction"])(
+  "The job refunds a film read when the profile is deleted %s.",
+  async (timing) => {
+    const { userId, profileId, reportId, payload, image, download } = await film();
+    download.mockImplementationOnce(async () => {
+      expect(await findBalance(userId)).toBe(0);
+      if (timing === "during download") {
+        await deleteProfile(userId, profileId);
+      } else {
+        const transaction = db.transaction.bind(db);
+        const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (callback, config) => {
+          await deleteProfile(userId, profileId);
+          return transaction(callback, config);
+        });
+        onTestFinished(() => spy.mockRestore());
+      }
+      return image;
+    });
+
+    await expect(handleProcessReport(payload, reportUsage())).resolves.toBeUndefined();
+    expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+    expect(await findBalance(userId)).toBe(1);
+  },
+);
+
+test("The job finishes without recreating data when account deletion commits during download.", async () => {
+  const { userId, profileId, reportId, payload, image, download } = await film();
+  const userIdHash = hash(userId);
+  download.mockImplementationOnce(async () => {
+    await deleteAllByOwner(userId, { userIdHash });
+    return image;
+  });
   await expect(handleProcessReport(payload, reportUsage())).resolves.toBeUndefined();
 
   expect(download).toHaveBeenCalledTimes(1);

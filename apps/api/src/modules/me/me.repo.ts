@@ -72,14 +72,16 @@ export async function listFilesByOwner(ownerUserId: string) {
 export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: string }) {
   await db.transaction(async (tx) => {
     await lockUserCredits(tx, ownerUserId);
-    const [profileCount] = await tx
-      .select({ total: count() })
+    const ownedProfiles = await tx
+      .select({ id: profiles.id })
       .from(profiles)
-      .where(eq(profiles.ownerUserId, ownerUserId));
+      .where(eq(profiles.ownerUserId, ownerUserId))
+      .for("update");
     const owned = await tx
       .select({ id: reports.id })
       .from(reports)
-      .where(inArray(reports.profileId, ownedProfileIds(ownerUserId)));
+      .where(inArray(reports.profileId, ownedProfileIds(ownerUserId)))
+      .for("update");
     const ids = owned.map((row) => row.id);
     const [questionCount] = await tx
       .select({ total: count() })
@@ -111,7 +113,7 @@ export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: s
       userIdHash: log.userIdHash,
       scope: "account",
       counts: {
-        profiles: profileCount?.total ?? 0,
+        profiles: ownedProfiles.length,
         reports: ids.length,
         files: files.count,
         questions: questionCount?.total ?? 0,

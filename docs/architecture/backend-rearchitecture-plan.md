@@ -296,6 +296,7 @@ One file. It reads the source tree with `node:fs` and the TypeScript compiler AP
 | A3 | `src/jobs/` imports no `drizzle-orm` and no `db/`. | 1: `jobs/worker.ts` |
 | A4 | Only `lib/` imports `lib/supabase.js`. | 1: `modules/credits/credits.service.ts:3` |
 | A5 | Across API source files, each `.insert()` or raw `INSERT INTO` in a `sql` template requires `lockActiveAccount` or both `lockUserCredits` and `isAccountDeleted`, unless exempt. | 0 |
+| A5b | Within each top-level declaration, `lockActiveAccount` or `lockUserCredits` must precede the first delete of profiles, reports or report files, or update of report files, unless exempt. | 0 |
 | A6 | Only `/health`, `/payments/webhook` and `/share/:token` are mounted before `auth` in `app.ts`. | 0 |
 | A7 | `process.env` is read only in `config/env.ts`. | 1: `eval/eval-medgemma.ts` |
 
@@ -547,7 +548,7 @@ The web card uses the same block. First the baseline: files, lines and comment d
 ## 12. Risks and unknowns
 
 - **Coverage is not measured.** Dead branches stay unknown until section 5.1 step 0 runs.
-- **A5 checks call presence only.** Review lock order and verify that the insert uses the locked transaction.
+- **A5 checks call presence and A5b checks source order.** Review the lock order in the JSDoc for `accountLockViolations` in `src/architecture.test.ts` and verify that each write uses the locked transaction.
 - **Knip sees only non-entry files.** Exports in entry files (`src/db/schema.ts`, the `tsx` scripts) need a grep. The tested config in section 5.1 reports the 32 known items and nothing else.
 - **The comment target can remove a needed why.** The ratchet holds the value the pass reaches. It does not force 6.0.
 - **The defect history is small:** 7 API pull requests and 31 fix commits.

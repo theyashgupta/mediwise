@@ -624,7 +624,7 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     uploadDate: report.createdAt.toISOString().slice(0, 10),
   });
   if (await isAccountDeleted(report.ownerUserId)) return;
-  await repo.saveReportResult(
+  const saved = await repo.saveReportResult(
     reportId,
     {
       title,
@@ -651,6 +651,10 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     findings.map((finding) => ({ ...finding, reportId })),
     labs,
   );
+  if (!saved) {
+    await refundReport(reportId);
+    return;
+  }
   if (read?.birth) {
     await repo.fillDateOfBirth(report.profileId, read.birth.dateOfBirth, read.birth.approximate);
   }

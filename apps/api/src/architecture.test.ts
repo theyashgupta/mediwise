@@ -3,7 +3,7 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import { expect, test } from "vitest";
 
-const exemptions: Record<string, string> = {
+const insertExemptions: Record<string, string> = {
   "db/dense-history.ts#insertDenseHistory": "Seeds made-up data outside request handling.",
   "modules/assistant/assistant.repo.ts#insertClearedQuestion":
     "The spend cap needs this text-free usage record even after deletion.",
@@ -27,15 +27,25 @@ const exemptions: Record<string, string> = {
     "The table has no owner and cleanup must run for deleted accounts.",
 };
 
+const writeExemptions: Record<string, string> = {
+  "db/claim-dev-data.ts#claimDevData": "An admin script moves development data.",
+  "modules/reports/reports.repo.ts#updateReportFile": "The update touches only one file row.",
+  "modules/retention/retention.repo.ts#deleteOldDrafts":
+    "One statement sweeps all owners and cascades from reports to files.",
+  "modules/retention/retention.repo.ts#deleteEmptyFailures":
+    "One statement sweeps all owners and cascades from reports to files.",
+};
+
 /**
- * Flag inserts that lack the account lock calls.
+ * Prevent deadlocks by taking locks in order: account advisory lock -> profile row -> report rows -> file rows.
  *
  * @remarks
- * Only call presence is checked, so review lock order and use of the locked transaction.
- * Calls are pooled per top-level declaration, including nested callbacks.
- * An exemption covers the whole function.
+ * Source order includes nested callbacks and cannot prove that a write uses the locked transaction.
+ * Inserts require call presence only.
  */
-function insertsWithoutAccountLock(node: ts.Node) {
+function accountLockViolations(node: ts.Node) {
+  let firstLock = Infinity;
+  let firstWrite = Infinity;
   let inserts = false;
   const calls = new Set<string>();
 
@@ -53,19 +63,38 @@ function insertsWithoutAccountLock(node: ts.Node) {
     }
     if (ts.isCallExpression(child)) {
       const callee = child.expression;
-      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "insert") inserts = true;
-      if (ts.isIdentifier(callee)) calls.add(callee.text);
-      if (ts.isPropertyAccessExpression(callee)) calls.add(callee.name.text);
+      const name = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+      if (ts.isIdentifier(name)) {
+        calls.add(name.text);
+        if (name.text === "lockActiveAccount" || name.text === "lockUserCredits") {
+          firstLock = Math.min(firstLock, name.pos);
+        }
+      }
+      if (ts.isPropertyAccessExpression(callee)) {
+        const method = callee.name.text;
+        if (method === "insert") inserts = true;
+        const table = child.arguments[0];
+        if (
+          table &&
+          ts.isIdentifier(table) &&
+          ((method === "delete" && ["profiles", "reports", "reportFiles"].includes(table.text)) ||
+            (method === "update" && table.text === "reportFiles"))
+        ) {
+          firstWrite = Math.min(firstWrite, callee.name.pos);
+        }
+      }
     }
     ts.forEachChild(child, visit);
   }
 
   visit(node);
-  return (
-    inserts &&
-    !calls.has("lockActiveAccount") &&
-    !(calls.has("lockUserCredits") && calls.has("isAccountDeleted"))
-  );
+  return {
+    insert:
+      inserts &&
+      !calls.has("lockActiveAccount") &&
+      !(calls.has("lockUserCredits") && calls.has("isAccountDeleted")),
+    write: firstWrite < Infinity && firstLock >= firstWrite,
+  };
 }
 
 function* topLevelNodes(tree: ts.SourceFile) {
@@ -82,8 +111,9 @@ function* topLevelNodes(tree: ts.SourceFile) {
   }
 }
 
-test("Each insert has an account lock or a documented exemption.", () => {
-  const hits: string[] = [];
+function scanAccountLocks() {
+  const inserts: string[] = [];
+  const writes: string[] = [];
   const paths = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" });
   for (const path of paths) {
     if (!path.endsWith(".ts") || path.endsWith(".test.ts")) continue;
@@ -91,14 +121,39 @@ test("Each insert has an account lock or a documented exemption.", () => {
     const source = readFileSync(join(import.meta.dirname, path), "utf8");
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
     for (const node of topLevelNodes(tree)) {
-      if (!insertsWithoutAccountLock(node)) continue;
-      if ((ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) && node.name) {
-        hits.push(`${file}#${node.name.getText(tree)}`);
-      } else {
-        const { line } = tree.getLineAndCharacterOfPosition(node.getStart(tree));
-        hits.push(`${file}#line:${line + 1}`);
-      }
+      const { insert, write } = accountLockViolations(node);
+      if (!insert && !write) continue;
+      const name =
+        (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) && node.name
+          ? node.name.getText(tree)
+          : `line:${tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1}`;
+      const key = `${file}#${name}`;
+      if (insert) inserts.push(key);
+      if (write) writes.push(key);
     }
   }
-  expect(hits.sort()).toEqual(Object.keys(exemptions).sort());
+  return { inserts, writes };
+}
+
+const hits = scanAccountLocks();
+
+test("Each insert has an account lock or a documented exemption.", () => {
+  expect(hits.inserts.sort()).toEqual(Object.keys(insertExemptions).sort());
+});
+
+test("Profile, report and file deletes and file updates have an earlier account lock or a documented exemption.", () => {
+  expect(hits.writes.sort()).toEqual(Object.keys(writeExemptions).sort());
+});
+
+test("A lock between two writes leaves the first write unprotected.", () => {
+  const tree = ts.createSourceFile(
+    "example.ts",
+    `async function remove() {
+      await tx.delete(reportFiles);
+      await lockActiveAccount(tx, ownerUserId);
+      await tx.delete(profiles);
+    }`,
+    ts.ScriptTarget.Latest,
+  );
+  expect(accountLockViolations(tree.statements[0]!).write).toBe(true);
 });
