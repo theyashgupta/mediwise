@@ -17,8 +17,13 @@ vi.mock("../lib/anthropic.js", () => ({
 
 async function stub(body?: string, status = 200) {
   const requests: { path?: string; body: unknown }[] = [];
+  const prefix = `/${crypto.randomUUID()}`;
   const server = createServer(async (req, res) => {
-    requests.push({ path: req.url, body: JSON.parse(await text(req)) });
+    if (req.method !== "POST" || req.url !== `${prefix}/v1/chat/completions`) {
+      res.writeHead(404).end();
+      return;
+    }
+    requests.push({ path: req.url.slice(prefix.length), body: JSON.parse(await text(req)) });
     if (body !== undefined) res.writeHead(status).end(body);
   });
   server.listen(0, "127.0.0.1");
@@ -30,12 +35,21 @@ async function stub(body?: string, status = 200) {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing stub port");
   return {
-    endpoint: { model: "test-model", baseUrl: `http://127.0.0.1:${address.port}/v1` },
+    endpoint: { model: "test-model", baseUrl: `http://127.0.0.1:${address.port}${prefix}/v1` },
     requests,
   };
 }
 
 const tool = { name: "test", input_schema: { type: "object" as const } };
+test("The stub ignores a GET and a POST outside its prefix", async () => {
+  const { endpoint, requests } = await stub("{}");
+  const get = await fetch(`${endpoint.baseUrl}/chat/completions`);
+  const post = await fetch(new URL("/v1/chat/completions", endpoint.baseUrl), { method: "POST" });
+  expect(get.status).toBe(404);
+  expect(post.status).toBe(404);
+  expect(requests).toHaveLength(0);
+});
+
 test("A function request sends a data URI and reads tool arguments before content", async () => {
   const records: RequestRecord[] = [];
   const { endpoint, requests } = await stub(
