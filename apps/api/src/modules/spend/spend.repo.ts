@@ -49,7 +49,7 @@ export async function findPurchasesThisMonth() {
   return { purchases: row?.purchases ?? 0, revenuePaise: row?.revenuePaise ?? 0 };
 }
 
-/** Budget pauses must not consume retries. */
+/** Parks a running job without counting the attempt. */
 export async function parkJob(id: string) {
   await db
     .update(jobs)

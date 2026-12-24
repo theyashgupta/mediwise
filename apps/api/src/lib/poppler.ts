@@ -35,7 +35,7 @@ export async function pdfPageTexts(data: Buffer): Promise<(string | null)[] | un
   }
 }
 
-/** Claude scales images above 1568 pixels on the long side. */
+/** Renders one zero-based PDF page as a JPEG at most 1568 pixels on the long side, the largest size Claude reads without scaling. */
 export async function renderPdfPage(data: Buffer, pageIndex: number) {
   return withPdf(data, async (path, dir) => {
     const page = String(pageIndex + 1);

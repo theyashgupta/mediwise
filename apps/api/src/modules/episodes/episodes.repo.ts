@@ -125,7 +125,7 @@ export async function deleteEpisode(id: string) {
   await db.delete(episodes).where(eq(episodes.id, id));
 }
 
-/** Upload order breaks same-day visit ties. */
+/** Lists the ids of an episode's done reports in visit order, reports of one date in upload order. */
 export async function listEpisodeReports(episodeId: string) {
   const [rows, cipher] = await Promise.all([
     db

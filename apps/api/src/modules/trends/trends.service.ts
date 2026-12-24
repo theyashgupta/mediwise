@@ -78,7 +78,7 @@ function valueInUnit(entry: Marker, row: StoredRow, unit: string | null) {
     : null;
 }
 
-/** Ignore case and spacing to avoid false lab changes. */
+/** Normalises a printed lab name, so case and spacing alone never read as another lab. */
 function labKey(name: string | null) {
   return name?.trim().toLowerCase().replace(/\s+/g, " ") || null;
 }

@@ -52,7 +52,7 @@ export function alertsFor(monthCents: number, capCents: number, oldestQueuedMs: 
   return alerts;
 }
 
-/** The exclusive upper bound includes the entire final UTC day. */
+/** Turns the UTC days of the query into a half-open time range, so `to` includes its whole day. */
 export function ledgerFilter(query: CreditsQuery): repo.LedgerFilter {
   return {
     from: query.from ? new Date(`${query.from}T00:00:00Z`) : undefined,

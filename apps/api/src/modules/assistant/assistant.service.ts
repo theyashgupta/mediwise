@@ -141,7 +141,7 @@ async function withChip(userId: string, row: StoredQuestion) {
   return item!;
 }
 
-/** Keep chat pairs oldest first before the open report and new question. */
+/** Writes the question turn: the last pairs of the chat, oldest first, the open report and the new question. */
 export function askText(
   question: string,
   history: Pick<StoredQuestion, "question" | "answer" | "refusalKind">[],

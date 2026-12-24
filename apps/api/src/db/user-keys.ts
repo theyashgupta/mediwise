@@ -99,7 +99,7 @@ export async function cipherFor(userId: string) {
   return cipherOf(await dataKeyOf(userId));
 }
 
-/** Evict the cached key after account deletion removes its row. */
+/** Drops a user's key from memory, after the account delete removed its row. */
 export function forgetUserKey(userId: string) {
   cache.delete(userId);
   forgotten.set(userId, (forgotten.get(userId) ?? 0) + 1);

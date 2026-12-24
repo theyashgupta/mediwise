@@ -109,7 +109,7 @@ export async function writeHindi(
     return parsed.success ? parsed.data.items : [];
   };
 
-  /** Strip quoted report text from usage diagnostics to keep health values private. */
+  /** Keeps the rule part of each message, before any quoted report text, so usage never stores health values. */
   const reject = (found: HindiProblem[]) => {
     usage.rejections = [
       ...(usage.rejections ?? []),

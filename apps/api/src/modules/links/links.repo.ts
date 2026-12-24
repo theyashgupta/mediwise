@@ -75,7 +75,7 @@ export async function listVisitDates(profileId: string) {
   return rows.map(({ date }) => date);
 }
 
-/** Auto-confirm detected links so only undo requires user action. */
+/** Writes the links the detector found as confirmed, so the user only acts to undo one. */
 export async function insertDetectedLinks(
   rows: { earlierReportId: string; laterReportId: string; kind: ReportLinkKind }[],
 ) {
@@ -88,7 +88,7 @@ export async function insertDetectedLinks(
     .onConflictDoNothing();
 }
 
-/** A manual link overrides prior dismissal or proposal. */
+/** Writes a link the user made, and turns a proposed or dismissed row of the same pair into a confirmed one. */
 export async function upsertUserLink(row: {
   earlierReportId: string;
   laterReportId: string;

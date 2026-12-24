@@ -567,7 +567,7 @@ async function storedRuleTitle(id: string) {
   });
 }
 
-/** An empty title restores automatic naming. */
+/** Saves the title the user wrote, or gives the report its rule title again when the title is empty. */
 export async function setReportTitle(userId: string, id: string, title: string) {
   await getReport(userId, id);
   const next = title || (await storedRuleTitle(id));

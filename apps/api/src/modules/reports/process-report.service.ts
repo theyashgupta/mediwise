@@ -284,7 +284,7 @@ function fileOfPage(pageFiles: string[] = [], pageIndex: number) {
   return pageFiles[pageIndex] ?? (new Set(pageFiles).size === 1 ? pageFiles[0]! : null);
 }
 
-/** No age from either source means no engine profile. */
+/** Builds the engine profile, or undefined when neither the profile nor a printed page gives an age. */
 function engineProfile(person: Person, on: string, ageYears: number | undefined) {
   const age = person.dateOfBirth ? ageOn(person.dateOfBirth, on) : ageYears;
   if (age === undefined) return undefined;
@@ -450,7 +450,7 @@ function firstText(pages: ReportPage[]) {
   return pages.flatMap((page) => ("text" in page ? [page.text] : []))[0];
 }
 
-/** One scanned page selects the scan model for the whole file. */
+/** Reads the study pages of every file, one Claude call per file, and a file with a scanned page on the scan model. */
 async function readStudyFiles(files: { fileId: string; pages: StudyPage[] }[], usage: ReportUsage) {
   const studies: (StudyDraft & { reportFileId: string })[] = [];
   const labs = new Map<string, string | undefined>();

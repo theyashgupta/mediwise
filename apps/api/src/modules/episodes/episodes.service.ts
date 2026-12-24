@@ -119,7 +119,7 @@ function plural(count: number, one: string, other: string) {
   return `${count} ${count === 1 ? one : other}`;
 }
 
-/** Engine facts provide a fallback when no Claude summary passes validation. */
+/** Writes the summary from the grouped episode alone, for when Claude gives no summary that passes the validator. */
 function engineSummary(episode: Episode) {
   const { timeline, repeated, outstanding, from, to } = episode;
   if (!from || !to) return ["This episode has no reports yet."];

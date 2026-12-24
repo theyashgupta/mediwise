@@ -292,7 +292,7 @@ function toFinding(draft: FindingDraft, body: string): Finding {
   };
 }
 
-/** Preserve engine fallbacks on provider failure. */
+/** Keeps the findings that have an engine fallback body, for a read where the Claude call threw. */
 export function fallbackFindings(drafts: FindingDraft[]): Finding[] {
   return drafts.flatMap((draft) => (draft.fallback ? [toFinding(draft, draft.fallback)] : []));
 }

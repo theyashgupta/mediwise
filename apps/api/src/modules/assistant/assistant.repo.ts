@@ -301,7 +301,7 @@ export async function listQuestions(ownerUserId: string, profileId: string, limi
   return rows.map(openQuestion(cipher));
 }
 
-/** Keep cleared rows for quota and spend accounting. */
+/** Wipes the text of a profile's questions and keeps the rows, so the quota and the spend still count them. */
 export async function clearQuestions(ownerUserId: string, profileId: string) {
   await db
     .update(assistantQuestions)

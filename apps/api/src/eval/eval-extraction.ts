@@ -31,7 +31,7 @@ const goldenDirs = [
   pathToFileURL(join(homedir(), "Work/mediwise-samples/golden/")),
 ];
 
-/** Round displayed values so floating-point noise cannot trigger differences. */
+/** Prints a stored row as "value unit (status)", rounded so float noise does not count as a change. */
 function shown({ value, valueText, unit, status }: Omit<GoldenMarker, "rawName" | "markerKey">) {
   const printed = value === null ? valueText : String(Number(value.toPrecision(6)));
   return `${printed} ${unit ?? ""} (${status ?? "no status"})`;

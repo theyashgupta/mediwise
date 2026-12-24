@@ -17,7 +17,7 @@ export async function ensureReportsBucket() {
   unwrap(await supabase.storage.createBucket(reportsBucket, { public: false }));
 }
 
-/** Supabase PUT links expire after two hours. */
+/** Returns a URL the client can PUT one file to, valid for 2 hours. */
 export async function createSignedUploadUrl(path: string) {
   return unwrap(await bucket().createSignedUploadUrl(path));
 }

@@ -228,7 +228,7 @@ function reportFacts(output: EngineOutput, profile: EngineProfile) {
   return lines.join("\n");
 }
 
-/** Number failures in replacement order. */
+/** Lists the failed sentences with their problems, numbered in the order the replacements must come back. */
 function fixRequest(sentences: DraftSentence[], failed: number[], problems: NarrativeProblem[]) {
   const items = failed.map((index, n) => {
     const sentence = sentences[index]!;

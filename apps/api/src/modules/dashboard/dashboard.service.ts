@@ -77,7 +77,7 @@ async function listReportMarkers(newer: { id: string; date: string; labName: str
   );
 }
 
-/** Preserve oldest-first order across visit boundaries. */
+/** Groups stored marker rows into visits, keeping the oldest-first order of the rows. */
 function toVisits(rows: Awaited<ReturnType<typeof repo.listMarkerHistory>>) {
   const visits = new Map<string, AttentionVisit>();
   for (const { reportId, date, ...row } of rows) {

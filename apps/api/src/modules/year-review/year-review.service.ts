@@ -96,7 +96,7 @@ function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/** Engine facts supply the fallback when validation rejects Claude's intro. */
+/** Writes the intro from the review data alone, for when Claude gives no intro that passes the validator. */
 function engineIntro(review: YearReview) {
   const { score, moved, stillAtRisk, reportCount, labCount } = review;
   const better = moved.filter(({ direction }) => direction === "improved").length;

@@ -154,7 +154,7 @@ export async function listRuleTitledReportIds() {
   return rows.map((row) => row.id);
 }
 
-/** Preserve concurrent user edits during title backfill. */
+/** Stores the rule title of a report, unless the user wrote one in between. */
 export async function saveRuleTitle(id: string, title: string) {
   const cipher = await cipherForReport(id);
   if (!cipher) return;

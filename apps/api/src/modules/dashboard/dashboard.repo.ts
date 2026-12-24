@@ -133,7 +133,7 @@ export async function listMarkerHistory(ownerUserId: string, profileId: string) 
   return rows.flatMap(({ markerKey, ...row }) => (markerKey ? [{ markerKey, ...row }] : []));
 }
 
-/** Process alerts oldest first to match visit order. */
+/** Lists the study alert findings of a profile's done reports, oldest report first. */
 export async function listAlertFindings(ownerUserId: string, profileId: string) {
   const query = db
     .select({
