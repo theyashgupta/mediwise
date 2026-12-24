@@ -99,7 +99,7 @@ Routes are already thin. The drift is below the routes.
 | Imports into another module's internal file | 0 in `modules/`, 2 in `eval/` | `eval/eval-mapping.ts:8`, `eval/eval-medgemma.ts:19` |
 | Routes before `auth` | 3 | `/health`, `POST /payments/webhook` (signature), `GET /share/:token` (rate limit) |
 
-The account lock is not drift. `lockActiveAccount` (`db/deleted-accounts.ts:26`) takes a Postgres advisory lock in the repo transaction. It must stay in the repo. 9 call sites in 6 repos use it correctly.
+The account lock is not drift. `lockActiveAccount` (`db/deleted-accounts.ts:26`) takes a Postgres advisory lock in the repo transaction. It must stay in the repo.
 
 ### 2.3 Duplication and dead code
 
@@ -296,11 +296,11 @@ One file. It reads the source tree with `node:fs` and the TypeScript compiler AP
 | A3 | `src/jobs/` imports no `drizzle-orm` and no `db/`. | 1: `jobs/worker.ts` |
 | A4 | Only `lib/` imports `lib/supabase.js`. | 1: `modules/credits/credits.service.ts:3` |
 | A5 | Across API source files, each `.insert()` or raw `INSERT INTO` in a `sql` template requires `lockActiveAccount` or both `lockUserCredits` and `isAccountDeleted`, unless exempt. | 0 |
-| A5b | Within each top-level declaration, `lockActiveAccount` or `lockUserCredits` must precede the first delete of profiles, reports or report files, or update of report files, unless exempt. | 0 |
+| A5b | Within each top-level declaration, `lockActiveAccount` or `lockUserCredits` must precede the first delete of profiles, episodes, reports or report files, or update of report files, unless exempt. | 0 |
 | A6 | Only `/health`, `/payments/webhook` and `/share/:token` are mounted before `auth` in `app.ts`. | 0 |
 | A7 | `process.env` is read only in `config/env.ts`. | 1: `eval/eval-medgemma.ts` |
 
-All 13 audited cases are resolved. `insertGrant` and `saveReportResult` now lock the account and check for deletion. The other 11 need no additional lock. The exemption map in `src/architecture.test.ts` records the reasons and also covers the dense history seeder. The A5 legacy list is empty.
+All 13 audited cases are resolved. `insertGrant` and `saveReportResult` now lock the account and check for deletion. Detected and user-created links also take the account lock. The exemption map in `src/architecture.test.ts` records the reasons and also covers the dense history seeder. The A5 legacy list is empty.
 
 ### 4.3 Gate scripts and git hooks
 

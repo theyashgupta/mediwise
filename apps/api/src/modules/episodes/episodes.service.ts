@@ -98,20 +98,20 @@ export async function updateEpisode(
 /** Deleting an episode leaves its reports ungrouped. */
 export async function deleteEpisode(userId: string, id: string) {
   if (!(await repo.findOwnedEpisode(userId, id))) throw notFound();
-  await repo.deleteEpisode(id);
+  await repo.deleteEpisode(userId, id);
 }
 
 export async function setReportEpisode(userId: string, reportId: string, episodeId: string | null) {
   const [report] = await repo.listOwnedReports(userId, [reportId]);
   if (!report) throw new AppError(404, "We could not find this report");
   if (episodeId === null) {
-    await repo.setReportEpisode(reportId, null);
+    await repo.setReportEpisode(userId, reportId, null);
     return { episodeId };
   }
   const episode = await repo.findOwnedEpisode(userId, episodeId);
   if (!episode) throw notFound();
   await ownedDoneReports(userId, episode.profileId, [reportId]);
-  await repo.setReportEpisode(reportId, { id: episodeId, date: report.date });
+  await repo.setReportEpisode(userId, reportId, { id: episodeId, date: report.date });
   return { episodeId };
 }
 

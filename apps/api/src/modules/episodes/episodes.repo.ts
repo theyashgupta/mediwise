@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
 import { visitDate } from "../../db/fragments.js";
 import { type CachedSentences, episodes, profiles, reports } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForEpisode, cipherForProfile } from "../../db/user-keys.js";
@@ -121,8 +122,11 @@ export async function updateEpisode(
     .where(eq(episodes.id, id));
 }
 
-export async function deleteEpisode(id: string) {
-  await db.delete(episodes).where(eq(episodes.id, id));
+export async function deleteEpisode(ownerUserId: string, id: string) {
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
+    await tx.delete(episodes).where(eq(episodes.id, id));
+  });
 }
 
 /** Lists the ids of an episode's done reports in visit order, reports of one date in upload order. */
@@ -140,10 +144,12 @@ export async function listEpisodeReports(episodeId: string) {
 
 /** Recompute episode starts after a move to undo stray early dates without moving a start past its end. */
 export async function setReportEpisode(
+  ownerUserId: string,
   reportId: string,
   episode: { id: string; date: string } | null,
 ) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const [before] = await tx
       .select({ episodeId: reports.episodeId })
       .from(reports)

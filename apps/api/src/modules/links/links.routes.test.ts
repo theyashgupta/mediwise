@@ -26,7 +26,7 @@ const store = vi.hoisted(() => {
         const report = reports.find((row) => row.id === id && row.owner === owner);
         return report && { ...report, createdAt: new Date(`${report.date}T10:00:00Z`) };
       },
-      upsertUserLink: async (row: Omit<Link, "id" | "createdBy" | "state">) => {
+      upsertUserLink: async (_owner: string, row: Omit<Link, "id" | "createdBy" | "state">) => {
         const found = links.find(
           (link) =>
             link.earlierReportId === row.earlierReportId &&
@@ -138,7 +138,10 @@ test("a proposed link is confirmed, then dismissed, and leaves the report's link
   const path = `/reports/${ids.second}/links/${linkId}`;
 
   const confirmed = await call("PATCH", path, { state: "confirmed" });
-  expect(((await confirmed.json()) as object[])[0]).toMatchObject({ state: "confirmed", role: "later" });
+  expect(((await confirmed.json()) as object[])[0]).toMatchObject({
+    state: "confirmed",
+    role: "later",
+  });
 
   const dismissed = await call("PATCH", path, { state: "dismissed" });
   expect(await dismissed.json()).toEqual([]);

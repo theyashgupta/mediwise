@@ -68,7 +68,7 @@ async function film() {
 
 test("The worker finishes the same film for a live account.", async () => {
   const { reportId, read } = await film();
-  await processReport(reportId, reportUsage());
+  expect(await processReport(reportId, reportUsage())).toBe(true);
   expect((await read())?.status).toBe("done");
 });
 
@@ -77,7 +77,7 @@ test("The worker quietly leaves an existing queued report untouched for a delete
   await markDeleted();
   const before = await read();
   expect(before?.status).toBe("queued");
-  await processReport(reportId, reportUsage());
+  expect(await processReport(reportId, reportUsage())).toBe(false);
   expect(await read()).toEqual(before);
   expect(download).not.toHaveBeenCalled();
 });
@@ -90,7 +90,7 @@ test("The worker quietly discards results when deletion commits during the read.
     snapshot = await read();
     return image;
   });
-  await processReport(reportId, reportUsage());
+  expect(await processReport(reportId, reportUsage())).toBe(false);
   expect(snapshot?.status).toBe("processing");
   expect(await read()).toEqual(snapshot);
 });

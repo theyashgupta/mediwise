@@ -73,18 +73,26 @@ async function runJob(job: Job) {
   } catch (error) {
     const message = errorMessage(error);
     const final = !handler || job.attempts >= maxAttempts;
+    let status: Job["status"] = final ? "failed" : "queued";
+    if (final && handler) {
+      try {
+        await handler.fail(job.payload, error);
+      } catch (failure) {
+        status = "running";
+        log.error(`${line} step=fail error=${errorMessage(failure)}`);
+      }
+    }
     await db
       .update(jobs)
       .set({
-        status: final ? "failed" : "queued",
+        status,
         error: message,
         ...tokens(),
         updatedAt: sql`now()`,
         ...(!final && { runAfter: retryDelay }),
       })
       .where(eq(jobs.id, job.id));
-    if (final) await handler?.fail(job.payload, error);
-    log.error(`${line} status=${final ? "failed" : "retry"} error=${message}`);
+    log.error(`${line} status=${final ? status : "retry"} error=${message}`);
   }
 }
 

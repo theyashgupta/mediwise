@@ -489,7 +489,7 @@ function fileLabs(
 /** Workers lack request context, so carry the owner on each call and keep failed-attempt usage on the job. */
 export async function processReport(reportId: string, usage: ReportUsage, reclassify = false) {
   const report = await repo.findReportForProcessing(reportId);
-  if (report === null) return;
+  if (report === null) return false;
   if (!report) throw new Error(`Report ${reportId} not found`);
   return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify));
 }
@@ -604,7 +604,12 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
   };
   const scored = read?.hasLab ? read : undefined;
   const earlier = await findEarlierVisits(report.profileId, reportId, current.date);
-  await proposeLinks(report.profileId, { ...report, id: reportId, date: current.date }, current);
+  await proposeLinks(
+    report.ownerUserId,
+    report.profileId,
+    { ...report, id: reportId, date: current.date },
+    current,
+  );
   const { later, typicalGap } = await loadLaterVisits(report.profileId, reportId, current.date);
   const {
     findings: drafts,
@@ -623,7 +628,10 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     studies: studyRows.map(({ study }) => study),
     uploadDate: report.createdAt.toISOString().slice(0, 10),
   });
-  if (await isAccountDeleted(report.ownerUserId)) return;
+  if (await isAccountDeleted(report.ownerUserId)) {
+    step("discarded");
+    return false;
+  }
   const saved = await repo.saveReportResult(
     reportId,
     {
@@ -652,13 +660,14 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     labs,
   );
   if (!saved) {
-    await refundReport(reportId);
-    return;
+    step("discarded");
+    return false;
   }
   if (read?.birth) {
     await repo.fillDateOfBirth(report.profileId, read.birth.dateOfBirth, read.birth.approximate);
   }
   step("save", ` studies=${studyRows.length}`);
+  return true;
 }
 
 /** Refund failures but expose only AppError messages so provider and billing details stay private. */

@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
@@ -14,8 +14,11 @@ import {
   insertGrant,
   lockUserCredits,
   refundReportCredit,
+  type Tx,
 } from "../modules/credits/credits.repo.js";
+import { deleteEpisode, setReportEpisode } from "../modules/episodes/episodes.service.js";
 import { reportUsage } from "../modules/extraction/index.js";
+import { insertDetectedLinks, upsertUserLink } from "../modules/links/links.repo.js";
 import { deleteAllByOwner } from "../modules/me/me.repo.js";
 import { insertOrder } from "../modules/payments/payments.repo.js";
 import {
@@ -25,11 +28,13 @@ import {
 } from "../modules/profiles/profiles.repo.js";
 import {
   deleteDraftsCreatedBefore,
+  deleteReport,
   insertDraftReport,
   queueDraftReport,
   requeueFailedReport,
   saveReportResult,
 } from "../modules/reports/reports.repo.js";
+import { processReport } from "../modules/reports/process-report.service.js";
 import { deleteOldDrafts } from "../modules/retention/retention.repo.js";
 import { db } from "./client.js";
 import {
@@ -37,10 +42,12 @@ import {
   consentRecords,
   creditsLedger,
   deletionLog,
+  episodes,
   jobs,
   paymentOrders,
   profiles,
   reportFiles,
+  reportLinks,
   reports,
   storageDeletions,
   studies,
@@ -237,7 +244,27 @@ async function reportWithFile() {
   return { ...owner, fileId: id };
 }
 
-async function raceAfterFileWrite(first: () => Promise<unknown>, second: () => Promise<unknown>) {
+async function blockedPid(tx: Tx, blocker = sql`pg_backend_pid()`, lock?: "advisory") {
+  return vi.waitFor(
+    async () => {
+      const [row] = await tx.execute<{ pid: number }>(sql`
+        select pid from pg_locks
+        where not granted and ${blocker} = any(pg_blocking_pids(pid))
+        ${lock ? sql`and locktype = ${lock}` : sql``}
+      `);
+      expect(row).toBeDefined();
+      return row!.pid;
+    },
+    { interval: 10, timeout: 2000 },
+  );
+}
+
+async function raceAfterWrite(
+  target: typeof reports | typeof reportFiles,
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+  lock?: "advisory",
+) {
   let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
   const transaction = db.transaction.bind(db);
   const spy = vi.spyOn(db, "transaction").mockImplementationOnce((callback, config) =>
@@ -246,16 +273,7 @@ async function raceAfterFileWrite(first: () => Promise<unknown>, second: () => P
         return async (...args: T) => {
           const result = await execute(...args);
           pending = Promise.allSettled([second()]);
-          await vi.waitFor(
-            async () => {
-              const waiting = await tx.execute(sql`
-              select 1 from pg_locks
-              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
-            `);
-              expect(waiting.length).toBeGreaterThan(0);
-            },
-            { interval: 10, timeout: 2000 },
-          );
+          await blockedPid(tx, undefined, lock);
           return result;
         };
       }
@@ -263,7 +281,7 @@ async function raceAfterFileWrite(first: () => Promise<unknown>, second: () => P
       const update = tx.update.bind(tx);
       tx.update = (table) => {
         const builder = update(table);
-        if (Object.is(table, reportFiles)) {
+        if (Object.is(table, target)) {
           const set = builder.set.bind(builder);
           builder.set = (values) => {
             const query = set(values);
@@ -276,7 +294,7 @@ async function raceAfterFileWrite(first: () => Promise<unknown>, second: () => P
       const remove = tx.delete.bind(tx);
       tx.delete = (table) => {
         const query = remove(table);
-        if (Object.is(table, reportFiles)) {
+        if (Object.is(table, target)) {
           query.execute = pauseAfter(query.execute);
         }
         return query;
@@ -298,7 +316,8 @@ test("A report save and profile deletion both finish without deadlocking.", asyn
   await cipherFor(userId);
   const markers = [{ reportId, rawName: "Test" }];
   const labs = [{ id: fileId, labName: "Test" }];
-  const results = await raceAfterFileWrite(
+  const results = await raceAfterWrite(
+    reportFiles,
     () => saveReportResult(reportId, {}, markers, [], [], [], [], labs),
     () => deleteProfile(userId, profileId),
   );
@@ -313,7 +332,8 @@ test.each(["retention sweep", "owner draft deletion"])(
     const cutoff = new Date(createdAt.getTime() + 1);
     await db.update(reports).set({ status: "draft", createdAt }).where(eq(reports.id, reportId));
     const sweep = kind === "retention sweep";
-    const results = await raceAfterFileWrite(
+    const results = await raceAfterWrite(
+      reportFiles,
       () => deleteAllByOwner(userId, { userIdHash: hash(userId) }),
       () => (sweep ? deleteOldDrafts(cutoff) : deleteDraftsCreatedBefore(userId, cutoff)),
     );
@@ -505,6 +525,99 @@ test.each(["failed", "draft"] as const)(
   },
 );
 
+test.each(["queued", "paused"] as const)(
+  "Deleting a charged %s report restores the credit and removes the job.",
+  async (status) => {
+    const { userId, reportId } = await fixture();
+    await insertGrant(userId, 1, "Test");
+    expect(await debitReportCredit(reportId)).toBe(true);
+    await db.update(reports).set({ status }).where(eq(reports.id, reportId));
+    await db.insert(jobs).values({
+      userId,
+      kind: "process_report",
+      payload: { userId, reportId },
+      status: status === "paused" ? "paused_budget" : "queued",
+    });
+
+    expect(await deleteReport(userId, reportId)).toEqual({ deletedCount: 1 });
+    expect(await db.$count(jobs, eq(jobs.userId, userId))).toBe(0);
+    expect(await findBalance(userId)).toBe(1);
+    expect(await refundCount(reportId)).toBe(1);
+  },
+);
+
+function refundCount(reportId: string) {
+  return db.$count(
+    creditsLedger,
+    and(eq(creditsLedger.reportId, reportId), eq(creditsLedger.reason, "refund")),
+  );
+}
+
+test.each(["done", "failed", "draft", "queued", "paused"] as const)(
+  "Deleting a %s report leaves its settled ledger unchanged.",
+  async (status) => {
+    const { userId, reportId } = await fixture();
+    await insertGrant(userId, 1, "Test");
+    expect(await debitReportCredit(reportId)).toBe(true);
+    await db.update(reports).set({ status }).where(eq(reports.id, reportId));
+    if (status === "failed" || status === "queued" || status === "paused") {
+      await db.insert(creditsLedger).values({ userId, reportId, reason: "refund", delta: 1 });
+    }
+    const ledger = () =>
+      db
+        .select()
+        .from(creditsLedger)
+        .where(eq(creditsLedger.userId, userId))
+        .orderBy(creditsLedger.id);
+    const before = await ledger();
+    expect(await deleteReport(userId, reportId)).toEqual({ deletedCount: 1 });
+    expect(await ledger()).toEqual(before);
+  },
+);
+
+test("A debit waiting for report deletion takes no credit after the deletion commits.", async () => {
+  const { userId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  const results = await raceAfterWrite(
+    reports,
+    () => deleteReport(userId, reportId),
+    () => debitReportCredit(reportId),
+    "advisory",
+  );
+  expect(results).toMatchObject([
+    { status: "fulfilled", value: { deletedCount: 1 } },
+    { status: "fulfilled" },
+  ]);
+  expect(await db.$count(creditsLedger, eq(creditsLedger.reportId, reportId))).toBe(0);
+  expect(results[1]).toMatchObject({ value: "deleted" });
+});
+
+test("A job refunds a previous debit when profile deletion removed the report before retry.", async () => {
+  const { userId, profileId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await deleteProfile(userId, profileId);
+
+  await expect(handleProcessReport({ userId, reportId }, reportUsage())).resolves.toBeUndefined();
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
+test("Rereading a completed report never refunds its debit when deletion interrupts the download.", async () => {
+  const { userId, profileId, reportId, image, download } = await film();
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  download.mockImplementationOnce(async () => {
+    await deleteProfile(userId, profileId);
+    return image;
+  });
+
+  expect(await processReport(reportId, reportUsage())).toBe(false);
+  expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+  expect(await refundCount(reportId)).toBe(0);
+  expect(await findBalance(userId)).toBe(0);
+});
+
 async function film() {
   const { userId, profileId, reportId } = await fixture();
   const payload = { userId, reportId };
@@ -576,3 +689,95 @@ test("The job finishes without recreating data when account deletion commits dur
     .where(eq(creditsLedger.userId, userId));
   expect(ledger.map((row) => row.reason).sort()).toEqual(["grant", "upload"]);
 });
+
+async function groupedReport() {
+  const owner = await fixture();
+  const cipher = await cipherFor(owner.userId);
+  const episodeId = randomUUID();
+  await db.insert(episodes).values({
+    id: episodeId,
+    profileId: owner.profileId,
+    name: cipher.encrypt("Test"),
+    startedOn: "2025-01-01",
+  });
+  await db.update(reports).set({ status: "done", episodeId }).where(eq(reports.id, owner.reportId));
+  return { ...owner, episodeId };
+}
+
+/** Hold the report so the profile cascade queues first and the episode deletion queues behind it. */
+async function raceEpisodeDeletion() {
+  const { userId, profileId, reportId, episodeId } = await groupedReport();
+  const pending: Promise<PromiseSettledResult<void>[]>[] = [];
+  let results;
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: reports.id })
+        .from(reports)
+        .where(eq(reports.id, reportId))
+        .for("update");
+      pending.push(Promise.allSettled([deleteProfile(userId, profileId)]));
+      const profilePid = await blockedPid(tx);
+      pending.push(Promise.allSettled([deleteEpisode(userId, episodeId)]));
+      await blockedPid(tx, sql`${profilePid}::int`);
+    });
+  } finally {
+    results = await Promise.all(pending);
+  }
+  return results.flat();
+}
+
+test("Profile and episode deletion finish without deadlocking over a grouped report.", async () => {
+  expect(await raceEpisodeDeletion()).toMatchObject([
+    { status: "fulfilled" },
+    { status: "fulfilled" },
+  ]);
+});
+
+test("Ungrouping a report and deleting its episode finish without deadlocking.", async () => {
+  const { userId, reportId, episodeId } = await groupedReport();
+  const results = await raceAfterWrite(
+    reports,
+    () => setReportEpisode(userId, reportId, null),
+    () => deleteEpisode(userId, episodeId),
+  );
+  expect(results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
+});
+
+test("Assigning a report to an episode waits for the account lock.", async () => {
+  const { userId, profileId, episodeId } = await groupedReport();
+  const id = randomUUID();
+  await db.insert(reports).values({ id, profileId, sourceKind: "pdf", status: "done" });
+  await race(userId, () => setReportEpisode(userId, id, episodeId), true);
+  const [report] = await db
+    .select({ episodeId: reports.episodeId })
+    .from(reports)
+    .where(eq(reports.id, id));
+  expect(report?.episodeId).toBe(episodeId);
+});
+
+test.each(["detector", "user"] as const)(
+  "A %s link waits for the account lock.",
+  async (createdBy) => {
+    const { userId, profileId, reportId } = await fixture();
+    const laterReportId = randomUUID();
+    await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+    await db
+      .insert(reports)
+      .values({ id: laterReportId, profileId, sourceKind: "pdf", status: "done" });
+    const link = { earlierReportId: reportId, laterReportId, kind: "repeat" as const };
+    await race(
+      userId,
+      () =>
+        createdBy === "detector"
+          ? insertDetectedLinks(userId, [link])
+          : upsertUserLink(userId, link),
+      true,
+    );
+    const rows = await db
+      .select()
+      .from(reportLinks)
+      .where(eq(reportLinks.laterReportId, laterReportId));
+    expect(rows).toMatchObject([{ ...link, createdBy }]);
+  },
+);

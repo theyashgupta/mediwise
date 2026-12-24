@@ -17,6 +17,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
 import { isAccountDeleted, lockActiveAccount, lockUserCredits } from "../../db/deleted-accounts.js";
 import {
+  creditsLedger,
   findings,
   followUps,
   type ReportTranslations,
@@ -601,7 +602,33 @@ async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
   return db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
     const match = and(where, ownedBy(ownerUserId));
-    const deleted = await tx.delete(reports).where(match).returning({ id: reports.id });
+    const deleted = await tx
+      .delete(reports)
+      .where(match)
+      .returning({ id: reports.id, status: reports.status });
+    const unfinished = deleted
+      .filter(({ status }) => status === "queued" || status === "paused")
+      .map(({ id }) => id);
+    if (unfinished.length > 0) {
+      const charged = await tx
+        .select({ reportId: creditsLedger.reportId })
+        .from(creditsLedger)
+        .where(
+          and(eq(creditsLedger.userId, ownerUserId), inArray(creditsLedger.reportId, unfinished)),
+        )
+        .groupBy(creditsLedger.reportId)
+        .having(sql`sum(${creditsLedger.delta}) < 0`);
+      if (charged.length > 0) {
+        await tx.insert(creditsLedger).values(
+          charged.map(({ reportId }) => ({
+            userId: ownerUserId,
+            reportId,
+            delta: 1,
+            reason: "refund" as const,
+          })),
+        );
+      }
+    }
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
     return { deletedCount: ids.length };

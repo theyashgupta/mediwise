@@ -11,10 +11,6 @@ const insertExemptions: Record<string, string> = {
     "Each question has at most one review containing only a verdict.",
   "modules/episodes/episodes.repo.ts#insertEpisode":
     "Profile deletion cascades to episodes. Two concurrent creates give the same result as two sequential creates.",
-  "modules/links/links.repo.ts#insertDetectedLinks":
-    "Deletion of either report cascades to the link. A unique index covers the pair.",
-  "modules/links/links.repo.ts#upsertUserLink":
-    "Deletion of either report cascades to the link. A unique index covers the pair.",
   "modules/me/me.repo.ts#deleteAllByOwner":
     "Account deletion itself holds the lock through lockUserCredits.",
   "modules/payments/payments.repo.ts#recordPurchase":
@@ -40,8 +36,9 @@ const writeExemptions: Record<string, string> = {
  * Prevent deadlocks by taking locks in order: account advisory lock -> profile row -> report rows -> file rows.
  *
  * @remarks
- * Source order includes nested callbacks and cannot prove that a write uses the locked transaction.
- * Inserts require call presence only.
+ * Episode and link writes that lock report rows also take the account lock.
+ * The gate checks that the account lock precedes the first watched write in source order.
+ * Database tests cover row lock order, which the gate cannot verify.
  */
 function accountLockViolations(node: ts.Node) {
   let firstLock = Infinity;
@@ -77,7 +74,8 @@ function accountLockViolations(node: ts.Node) {
         if (
           table &&
           ts.isIdentifier(table) &&
-          ((method === "delete" && ["profiles", "reports", "reportFiles"].includes(table.text)) ||
+          ((method === "delete" &&
+            ["profiles", "episodes", "reports", "reportFiles"].includes(table.text)) ||
             (method === "update" && table.text === "reportFiles"))
         ) {
           firstWrite = Math.min(firstWrite, callee.name.pos);
@@ -141,8 +139,17 @@ test("Each insert has an account lock or a documented exemption.", () => {
   expect(hits.inserts.sort()).toEqual(Object.keys(insertExemptions).sort());
 });
 
-test("Profile, report and file deletes and file updates have an earlier account lock or a documented exemption.", () => {
+test("Profile, episode, report and file deletes and file updates have an earlier account lock or a documented exemption.", () => {
   expect(hits.writes.sort()).toEqual(Object.keys(writeExemptions).sort());
+});
+
+test("Deleting an episode requires an earlier account lock.", () => {
+  const tree = ts.createSourceFile(
+    "example.ts",
+    "async function remove() { await tx.delete(episodes); }",
+    ts.ScriptTarget.Latest,
+  );
+  expect(accountLockViolations(tree.statements[0]!).write).toBe(true);
 });
 
 test("A lock between two writes leaves the first write unprotected.", () => {

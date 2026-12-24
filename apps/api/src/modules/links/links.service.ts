@@ -33,6 +33,7 @@ function inOrder(a: Dated, b: Dated): [Dated, Dated] {
 
 /** Search both ways within 90 days for out-of-order uploads and preserve dismissed pairs on re-reads. */
 export async function proposeLinks(
+  userId: string,
   profileId: string,
   report: Dated,
   current: Pick<Visit, "date" | "studies">,
@@ -49,7 +50,7 @@ export async function proposeLinks(
     const kind: ReportLinkKind = days === 0 ? "second_opinion" : "repeat";
     rows.push({ earlierReportId: earlier.id, laterReportId: later.id, kind });
   }
-  await repo.insertDetectedLinks(rows);
+  await repo.insertDetectedLinks(userId, rows);
 }
 
 /**
@@ -184,7 +185,7 @@ export async function linkReports(
     throw new AppError(422, "Wait until we read both reports");
   }
   const [earlier, later] = inOrder(report, other);
-  await repo.upsertUserLink({ earlierReportId: earlier.id, laterReportId: later.id, kind });
+  await repo.upsertUserLink(userId, { earlierReportId: earlier.id, laterReportId: later.id, kind });
   return listReportLinks(reportId);
 }
 
