@@ -8,12 +8,7 @@ const pauses: Record<string, (payload: unknown) => Promise<void>> = {
 
 let mayHaveParked = true;
 
-/**
- * Parks a claimed job as `paused_budget` when this month's Claude spend is over the cap, and returns whether it did.
- *
- * @remarks
- * The check runs before the handler, so a parked report is not debited and holds no credit.
- */
+/** Park before the handler to defer the debit while the paused report still counts against available credit. */
 export async function parkIfOverBudget(job: { id: string; kind: string; payload: unknown }) {
   if (!(await isOverBudget())) return false;
   await parkJob(job.id);
@@ -23,12 +18,7 @@ export async function parkIfOverBudget(job: { id: string; kind: string; payload:
   return true;
 }
 
-/**
- * Moves parked jobs back to the queue once spend is under the cap.
- *
- * @remarks
- * The flag starts true, so a restart with a higher cap resumes jobs parked by the old process on its first poll.
- */
+/** Check on the first poll so a higher cap at restart releases previously parked jobs. */
 export async function resumeIfUnderBudget() {
   if (!mayHaveParked || (await isOverBudget())) return;
   await resumeParkedJobs();

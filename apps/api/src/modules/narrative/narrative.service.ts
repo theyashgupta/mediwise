@@ -18,12 +18,7 @@ const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 const names = new Map([...markers, ...derived].map((entry) => [entry.key, entry.name]));
 const statusOrder = { risk: 0, watch: 1, optimal: 2, unknown: 3 };
 
-/**
- * What the write_narrative tool returns: one flat list of sentences, each with its section and the keys it cites.
- *
- * @remarks
- * A flat list lets a retry send back only the failed items and put the new versions in the same places.
- */
+/** Flat sentence positions let partial retries replace failures in place. */
 function draftShape(key: z.ZodType<string>) {
   return z.object({
     sentences: z
@@ -108,12 +103,7 @@ Content rules:
 Two narratives that pass every rule, as write_narrative input:
 ${narrativeExamples.map((sentences) => JSON.stringify({ sentences })).join("\n")}`;
 
-/**
- * Offers write_narrative with this report's keys as the only values citedKeys takes.
- *
- * @remarks
- * The parse still takes any string, so a key outside the list fails one sentence in the validator, not the whole call.
- */
+/** Parse unknown keys as strings so validation can reject a single sentence independently. */
 function narrativeTool(keys: string[]): Anthropic.Tool {
   return {
     name: "write_narrative",
@@ -139,13 +129,7 @@ export type NarrativeRule =
 export type NarrativeProblem = { rule: NarrativeRule; message: string; index?: number };
 export type NarrativeUsage = StepUsage & { rejections?: NarrativeRule[] };
 
-/**
- * Lists every reason a draft breaks the copy rules or cites a key that is not in this report.
- *
- * @remarks
- * An empty list means the draft is safe to store. A problem with an `index` belongs to one sentence, so a retry can
- * send back that sentence alone.
- */
+/** Indexed problems isolate sentences for retry. */
 export function validateNarrative(sentences: DraftSentence[], allowedKeys: Set<string>) {
   const problems: NarrativeProblem[] = [];
   if (!sentences.some(({ section }) => section === "The headline")) {
@@ -184,7 +168,6 @@ export function validateNarrative(sentences: DraftSentence[], allowedKeys: Set<s
   return problems;
 }
 
-/** Groups the draft sentences under the four headings, in heading order. */
 function toNarrative(sentences: DraftSentence[]): Narrative {
   return {
     sections: narrativeHeadings.map((heading) => ({
@@ -207,12 +190,7 @@ function bullets(items: string[]) {
   return items.length ? items.map((item) => `- ${item}`) : ["- none"];
 }
 
-/**
- * Writes the engine facts Claude may use as short lines, with every marker and pattern key in one key list.
- *
- * @remarks
- * Unmeasured markers go in by name only, because they have no page for a citation to open.
- */
+/** Unmeasured markers lack citation pages, so include names only. */
 function reportFacts(output: EngineOutput, profile: EngineProfile) {
   const { overall, tier, coverage, capped } = output.score;
   const results = [...output.markers, ...output.derived].toSorted(
@@ -250,7 +228,7 @@ function reportFacts(output: EngineOutput, profile: EngineProfile) {
   return lines.join("\n");
 }
 
-/** Lists the failed sentences with their problems, numbered in the order the replacements must come back. */
+/** Number failures in replacement order. */
 function fixRequest(sentences: DraftSentence[], failed: number[], problems: NarrativeProblem[]) {
   const items = failed.map((index, n) => {
     const sentence = sentences[index]!;
@@ -263,11 +241,10 @@ Call write_narrative with exactly ${failed.length} sentences, one for each, in t
 }
 
 /**
- * Asks Claude for the report narrative from the engine output only, and returns it once it passes validation.
+ * Retry once: only the failed sentences when each problem names one, else the whole draft.
  *
  * @remarks
- * A rejected draft gets one more call. When only some sentences fail, that call sends back those sentences alone and
- * the new versions replace them. A second rejection returns null, and the report shows engine text alone.
+ * A second rejection returns null, so the report shows engine text alone.
  */
 export async function writeNarrative(
   output: EngineOutput,
@@ -331,12 +308,7 @@ export async function writeNarrative(
   return null;
 }
 
-/**
- * Puts an engine sentence first under "The headline", or returns the narrative as it is when there is none.
- *
- * @remarks
- * A study alert must reach the headline on every read, so the engine writes that sentence and Claude never sees it.
- */
+/** The engine guarantees a headline for study alerts without relying on Claude. */
 export function withHeadline(narrative: Narrative, sentence: string | undefined): Narrative {
   if (!sentence) return narrative;
   return {

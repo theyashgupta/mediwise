@@ -8,6 +8,13 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export const hashUserId = (userId: string) => createHash("sha256").update(userId).digest("hex");
 
+/**
+ * A lookup before the account lock can miss a concurrent deletion.
+ *
+ * @remarks
+ * `db` in `db/client.ts` runs with `prepare: false` because the Supabase transaction pooler does not support
+ * prepared statements.
+ */
 export async function isAccountDeleted(userId: string, executor: Tx | typeof db = db) {
   const [row] = await executor
     .select({ id: deletionLog.id })

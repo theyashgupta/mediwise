@@ -50,12 +50,7 @@ const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 type HindiProblem = { message: string; index?: number };
 export type HindiUsage = StepUsage & { rejections?: string[] };
 
-/**
- * Lists every reason the Hindi items break the Hindi copy rules or do not match the English items one for one.
- *
- * @remarks
- * A problem with an `index` belongs to one item, so a retry can send back that item alone.
- */
+/** Indexed errors allow retrying just the affected translations. */
 export function validateHindi(english: string[], items: HindiItem[], printedNames: string[]) {
   const problems: HindiProblem[] = [];
   english.forEach((source, index) => {
@@ -96,13 +91,7 @@ function numbered(texts: string[], numbers: number[]) {
   return texts.map((text, i) => `${numbers[i]}. ${text}`).join("\n");
 }
 
-/**
- * Puts the English report text into Hindi and returns each English string with its Hindi text once every item passes.
- *
- * @remarks
- * Rejected items go back alone, for up to two fix calls. A rejection after that returns null, and the report stays
- * in English, so a reader never sees a mix of checked and unchecked Hindi.
- */
+/** Retry rejected items alone up to twice, then keep the whole report in English to avoid unchecked Hindi. */
 export async function writeHindi(
   english: string[],
   printedNames: string[],
@@ -120,7 +109,7 @@ export async function writeHindi(
     return parsed.success ? parsed.data.items : [];
   };
 
-  /** Keeps the rule part of each message, before any quoted report text, so usage never stores health values. */
+  /** Strip quoted report text from usage diagnostics to keep health values private. */
   const reject = (found: HindiProblem[]) => {
     usage.rejections = [
       ...(usage.rejections ?? []),

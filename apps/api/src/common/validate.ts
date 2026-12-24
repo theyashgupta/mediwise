@@ -5,12 +5,7 @@ import { problem } from "./problem.js";
 
 export const idParamsSchema = z.object({ id: z.uuid() });
 
-/**
- * Validates one part of the request with a zod schema.
- *
- * @remarks
- * Built on `hono/validator` so no extra adapter package is needed. A failure answers 400 with a problem body.
- */
+/** Built on `hono/validator` to avoid an extra adapter package. */
 export function validate<T extends keyof ValidationTargets, S extends z.ZodType>(
   target: T,
   schema: S,

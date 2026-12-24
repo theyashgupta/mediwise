@@ -14,7 +14,6 @@ const linkColumns = {
   state: reportLinks.state,
 };
 
-/** Loads an owned report with its visit date, so two reports can be put in date order. */
 export async function findOwnedReport(ownerUserId: string, id: string) {
   const [row] = await db
     .select({
@@ -30,7 +29,6 @@ export async function findOwnedReport(ownerUserId: string, id: string) {
   return row;
 }
 
-/** Lists the profile's other done reports whose visit date is within `days` of a date, either side. */
 export async function listNearReports(
   profileId: string,
   reportId: string,
@@ -50,7 +48,6 @@ export async function listNearReports(
     );
 }
 
-/** Lists the profile's other done reports from the day of a date to `days` after it. */
 export async function listReportsAfter(
   profileId: string,
   reportId: string,
@@ -70,7 +67,6 @@ export async function listReportsAfter(
     );
 }
 
-/** Lists the visit dates of the profile's done reports. */
 export async function listVisitDates(profileId: string) {
   const rows = await db
     .selectDistinct({ date: visitDate })
@@ -79,7 +75,7 @@ export async function listVisitDates(profileId: string) {
   return rows.map(({ date }) => date);
 }
 
-/** Writes the links the detector found as confirmed, so the user only acts to undo one. */
+/** Auto-confirm detected links so only undo requires user action. */
 export async function insertDetectedLinks(
   rows: { earlierReportId: string; laterReportId: string; kind: ReportLinkKind }[],
 ) {
@@ -92,7 +88,7 @@ export async function insertDetectedLinks(
     .onConflictDoNothing();
 }
 
-/** Writes a link the user made, and turns a proposed or dismissed row of the same pair into a confirmed one. */
+/** A manual link overrides prior dismissal or proposal. */
 export async function upsertUserLink(row: {
   earlierReportId: string;
   laterReportId: string;
@@ -128,7 +124,6 @@ export async function updateLinkState(
   return link;
 }
 
-/** Lists the links of a report that are not dismissed, with the date, lab and title of the other report. */
 export async function listLinks(reportId: string) {
   const links = await db
     .select(linkColumns)
@@ -163,7 +158,6 @@ export async function listLinks(reportId: string) {
   });
 }
 
-/** Lists every link of a profile that is not dismissed, as report id pairs. */
 export async function listProfileLinks(profileId: string) {
   return db
     .select({

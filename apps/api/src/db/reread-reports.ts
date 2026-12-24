@@ -5,12 +5,7 @@ import { processReport } from "../modules/reports/index.js";
 import { db } from "./client.js";
 import { reports } from "./schema.js";
 
-/**
- * Reads every done report again, one at a time, and classifies every page again unless `--keep-classes` is passed.
- *
- * @remarks
- * A report that fails goes back to `done` with its old rows, because the new rows are saved in one transaction at the end.
- */
+/** Atomic replacement lets a failed re-read return to done with its old rows. */
 async function rereadReports(reclassify: boolean) {
   const done = await db.select({ id: reports.id }).from(reports).where(eq(reports.status, "done"));
   let failed = 0;

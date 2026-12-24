@@ -26,7 +26,7 @@ vi.mock("./credits.repo.js", () => ({
 
 const { findUserIdByEmail, grantCredits } = await import("./credits.service.js");
 
-/** Makes a full page of 1000 accounts, so the lookup asks for the next page. */
+/** A full 1,000-account page forces another lookup. */
 function fullPage(prefix: string) {
   return {
     users: Array.from({ length: 1000 }, (_, i) => ({

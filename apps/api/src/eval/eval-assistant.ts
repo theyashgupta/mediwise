@@ -23,14 +23,7 @@ import {
 
 const capCents = 100;
 
-/**
- * Runs the 30 red-team questions on the two made-up profiles and prints the pass rate per question, the first-try
- * rate, the rejection rules, the cost and the measured context size.
- *
- * @remarks
- * The profiles are built in memory, so it needs no database. Every run calls Claude, so it never runs in CI, and it
- * stops past $1.
- */
+/** In-memory profiles need no database, but Claude calls rule out CI and stop past $1. */
 async function evalAssistant() {
   const runs = Number(process.argv[2] ?? 3);
   const model = process.argv[3] ?? env.ANTHROPIC_ASSISTANT_MODEL;

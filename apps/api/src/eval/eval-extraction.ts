@@ -31,13 +31,12 @@ const goldenDirs = [
   pathToFileURL(join(homedir(), "Work/mediwise-samples/golden/")),
 ];
 
-/** Prints a stored row as "value unit (status)", rounded so float noise does not count as a change. */
+/** Round displayed values so floating-point noise cannot trigger differences. */
 function shown({ value, valueText, unit, status }: Omit<GoldenMarker, "rawName" | "markerKey">) {
   const printed = value === null ? valueText : String(Number(value.toPrecision(6)));
   return `${printed} ${unit ?? ""} (${status ?? "no status"})`;
 }
 
-/** Groups rows by catalog key, or by raw name for an unmapped row, into sorted lists of shown rows. */
 function byKey(markers: GoldenMarker[]) {
   const groups = new Map<string, string[]>();
   for (const marker of markers) {
@@ -48,12 +47,11 @@ function byKey(markers: GoldenMarker[]) {
 }
 
 /**
- * Runs the real read pipeline on each golden sample and prints every difference from the golden file, with the cost.
+ * Keep paid Claude runs out of CI and stop before the next sample could exceed $1.
  *
  * @remarks
- * Every run calls Claude, so it never runs in CI, and it stops before the next sample could pass $1 in total. The read
- * lab name must contain the golden `labName`, and a null `labName` expects none, because a phone screenshot names no lab.
- * Real reports stay in `~/Work/mediwise-samples/golden`, never in the repo.
+ * Real reports stay in ~/Work/mediwise-samples/golden. Match lab names by substring and expect none for
+ * screenshots with null labName.
  */
 async function evalExtraction() {
   const only = process.argv[2];

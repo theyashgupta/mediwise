@@ -38,25 +38,14 @@ function distance({ value, calibratedLow, calibratedHigh }: Ranked) {
     : Math.abs(deviation(value, { optimalLow: calibratedLow, optimalHigh: calibratedHigh }));
 }
 
-/**
- * Picks the markers to move first from a report's stored rows.
- *
- * @remarks
- * Same order as the engine's move-first list: risk before watch, then furthest from optimal first.
- */
+/** Match the engine's risk-before-watch order, then greatest distance from optimal. */
 export function rankStoredMoveFirst<T extends Ranked>(rows: T[], limit: number) {
   const flagged = (status: "risk" | "watch") =>
     rows.filter((row) => row.status === status).sort((a, b) => distance(b) - distance(a));
   return [...flagged("risk"), ...flagged("watch")].slice(0, limit);
 }
 
-/**
- * Lists the suggested retest date of each marker from its newest value, soonest first.
- *
- * @remarks
- * Returns dates only, with the day each marker was measured. The web hides a marker measured in the last 30 days and
- * marks a date as past, because "today" is the reader's day.
- */
+/** Leave the 30-day filter and overdue checks to the reader's local clock. */
 function listRetests(rows: LatestByMarker[]) {
   return rows
     .flatMap(({ markerKey, status, rawName, collectedAt }) => {
@@ -71,7 +60,6 @@ function listRetests(rows: LatestByMarker[]) {
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
 
-/** Lists the assessed markers of each report with their catalog names. */
 async function listReportMarkers(newer: { id: string; date: string; labName: string | null }[]) {
   return Promise.all(
     newer.map(async ({ id, date, labName }) => ({
@@ -89,7 +77,7 @@ async function listReportMarkers(newer: { id: string; date: string; labName: str
   );
 }
 
-/** Groups stored marker rows into visits, keeping the oldest-first order of the rows. */
+/** Preserve oldest-first order across visit boundaries. */
 function toVisits(rows: Awaited<ReturnType<typeof repo.listMarkerHistory>>) {
   const visits = new Map<string, AttentionVisit>();
   for (const { reportId, date, ...row } of rows) {
@@ -100,12 +88,7 @@ function toVisits(rows: Awaited<ReturnType<typeof repo.listMarkerHistory>>) {
   return [...visits.values()];
 }
 
-/**
- * Lists the study alert findings of a profile with what later reports say about each.
- *
- * @remarks
- * Only reports with an alert load their sequence, so a profile with no study pays one query.
- */
+/** Load sequences only for alerts so profiles without studies need one query. */
 async function listAlerts(userId: string, profileId: string) {
   const stored = await repo.listAlertFindings(userId, profileId);
   const reportIds = [...new Set(stored.map(({ reportId }) => reportId))];
@@ -120,7 +103,6 @@ async function listAlerts(userId: string, profileId: string) {
   });
 }
 
-/** Loads the visits and the study alerts of a profile's done reports, the input of the attention list and suggestions. */
 export async function loadAttentionInput(userId: string, profileId: string, withAlerts = true) {
   const [rows, alerts] = await Promise.all([
     repo.listMarkerHistory(userId, profileId),
@@ -129,7 +111,6 @@ export async function loadAttentionInput(userId: string, profileId: string, with
   return { visits: toVisits(rows), alerts };
 }
 
-/** Names each attention row: a marker by its catalog name, a study alert by its title. */
 function nameAttention(visits: AttentionVisit[], alerts: AttentionAlert[]) {
   return buildAttention(visits, alerts).map((item) =>
     item.kind === "alert"
@@ -138,23 +119,13 @@ function nameAttention(visits: AttentionVisit[], alerts: AttentionAlert[]) {
   );
 }
 
-/**
- * Lists what needs attention across every done report of a profile, each row with a name to show.
- *
- * @remarks
- * Trends passes `withAlerts` false to get the marker rows only, so it skips the alert sequence queries.
- */
+/** Trends needs only markers, so skip alert sequence queries there. */
 export async function listAttention(userId: string, profileId: string, withAlerts = true) {
   const { visits, alerts } = await loadAttentionInput(userId, profileId, withAlerts);
   return nameAttention(visits, alerts);
 }
 
-/**
- * Builds the health overview of a profile from one load of its history: attention, suggestions and pattern trends.
- *
- * @remarks
- * Each suggestion marker is an attention row by construction, so its value and report come from that row.
- */
+/** Every suggestion marker already has an attention row with the matching report and value. */
 async function buildOverview(userId: string, profileId: string, locale: TextLocale) {
   const { visits, alerts } = await loadAttentionInput(userId, profileId);
   const attention = nameAttention(visits, alerts);
@@ -179,14 +150,11 @@ async function buildOverview(userId: string, profileId: string, locale: TextLoca
 }
 
 /**
- * Builds the dashboard for one profile: the report that leads Home, the narrow reports since it, what to move first,
- * and recent reports.
+ * Compare the newest scored full panel only with another full panel.
  *
  * @remarks
- * The newest scored full panel (`leadMinMarkers` mapped markers or more) leads, and its score change compares with the
- * previous scored full panel only, never with a narrow report. The narrow reports after the lead come back in
- * `newSince` with their own markers. With no full panel, the newest report leads and compares with a narrow one.
- * `attention`, `suggestions` and `patterns` read every report, not the lead one only.
+ * Later narrow reports belong in newSince. Without a full panel use the newest report and a narrow
+ * comparison. Attention, suggestions and patterns span the full history.
  */
 export async function getDashboard(userId: string, profileId: string, locale: TextLocale = "en") {
   await getOwnedProfile(userId, profileId);
@@ -259,12 +227,7 @@ export async function getDashboard(userId: string, profileId: string, locale: Te
   };
 }
 
-/**
- * Finds the top open finding of the newest report that has one, from the reports given newest first.
- *
- * @remarks
- * Settled findings drop out the same way as on the report page, so Home never suggests a question about a settled alert.
- */
+/** Exclude settled findings so Home never suggests a question the report page has resolved. */
 async function findNewestFinding(reportIds: string[]) {
   for (const reportId of reportIds) {
     const [stored, sequence] = await Promise.all([listFindings(reportId), loadSequence(reportId)]);
@@ -285,12 +248,7 @@ function isNewer(row: FamilyRow, than: FamilyRow) {
   return row.date === than.date ? row.uploadedAt > than.uploadedAt : row.date > than.date;
 }
 
-/**
- * Builds one row per profile of the user with its latest done report and the markers at risk in it.
- *
- * @remarks
- * Returns dates only. The web decides when a report is old, because "today" is the reader's day.
- */
+/** Let the reader's local day determine report age. */
 export async function getFamily(userId: string) {
   const latestByProfile = new Map<string, FamilyRow>();
   const datesByProfile = new Map<string, string[]>();

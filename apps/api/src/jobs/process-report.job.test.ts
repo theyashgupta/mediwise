@@ -206,7 +206,6 @@ vi.mock("../modules/links/links.repo.js", () => ({
     })),
 }));
 
-/** Writes a report in the compact shape the record_extraction tool returns. */
 function compact({ lab, patient, collectedAt, reportedAt, markers }: ExtractedReport) {
   const panels: { name: string | null; rows: unknown[][] }[] = [];
   for (const marker of markers) {
@@ -262,7 +261,6 @@ const narrative = {
   ],
 };
 
-/** Stores a file of the report in the storage fake and returns its row. */
 function addFile(index: number, data: Buffer, mime = "application/pdf") {
   const storagePath = `alice/${reportId}/${index}.${mime === "application/pdf" ? "pdf" : "jpg"}`;
   edge.objects.set(storagePath, data);
@@ -405,7 +403,6 @@ test("a report is extracted, mapped, scored, narrated and written in one save", 
   expect(followUps[0]).toMatchObject({ reportId, rank: expect.any(Number) });
 });
 
-/** Reads the report with the printed age and collection date given, and returns the age the engine scored with. */
 async function readWithAge(age: string, collectedAt: string) {
   edge.create
     .mockResolvedValueOnce(classified("lab_panel"))

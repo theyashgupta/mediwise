@@ -10,12 +10,7 @@ import * as repo from "./payments.repo.js";
 const provider: PaymentProvider = env.CASHFREE_STUB
   ? {
       ...cashfreeProvider,
-      /**
-       * Returns a made-up payment session in place of the Cashfree order call, for the e2e suite.
-       *
-       * @remarks
-       * The webhook check stays real, so an order is credited only by a webhook signed with the secret key.
-       */
+      /** Stub order creation only so even e2e credits require a signed webhook. */
       createOrder: ({ orderId }) => Promise.resolve({ sessionId: `session_stub_${orderId}` }),
     }
   : cashfreeProvider;
@@ -24,12 +19,7 @@ export function listPacks() {
   return paymentPacks;
 }
 
-/**
- * Creates a provider order for one pack and stores it as a `created` payment order.
- *
- * @remarks
- * The amount and credits come from `payments.config.ts`, never from the client.
- */
+/** Only server configuration can set prices and credits. */
 export async function createOrder(userId: string, email: string, packId: string) {
   const pack = paymentPacks.find((candidate) => candidate.id === packId);
   if (!pack) throw new AppError(400, "This pack does not exist.");
@@ -58,12 +48,7 @@ export async function getOrder(userId: string, id: string) {
   return order;
 }
 
-/**
- * Verifies a payment webhook over its raw body and applies a payment or a refund.
- *
- * @remarks
- * Every other event is acknowledged and ignored, so the provider does not retry it.
- */
+/** Acknowledge unrelated events to stop provider retries. */
 export async function handleWebhook(rawBody: string, header: (name: string) => string | undefined) {
   if (!provider.verifyWebhook(rawBody, header)) {
     throw new AppError(400, "The webhook signature is not valid.");
@@ -89,12 +74,7 @@ export async function handleWebhook(rawBody: string, header: (name: string) => s
   }
 }
 
-/**
- * Converts a refunded amount to the credits it pays back.
- *
- * @remarks
- * A partial refund debits its share of the pack, rounded, so refunding 3 of 5 credits at the pack's price per credit debits 3.
- */
+/** Round partial refunds proportionally so refunding three fifths of a five-credit pack debits three. */
 function refundedCredits(order: { credits: number; amount: number }, refundedAmount: number) {
   return Math.round((order.credits * refundedAmount) / order.amount);
 }

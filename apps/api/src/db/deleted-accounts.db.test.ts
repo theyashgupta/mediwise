@@ -93,11 +93,10 @@ test("A failed deletion log insert rolls back profile, report and key deletion."
 });
 
 /**
- * Observe a blocked writer before releasing the account lock.
+ * Release the account lock only after PostgreSQL reports a blocked writer.
  *
  * @remarks
- * An uncommitted deletion is invisible to a lookup made before the lock. Waiting for
- * PostgreSQL to report the blocker keeps the race independent of machine speed.
+ * This keeps the race independent of machine speed. A lookup before the lock misses an uncommitted deletion.
  */
 async function race(userId: string, write: () => Promise<unknown>, deleting = false) {
   let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;

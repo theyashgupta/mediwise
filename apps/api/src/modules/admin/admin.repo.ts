@@ -33,12 +33,7 @@ const within = (createdAt: Column, userId: Column, filter: LedgerFilter) =>
     filter.userId === undefined ? undefined : eq(userId, filter.userId),
   );
 
-/**
- * Counts the jobs that have not finished and finds when the oldest one was queued.
- *
- * @remarks
- * A job parked by the spend cap still waits for a read, so it counts as queued.
- */
+/** Budget pauses still count as queued work. */
 export async function findQueue() {
   const [row] = await db
     .select({
@@ -50,12 +45,7 @@ export async function findQueue() {
   return { depth: row?.depth ?? 0, oldestAt: row?.oldestAt ? new Date(row.oldestAt) : null };
 }
 
-/**
- * Lists the newest failed reports with the stored report error and the error of their last failed job.
- *
- * @remarks
- * Only ids, dates and error text leave this query. The title, lab and profile name stay out, so the admin page names no patient.
- */
+/** Omit titles, labs and profile names to keep patient identities off the admin page. */
 export async function listFailedReports(limit: number) {
   const lastJobError = db
     .select({ error: jobs.error })
@@ -84,7 +74,6 @@ export async function listFailedReports(limit: number) {
   );
 }
 
-/** Lists the newest ledger rows with the given reasons, with the owner's profile count and the paid amount of a purchase. */
 export async function listLedgerEvents(filter: LedgerFilter, reasons: Reason[], limit: number) {
   return db
     .select({
@@ -109,7 +98,6 @@ export async function listLedgerEvents(filter: LedgerFilter, reasons: Reason[], 
     .limit(limit);
 }
 
-/** Sums the ledger per reason, with refunds of a read apart from refunds of a purchase. */
 export async function sumLedger(filter: LedgerFilter) {
   return db
     .select({
@@ -125,12 +113,7 @@ export async function sumLedger(filter: LedgerFilter) {
     .groupBy(creditsLedger.reason, fromReport);
 }
 
-/**
- * Lists the newest questions that used up one question of the account.
- *
- * @remarks
- * Only ids, dates and counts leave this query. The question and answer text stay out.
- */
+/** Keep questions and answers out of admin results. */
 export async function listChargedQuestions(filter: LedgerFilter, limit: number) {
   return db
     .select({

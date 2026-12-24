@@ -36,12 +36,7 @@ let duplicateId = "";
 
 type History = Awaited<ReturnType<typeof getCreditHistory>>;
 
-/**
- * Empties the tables the admin page reads over every user.
- *
- * @remarks
- * The history counts every user, so rows of other db test files would change its numbers. Files run one at a time.
- */
+/** Serial test files share global history counts, so clear other files' rows first. */
 async function emptyTables() {
   await db.execute(
     sql`truncate ${jobs}, ${assistantQuestions}, ${creditsLedger}, ${paymentOrders}, ${profiles} cascade`,

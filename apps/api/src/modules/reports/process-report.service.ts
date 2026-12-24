@@ -49,12 +49,7 @@ const maxPagesBytes = 40 * 1024 * 1024;
 const photoPixels = 1568;
 const derivedNames = new Map(derived.map((entry) => [entry.key, entry.name]));
 
-/**
- * Keeps the first row of each marker in a report and writes every later print of it into that row's note.
- *
- * @remarks
- * A test printed in two units, such as HbA1c in % and mmol/mol, is one result. The engine scores the first print only.
- */
+/** Score only the first print because two HbA1c units can represent one result. */
 function foldRepeats<
   Row extends {
     markerKey: string | null;
@@ -78,11 +73,10 @@ function foldRepeats<
 }
 
 /**
- * Checks an uploaded file and turns a photo into a JPEG Claude can read.
+ * Reject damaged PDF headers before paying for Claude.
  *
  * @remarks
- * A file without a PDF header is refused here, so a damaged upload fails without spending a Claude call.
- * Claude reads no HEIC and no image over 5 MB, so every photo becomes a JPEG at most 1568 pixels on the long side.
+ * Claude cannot read HEIC or images over 5 MB, so convert photos to JPEG within 1568 pixels.
  */
 async function readableFile(mime: string, data: Buffer): Promise<ReportFileData> {
   if (mime === "application/pdf") {
@@ -113,12 +107,11 @@ const studyClasses = new Set<PageClass>([
 ]);
 
 /**
- * Skips duplicate files, classifies every page, cuts identity pages from storage and sorts the pages to read.
+ * Upload redacted files before saving classes so a crash cannot falsely mark identity pages removed.
  *
  * @remarks
- * A file classified on an earlier attempt keeps its classes unless `reclassify` is set, so a worker retry costs no extra call.
- * A new class replaces the old one page by page, and a page cut as an identity page stays cut.
- * The cut file is uploaded before its classes are saved, so a crash in between can never leave an identity page marked as cut.
+ * Reuse classes on retries to avoid extra calls. Explicit reclassification updates surviving pages only and
+ * cannot restore removed pages.
  */
 async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boolean) {
   const known = new Set(await repo.listProfileFileHashes(report.profileId, report.id));
@@ -207,12 +200,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
   return { lab, labFiles, studyFiles, films };
 }
 
-/**
- * Writes the narrative, or returns null when it fails validation twice or the call throws.
- *
- * @remarks
- * A thrown error does not fail the job, because the worker retry would repeat the whole extraction for an optional section.
- */
+/** Fall back after two rejections or an exception to avoid repeating extraction for optional prose. */
 async function narrate(
   reportId: string,
   output: EngineOutput,
@@ -228,12 +216,7 @@ async function narrate(
   }
 }
 
-/**
- * Writes the body of each finding, or keeps only the findings with an engine fallback body when the call throws.
- *
- * @remarks
- * Findings are optional like the narrative, so a provider error never fails the job.
- */
+/** Provider failures keep engine fallbacks without failing the job. */
 async function describeFindings(
   reportId: string,
   drafts: FindingDraft[],
@@ -249,18 +232,16 @@ async function describeFindings(
   }
 }
 
-/** Whole years between two ISO dates. */
 export function ageOn(dateOfBirth: string, on: string) {
   const years = Number(on.slice(0, 4)) - Number(dateOfBirth.slice(0, 4));
   return on.slice(5) < dateOfBirth.slice(5) ? years - 1 : years;
 }
 
 /**
- * Date of birth as the collection date minus the printed age, approximate when the report prints no months or days.
+ * Clamp to month end after subtracting years and months, then subtract days.
  *
  * @remarks
- * Years and months come off first and the day clamps to the month end, then the days come off.
- * So 13 Jan 2024 minus 24 Y 8 M 21 D is 22 Apr 1999.
+ * 13 Jan 2024 minus 24 Y 8 M 21 D gives 22 Apr 1999. Years alone yield an approximate birth date.
  */
 function birthFromAge(collectedAt: string, age: NonNullable<ExtractedReport["patient"]>) {
   const { ageYears = 0, ageMonths, ageDays } = age;
@@ -275,9 +256,7 @@ function birthFromAge(collectedAt: string, age: NonNullable<ExtractedReport["pat
   };
 }
 
-/**
- * Logs one line per pipeline step with ids, counts and timings only, never a value, a name or file content.
- */
+/** Restrict logs to IDs, counts and timings to keep names, results and file contents private. */
 function stepLogger(reportId: string) {
   let last = Date.now();
   return (name: string, detail = "") => {
@@ -300,17 +279,12 @@ type StudyFacts = {
   pageFiles?: string[];
 };
 
-/**
- * Gives the file a lab page came from, by its index in the pages sent to extraction.
- *
- * @remarks
- * Claude can cite a page number past the last page. When every lab page comes from one file, the row still gets it.
- */
+/** Claude may cite a nonexistent page, but a sole lab file remains unambiguous. */
 function fileOfPage(pageFiles: string[] = [], pageIndex: number) {
   return pageFiles[pageIndex] ?? (new Set(pageFiles).size === 1 ? pageFiles[0]! : null);
 }
 
-/** Builds the engine profile, or undefined when neither the profile nor a printed page gives an age. */
+/** No age from either source means no engine profile. */
 function engineProfile(person: Person, on: string, ageYears: number | undefined) {
   const age = person.dateOfBirth ? ageOn(person.dateOfBirth, on) : ageYears;
   if (age === undefined) return undefined;
@@ -318,11 +292,10 @@ function engineProfile(person: Person, on: string, ageYears: number | undefined)
 }
 
 /**
- * Reads lab pages end to end with Claude and the engine, and returns every row to store, without touching the database.
+ * Record usage as calls finish so failed reads still count toward spend.
  *
  * @remarks
- * The token counts of each Claude call land in `usage` as they happen, so a read that throws still reports its spend.
- * Vitals from an examination form join the engine run, so they get a status and a BMI, but they never count in the score.
+ * Examination vitals provide statuses and BMI but never affect the score.
  */
 export async function readReport(
   reportId: string,
@@ -464,12 +437,7 @@ export async function readReport(
   };
 }
 
-/**
- * Picks the study each raw film sits with: an X-ray of the same report first, then another scan.
- *
- * @remarks
- * MediWise never reads a film, so the match uses the study kind only. A film with no free scan study stays alone.
- */
+/** Match unread films by study kind, preferring X-rays and leaving unmatched films alone. */
 function attachFilms(studies: StudyDraft[], films: string[]) {
   const scans = [
     ...studies.filter((study) => study.kind === "xray"),
@@ -478,12 +446,11 @@ function attachFilms(studies: StudyDraft[], films: string[]) {
   return new Map(films.flatMap((film, i) => (scans[i] ? [[scans[i], film] as const] : [])));
 }
 
-/** The text of the first page that has a text layer, for the letterhead check. */
 function firstText(pages: ReportPage[]) {
   return pages.flatMap((page) => ("text" in page ? [page.text] : []))[0];
 }
 
-/** Reads the study pages of every file, one Claude call per file, and a file with a scanned page on the scan model. */
+/** One scanned page selects the scan model for the whole file. */
 async function readStudyFiles(files: { fileId: string; pages: StudyPage[] }[], usage: ReportUsage) {
   const studies: (StudyDraft & { reportFileId: string })[] = [];
   const labs = new Map<string, string | undefined>();
@@ -501,13 +468,7 @@ async function readStudyFiles(files: { fileId: string; pages: StudyPage[] }[], u
   return { studies, ageYears, labs };
 }
 
-/**
- * Gives each file the lab on its letterhead: the extracted lab for the file of the first lab page, the study read for a
- * study file, and the printed letterhead text for any other lab file.
- *
- * @remarks
- * One extraction call reads the lab pages of every file and returns one lab, so a second lab file falls back to its text.
- */
+/** Extraction returns one lab across files, so additional lab files rely on printed letterheads. */
 function fileLabs(
   lab: ReportPage[],
   labFiles: string[],
@@ -525,13 +486,7 @@ function fileLabs(
   return [...labs].map(([id, labName]) => ({ id, labName: labName ?? null }));
 }
 
-/**
- * Reads a queued report end to end and stores its markers, studies, follow-ups, score, patterns and narrative.
- *
- * @remarks
- * `usage` belongs to the job, so the worker can store the tokens of an attempt that fails.
- * Each Claude call of the read carries the owner, because the worker runs outside a request.
- */
+/** Workers lack request context, so carry the owner on each call and keep failed-attempt usage on the job. */
 export async function processReport(reportId: string, usage: ReportUsage, reclassify = false) {
   const report = await repo.findReportForProcessing(reportId);
   if (report === null) return;
@@ -539,13 +494,7 @@ export async function processReport(reportId: string, usage: ReportUsage, reclas
   return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify));
 }
 
-/**
- * Runs every step of one report read.
- *
- * @remarks
- * A report with studies and no lab values is done with no score, because a scan or an ECG never gives one.
- * `reclassify` asks Claude for the page classes again, for a re-read after the class list changed.
- */
+/** Study-only reads succeed without scores and changed page categories require explicit reclassification. */
 async function readReportFiles(report: StoredReport, usage: ReportUsage, reclassify: boolean) {
   const reportId = report.id;
   const step = stepLogger(reportId);
@@ -708,12 +657,7 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
   step("save", ` studies=${studyRows.length}`);
 }
 
-/**
- * Marks a report failed with a message the user can act on, and gives back its credit.
- *
- * @remarks
- * Only an `AppError` carries a message for the user. Provider errors, billing ones included, get a generic message.
- */
+/** Refund failures but expose only AppError messages so provider and billing details stay private. */
 export async function failReport(reportId: string, error: unknown) {
   const message =
     error instanceof AppError

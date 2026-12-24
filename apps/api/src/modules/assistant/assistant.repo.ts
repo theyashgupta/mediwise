@@ -30,12 +30,10 @@ export type StoredSnapshot = Omit<Snapshot, "person"> & {
 };
 
 /**
- * Loads one profile's done reports as an assistant snapshot, with allowed columns only.
+ * Explicit selects keep identifying fields and private notes out of prompts.
  *
  * @remarks
- * The select lists are the privacy boundary: no note, episode name, family history, signing doctor, profile name or file
- * name is read, so none can reach a prompt. The date of birth is encrypted, so it comes out here and the service turns it
- * into an age before the prompt is built.
+ * Decrypt birth dates here so the service can send age alone.
  */
 export async function findSnapshot(profileId: string): Promise<StoredSnapshot | undefined> {
   const cipher = await cipherForProfile(profileId);
@@ -226,12 +224,7 @@ type QuestionRow = Omit<
   "charged" | "question" | "answer"
 > & { question: string; answer: AssistantAnswer };
 
-/**
- * Decrypts the text of a kept question.
- *
- * @remarks
- * Only a cleared row holds null text, and every reader filters cleared rows out.
- */
+/** Readers exclude cleared rows, the only ones with null text. */
 const openQuestion =
   (cipher: Cipher) =>
   <T extends { question: string | null; answer: string | null }>(row: T) => ({
@@ -240,7 +233,6 @@ const openQuestion =
     answer: cipher.decryptJson<AssistantAnswer>(row.answer) ?? { sentences: [] },
   });
 
-/** Tells whether a done report belongs to the profile. */
 export async function isProfileReport(profileId: string, reportId: string) {
   const [row] = await db
     .select({ id: reports.id })
@@ -251,12 +243,7 @@ export async function isProfileReport(profileId: string, reportId: string) {
   return row !== undefined;
 }
 
-/**
- * Stores one question, charged when `canCharge` allows it under the account's credit lock.
- *
- * @remarks
- * The recount happens under the lock, so two parallel answers cannot both take the last question.
- */
+/** Recount under the account credit lock so concurrent answers cannot spend the last question twice. */
 export async function insertQuestion(
   row: QuestionRow,
   canCharge?: (counts: QuestionCounts) => boolean,
@@ -279,12 +266,7 @@ export async function insertQuestion(
   return openQuestion(cipher)(inserted);
 }
 
-/**
- * Stores the usage of a question whose profile is gone, without text and not charged.
- *
- * @remarks
- * The Claude call already happened, so its tokens must still reach the spend cap.
- */
+/** A lost profile still incurs Claude spend, without storing text or charging the user. */
 export async function insertClearedQuestion(row: QuestionRow) {
   await db.insert(assistantQuestions).values({ ...row, ...clearedQuestion, profileId: null });
 }
@@ -319,7 +301,7 @@ export async function listQuestions(ownerUserId: string, profileId: string, limi
   return rows.map(openQuestion(cipher));
 }
 
-/** Wipes the text of a profile's questions and keeps the rows, so the quota and the spend still count them. */
+/** Keep cleared rows for quota and spend accounting. */
 export async function clearQuestions(ownerUserId: string, profileId: string) {
   await db
     .update(assistantQuestions)
@@ -333,7 +315,6 @@ export async function clearQuestions(ownerUserId: string, profileId: string) {
     );
 }
 
-/** Marks one question of the owner as flagged, once, and returns it. */
 export async function flagQuestion(ownerUserId: string, id: string) {
   const [row] = await db
     .update(assistantQuestions)
@@ -351,7 +332,6 @@ export async function flagQuestion(ownerUserId: string, id: string) {
 
 const none = Promise.resolve([]);
 
-/** Loads what the chips of cited rows show, for rows of the owner's reports and episodes only. */
 export async function findCiteRows(
   ownerUserId: string,
   ids: {
@@ -426,13 +406,7 @@ export async function findCiteRows(
   };
 }
 
-/**
- * Lists the kept questions of one UTC day from accounts that agreed to the review before they asked, oldest first.
- *
- * @remarks
- * The consent join keeps a question asked before the review month, or by an account that never agreed, out of the
- * reviewer's sight.
- */
+/** Consent must predate the question to prevent retroactive review access. */
 export async function listReviewDay(day: string) {
   const start = sql`(${day}::timestamp at time zone 'UTC')`;
   const rows = await db

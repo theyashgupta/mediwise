@@ -28,12 +28,7 @@ const classifyTool: Anthropic.Tool = {
   input_schema: z.toJSONSchema(classifySchema) as Anthropic.Tool.InputSchema,
 };
 
-/**
- * Describes each page cheaply: the start of its text, or a small copy of its image.
- *
- * @remarks
- * Every page is described, not only the first, because an identity card can sit on any page of a scanned form.
- */
+/** Check every page because identity documents can occur anywhere in a scan. */
 async function pageBlocks(pages: ReportPage[]) {
   const compact = compactPageTexts(pages.map((page) => ("text" in page ? page.text : "")));
   const blocks: Anthropic.ContentBlockParam[] = [];
@@ -58,13 +53,7 @@ async function pageBlocks(pages: ReportPage[]) {
   return blocks;
 }
 
-/**
- * Classifies every page of one file with one Claude call and returns one class per page.
- *
- * @remarks
- * A wrong page count gets one more call, then the read fails. Nothing is stored before every page has a class, so an identity
- * page is never kept by mistake.
- */
+/** Retry count mismatches once and fail before storage to avoid retaining unclassified identity pages. */
 export async function classifyPages(pages: ReportPage[], usage: StepUsage): Promise<PageClass[]> {
   const blocks = await pageBlocks(pages);
   const ask = `This file has ${pages.length} pages. Classify each page with the classify_pages tool.`;

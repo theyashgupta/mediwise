@@ -9,12 +9,7 @@ const cashfreeId = z.union([z.string(), z.number()]).transform(String);
 
 export const cashfreeWebhookTypeSchema = z.object({ type: z.string() });
 
-/**
- * The parts of a Cashfree payment success webhook that MediWise reads.
- *
- * @remarks
- * Ids arrive as numbers in some webhook versions and as strings in others, so both are read as strings.
- */
+/** Cashfree versions alternate between numeric and string IDs. */
 export const cashfreePaymentSuccessSchema = z.object({
   data: z.object({
     order: z.object({ order_id: z.string() }),

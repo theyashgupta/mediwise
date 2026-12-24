@@ -5,12 +5,7 @@ import * as repo from "./consents.repo.js";
 
 type ConsentRow = Awaited<ReturnType<typeof repo.listConsentsByUser>>[number];
 
-/**
- * Tells whether the rows hold a consent of this kind that still counts.
- *
- * @remarks
- * Health data consent counts only for the current policy version, so a policy change asks for it again. Terms and assistant review consent count once given.
- */
+/** Only health consent expires on policy changes. */
 function isGiven(rows: ConsentRow[], kind: ConsentKind) {
   return rows.some(
     (row) =>
@@ -29,7 +24,6 @@ export async function getConsents(userId: string) {
   };
 }
 
-/** Stores one row per kind that does not count yet, with the current policy version and the SHA-256 of the user agent. */
 export async function giveConsents(userId: string, kinds: ConsentKind[], userAgent?: string) {
   const rows = await repo.listConsentsByUser(userId);
   const fresh = [...new Set(kinds)].filter((kind) => !isGiven(rows, kind));
@@ -44,7 +38,6 @@ export async function hasConsent(userId: string, kind: ConsentKind) {
   return isGiven(await repo.listConsentsByUser(userId), kind);
 }
 
-/** Refuses work that sends report content to Claude when the user has no health data consent for the current policy. */
 export async function assertHealthDataConsent(userId: string) {
   if (!(await hasConsent(userId, "health_data"))) {
     throw new AppError(403, "Accept the health data consent before MediWise reads a report.", {

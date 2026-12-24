@@ -11,21 +11,15 @@ export type AuthEnv = { Variables: { userId: string; email: string; name?: strin
 const secret = env.SUPABASE_JWT_SECRET && new TextEncoder().encode(env.SUPABASE_JWT_SECRET);
 const jwks = createRemoteJWKSet(new URL("/auth/v1/.well-known/jwks.json", env.SUPABASE_URL));
 
-/**
- * Picks the key for a Supabase access token.
- *
- * @remarks
- * HS256 tokens use the legacy JWT secret. A project on asymmetric signing keys issues ES256 or RS256 tokens, which verify against its public JWKS.
- */
+/** Legacy HS256 uses the JWT secret while ES256 and RS256 projects publish verification keys via JWKS. */
 const getKey: JWTVerifyGetKey = (header, token) =>
   header.alg === "HS256" && secret ? secret : jwks(header, token);
 
 /**
- * Verifies the Supabase token and rejects requests from deleted accounts.
+ * Allow DELETE /me after deletion so sign-in removal can retry.
  *
  * @remarks
- * Tests run as the fixed `DEV_USER_ID`, and `name` comes from the Google profile in `user_metadata`.
- * `DELETE /me` is exempt from the rejection, so it can retry sign-in removal after the data deletion commits.
+ * Tests use DEV_USER_ID and Google supplies the name via user_metadata.
  */
 export const auth = createMiddleware<AuthEnv>(async (c, next) => {
   if (env.NODE_ENV === "test") {

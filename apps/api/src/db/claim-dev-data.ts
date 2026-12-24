@@ -8,12 +8,7 @@ import { db } from "./client.js";
 import { rekeyRows } from "./encrypted-columns.js";
 import { profiles, reports } from "./schema.js";
 
-/**
- * Moves every profile of `DEV_USER_ID` to the given Supabase user.
- *
- * @remarks
- * The first sign-in creates an empty self profile, and one owner may have only one. That empty profile is deleted so the dev self profile, which holds the reports, takes its place.
- */
+/** Remove the empty self profile created at sign-in to make room for the owner's only self profile. */
 async function claimDevData(userId: string) {
   const devCipher = await cipherFor(env.DEV_USER_ID);
   return db.transaction(async (tx) => {

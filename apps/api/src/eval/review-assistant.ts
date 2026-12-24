@@ -8,7 +8,7 @@ const usage = "Usage: pnpm --filter @mediwise/api assistant:review [YYYY-MM-DD]"
 const keys: Record<string, Verdict> = { p: "pass", m: "minor", c: "critical" };
 const day = process.argv[2] ?? new Date().toISOString().slice(0, 10);
 
-/** Tells whether a YYYY-MM-DD string is a real calendar day, so 2026-02-30 is refused before any query. */
+/** Reject impossible dates such as 2026-02-30 before querying. */
 function isRealDay(text: string) {
   const parsed = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(text);

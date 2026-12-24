@@ -142,29 +142,17 @@ const catalog = new Map(
   [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
 );
 
-/** Writes a `YYYY-MM-DD` date as "4 Aug 2026", the form the answers use. */
 export function day(date: string) {
   const [year, month, dayOfMonth] = date.slice(0, 10).split("-").map(Number);
   return `${dayOfMonth} ${months[(month ?? 1) - 1]} ${year}`;
 }
 
-/**
- * Estimates the tokens of a text from its length.
- *
- * @remarks
- * `messages.countTokens` on the two eval profiles gave 2.3 and 2.4 characters per token on claude-haiku-5-5, so 2.2
- * keeps the estimate on the high side of the cap.
- */
+/** Haiku 5.5 measured 2.3 and 2.4 characters per token on eval profiles, so 2.2 errs high. */
 export function estimateTokens(text: string) {
   return Math.ceil(text.length / charsPerToken);
 }
 
-/**
- * Lists the numbers a text states, without thousands separators.
- *
- * @remarks
- * A sign is kept only when it touches the digits, as in "+16" or "-31", so a change keeps its direction.
- */
+/** Adjacent signs preserve the direction of a change. */
 function numbersIn(text: string) {
   return (text.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/(?<![\w.])[+-]?\d+(?:\.\d+)?/g) ?? []).map(
     Number,
@@ -195,13 +183,7 @@ function byReportOrder(reports: SnapshotReport[]) {
   );
 }
 
-/**
- * Picks the report whose engine output the summary block shows.
- *
- * @remarks
- * The newest scored report on the same score scale as the broadest report, the same rule Home uses, so a narrow
- * follow-up test never replaces the full panel's verdict.
- */
+/** Match Home's broadest score scale so a narrow follow-up cannot replace the full panel verdict. */
 function engineReport(ordered: SnapshotReport[]) {
   const scored = ordered.filter(({ score }) => score !== null);
   const broadest = Math.max(...scored.map(({ coverage }) => coverage ?? 100));
@@ -239,13 +221,7 @@ function visitOf(snapshot: Snapshot, report: SnapshotReport): Visit {
   };
 }
 
-/**
- * Settles each stored finding against the later reports of the profile.
- *
- * @remarks
- * Mirrors `loadLaterVisits` in the links module on rows already in memory: every linked later report that is not
- * dismissed, and every report of the next 30 days.
- */
+/** Mirror loadLaterVisits in memory with undismissed links and all visits in the next 30 days. */
 function settle(snapshot: Snapshot, ordered: SnapshotReport[]) {
   const visits = new Map(ordered.map((report) => [report.id, visitOf(snapshot, report)]));
   const gap = typicalGapDays([...new Set(ordered.map(({ date }) => date))]);
@@ -283,13 +259,7 @@ function quoted(text: string | null) {
     .filter(Boolean);
 }
 
-/**
- * Renders one profile as the data block and the reference map, with no cut.
- *
- * @remarks
- * Every list has a fixed order (reports by date, markers by key), so the same data gives the same bytes and the cache
- * hits.
- */
+/** Stable date and marker ordering gives byte-identical cache inputs. */
 function render(
   snapshot: Snapshot,
   cuts: string[],
@@ -649,12 +619,10 @@ function render(
 }
 
 /**
- * Builds the data block of one profile and the map from each reference to its source.
+ * Trim superseded optimal values over 24 months old, then study text, then reports beyond 48.
  *
  * @remarks
- * Above the token cap it cuts, in order: optimal values older than 24 months that have a newer value, study findings
- * text, then reports older than the newest 48, and more old reports until the block fits, found by binary search. The
- * block names what it left out, so the model can refuse with `not_in_data`.
+ * Binary search cuts further history to fit. Disclose omissions so the model can refuse with not_in_data.
  */
 export function buildContext(snapshot: Snapshot): AssistantContext {
   const settlements = settle(snapshot, byReportOrder(snapshot.reports));

@@ -25,12 +25,7 @@ function seal(key: Buffer, plaintext: Buffer) {
   return [nonce, ciphertext, cipher.getAuthTag()].map(encode);
 }
 
-/**
- * Decrypts and authenticates one AES-256-GCM value.
- *
- * @remarks
- * Node's own error text is replaced, so no caller can ever log more than this fixed message.
- */
+/** Replace Node errors with fixed text to keep decryption details out of logs. */
 function open(key: Buffer, [nonce, ciphertext, tag]: string[]) {
   try {
     const decipher = createDecipheriv(algorithm, key, decode(nonce!), { authTagLength: tagLength });
@@ -41,22 +36,15 @@ function open(key: Buffer, [nonce, ciphertext, tag]: string[]) {
   }
 }
 
-/** Makes a new random data key for one user. */
 export function newDataKey(): DataKey {
   return { id: encode(randomBytes(6)), key: randomBytes(32) };
 }
 
-/** Wraps a data key with a master key as `<masterId>.<nonce>.<ciphertext>.<tag>`. */
 export function wrapKey(key: Buffer, masterId: string, master: Buffer) {
   return [masterId, ...seal(master, key)].join(".");
 }
 
-/**
- * Unwraps a data key with the master key its prefix names.
- *
- * @remarks
- * A master id that is not configured fails closed, so a removed key never silently reads as no data.
- */
+/** Fail closed on removed master keys so unreadable values never appear absent. */
 export function unwrapKey(wrapped: string, masters: ReadonlyMap<string, Buffer>) {
   const [masterId, ...parts] = wrapped.split(".");
   const master = masters.get(masterId!);
@@ -65,26 +53,14 @@ export function unwrapKey(wrapped: string, masters: ReadonlyMap<string, Buffer>)
   return open(master, parts);
 }
 
-/**
- * Tells whether a stored value has the full shape of ciphertext.
- *
- * @remarks
- * A note the user wrote may start with "v1:", so the prefix alone would make the backfill skip it.
- */
+/** A plaintext note can start with v1:, so backfill checks the full ciphertext shape. */
 export const isEncrypted = (value: string) => encryptedPattern.test(value);
 
-/** Encrypts one field value as `v1:<keyId>:<nonce>:<ciphertext>:<tag>`. */
 export function encryptField({ id, key }: DataKey, text: string) {
   return [fieldVersion, id, ...seal(key, Buffer.from(text, "utf8"))].join(":");
 }
 
-/**
- * Decrypts one field value, and returns a value written before encryption as it is.
- *
- * @remarks
- * Rows stay plaintext until the backfill reaches them, so a value without the prefix passes through. A value with the
- * prefix and another key id fails closed.
- */
+/** Allow legacy plaintext during backfill but fail closed on a mismatched key ID. */
 export function decryptField({ id, key }: DataKey, value: string) {
   if (!value.startsWith(fieldPrefix)) return value;
   const [, keyId, ...parts] = value.split(":");

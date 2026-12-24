@@ -22,7 +22,6 @@ const episodeColumns = {
   note: episodes.note,
 };
 
-/** Lists the episodes of a profile, newest first, each with the ids of its reports. */
 export async function listEpisodes(profileId: string) {
   const query = db
     .select({
@@ -44,7 +43,6 @@ export async function listEpisodes(profileId: string) {
   return cipher ? rows.map(openEpisode(cipher)) : [];
 }
 
-/** Lists the done reports of a profile that belong to no episode, with their visit dates. */
 export async function listFreeReports(profileId: string) {
   return db
     .select({ id: reports.id, date: visitDate })
@@ -69,7 +67,6 @@ export async function saveDismissedOn(profileId: string, date: string) {
     .where(eq(profiles.id, profileId));
 }
 
-/** Loads the owned reports among `ids`, with their profile, status and visit date. */
 export async function listOwnedReports(ownerUserId: string, ids: string[]) {
   return db
     .select({
@@ -83,7 +80,6 @@ export async function listOwnedReports(ownerUserId: string, ids: string[]) {
     .where(and(inArray(reports.id, ids), eq(profiles.ownerUserId, ownerUserId)));
 }
 
-/** Writes an episode and points its reports at it in one transaction. */
 export async function insertEpisode(
   row: { profileId: string; name: string; note: string | null; startedOn: string },
   reportIds: string[],
@@ -129,7 +125,7 @@ export async function deleteEpisode(id: string) {
   await db.delete(episodes).where(eq(episodes.id, id));
 }
 
-/** Lists the ids of an episode's done reports in visit order, reports of one date in upload order. */
+/** Upload order breaks same-day visit ties. */
 export async function listEpisodeReports(episodeId: string) {
   const [rows, cipher] = await Promise.all([
     db
@@ -142,13 +138,7 @@ export async function listEpisodeReports(episodeId: string) {
   return cipher ? rows.map((row) => ({ ...row, title: cipher.decrypt(row.title) })) : [];
 }
 
-/**
- * Points a report at an episode, or at none, and keeps the start of each episode it touches on its oldest report.
- *
- * @remarks
- * The episode a report leaves starts again on its oldest remaining report, never after its end date, so a stray
- * old report attached by mistake does not stretch the episode for good.
- */
+/** Recompute episode starts after a move to undo stray early dates without moving a start past its end. */
 export async function setReportEpisode(
   reportId: string,
   episode: { id: string; date: string } | null,

@@ -30,7 +30,7 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock("./payments.repo.js", () => {
-  /** Inserts a ledger row unless it breaks a unique index: one `paymentRef`, one purchase per order. */
+  /** Mirror both ledger constraints to catch duplicate references and repeat purchases per order. */
   const insertLedger = (order: Order, delta: number, reason: string, paymentRef: string) => {
     const taken = store.ledger.some(
       (row) =>

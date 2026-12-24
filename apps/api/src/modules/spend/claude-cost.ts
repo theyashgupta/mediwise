@@ -9,12 +9,11 @@ const centsPerMTok: Record<string, { input: number; output: number; cacheRead: n
 const cacheWriteRate = 1.25;
 
 /**
- * Prices one pipeline step in US cents from its model's list price per million tokens.
+ * Price unknown models conservatively at Sonnet 5.5 with a 0.1 cache read rate.
  *
  * @remarks
- * Cache writes cost 1.25 times input, and cache reads the model's own rate times input. A model with no price here is
- * charged at Sonnet 5.5 with the higher 0.1 read rate, so the guard errs high.
- * ponytail: Haiku 5.5 charges more above 100K prompt tokens, add that tier if a report ever gets that long.
+ * ponytail: Haiku 5.5 costs more above 100K prompt tokens, so add that price tier if prompts exceed 100K. Cache
+ * writes cost 1.25 times input and reads vary by model.
  */
 export function stepCostCents(step: StepUsage) {
   const price = centsPerMTok[step.model] ?? unknownModel;
@@ -25,12 +24,7 @@ export function stepCostCents(step: StepUsage) {
   return (input * price.input + step.outputTokens * price.output) / 1_000_000;
 }
 
-/**
- * Converts one job's token counts to US cents.
- *
- * @remarks
- * Jobs from before MEDI-26 have totals only and ran every step on claude-sonnet-5-5, so they are priced at Sonnet 5.5.
- */
+/** Legacy totals-only jobs ran entirely on Sonnet 5.5. */
 export function claudeCostCents(job: {
   usage: ReportUsage | null;
   inputTokens: number | null;

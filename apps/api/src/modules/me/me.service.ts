@@ -38,12 +38,7 @@ export async function updateMe(userId: string, email: string, input: UpdateMeInp
   return { userId, email, name: (await repo.updateSelfName(userId, input.name)) ?? input.name };
 }
 
-/**
- * Deletes every profile, report, stored file and job of the user, and logs the deletion.
- *
- * @remarks
- * Row deletion commits the retry records before storage runs. Auth goes last so a database failure leaves sign-in available.
- */
+/** Commit retry records before storage cleanup and remove auth last so database failures leave sign-in available. */
 export async function deleteMe(userId: string) {
   await repo.deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
   await drainStorageDeletions();
@@ -51,12 +46,7 @@ export async function deleteMe(userId: string) {
   if (error) throw new AppError(502, "We deleted your data but not your sign-in. Try again.");
 }
 
-/**
- * Returns a 5-minute download URL for every original file the user still has.
- *
- * @remarks
- * A file with no stored name, from before file names were kept, is saved under its storage name.
- */
+/** Five-minute exports use storage names for files predating original name capture. */
 async function signFiles(userId: string) {
   const rows = await repo.listFilesByOwner(userId);
   const signed = await createSignedDownloadUrls(

@@ -28,13 +28,7 @@ function emptyToNull(note: string | undefined) {
   return note ? note : null;
 }
 
-/**
- * Lists the episodes of a profile and the episode the detector proposes, if any.
- *
- * @remarks
- * The detector runs on every read over the done reports in no episode. A dismissed proposal stays hidden until a report
- * dated after it joins a new run.
- */
+/** A dismissed proposal stays hidden until a newer visit joins a run of ungrouped reports. */
 export async function listEpisodes(userId: string, profileId: string) {
   await getOwnedProfile(userId, profileId);
   const [episodes, free, dismissedOn] = await Promise.all([
@@ -49,19 +43,13 @@ export async function listEpisodes(userId: string, profileId: string) {
   };
 }
 
-/** Hides the current proposal of a profile until a later report makes a new one. */
 export async function dismissProposal(userId: string, profileId: string) {
   const { proposal } = await listEpisodes(userId, profileId);
   if (proposal) await repo.saveDismissedOn(profileId, proposal.to);
   return listEpisodes(userId, profileId);
 }
 
-/**
- * Loads owned done reports of one profile, or throws the problem the user can act on.
- *
- * @remarks
- * Another user's report answers 404, the same as a report that does not exist.
- */
+/** Return 404 for foreign reports to hide their existence. */
 async function ownedDoneReports(userId: string, profileId: string, ids: string[]) {
   const unique = [...new Set(ids)];
   const rows = await repo.listOwnedReports(userId, unique);
@@ -75,7 +63,6 @@ async function ownedDoneReports(userId: string, profileId: string, ids: string[]
   return rows;
 }
 
-/** Makes an open episode from reports of one profile. It starts on the date of its oldest report. */
 export async function createEpisode(
   userId: string,
   profileId: string,
@@ -90,7 +77,6 @@ export async function createEpisode(
   );
 }
 
-/** Renames an episode, changes its note, or ends or opens it again. */
 export async function updateEpisode(
   userId: string,
   id: string,
@@ -109,13 +95,12 @@ export async function updateEpisode(
   return { id };
 }
 
-/** Deletes an episode. Its reports stay and belong to no episode. */
+/** Deleting an episode leaves its reports ungrouped. */
 export async function deleteEpisode(userId: string, id: string) {
   if (!(await repo.findOwnedEpisode(userId, id))) throw notFound();
   await repo.deleteEpisode(id);
 }
 
-/** Puts a done report in an episode of the same profile, or takes it out of its episode. */
 export async function setReportEpisode(userId: string, reportId: string, episodeId: string | null) {
   const [report] = await repo.listOwnedReports(userId, [reportId]);
   if (!report) throw new AppError(404, "We could not find this report");
@@ -134,7 +119,7 @@ function plural(count: number, one: string, other: string) {
   return `${count} ${count === 1 ? one : other}`;
 }
 
-/** Writes the summary from the grouped episode alone, for when Claude gives no summary that passes the validator. */
+/** Engine facts provide a fallback when no Claude summary passes validation. */
 function engineSummary(episode: Episode) {
   const { timeline, repeated, outstanding, from, to } = episode;
   if (!from || !to) return ["This episode has no reports yet."];
@@ -219,22 +204,12 @@ function summaryTool(keys: string[]): Anthropic.Tool {
   };
 }
 
-/**
- * Gives each study a key with a letter, not a number.
- *
- * @remarks
- * Claude read `study_3` as "the third ultrasound" when it was the second of its kind, so a key carries no order.
- */
+/** Use letters because Claude mistook study_3 for the third ultrasound even when it was the second. */
 function studyKey(index: number) {
   return `study_${String.fromCharCode(97 + (index % 26))}${index >= 26 ? index : ""}`;
 }
 
-/**
- * Writes the grouped episode as short lines with every key, the only facts Claude may use.
- *
- * @remarks
- * Takes the engine output alone, so the episode name and the user's note can never reach a prompt.
- */
+/** Engine facts exclude private episode names and notes from the prompt. */
 function episodeFacts(episode: Episode) {
   const status = (value: string | null) => (value ? value : "no status");
   const lines = [
@@ -262,7 +237,6 @@ function episodeFacts(episode: Episode) {
 
 type Problem = { message: string; index?: number };
 
-/** Lists every reason a summary breaks the narrative copy rules, cites an unknown key, or suggests a test. */
 function validateSummary(sentences: Sentence[], allowed: Set<string>): Problem[] {
   const problems: Problem[] = validateNarrative(
     sentences.map((sentence) => ({ ...sentence, section: "The headline" as const })),
@@ -274,12 +248,7 @@ function validateSummary(sentences: Sentence[], allowed: Set<string>): Problem[]
   return problems;
 }
 
-/**
- * Asks Claude for the summary and returns its sentences once they pass the validator.
- *
- * @remarks
- * A rejected draft gets one more call with the problems listed. A second rejection returns null.
- */
+/** Retry once with validation feedback before falling back. */
 async function writeSummary(facts: string, keys: string[], usage: StepUsage) {
   const allowed = new Set(keys);
   const tool = summaryTool(keys);
@@ -316,13 +285,7 @@ async function writeSummary(facts: string, keys: string[], usage: StepUsage) {
   return null;
 }
 
-/**
- * Returns the summary sentences of an episode: the cached ones when its facts did not change, else a new Claude summary.
- *
- * @remarks
- * The cache key hashes the model, the system prompt and the facts. A rejected summary is cached as null too, so a second
- * open never pays for a call the validator already refused.
- */
+/** Include model, prompt and facts in the hash and cache rejections as null to avoid paying twice. */
 async function summaryFor(
   id: string,
   cached: { hash: string; sentences: string[] | null } | null,
@@ -352,7 +315,6 @@ async function summaryFor(
   }
 }
 
-/** Loads one owned episode with its timeline, repeated markers, studies, outstanding items and summary. */
 export async function getEpisode(userId: string, id: string) {
   const stored = await repo.findOwnedEpisode(userId, id);
   if (!stored) throw notFound();

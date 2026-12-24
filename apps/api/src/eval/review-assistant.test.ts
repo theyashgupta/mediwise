@@ -44,7 +44,6 @@ function item(id: string, verdict: string | null = null) {
   };
 }
 
-/** Runs the review script once for the given day argument, as `pnpm assistant:review` does. */
 async function run(day?: string) {
   vi.resetModules();
   process.argv = ["node", "review-assistant.ts", ...(day ? [day] : [])];

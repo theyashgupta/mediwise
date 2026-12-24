@@ -15,17 +15,11 @@ import { markerLabName, reportFileNames } from "../reports/index.js";
 
 const reportDate = sql`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)`;
 
-/** Every lab named in a report: the lab of each file, and the report's lab for a report read before files kept one. */
 const reportLabNames = sql<
   string[]
 >`array(select ${reports.labName} where ${reports.labName} is not null union select ${reportFiles.labName} from ${reportFiles} where ${reportFiles.reportId} = ${reports.id} and ${reportFiles.labName} is not null)`;
 
-/**
- * Lists a profile's done reports, oldest first.
- *
- * @remarks
- * A report without a lab date sorts by its upload date, the same order as the marker page history.
- */
+/** Use upload day for undated visits and include report labs for legacy rows without file labs. */
 export async function listDoneReports(ownerUserId: string, profileId: string) {
   const query = db
     .select({
@@ -55,12 +49,7 @@ export async function listDoneReports(ownerUserId: string, profileId: string) {
   }));
 }
 
-/**
- * Lists the stored marker rows of a profile's done reports, with study measurements in the same shape.
- *
- * @remarks
- * A study measurement has no calibrated band or numeric lab range stored, so its trend shows the status of each point without a band.
- */
+/** Study points lack stored bands and ranges, so only their statuses can be shown. */
 export async function listMarkerRows(ownerUserId: string, profileId: string, markerKey?: string) {
   const [markers, measurements] = await Promise.all([
     db

@@ -11,33 +11,18 @@ import { isVital } from "../studies/index.js";
 import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./profiles.repo.js";
 
-/**
- * Creates the self profile on the user's first call, for email and Google accounts alike.
- *
- * @remarks
- * The Google profile name wins. Otherwise the part of the email before the at sign is a placeholder until the user sets one in Settings.
- */
+/** Use the email prefix as a temporary name when Google supplies none. */
 export async function ensureSelfProfile(userId: string, email: string, name?: string) {
   await repo.insertSelfProfileIfMissing(userId, name || email.split("@")[0] || userId);
 }
 
-/**
- * Lists the user's profiles, self first.
- *
- * @remarks
- * Ensures the self profile too, so a first page load that calls this before `/me` still sees it.
- */
+/** Profile lists may load before /me creates the self profile. */
 export async function listProfiles(userId: string, email: string, name?: string) {
   await ensureSelfProfile(userId, email, name);
   return repo.listProfilesByOwner(userId);
 }
 
-/**
- * Adds a family member.
- *
- * @remarks
- * The count and insert are not atomic, so two parallel requests at 7 profiles can reach 9; acceptable for a plan limit.
- */
+/** The plan limit tolerates concurrent inserts taking seven profiles to nine. */
 export async function createProfile(userId: string, input: ProfileInput) {
   if (input.relation === "self") throw new AppError(409, "You already have a self profile");
   if ((await repo.countProfilesByOwner(userId)) >= maxProfilesPerUser) {
@@ -52,12 +37,7 @@ export async function createProfile(userId: string, input: ProfileInput) {
   });
 }
 
-/**
- * Updates a profile the user owns.
- *
- * @remarks
- * A saved date of birth is one the user set, so it clears the approximate flag the report reader left.
- */
+/** A user-entered birth date supersedes the reader's approximation. */
 export async function updateProfile(userId: string, id: string, input: ProfileUpdate) {
   const profile = await getOwnedProfile(userId, id);
   if (input.relation && (input.relation === "self") !== profile.isSelf) {
@@ -76,12 +56,7 @@ export async function updateProfile(userId: string, id: string, input: ProfileUp
   return updated;
 }
 
-/**
- * Dates the permission and guardian ticks of a family member the first time each is given.
- *
- * @remarks
- * Only a new date of birth under 18 demands the guardian tick, so a permission-only update for an older child profile still saves.
- */
+/** Require guardianship only for new underage birth dates so legacy child permissions remain editable. */
 function consentChanges(
   profile: {
     dateOfBirth: string | null;
@@ -112,12 +87,7 @@ export async function deleteProfile(userId: string, id: string) {
   await drainStorageDeletions();
 }
 
-/**
- * Loads a profile the user owns.
- *
- * @remarks
- * Another user's profile answers 404, not 403, so ids cannot be probed.
- */
+/** Return 404 for foreign profiles to prevent ID probing. */
 export async function getOwnedProfile(userId: string, id: string) {
   const profile = await repo.findProfileById(userId, id);
   if (!profile) throw new AppError(404, "We could not find this profile");
@@ -152,13 +122,7 @@ type ExportReport = {
   labName: string | null;
 };
 
-/**
- * Writes one RFC 4180 field.
- *
- * @remarks
- * Report text comes from uploaded files, so a text cell that starts like a formula gets a leading quote mark. Excel and
- * Numbers then show it as text and never run it.
- */
+/** Quote formula-like upload text so Excel and Numbers cannot execute it. */
 function csvField(cell: Cell) {
   if (cell === null || cell === undefined) return "";
   let text = String(cell);
@@ -175,7 +139,6 @@ function rangeText(low: number | null, high: number | null) {
   return null;
 }
 
-/** Gives the report columns of one export row: date, title, lab and the visit id the web groups reports by. */
 function reportCells(report: ExportReport) {
   return {
     reportDate: report.reportDate,
@@ -186,12 +149,7 @@ function reportCells(report: ExportReport) {
   };
 }
 
-/**
- * Writes a profile's stored values and visit notes as a CSV file: UTF-8 with a BOM, CRLF line ends, one row per value.
- *
- * @remarks
- * The file is built in memory. A profile holds a few thousand values at most, so a stream would add code and save nothing.
- */
+/** A profile has only a few thousand values, so the CSV fits in memory. */
 export async function exportProfileCsv(userId: string, id: string) {
   await getOwnedProfile(userId, id);
   const { noteRows, markerRows, studyRows, measurementRows } = await repo.listExportRows(

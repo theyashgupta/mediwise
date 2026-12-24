@@ -255,7 +255,6 @@ async function create(files: object[]) {
   return { res, body: (await res.json()) as { id: string; uploadUrls: string[] } };
 }
 
-/** Plays the browser: PUTs every file to the path its signed URL names. */
 function uploadAll(urls: string[], sizes: number[]) {
   urls.forEach((url, i) => store.objects.set(url.replace("https://storage/", ""), sizes[i] ?? 0));
 }
@@ -405,7 +404,6 @@ test("a draft older than one hour is deleted with its files on the next list", a
   expect(store.objects.size).toBe(0);
 });
 
-/** Builds a stored marker row with every column the detail reads. */
 function stored(row: object) {
   return {
     markerKey: null,
@@ -1120,7 +1118,6 @@ test("with CLAUDE_HARD_STOP every new report returns 503", async () => {
   expect(store.reports).toEqual([]);
 });
 
-/** Stores a done report with one marker, its retest, a finding, a question and a narrative. */
 async function doneReport(translations?: object) {
   const { body } = await create([pdf]);
   const report = store.reports.find((r) => r.id === body.id);

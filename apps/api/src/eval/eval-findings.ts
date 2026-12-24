@@ -17,12 +17,10 @@ import { claudeCostCents } from "../modules/spend/index.js";
 const capCents = 100;
 
 /**
- * Writes the findings of every done report in the database several times and prints the first-try pass rate, the
- * rejection reasons, the findings cost and whether every run kept the same set of findings.
+ * Reads stored visits, so it pays for no extraction.
  *
  * @remarks
- * It reads stored visits, so it never pays for extraction. Every run calls Claude, so it never runs in CI, and it stops
- * past $1. Pass the number of runs (default 3), the model (default `ANTHROPIC_FINDINGS_MODEL`) and optionally a report id.
+ * Each run calls Claude, so keep it out of CI. It stops past $1.
  */
 async function evalFindings() {
   const runs = Number(process.argv[2] ?? 3);

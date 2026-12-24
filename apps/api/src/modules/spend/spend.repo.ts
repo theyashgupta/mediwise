@@ -3,11 +3,10 @@ import { db } from "../../db/client.js";
 import { assistantQuestions, jobs, paymentOrders, profiles, reports } from "../../db/schema.js";
 
 /**
- * Lists this month's jobs with their owner and token counts, so the service can price each one per model.
+ * Jobs queued before MEDI-30 have no user ID, so use the report's owner.
  *
  * @remarks
- * Jobs queued before MEDI-30 have no user id in the payload, so they fall back to the report's owner.
- * ponytail: one row per job priced in JS, store a cost column on jobs if a month grows past about 10,000 jobs.
+ * ponytail: JS prices each job, so add a cost column past about 10,000 jobs a month.
  */
 export async function listJobsThisMonth() {
   return db
@@ -25,11 +24,11 @@ export async function listJobsThisMonth() {
 }
 
 /**
- * Lists this month's assistant questions with their owner and token usage, cleared ones included.
+ * Cleared questions still count toward spend.
  *
  * @remarks
- * ponytail: one row per question priced in JS with no index on `created_at`, add one past about 100,000 questions a
- * month.
+ * ponytail: JS prices each question without a `created_at` index, so add that index past about 100,000
+ * questions a month.
  */
 export async function listQuestionsThisMonth() {
   return db
@@ -38,12 +37,7 @@ export async function listQuestionsThisMonth() {
     .where(gte(assistantQuestions.createdAt, sql`date_trunc('month', now())`));
 }
 
-/**
- * Counts the orders paid this month and sums their amounts in paise.
- *
- * @remarks
- * A refunded order still counts, so this is gross revenue.
- */
+/** Gross revenue includes refunded orders. */
 export async function findPurchasesThisMonth() {
   const [row] = await db
     .select({
@@ -55,7 +49,7 @@ export async function findPurchasesThisMonth() {
   return { purchases: row?.purchases ?? 0, revenuePaise: row?.revenuePaise ?? 0 };
 }
 
-/** Parks a running job without counting the attempt. */
+/** Budget pauses must not consume retries. */
 export async function parkJob(id: string) {
   await db
     .update(jobs)

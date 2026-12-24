@@ -36,12 +36,7 @@ const selectRows = ({ table, owner, columns }: Entry, where: SQL) =>
   sql`select t.id, ${sql.raw(owner)} as owner, ${sql.join(columns.map(column), sql`, `)}
     from ${sql.identifier(table)} t where ${where} order by t.id`;
 
-/**
- * Writes the new value of each changed column of one row, only where the column still holds the value read.
- *
- * @remarks
- * The API may write the same row between the read and this update. The guard keeps that newer value.
- */
+/** Compare before writing to preserve concurrent API updates. */
 async function updateRow(
   executor: Executor,
   table: string,
@@ -57,13 +52,7 @@ async function updateRow(
   );
 }
 
-/**
- * Encrypts every plaintext value of one table in batches of 500, and returns how many rows it changed.
- *
- * @remarks
- * A value that starts with "v1:" is never touched, so a second run changes nothing. A batch that changes no value stops
- * the run, so a row the update cannot change never loops forever.
- */
+/** Skip v1 ciphertext on reruns and stop if a 500-row batch makes no progress to avoid looping. */
 export async function backfillTable(entry: Entry) {
   let total = 0;
   for (;;) {
@@ -89,7 +78,6 @@ export async function backfillTable(entry: Entry) {
   }
 }
 
-/** Counts the plaintext values left in each encrypted column, keyed `table.column`. */
 export async function countPlaintext() {
   const counts: Record<string, number> = {};
   for (const { table, columns } of encryptedColumns) {
@@ -106,12 +94,7 @@ export async function countPlaintext() {
   return counts;
 }
 
-/**
- * Encrypts every plaintext value unless `mode` is "count", then counts the plaintext values left.
- *
- * @remarks
- * The mode is checked before any query, so a typo never starts a backfill.
- */
+/** Reject unknown modes before querying so a typo cannot start a backfill. */
 export async function encryptBackfill(mode: string | undefined) {
   if (mode !== undefined && mode !== "count") {
     throw new Error("Usage: pnpm db:encrypt-backfill [count]");
@@ -123,13 +106,7 @@ export async function encryptBackfill(mode: string | undefined) {
   return { encrypted, plaintext: await countPlaintext() };
 }
 
-/**
- * Re-encrypts the values of rows now owned by `owner` that are still under the key of `from`.
- *
- * @remarks
- * Moving rows to another user moves no key, so the moved values must be decrypted with the old key and encrypted
- * with the new one. Pass the transaction that moved the rows.
- */
+/** Ownership changes leave keys behind, so re-encrypt under the new owner's key in the moving transaction. */
 export async function rekeyRows(executor: Executor, from: Cipher, owner: string) {
   const to = await cipherFor(owner);
   const prefix = `${fieldPrefix}${from.keyId}:`;

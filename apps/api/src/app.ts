@@ -35,12 +35,7 @@ import { suggestionsRoutes } from "./modules/suggestions/index.js";
 import { compareRoutes, trendsRoutes } from "./modules/trends/index.js";
 import { yearReviewRoutes } from "./modules/year-review/index.js";
 
-/**
- * The API with every module mounted.
- *
- * @remarks
- * `auth` is registered after `/health`, the payments webhook and the share links, so only routes mounted below it are protected.
- */
+/** Mount public health, payment webhook and share routes before auth protects all subsequent routes. */
 export const app = new Hono()
   .use(contextStorage())
   .use(requestId())

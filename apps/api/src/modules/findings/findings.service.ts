@@ -22,18 +22,12 @@ const catalogNames = [...markers, ...derived, ...studyMarkers].flatMap((entry) =
 
 const longestFirst = catalogNames.toSorted((a, b) => b.name.length - a.name.length);
 
-/** Tells whether a lower-case text names a marker as a whole word. */
 function namedIn(text: string, name: string) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`).test(text);
 }
 
-/**
- * Lists the catalog marker names a text uses whose key is not in the allowed set.
- *
- * @remarks
- * Present names are cut out of the text before the search, so "fasting glucose" never counts as a bare "glucose".
- */
+/** Remove allowed names first so fasting glucose cannot trigger a bare glucose match. */
 export function absentMarkerNames(text: string, allowed: Set<string>) {
   let rest = text.toLowerCase();
   for (const { name } of longestFirst.filter(({ key }) => allowed.has(key))) {
@@ -48,7 +42,6 @@ export function absentMarkerNames(text: string, allowed: Set<string>) {
   ];
 }
 
-/** Tells whether a sentence states a settled alert line or names a settled marker without saying that it is settled. */
 export function statesSettledAsCurrent(
   sentence: string,
   settled: Pick<Settlement, "alertKeys" | "subject" | "markerKey">[],
@@ -140,12 +133,7 @@ type Finding = Omit<FindingDraft, "facts" | "note" | "askDoctor" | "direction" |
   body: string;
 };
 
-/**
- * Lists every reason one body breaks the copy rules, cites nothing, or names a marker that is not in either visit.
- *
- * @remarks
- * A sentence that states a settled alert line or names a settled marker passes only when it also says "settle".
- */
+/** Settled alerts and markers need explicit settlement wording. */
 export function validateFindingBody(
   { body, citedKeys }: Pick<Body, "body" | "citedKeys">,
   allowed: Set<string>,
@@ -194,9 +182,6 @@ export function validateFindingBody(
   return problems;
 }
 
-/**
- * Writes the findings as numbered blocks, with study ids swapped for short references Claude can copy.
- */
 function findingFacts(drafts: FindingDraft[], studyRefs: Map<string, string>) {
   return drafts
     .map((draft, index) => {
@@ -212,13 +197,11 @@ function findingFacts(drafts: FindingDraft[], studyRefs: Map<string, string>) {
 }
 
 /**
- * Asks Claude for the body of each finding and keeps the findings whose body passes validation.
+ * Titles, citations and rank come from the engine, so they repeat for the same visits.
  *
  * @remarks
- * Title, cited keys and rank come from the engine, so the same visits give the same set of findings.
- * A rejected body gets one more call with the reasons. A body that fails twice drops its finding, unless the engine
- * gave a fallback body, as it does for a study alert.
- * A body may cite and name any marker of the visits given.
+ * A body rejected twice takes the engine fallback body, as for a study alert. With no fallback, drop the
+ * finding.
  */
 export async function writeFindings(
   drafts: FindingDraft[],
@@ -309,7 +292,7 @@ function toFinding(draft: FindingDraft, body: string): Finding {
   };
 }
 
-/** Keeps the findings that have an engine fallback body, for a read where the Claude call threw. */
+/** Preserve engine fallbacks on provider failure. */
 export function fallbackFindings(drafts: FindingDraft[]): Finding[] {
   return drafts.flatMap((draft) => (draft.fallback ? [toFinding(draft, draft.fallback)] : []));
 }

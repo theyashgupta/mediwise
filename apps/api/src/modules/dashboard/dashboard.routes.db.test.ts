@@ -30,7 +30,6 @@ const fullPanel = [
   "alt",
 ];
 
-/** Writes a done report with one pelvis ultrasound, and a full panel when `markerKeys` are given. */
 async function doneReport(
   profileId: string,
   date: string,
