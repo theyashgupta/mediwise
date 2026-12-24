@@ -6,12 +6,7 @@ import { denseHistoryReports, insertDenseHistory } from "./dense-history.js";
 const usage =
   "Usage: pnpm --filter @mediwise/api db:seed-history <email> [last report date YYYY-MM-DD]";
 
-/**
- * Returns today's date on the local clock as YYYY-MM-DD.
- *
- * @remarks
- * The e2e specs count report dates back from the local day. Before 05:30 in India the UTC day is still yesterday.
- */
+/** Use the local e2e day because UTC still reads yesterday before 05:30 in India. */
 function localToday() {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);

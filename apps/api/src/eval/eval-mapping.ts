@@ -25,13 +25,7 @@ async function samplePdfs() {
   return files.toSorted((a, b) => a.path.localeCompare(b.path));
 }
 
-/**
- * Maps the printed test names of every sample by alias alone and prints mapped/total per file with the unmapped names.
- *
- * @remarks
- * No Claude call runs, so it costs nothing. Pages without a text layer are skipped and counted. The lab name line shows
- * only what the page 1 text layer gives, so a logo letterhead prints as none.
- */
+/** Alias matching is free but skips scans and misses logo-only lab names on page one. */
 async function evalMapping() {
   let mapped = 0;
   let total = 0;

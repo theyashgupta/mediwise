@@ -19,17 +19,15 @@ export type ReportUsage = {
   translate?: StepUsage;
 };
 
-/** Starts an empty token count for one pipeline step on one model. */
 export function stepUsage(model: string): StepUsage {
   return { model, inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 }
 
 /**
- * Starts an empty token count for one report read, on the models set in the environment.
+ * Avoid Haiku 5.5 for mapping and scanned studies.
  *
  * @remarks
- * Mapping leftover names runs on `ANTHROPIC_MODEL`, because claude-haiku-5-5 mapped "HDL/LDL" to the LDL/HDL ratio.
- * Scanned study pages also run on it, because claude-haiku-5-5 read a printed QTc of 433 as 483 in 2 of 5 reads.
+ * It reversed HDL/LDL and misread QTc 433 as 483 in two of five scans.
  */
 export function reportUsage(): ReportUsage {
   return {
@@ -43,7 +41,6 @@ export function reportUsage(): ReportUsage {
   };
 }
 
-/** Adds one response's token counts to a step. */
 export function addUsage(step: StepUsage, usage: Anthropic.Usage) {
   step.inputTokens += usage.input_tokens;
   step.cachedInputTokens += usage.cache_read_input_tokens ?? 0;
@@ -51,7 +48,6 @@ export function addUsage(step: StepUsage, usage: Anthropic.Usage) {
   step.outputTokens += usage.output_tokens;
 }
 
-/** Sums every step into the input and output totals the jobs table keeps next to the per-step counts. */
 export function usageTotals(usage: ReportUsage) {
   const steps = Object.values(usage);
   return {

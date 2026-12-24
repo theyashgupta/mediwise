@@ -25,12 +25,7 @@ function parts(date: string) {
   return { day: String(Number(day)), month: months[Number(month) - 1], year };
 }
 
-/**
- * Counts the markers of a report the way its page lists them, or 0 when the report holds vitals only.
- *
- * @remarks
- * Vitals count only beside a lab marker, so an examination form alone never reads as a blood panel.
- */
+/** Vitals alone must never make an examination look like a blood panel. */
 export function countMarkers(rows: { markerKey: string | null }[]) {
   const keys = new Set<string>();
   let unread = 0;
@@ -43,7 +38,6 @@ export function countMarkers(rows: { markerKey: string | null }[]) {
   return lab ? keys.size + unread : 0;
 }
 
-/** Writes "1 Feb 2025" for one day, and "1 to 11 Feb 2025" or "28 Jan to 3 Feb 2025" for a range. */
 export function dateRange(first: string, last: string) {
   const a = parts(first);
   const b = parts(last);
@@ -54,11 +48,10 @@ export function dateRange(first: string, last: string) {
 }
 
 /**
- * Writes the title of a report from the dates and the contents inside it, never from a lab.
+ * Fit 60 characters by dropping marker count before collapsing study types.
  *
  * @remarks
- * The marker count drops first when the title is longer than 60 characters, then the last study types give way to
- * "and n more". A study with no printed date takes the date of the lab panel, then the upload date.
+ * Undated studies inherit the panel date or finally the upload day.
  */
 export function ruleTitle(facts: TitleFacts) {
   const fallback = facts.markerDate ?? facts.uploadDate;

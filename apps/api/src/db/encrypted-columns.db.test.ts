@@ -25,7 +25,6 @@ const backfillAll = async () => {
   return changed;
 };
 
-/** Writes one row of every encrypted table in plaintext, as the API stored it before encryption, plus `files` file rows. */
 async function legacyRows(files: number) {
   const userId = randomUUID();
   const [profile] = await db

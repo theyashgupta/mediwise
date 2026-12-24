@@ -20,12 +20,7 @@ export async function findBalance(userId: string) {
   return row?.balance ?? 0;
 }
 
-/**
- * Returns the balance, the debits of the last 24 hours, and the reports that wait for their debit.
- *
- * @remarks
- * A report is debited only when its job starts, so drafts, queued and paused reports still hold a claim on the balance.
- */
+/** Drafts, queued and paused reports claim balance until the job debits at startup. */
 export async function findCreditUsage(userId: string, tx: Tx | typeof db = db) {
   const [ledger] = await tx
     .select({
@@ -48,13 +43,7 @@ export async function findCreditUsage(userId: string, tx: Tx | typeof db = db) {
   };
 }
 
-/**
- * Debits one credit for a report, and returns false when the owner has none.
- *
- * @remarks
- * A deleted account stops the job without a retry.
- * A report that already holds a debit is not debited again, so a retried or resumed job costs one credit.
- */
+/** Stop deleted accounts without retry and reuse existing debits on retries or resumes. */
 export async function debitReportCredit(reportId: string) {
   return db.transaction(async (tx) => {
     const [owner] = await tx
@@ -81,12 +70,7 @@ export async function debitReportCredit(reportId: string) {
   });
 }
 
-/**
- * Gives back the credit a report holds, if it holds one.
- *
- * @remarks
- * The owner comes from the debit row, so this works after the report row is gone.
- */
+/** The debit identifies the owner even after report deletion. */
 export async function refundReportCredit(reportId: string) {
   await db.transaction(async (tx) => {
     const [debit] = await tx
@@ -108,13 +92,7 @@ export async function refundReportCredit(reportId: string) {
   });
 }
 
-/**
- * Counts what questions left is made of: reads not refunded, question packs, and charged questions.
- *
- * @remarks
- * Reads come from the ledger, not from `reports`, so a deleted report keeps its free questions. A purchase refund has
- * no report id, so it never takes back free questions.
- */
+/** Ledger reads preserve free questions after report deletion, and payment refunds lack report IDs so cannot revoke them. */
 export async function findQuestionCounts(userId: string, executor: Tx | typeof db = db) {
   const [ledger] = await executor
     .select({
@@ -137,7 +115,6 @@ export async function findQuestionCounts(userId: string, executor: Tx | typeof d
 export type CreditUsage = Awaited<ReturnType<typeof findCreditUsage>>;
 export type QuestionCounts = Awaited<ReturnType<typeof findQuestionCounts>>;
 
-/** Debits 1 credit for a pack of questions under the credit lock, and returns the new balance, or undefined when `canDebit` refuses. */
 export async function debitQuestionPack(
   userId: string,
   note: string,

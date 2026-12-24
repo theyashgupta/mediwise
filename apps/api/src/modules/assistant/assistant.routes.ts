@@ -7,12 +7,7 @@ import type { AuthEnv } from "../../middleware/auth.js";
 import { askQuestionSchema } from "./assistant.schemas.js";
 import { askQuestion, clearQuestions, flagQuestion, listQuestions } from "./assistant.service.js";
 
-/**
- * Answers 404 on an assistant route while `ASSISTANT_ENABLED` is off.
- *
- * @remarks
- * Set per route, never with `.use`, because these routes mount on `/profiles` next to the profile routes.
- */
+/** Scope the feature switch per route because profile routes share the same mount. */
 export const assistantEnabled = createMiddleware<AuthEnv>(async (c, next) => {
   if (!env.ASSISTANT_ENABLED) return problem(c, 404, "Not Found");
   await next();

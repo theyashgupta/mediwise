@@ -33,7 +33,6 @@ const statusRank: Record<Status, number> = { optimal: 0, watch: 1, risk: 2, unkn
 const byCatalogOrder = (a: string, b: string) =>
   (catalog.get(a)?.order ?? 0) - (catalog.get(b)?.order ?? 0);
 
-/** Keeps one row per report and catalog marker. */
 function pickRows(rows: StoredRow[]) {
   const picked = new Map<string, Map<string, StoredRow>>();
   for (const row of rows) {
@@ -46,12 +45,7 @@ function pickRows(rows: StoredRow[]) {
   return picked;
 }
 
-/**
- * Computes the change from one stored value to the next.
- *
- * @remarks
- * Rounding to 4 places only removes float noise, so 41.1 to 47.3 stays +6.2 for a marker shown with no decimals.
- */
+/** Four decimals remove float noise while preserving changes such as 41.1 to 47.3 even for integer displays. */
 export function computeChange(previous: number, latest: number) {
   const delta = latest - previous;
   return {
@@ -60,12 +54,7 @@ export function computeChange(previous: number, latest: number) {
   };
 }
 
-/**
- * Compares two statuses of one marker.
- *
- * @remarks
- * A status the engine did not give cannot be ranked, so it counts as the same.
- */
+/** Missing engine statuses cannot be ranked and count as unchanged. */
 export function verdictChange(
   a: Status | null,
   b: Status | null,
@@ -80,12 +69,7 @@ function statusOf(row: StoredRow): Status {
   return row.status ?? "unknown";
 }
 
-/**
- * Writes a stored value in another row's unit, so the two values of a compared marker share one unit.
- *
- * @remarks
- * The engine converts only to the catalog unit. A value it cannot convert returns null, never a number in the wrong unit.
- */
+/** The engine converts only toward catalog units, so return null for incompatible comparisons. */
 function valueInUnit(entry: Marker, row: StoredRow, unit: string | null) {
   if (row.value === null) return row.valueText;
   if (row.unit === unit) return row.value;
@@ -99,12 +83,7 @@ function labKey(name: string | null) {
   return name?.trim().toLowerCase().replace(/\s+/g, " ") || null;
 }
 
-/**
- * Marks each point whose lab differs from the last named lab before it.
- *
- * @remarks
- * A report without a lab name could come from either lab, so it never marks a change and never resets the comparison.
- */
+/** Unnamed labs neither signal change nor reset the last known comparison. */
 function labChanges(labNames: (string | null)[]) {
   let last: string | null = null;
   return labNames.map((name) => {
@@ -115,19 +94,16 @@ function labChanges(labNames: (string | null)[]) {
   });
 }
 
-/** The day a report belongs to: its collection date, or its upload day when the lab printed none. */
 export function visitDate(report: Pick<StoredReport, "collectedAt" | "createdAt">) {
   return report.collectedAt ?? report.createdAt.toISOString().slice(0, 10);
 }
 
 /**
- * Builds one marker's numeric series across visits, oldest first.
+ * Plot the newest value per collection day and keep alternatives for tooltips.
  *
  * @remarks
- * Reports of one collection date are one visit, and the newest report's value wins that date. The other values of
- * that date ride along in `sameDay`, so the chart draws one point per day and the tooltip still shows each value.
- * Only points in the unit of the latest point are kept, so a series never mixes units.
- * A point is linked when it and the point next to it come from linked reports or the next one repeats it by `repeatsMarker`.
+ * Use only the latest unit to avoid mixing scales. Connect adjacent points only for linked reports or marker
+ * repeats.
  */
 function toSeries(
   entry: Marker,
@@ -200,7 +176,6 @@ function toSeries(
   };
 }
 
-/** Loads a profile's done reports, oldest first, and one series for each catalog marker they measure. */
 export async function listSeries(userId: string, profileId: string) {
   await getOwnedProfile(userId, profileId);
   const [ordered, rows, pairs] = await Promise.all([
@@ -220,7 +195,6 @@ export async function listSeries(userId: string, profileId: string) {
 
 type Series = ReturnType<typeof toSeries>;
 
-/** Adds the engine's one-line suggestion to a series, from its latest point. */
 function withSuggestion<T extends Series>(series: T, locale: TextLocale) {
   const last = series.points.at(-1);
   const suggestion = last
@@ -239,13 +213,7 @@ function withSuggestion<T extends Series>(series: T, locale: TextLocale) {
   return { ...series, suggestion };
 }
 
-/**
- * Lists every marker of a profile measured in at least two done reports, in catalog order, and the markers to keep an
- * eye on.
- *
- * @remarks
- * `attention` is the Home attention set without the study alerts, so a marker measured once still shows when it is at risk.
- */
+/** Home attention can include a single at-risk result even when no trend exists. */
 export async function listTrends(userId: string, profileId: string, locale: TextLocale = "en") {
   const [{ reports, series: all }, attention] = await Promise.all([
     listSeries(userId, profileId),
@@ -263,7 +231,6 @@ export async function listTrends(userId: string, profileId: string, locale: Text
   };
 }
 
-/** Loads every point of one marker for a profile, with the latest calibrated range. */
 export async function getTrend(
   userId: string,
   profileId: string,
@@ -284,13 +251,7 @@ export async function getTrend(
   return withSuggestion(series, locale);
 }
 
-/**
- * Finds each marker's newest value from a date before this report, in this report's unit.
- *
- * @remarks
- * Each marker looks back on its own, so a glucose-only report in between never hides the full panel before it.
- * A report of the same collection date is the same visit, so it never gives an earlier value.
- */
+/** Look back separately per marker so narrow panels cannot obscure older values and exclude same-day visits. */
 export async function listEarlierValues(userId: string, reportId: string) {
   const notFound = new AppError(404, "We could not find this report");
   const profileId = await repo.findReportProfileId(userId, reportId);
@@ -323,12 +284,11 @@ function toHeader(report: StoredReport) {
 }
 
 /**
- * Compares two done reports of one profile, marker by marker, older report first.
+ * Compare forward in time regardless of selection order or distance.
  *
  * @remarks
- * Any two reports compare, at any distance. Without `b` the latest report is used, and without `a` the newest report
- * of an earlier date than `b`. A pair picked newest first is swapped, so a change always reads forward in time.
- * Both must be in the profile's done reports, so a report of another profile or owner answers 404.
+ * Default to the latest report and the newest earlier date. Return 404 outside the profile's completed
+ * reports to hide foreign IDs.
  */
 export async function compareReports(
   userId: string,

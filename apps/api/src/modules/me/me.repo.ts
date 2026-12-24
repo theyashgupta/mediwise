@@ -63,12 +63,11 @@ export async function listFilesByOwner(ownerUserId: string) {
 }
 
 /**
- * Deletes the owner's jobs and profiles, and writes one deletion log row with the counts.
+ * Count files before cascading profile deletion.
  *
  * @remarks
- * Profile deletion cascades to reports, files, markers and follow-ups. We delete files first only to count them for the log.
- * Jobs also match by report id, because an API older than migration 0031 queues a job with no user id.
- * Assistant questions stay with their text wiped, because their token counts are this month's Claude spend.
+ * Match pre-0031 jobs by report because they lack user IDs. Preserve question usage for monthly spend while
+ * wiping text.
  */
 export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: string }) {
   await db.transaction(async (tx) => {

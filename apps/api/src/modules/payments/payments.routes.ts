@@ -12,12 +12,7 @@ const paymentsEnabled = createMiddleware(async (c, next) => {
   await next();
 });
 
-/**
- * The payment provider's webhook, mounted before `auth` because the provider sends no user token.
- *
- * @remarks
- * The body is read as text first, because the signature covers the raw bytes and parsed JSON does not round-trip them.
- */
+/** Providers lack user tokens, so mount before auth and verify raw bytes because JSON parsing can change them. */
 export const paymentsWebhookRoutes = new Hono().use(paymentsEnabled).post("/webhook", async (c) => {
   await handleWebhook(await c.req.text(), (name) => c.req.header(name));
   return c.json({ received: true });

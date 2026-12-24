@@ -39,12 +39,7 @@ const ownedBy = (ownerUserId: string) =>
     db.select({ id: profiles.id }).from(profiles).where(eq(profiles.ownerUserId, ownerUserId)),
   );
 
-/**
- * Matches the jobs of the given reports that have not finished.
- *
- * @remarks
- * Done and failed jobs stay, because their token counts are this month's Claude spend.
- */
+/** Preserve completed and failed jobs because both count toward monthly spend. */
 const unfinishedJobsOf = (reportIds: string[]) =>
   and(
     inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
@@ -71,7 +66,6 @@ export const reportColumns = {
   createdAt: reports.createdAt,
 };
 
-/** Decrypts the text columns of `reportColumns`, and file names when the row has them. */
 export const openReport =
   (cipher: Cipher) =>
   <
@@ -91,17 +85,10 @@ export const openReport =
     ...(row.fileNames && { fileNames: row.fileNames.map(cipher.decrypt) }),
   });
 
-/**
- * The lab of a marker row: the lab of its file, or the report's lab for a row stored before markers kept their file.
- *
- * @remarks
- * Needs `report_markers` joined to `reports` and left joined to `report_files` on `report_file_id`.
- */
 export const markerLabName = sql<
   string | null
 >`case when ${reportMarkers.reportFileId} is null then ${reports.labName} else ${reportFiles.labName} end`;
 
-/** Names of the files a report keeps, in upload order, for the visit cards. */
 export const reportFileNames = sql<
   string[]
 >`coalesce((select array_agg(${reportFiles}.${sql.identifier("name")} order by ${reportFiles}.${sql.identifier("page_index")}) from ${reportFiles} where ${reportFiles}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")} and ${reportFiles}.${sql.identifier("name")} is not null and ${reportFiles}.${sql.identifier("skip_reason")} is null), '{}')`;
@@ -124,7 +111,6 @@ export async function updateReportNote(ownerUserId: string, id: string, note: st
   return row && { note: cipher.decrypt(row.note) };
 }
 
-/** Sets a report's title and whether the user wrote it. */
 export async function updateReportTitle(
   ownerUserId: string,
   id: string,
@@ -140,12 +126,7 @@ export async function updateReportTitle(
   return row && { ...row, title: cipher.decrypt(row.title) };
 }
 
-/**
- * Loads what the title rule reads: the lab date, the upload date, the marker keys and the studies of a report.
- *
- * @remarks
- * Not scoped by owner: the backfill command calls it for every report. The service checks the owner first.
- */
+/** Cross-owner backfills require an unscoped query, so the service must check ownership first. */
 export async function findTitleFacts(id: string) {
   const [report] = await db
     .select({ collectedAt: reports.collectedAt, createdAt: reports.createdAt })
@@ -165,7 +146,6 @@ export async function findTitleFacts(id: string) {
   return { ...report, markerKeys: markerRows.map((row) => row.markerKey), studies: studyRows };
 }
 
-/** Lists the ids of every done report whose title the user did not write, for the backfill command. */
 export async function listRuleTitledReportIds() {
   const rows = await db
     .select({ id: reports.id })
@@ -201,6 +181,7 @@ export async function listReportFiles(reportId: string) {
   return cipher ? rows.map((row) => ({ ...row, name: cipher.decrypt(row.name) })) : [];
 }
 
+/** Join reports and left join files so markers predating file IDs fall back to the report lab. */
 export async function listReportMarkers(reportId: string) {
   return db
     .select({
@@ -225,7 +206,6 @@ export async function listReportMarkers(reportId: string) {
     .where(eq(reportMarkers.reportId, reportId));
 }
 
-/** Lists a report's studies in page order, each with its file name, its film name and its measurements. */
 export async function listStudies(reportId: string) {
   const film = alias(reportFiles, "film");
   const rows = await db
@@ -313,12 +293,7 @@ export async function findReportProfile(ownerUserId: string, reportId: string) {
   return row;
 }
 
-/**
- * Lists one marker's stored values across a profile's done reports, oldest first.
- *
- * @remarks
- * A report without a lab date sorts by its upload date, the same date the page shows for it.
- */
+/** Use upload dates for undated reports to match the displayed history. */
 export async function listMarkerHistory(ownerUserId: string, profileId: string, markerKey: string) {
   return db
     .select({
@@ -362,11 +337,10 @@ export async function listFollowUps(reportId: string) {
 }
 
 /**
- * Loads a report with its profile and files for the worker.
+ * Only trusted worker job IDs may bypass owner scoping.
  *
  * @remarks
- * Not scoped by owner: only the worker calls it, with an id taken from a job row.
- * A null result stops work for a deleted account before loading its key. A missing report still returns undefined.
+ * Null stops deleted accounts before key access while undefined means a missing report.
  */
 export async function findReportForProcessing(id: string) {
   const [report] = await db
@@ -400,12 +374,7 @@ export async function findReportForProcessing(id: string) {
   return { ...report, dateOfBirth: cipher.decrypt(report.dateOfBirth), files };
 }
 
-/**
- * Lists the hashes of the files a profile keeps in its other reports.
- *
- * @remarks
- * A failed report does not count, so the user can upload the same file again as a new report.
- */
+/** Exclude failed reports so users can upload those files again. */
 export async function listProfileFileHashes(profileId: string, exceptReportId: string) {
   const rows = await db
     .select({ sha256: reportFiles.sha256 })
@@ -430,12 +399,7 @@ export async function updateReportFile(
   return updated.count > 0;
 }
 
-/**
- * Sets a profile's date of birth from a report, only while the profile has none.
- *
- * @remarks
- * The null check sits in the update, so a date the user types while the report is read always wins.
- */
+/** Check null inside the update so concurrent birth date edits win. */
 export async function fillDateOfBirth(
   profileId: string,
   dateOfBirth: string,
@@ -467,12 +431,7 @@ type ReportResult = Omit<
   "id" | "profileId" | "sourceKind" | "status" | "doctorQuestions" | "narrative" | "translations"
 > & { doctorQuestions?: string[] | null; narrative?: Narrative | null };
 
-/**
- * Replaces a report's markers, alias suggestions, follow-ups, studies and file labs, and marks it done, in one transaction.
- *
- * @remarks
- * Old rows are deleted first, so a retried job never duplicates them. A title the user wrote stays.
- */
+/** Atomic replacement prevents duplicate rows on retry while preserving user titles. */
 export async function saveReportResult(
   id: string,
   report: ReportResult,
@@ -533,12 +492,7 @@ export async function saveReportResult(
   });
 }
 
-/**
- * Moves a failed report back to `queued` with a fresh `process_report` job.
- *
- * @remarks
- * The status check sits in the update, so two parallel retries add one job.
- */
+/** Guard the status in the update so racing retries enqueue only once. */
 export async function requeueFailedReport(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
@@ -558,10 +512,10 @@ export async function requeueFailedReport(ownerUserId: string, id: string) {
 }
 
 /**
- * Lists one profile's reports, newest first, with drafts left out.
+ * Preserve ISO microseconds in cursors because JS Date truncation can skip rows.
  *
  * @remarks
- * The cursor is `created_at` as microsecond ISO text, because a JS `Date` drops the microseconds and would skip rows.
+ * Visit cards use filenames in upload order.
  */
 export async function listReportsByProfile(
   ownerUserId: string,
@@ -590,12 +544,7 @@ export async function listReportsByProfile(
   return rows.map(openReport(cipher));
 }
 
-/**
- * Inserts a draft report with its files after `check` accepts the owner's credit usage.
- *
- * @remarks
- * The owner's credits stay locked until the insert commits, so parallel uploads see each other's drafts.
- */
+/** Hold the credit lock through commit so concurrent uploads see each other's drafts. */
 export async function insertDraftReport(
   ownerUserId: string,
   report: { id: string; profileId: string; sourceKind: "pdf" | "photos" },
@@ -615,12 +564,7 @@ export async function insertDraftReport(
   });
 }
 
-/**
- * Moves a draft to `queued` and adds its `process_report` job.
- *
- * @remarks
- * The status check sits in the update, so two parallel calls add one job.
- */
+/** Guard draft status in the update so concurrent confirmations enqueue only once. */
 export async function queueDraftReport(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
@@ -659,12 +603,7 @@ export async function deleteDraftsCreatedBefore(ownerUserId: string, before: Dat
   );
 }
 
-/**
- * Stores a report's translations and adds the translate step's tokens to its latest read job.
- *
- * @remarks
- * The read job carries every Claude cost of a report, so the report cost and the monthly cap see this step too.
- */
+/** Charge translation to the latest read so report cost and monthly spend include it. */
 export async function saveTranslation(
   reportId: string,
   translations: ReportTranslations,
@@ -692,7 +631,6 @@ export async function saveTranslation(
   });
 }
 
-/** Loads the token counts of a report's latest read job, or undefined when it has none. */
 export async function findReadJobTokens(reportId: string) {
   const [job] = await db
     .select({ usage: jobs.usage, inputTokens: jobs.inputTokens, outputTokens: jobs.outputTokens })

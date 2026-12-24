@@ -23,7 +23,6 @@ const { sweepIfDue } = await import("./retention.service.js");
 
 const minute = 60 * 1000;
 
-/** Each test sets a later clock than the one before, because the service keeps its next sweep time across tests. */
 beforeEach(() => {
   vi.useFakeTimers();
   for (const fn of Object.values(repo)) fn.mockClear();

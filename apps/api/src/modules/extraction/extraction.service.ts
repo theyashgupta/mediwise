@@ -28,13 +28,7 @@ const catalogByKey = new Map(catalog.map((entry) => [entry.key, entry]));
 
 const text = z.string().trim().min(1);
 
-/**
- * What the extraction tool returns: each panel name once, with one short tuple per printed result under it.
- *
- * @remarks
- * Tuples instead of named fields cut the output tokens by half on a 100-row report. Rows sit under their panel, because
- * claude-haiku-5-5 drifted by one or two when it had to point at a panel by index.
- */
+/** Tuples halved output tokens on 100 rows and nesting avoids Haiku 5.5 panel index drift of one or two. */
 const compactReportSchema = z.object({
   labName: text.optional(),
   referredBy: text.optional(),
@@ -127,22 +121,16 @@ const mappingTool: Anthropic.Tool = {
   input_schema: z.toJSONSchema(mapMarkersSchema) as Anthropic.Tool.InputSchema,
 };
 
-/**
- * Picks the request setting that turns thinking off on this model.
- *
- * @remarks
- * claude-sonnet-5-5 rejects `disabled` and takes `between_tools` instead. Every other model here takes `disabled`.
- */
+/** Sonnet 5.5 rejects disabled and requires between_tools. */
 function thinkingOff(model: string): Anthropic.ThinkingConfigParam {
   return model === "claude-sonnet-5-5" ? { type: "between_tools" } : { type: "disabled" };
 }
 
 /**
- * Sends one request that offers a single tool and returns that tool's input, or `undefined` when Claude did not call it.
+ * Name the tool in the system prompt and use `auto`, because Sonnet 5.5 rejects a forced tool.
  *
  * @remarks
- * claude-sonnet-5-5 rejects a forced `tool_choice`, so the call uses `auto` and a system prompt that names the tool.
- * `strict: true` made it return an empty marker list on a 25-page report, so zod validates the result instead.
+ * Strict mode returned no markers on a 25-page report, so Zod validates the input.
  */
 export async function callTool(
   tool: Anthropic.Tool,
@@ -180,13 +168,7 @@ function imageBlock(mime: string, data: Buffer): Anthropic.ImageBlockParam {
   };
 }
 
-/**
- * Splits one report file into pages: the text layer where a PDF page has one, an image where it does not.
- *
- * @remarks
- * Text costs about a tenth of the same page sent as a PDF document. A PDF that pdftotext cannot read fails the read,
- * because every page must be classified before anything is kept.
- */
+/** Text costs about a tenth of PDF input, but unreadable PDFs must fail before any page escapes classification. */
 export async function readPages(file: ReportFileData): Promise<ReportPage[]> {
   if (file.mime !== "application/pdf") return [{ mime: file.mime, image: file.data }];
   const texts = await pdfPageTexts(file.data);
@@ -200,7 +182,6 @@ export async function readPages(file: ReportFileData): Promise<ReportPage[]> {
   );
 }
 
-/** Numbers the pages for Claude, shrinks the text pages and puts the letterhead strip of page 1 first. */
 function reportContent(pages: ReportPage[]) {
   const compact = compactPageTexts(pages.map((page) => ("text" in page ? page.text : "")));
   const first = pages[0];
@@ -230,12 +211,11 @@ const below = new RegExp(String.raw`(?:<=?|${atMost}|<\/=|up\s*to)\s*${rangeNumb
 const above = new RegExp(String.raw`(?:>=?|${atLeast}|>\/=)\s*${rangeNumber}`, "i");
 
 /**
- * Rewrites printed numbers with a point as the decimal mark and no thousands separator.
+ * One certain decimal comma makes every comma in the text a decimal mark.
  *
  * @remarks
- * A text with a sure decimal comma ("0,35", or 1 or 2 final digits as in "4,5") reads every comma as a decimal mark, so
- * "0,270 - 4,200" is 0.27 to 4.2. Otherwise a comma before 3 digits, or before 2 digits and another comma (Indian
- * "1,50,000"), separates thousands.
+ * So "0,270 - 4,200" is 0.27 to 4.2. Otherwise a comma separates thousands only before 3 digits, or before 2
+ * digits and another comma.
  */
 function plainNumbers(text: string) {
   const decimalComma = /(?<![\d.,])0,\d|\d,\d{1,2}(?![\d,])/.test(text);
@@ -245,12 +225,11 @@ function plainNumbers(text: string) {
 }
 
 /**
- * Reads the low and high bounds out of a printed range, only when it prints a single range.
+ * Discard unit numbers such as 1.73m2 before finding bounds.
  *
  * @remarks
- * "13 - 17" gives both bounds, "> 90" and "> OR = 90" only the low one and "< 200" only the high one. A range with several categories,
- * such as Desirable and Borderline, has more numbers than one range and gives no bounds. Numbers inside a printed unit, such as
- * the 1.73 of "mL/min/1.73m2" or the 10^3 of "x10^3/uL", are not bounds and are dropped first.
+ * Inequalities give one bound, including OR = forms. Multiple categories such as Desirable and Borderline
+ * give no single range.
  */
 export function printedRange(range: string | null | undefined) {
   const printed = plainNumbers(range ?? "")
@@ -270,24 +249,14 @@ export function printedRange(range: string | null | undefined) {
 
 const flaggedNumber = /^(-?\d+(?:\.\d+)?)\s*(?:HH?|LL?|A|\*{1,3}|\u2191|\u2193)?$/u;
 
-/**
- * Turns a value printed as a number, with or without a flag such as "H" or "*", into a number, and keeps any other text.
- *
- * @remarks
- * claude-haiku-5-5 sometimes returns "102.10" or "115 H" as a string although the prompt asks for a plain number.
- */
+/** Haiku 5.5 can return numeric strings with flags such as "115 H" despite the prompt. */
 export function printedValue(value: number | string) {
   if (typeof value !== "string") return value;
   const number = flaggedNumber.exec(plainNumbers(value.trim()))?.[1];
   return number === undefined ? value : Number(number);
 }
 
-/**
- * Reads the years, months and days out of a printed age such as "24 Y 8 M 21 D /M" or "25 Yrs 5 Month 11 Days".
- *
- * @remarks
- * A number with a unit counts, so the "/M" of a printed sex is never read as months. A bare number is years.
- */
+/** Bare numbers mean years and a sex suffix /M without a number cannot supply months. */
 export function printedAge(age: number | string | undefined) {
   const printed = String(age ?? "");
   const part = (units: string) =>
@@ -330,12 +299,7 @@ function expandReport(report: CompactReport, firstPage: string | undefined): Ext
   };
 }
 
-/**
- * Reads every printed test off the report pages with Claude and validates the result.
- *
- * @remarks
- * A result that fails validation gets one more call with the errors appended, then the read fails.
- */
+/** Retry once with validation errors before failing the read. */
 export async function extractReport(pages: ReportPage[], usage: StepUsage, call = callTool) {
   const blocks = reportContent(pages);
   const ask = "Record every test result printed in this report with the record_extraction tool.";
@@ -365,13 +329,7 @@ export async function extractReport(pages: ReportPage[], usage: StepUsage, call 
   );
 }
 
-/**
- * Maps each extracted marker to a catalog key, by alias first and then by asking Claude for the ones left over.
- *
- * @remarks
- * Claude sees only the names the aliases missed, each with its panel and unit, and answers come back by index. An answer
- * that does not fit the panel, or whose unit does not convert, stays unmapped.
- */
+/** Send only alias misses by index with panel and unit, rejecting panel mismatches and incompatible units. */
 export async function mapMarkers(
   extracted: ExtractedMarker[],
   usage: StepUsage,

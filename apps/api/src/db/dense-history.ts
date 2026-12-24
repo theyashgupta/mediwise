@@ -9,18 +9,11 @@ const derivedNames = new Map(derived.map((entry) => [entry.key, entry.name]));
 
 const denseHistoryProfile = fixture.profile;
 
-/** Shifts a plain date by whole days. */
 function shift(date: string, days: number) {
   return new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
 }
 
-/**
- * Turns the dense history fixture into done reports with assessed marker rows, the newest report on `lastDate`.
- *
- * @remarks
- * Pure: the engine scores each report as the job would, so seeded rows match a real read. The dates move so the
- * newest report lands on `lastDate`, which keeps the 90-day chart view and the 30-day retest rule testable on any day.
- */
+/** Anchor engine-scored visits to lastDate to exercise the 90-day chart and 30-day retest rule year-round. */
 export function denseHistoryReports(lastDate: string) {
   const offset = Math.round(
     (Date.parse(lastDate) - Date.parse(fixture.reports.at(-1)!.collectedAt)) / dayMs,
@@ -58,7 +51,6 @@ export function denseHistoryReports(lastDate: string) {
   });
 }
 
-/** Inserts a dense history profile with its done reports for one owner, and returns the ids in report order. */
 export async function insertDenseHistory(
   ownerUserId: string,
   seeded: ReturnType<typeof denseHistoryReports>,

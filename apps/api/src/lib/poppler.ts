@@ -20,12 +20,7 @@ async function withPdf<T>(data: Buffer, read: (path: string, dir: string) => Pro
   }
 }
 
-/**
- * Returns the text layer of each PDF page, or `undefined` when pdftotext is missing or cannot read the file.
- *
- * @remarks
- * A page with fewer than 100 printed characters comes back as `null`: it is a scan, and only an image of it shows the values.
- */
+/** Under 100 characters signals a scan needing an image (null), distinct from extraction failure (undefined). */
 export async function pdfPageTexts(data: Buffer): Promise<(string | null)[] | undefined> {
   try {
     const { stdout } = await withPdf(data, (path) =>
@@ -61,12 +56,7 @@ export async function renderPdfPage(data: Buffer, pageIndex: number) {
   });
 }
 
-/**
- * Renders the top of the first PDF page as an 800 by 200 JPEG, the strip where a letterhead prints.
- *
- * @remarks
- * Lab letterheads are often a logo with no text layer, so without this strip Claude never sees the lab name.
- */
+/** The 800 × 200 header crop exposes logo letterheads missing from the text layer. */
 export async function renderPdfHeader(data: Buffer) {
   return withPdf(data, async (path, dir) => {
     const out = join(dir, "header");
@@ -93,12 +83,11 @@ export async function renderPdfHeader(data: Buffer) {
 }
 
 /**
- * Shrinks layout text for the model: drops blank lines and keeps a long line repeated on many pages only once.
+ * Repeated headers and footers consumed most tokens on a 25-page report.
  *
  * @remarks
- * Page headers and footers repeat on every page and were most of the tokens on a 25-page report. Column spacing stays,
- * because without it an empty unit column made the model read the range as the unit. Short repeated lines stay too,
- * because a panel heading such as "Urine Examination" can repeat and decides how a bare "Protein" maps.
+ * Keep column spacing so ranges cannot fill empty unit columns. Repeated short headings distinguish urine
+ * protein from other protein tests.
  */
 export function compactPageTexts(pages: string[]): string[] {
   const lines = pages.map((page) =>

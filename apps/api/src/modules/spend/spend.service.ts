@@ -24,12 +24,7 @@ async function monthQuestions() {
 
 const sumCents = (rows: { cents: number }[]) => rows.reduce((sum, row) => sum + row.cents, 0);
 
-/**
- * Tells whether this month's Claude spend reached `CLAUDE_MONTHLY_CAP_CENTS`.
- *
- * @remarks
- * Logs one warning per hour while over the cap, so a paused worker does not flood the log every poll.
- */
+/** Throttle cap warnings to hourly because the worker polls continuously. */
 export async function isOverBudget() {
   const [month, questions] = await Promise.all([monthJobs(), monthQuestions()]);
   const spentCents = sumCents(month) + sumCents(questions);

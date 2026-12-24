@@ -25,12 +25,7 @@ export const sharesRoutes = new Hono<AuthEnv>()
     return c.body(null, 204);
   });
 
-/**
- * The export behind a share link, mounted before `auth` because the doctor has no account.
- *
- * @remarks
- * `no-store` keeps a proxy from serving the export after the link ends.
- */
+/** Doctors lack accounts, so mount before auth and disable proxy caching to enforce link expiry. */
 export const sharedExportRoutes = new Hono().get("/:token", async (c) => {
   c.header("Cache-Control", "no-store");
   c.header("X-Robots-Tag", "noindex, nofollow");

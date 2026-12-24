@@ -27,12 +27,6 @@ const profileColumns = {
   guardianConfirmedAt: profiles.guardianConfirmedAt,
 };
 
-/**
- * Counts the rows of a profile's CSV export: one per note, marker, study and study measurement of its done reports.
- *
- * @remarks
- * Plain table names keep the inner `reports` apart from the outer join, and must stay in step with `listExportRows`.
- */
 const valueCount = sql<number>`(
   (select count(*) from reports r
     where r.profile_id = ${profiles.id} and r.status = 'done' and r.note is not null)
@@ -64,6 +58,7 @@ const sealProfile = <T extends Partial<ProfileValues>>(cipher: Cipher, input: T)
   dateOfBirth: cipher.encrypt(input.dateOfBirth),
 });
 
+/** Keep valueCount aligned with listExportRows and use plain table names to distinguish the inner reports query. */
 export async function listProfilesByOwner(ownerUserId: string) {
   const [rows, cipher] = await Promise.all([
     db
@@ -106,12 +101,7 @@ export async function insertProfile(ownerUserId: string, input: ProfileValues) {
   return row && openProfile(cipher)(row);
 }
 
-/**
- * Inserts the self profile unless the owner already has one.
- *
- * @remarks
- * The partial unique index on `is_self` makes concurrent first calls safe; the loser inserts nothing.
- */
+/** The partial self index makes concurrent first calls safe. */
 export async function insertSelfProfileIfMissing(ownerUserId: string, name: string) {
   const [existing] = await db
     .select({ id: profiles.id })
@@ -149,12 +139,7 @@ export async function updateProfile(
   return row && openProfile(cipher)(row);
 }
 
-/**
- * Deletes one profile of the owner, and wipes the text of its assistant questions in the same transaction.
- *
- * @remarks
- * The delete runs first, so a question stored while the delete waits loses its profile and is wiped too.
- */
+/** Delete first so questions inserted while waiting also lose their profile and get wiped. */
 export async function deleteProfile(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
     const deleted = await tx
@@ -183,7 +168,6 @@ const exportReportColumns = {
   title: reports.title,
 };
 
-/** Loads every note, marker, study and study measurement of a profile's done reports, for the CSV export. */
 export async function listExportRows(ownerUserId: string, profileId: string) {
   const [noteRows, markerRows, studyRows, measurementRows, cipher] = await Promise.all([
     db

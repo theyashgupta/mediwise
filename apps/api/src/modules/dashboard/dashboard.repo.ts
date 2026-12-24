@@ -10,12 +10,7 @@ const newestFirst = [desc(reportDate), desc(reports.createdAt)];
 const ofProfile = (ownerUserId: string, profileId: string) =>
   and(eq(reports.profileId, profileId), eq(profiles.ownerUserId, ownerUserId));
 
-/**
- * Lists a profile's reports by collection date, newest first, with drafts left out.
- *
- * @remarks
- * A report not read yet has no collection date, so it sorts by its upload day and lands on top.
- */
+/** Unread reports sort by upload day until a collection date exists. */
 export async function listRecentReports(ownerUserId: string, profileId: string, limit: number) {
   const query = db
     .select({
@@ -77,13 +72,7 @@ export async function countReportsInProgress(ownerUserId: string, profileId: str
   return row?.total ?? 0;
 }
 
-/**
- * Lists the newest assessed row of each marker across a profile's done reports that have a collection date.
- *
- * @remarks
- * Reports come at any cadence, so a narrow latest report must not hide the last value of a marker measured before it.
- * Within one date the newest upload wins, then the worst status.
- */
+/** Keep older markers missing from narrow follow-ups, breaking same-day ties by newest upload then worst status. */
 export async function listLatestAssessedByMarker(ownerUserId: string, profileId: string) {
   return db
     .selectDistinctOn([reportMarkers.markerKey], {
@@ -115,12 +104,7 @@ export async function listLatestAssessedByMarker(ownerUserId: string, profileId:
 const doneOfProfile = (ownerUserId: string, profileId: string) =>
   and(ofProfile(ownerUserId, profileId), eq(reports.status, "done"));
 
-/**
- * Lists every scored value of a profile's done reports, oldest report first.
- *
- * @remarks
- * Within one report the worst status comes last, because the attention list keeps the last row of each date.
- */
+/** Sort worst last within a report because attention keeps the final row per date. */
 export async function listMarkerHistory(ownerUserId: string, profileId: string) {
   const rows = await db
     .select({
@@ -184,12 +168,7 @@ export async function listAssessedMarkers(reportId: string) {
     .where(and(eq(reportMarkers.reportId, reportId), isNotNull(reportMarkers.status)));
 }
 
-/**
- * Lists every profile of the owner with each of its done reports, one row per pair.
- *
- * @remarks
- * One join reads both tables once for the whole family. A profile with no done report comes back once, with a null report.
- */
+/** The family join preserves profiles without a completed report as a single null match. */
 export async function listFamilyDoneReports(ownerUserId: string) {
   const query = db
     .select({

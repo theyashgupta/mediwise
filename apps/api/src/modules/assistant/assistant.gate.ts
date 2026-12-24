@@ -3,12 +3,7 @@ const emergency =
 const dose =
   /\bdos(e|es|age|ing)\b|\bhow (much|many)\b[^?.!]*\b(take|mg|mcg|ug|ml|iu|units?|tablets?|capsules?|drops?)\b(?!\s*\/)|\b\d+\s*(mg|mcg|ug|iu)\b(?!\s*\/)/i;
 
-/**
- * Answers an emergency or a dose question with a fixed refusal kind before any Claude call.
- *
- * @remarks
- * An emergency wins over a dose because its copy carries the helpline numbers.
- */
+/** Emergency copy includes helplines and takes precedence over dosing refusals. */
 export function gateQuestion(question: string): "emergency" | "treatment" | undefined {
   const text = question
     .replace(/[\u200B-\u200D\uFEFF]/g, "")

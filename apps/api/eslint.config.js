@@ -1,3 +1,4 @@
+import local from "./eslint-local/comments-jsdoc-only.js";
 import base from "@mediwise/config/eslint";
 import { readdirSync } from "node:fs";
 import { defineConfig } from "eslint/config";
@@ -8,6 +9,17 @@ const modules = readdirSync(new URL("./src/modules", import.meta.url), { withFil
 
 export default defineConfig(
   base,
+  {
+    files: ["src/**/*.ts"],
+    plugins: { local },
+    rules: { "local/comments-jsdoc-only": "error" },
+  },
+  {
+    files: ["src/db/client.ts", "src/lib/anthropic.ts", "src/lib/supabase.ts"],
+    rules: {
+      "local/comments-jsdoc-only": ["error", { allowConstants: ["db", "anthropic", "supabase"] }],
+    },
+  },
   {
     rules: {
       "import/no-restricted-paths": [

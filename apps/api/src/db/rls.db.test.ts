@@ -17,12 +17,7 @@ declare module "vitest" {
 
 const migrationsFolder = new URL("migrations", import.meta.url).pathname;
 
-/**
- * Every table the migrations create and do not drop.
- *
- * @remarks
- * Read from the SQL, not from `schema.ts`, so a new table fails the fixture check below until it gets a row here.
- */
+/** Derive tables from migrations so missing schema entries cannot hide gaps in RLS fixtures. */
 function migrationTables() {
   const sqlText = readdirSync(migrationsFolder)
     .filter((file) => file.endsWith(".sql"))
@@ -44,7 +39,6 @@ const anon = createClient(local.url, local.anonKey, { auth: { persistSession: fa
 
 const idOf = ([row]: { id: string }[]) => row!.id;
 
-/** Writes one row of every table for the user and returns its id by table name. */
 async function seedRows(userId: string) {
   const profile = idOf(
     await db
@@ -218,7 +212,6 @@ async function seedRows(userId: string) {
   } satisfies Record<string, string>;
 }
 
-/** Signs up a new user on the local Supabase and returns a client that sends the anon key and the user's session. */
 async function signUp() {
   const { data, error } = await anon.auth.signUp({
     email: `rls-${randomUUID()}@example.com`,
@@ -239,12 +232,6 @@ let userA: { userId: string; client: SupabaseClient };
 let rowsA: Awaited<ReturnType<typeof seedRows>>;
 let rowsB: Awaited<ReturnType<typeof seedRows>>;
 
-/**
- * Migrates the `postgres` database, the only one PostgREST serves, and waits for PostgREST to see the tables.
- *
- * @remarks
- * The migrations are the same ones `pnpm e2e` applies, and a second run is a no-op.
- */
 beforeAll(async () => {
   await migrate(db, { migrationsFolder });
   await client`notify pgrst, 'reload schema'`;

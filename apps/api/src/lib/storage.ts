@@ -4,18 +4,12 @@ export const reportsBucket = "reports";
 
 const bucket = () => supabase.storage.from(reportsBucket);
 
-/**
- * Unwraps a Supabase storage result.
- *
- * @remarks
- * Throws so the error reaches `handleError` as a bare 500 instead of leaking storage details.
- */
+/** Surface storage failures as bare 500s to hide provider details. */
 function unwrap<T>({ data, error }: { data: T | null; error: Error | null }): T {
   if (error) throw error;
   return data as T;
 }
 
-/** Creates the private `reports` bucket if it does not exist yet. */
 export async function ensureReportsBucket() {
   const { data } = await supabase.storage.getBucket(reportsBucket);
   if (data) return;
@@ -29,12 +23,7 @@ export async function createSignedUploadUrl(path: string) {
 
 const downloadUrlSeconds = 300;
 
-/**
- * Returns a download URL for each file that exists, valid for 5 minutes, saved under its given name.
- *
- * @remarks
- * The expiry is fixed, so no caller can make a longer-lived link to a health report.
- */
+/** Fix download expiry at five minutes so callers cannot extend access to health reports. */
 export async function createSignedDownloadUrls<T extends { path: string; name: string }>(
   files: T[],
 ) {

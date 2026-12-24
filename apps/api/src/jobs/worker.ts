@@ -23,13 +23,7 @@ const maxAttempts = 3;
 const retryDelay = sql`now() + interval '30 seconds'`;
 const staleBefore = sql`now() - interval '10 minutes'`;
 
-/**
- * Locks one due job, marks it running and counts the attempt.
- *
- * @remarks
- * A job still `running` after 10 minutes belongs to a process that died, so it is claimed again.
- * `SKIP LOCKED` lets several API processes poll the same table without taking the same job.
- */
+/** SKIP LOCKED separates competing workers while the 10-minute timeout recovers abandoned jobs. */
 async function claimJob() {
   return db.transaction(async (tx) => {
     const [due] = await tx
@@ -55,11 +49,10 @@ async function claimJob() {
 }
 
 /**
- * Runs one claimed job and records done, a delayed retry, or the final failure.
+ * A crash on the last attempt must not buy another try.
  *
  * @remarks
- * A job past its attempts, which only happens after a crash on the last one, fails without running again.
- * Each attempt adds its tokens to the job's stored usage, also when it throws, so the spend guard sees retries and failures.
+ * Include tokens from failed attempts and retries in the spend cap.
  */
 async function runJob(job: Job) {
   const handler = handlers[job.kind];
@@ -107,12 +100,7 @@ async function tick() {
   }
 }
 
-/**
- * Polls the `jobs` table every 5 seconds and runs one job at a time, and runs the retention sweep once per hour.
- *
- * @remarks
- * `stop` lets the job in hand finish, so a deploy does not leave it for the 10 minute crash recovery.
- */
+/** Drain the current job on deploy to avoid waiting 10 minutes for crash recovery. */
 export function startWorker() {
   let running = true;
   let timer: NodeJS.Timeout | undefined;

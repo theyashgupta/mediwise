@@ -18,7 +18,6 @@ type YearReview = NonNullable<ReturnType<typeof buildYearReview>>;
 const windowMonths = 13;
 const maxIntroSentences = 4;
 
-/** Returns the ISO date a number of calendar months before an ISO date. */
 function monthsBefore(date: string, months: number) {
   const day = new Date(`${date}T00:00:00Z`);
   day.setUTCMonth(day.getUTCMonth() - months);
@@ -30,12 +29,11 @@ function reading(point: Point) {
 }
 
 /**
- * Builds the year in review from a profile's done reports and marker series, or null when it has fewer than two visits.
+ * Allow 13 months before the latest report for late annual tests.
  *
  * @remarks
- * The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still
- * counts. Reports of one collection date are one visit, the same rule as the trend pages. The score compares the first
- * and last of the broadest panels only, so a glucose-only report never reads as a score drop.
+ * Group same-day reports as one visit and require two visits. Compare only the first and last broadest panels
+ * to avoid false drops from narrow tests.
  */
 export function buildYearReview(reports: Loaded["reports"], series: Loaded["series"]) {
   const last = reports.at(-1);
@@ -180,7 +178,6 @@ function introTool(keys: string[]): Anthropic.Tool {
   };
 }
 
-/** Writes the review data as short lines with every marker key, the only facts Claude may use. */
 function reviewFacts(review: YearReview) {
   const value = (reading: { value: number; status: string }, unit: string | null) =>
     `${reading.value}${unit ? ` ${unit}` : ""} (${reading.status === "unknown" ? "no status" : reading.status})`;
@@ -204,12 +201,7 @@ function reviewFacts(review: YearReview) {
   return lines.join("\n");
 }
 
-/**
- * Asks Claude for the intro and returns its sentences once they pass the narrative validator.
- *
- * @remarks
- * A rejected draft gets one more call with the problems listed. A second rejection returns null.
- */
+/** Retry once with validation feedback before falling back. */
 async function writeIntro(facts: string, keys: string[], usage: StepUsage) {
   const allowed = new Set(keys);
   const tool = introTool(keys);
@@ -263,37 +255,21 @@ async function loadReview(userId: string, profileId: string) {
   return review;
 }
 
-/**
- * Returns the stored intro of a review, or null when none matches the current review facts.
- *
- * @remarks
- * The hash covers the model, the system prompt and the facts, so a new report or a prompt change reads as no intro.
- */
+/** Hash model, prompt and facts so changed inputs invalidate the intro. */
 async function cachedIntro(profileId: string, review: YearReview, hash: string) {
   const cached = await repo.findIntro(profileId);
   if (cached?.hash !== hash) return null;
   return cached.sentences ?? engineIntro(review);
 }
 
-/**
- * Loads the year in review of one profile with its stored intro, and never calls Claude.
- *
- * @remarks
- * Home loads this on every visit, and a Claude call on Home load is not allowed. The intro is null until the user asks for it.
- */
+/** Home loads on every visit, so defer paid generation until explicitly requested. */
 export async function getYearReview(userId: string, profileId: string) {
   const review = await loadReview(userId, profileId);
   const hash = introHash(env.ANTHROPIC_NARRATIVE_MODEL, reviewFacts(review));
   return { ...review, intro: await cachedIntro(profileId, review, hash) };
 }
 
-/**
- * Writes the intro of a year in review with Claude when no stored intro matches, and returns the review with it.
- *
- * @remarks
- * A rejected intro is stored as null too, so the next request never pays for a call the validator already refused. Over
- * the monthly cap the engine text answers and nothing is stored, so a later request can still write the Claude intro.
- */
+/** Cache rejected intros as null to avoid repeat charges, but leave over-budget fallbacks uncached for later generation. */
 export async function writeYearReviewIntro(userId: string, profileId: string) {
   const review = await loadReview(userId, profileId);
   const facts = reviewFacts(review);

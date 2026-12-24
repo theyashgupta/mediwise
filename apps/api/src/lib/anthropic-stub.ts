@@ -32,45 +32,30 @@ function promptText(content: Anthropic.MessageParam["content"]) {
   return content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
 }
 
-/**
- * Picks the golden sample whose collection year the report text prints.
- *
- * @remarks
- * The two made-up samples share a lab and test names, and differ in the printed dates.
- */
+/** Only printed dates distinguish the two samples with matching labs and tests. */
 function goldenFor(text: string) {
   const golden = goldens.find(({ sample }) => text.includes(`/${/\d{4}/.exec(sample)?.[0]}`));
   if (!golden) throw new Error("The Claude stub reads only the golden samples");
   return golden;
 }
 
-/**
- * Reads the printed collection date, for example "Collection Date : 29/Mar/2025", as YYYY-MM-DD.
- *
- * @remarks
- * A fixed date keeps the profile age, and so the score, the same on every run.
- */
+/** Fixed collection dates stabilize profile age and score. */
 function collectedAt(text: string) {
   const [, day, month, year] = /Collection Date\s*:\s*(\d{2})\/(\w{3})\/(\d{4})/.exec(text) ?? [];
   if (!day || !month || !year) return undefined;
   return new Date(`${day} ${month} ${year} UTC`).toISOString().slice(0, 10);
 }
 
-/**
- * Picks the study golden whose lab id the page prints.
- *
- * @remarks
- * The 2025 lab sample also prints an ultrasound page, so a study is known by its lab id, never by the word "ultrasound".
- */
+/** Match by lab ID because the 2025 lab sample also mentions ultrasound. */
 function studyGoldenFor(text: string) {
   return studyGoldens.find(({ labId }) => text.includes(labId));
 }
 
 /**
- * Answers each tool the report read offers, and the assistant tool with one fixed sentence.
+ * Prose tools get no call, so the read keeps the engine text.
  *
  * @remarks
- * Prose tools get no call, so the read keeps the engine text. The assistant sentence cites R1, the oldest report.
+ * The assistant answer cites R1, the oldest report.
  */
 function toolInput(tool: string, text: string): unknown {
   switch (tool) {
@@ -113,12 +98,7 @@ function toolInput(tool: string, text: string): unknown {
 
 export const claudeStub = {
   messages: {
-    /**
-     * Answers from the golden files in `fixtures/golden` in place of Claude.
-     *
-     * @remarks
-     * It makes no network call, so the e2e suite needs no API key and pays for nothing.
-     */
+    /** Golden fixtures keep e2e offline and free of API keys. */
     async create(body: Anthropic.MessageCreateParamsNonStreaming) {
       const offered = body.tools?.[0];
       const tool = offered && "name" in offered ? offered.name : "";

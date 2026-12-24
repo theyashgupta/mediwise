@@ -1,11 +1,6 @@
 import { z } from "zod";
 
-/**
- * Parses a comma-separated origin list into the exact strings a browser sends in `Origin`.
- *
- * @remarks
- * HTTP origins omit paths, but URL.origin can turn a custom scheme into the literal "null".
- */
+/** HTTP origins omit paths, but URL.origin can collapse custom schemes to "null". */
 export function parseOrigins(list: string) {
   return z
     .array(
@@ -23,16 +18,12 @@ export function parseOrigins(list: string) {
     );
 }
 
-/**
- * Validates a master data key: 32 bytes as base64.
- *
- * @remarks
- * Zod leaves the input out of its issues, so a bad key never reaches the startup error.
- */
+/** Zod omits input from issues so invalid keys stay out of startup errors. */
 export const dataKeySchema = z
   .base64()
   .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes in base64");
 
+/** Ignore empty .env entries to preserve defaults and accept WEB_ORIGIN for one release only when CORS_ORIGINS is unset. */
 const envSchema = z
   .object({
     PORT: z.coerce.number().int().positive().default(3001),
@@ -88,12 +79,6 @@ const envSchema = z
     CORS_ORIGINS: parseOrigins(CORS_ORIGINS ?? WEB_ORIGIN ?? "http://localhost:5173"),
   }));
 
-/**
- * Process environment, validated once at startup.
- *
- * @remarks
- * Empty values are dropped before parsing so a `.env` copied from `.env.example` falls back to defaults. `WEB_ORIGIN` is read only when `CORS_ORIGINS` is unset, for one release.
- */
 export const env = envSchema.parse(
   Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")),
 );

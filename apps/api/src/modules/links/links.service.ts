@@ -25,19 +25,13 @@ type StoredFinding = Pick<
   "kind" | "severity" | "title" | "citedKeys" | "citedStudyIds"
 > & { body: string };
 
-/** Puts two reports in visit order. Reports of one date go in upload order. */
+/** Break same-day ties by upload order. */
 function inOrder(a: Dated, b: Dated): [Dated, Dated] {
   const days = daysBetween(a.date, b.date);
   return days > 0 || (days === 0 && a.createdAt <= b.createdAt) ? [a, b] : [b, a];
 }
 
-/**
- * Links every done report of the profile with a study of the same modality and region within 90 days.
- *
- * @remarks
- * Runs on every read, so an older report uploaded after a newer one still finds it. A pair that already has a row keeps it,
- * so an undone link never comes back.
- */
+/** Search both ways within 90 days for out-of-order uploads and preserve dismissed pairs on re-reads. */
 export async function proposeLinks(
   profileId: string,
   report: Dated,
@@ -59,11 +53,10 @@ export async function proposeLinks(
 }
 
 /**
- * Loads the reports that can settle a finding of this report, and the profile's typical gap between reports.
+ * Only linked later reports settle studies.
  *
  * @remarks
- * Every linked later report and every report of the next 30 days. Only a linked report can settle a study alert. The
- * 30 days serve marker repeats, which need no link, and the gap tells `repeatsMarker` how often this person tests.
+ * Marker repeats also use unlinked visits within 30 days and the profile's usual testing interval.
  */
 export async function loadLaterVisits(
   profileId: string,
@@ -95,13 +88,7 @@ function step(reportId: string, date: string, labName: string | null, text: stri
   return { reportId, date, labName, text };
 }
 
-/**
- * Splits the stored findings of a report into open ones and settled ones, by the reports linked to it now.
- *
- * @remarks
- * Runs on every page load, so a confirm or a dismiss changes the page with no new read. The questions and the engine
- * headline sentence lose a settled finding the same way.
- */
+/** Recompute settlement on load so link edits immediately update findings, questions and headlines. */
 export function settleStored(
   reportId: string,
   {
@@ -158,7 +145,6 @@ export function settleStored(
   };
 }
 
-/** Loads a done report's visit with every later visit that can settle its findings. */
 export async function loadSequence(reportId: string) {
   const found = await findVisit(reportId);
   if (!found) return undefined;
@@ -166,7 +152,6 @@ export async function loadSequence(reportId: string) {
   return { current: found.visit, later, typicalGap };
 }
 
-/** Lists the links of a report for its page, each named from this report's side. */
 export async function listReportLinks(reportId: string) {
   const links = await repo.listLinks(reportId);
   return links.map(({ id, kind, state, createdBy, earlierReportId, other }) => ({
@@ -179,12 +164,7 @@ export async function listReportLinks(reportId: string) {
   }));
 }
 
-/**
- * Links two done reports of one profile, in visit order, as the user asked.
- *
- * @remarks
- * Another user's report answers 404, the same as a report that does not exist.
- */
+/** Return 404 for foreign reports to hide their existence. */
 export async function linkReports(
   userId: string,
   reportId: string,
@@ -208,7 +188,6 @@ export async function linkReports(
   return listReportLinks(reportId);
 }
 
-/** Confirms or dismisses one link of an owned report. */
 export async function setLinkState(
   userId: string,
   reportId: string,
@@ -222,7 +201,6 @@ export async function setLinkState(
   return listReportLinks(reportId);
 }
 
-/** Lists the report id pairs of a profile's links that are not dismissed, for the trend chart. */
 export async function listLinkedPairs(profileId: string) {
   return (await repo.listProfileLinks(profileId)).map(
     ({ earlierReportId, laterReportId }) => `${earlierReportId}:${laterReportId}`,

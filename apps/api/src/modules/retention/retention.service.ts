@@ -7,12 +7,7 @@ const hourMs = 60 * 60 * 1000;
 
 let nextSweepAt = 0;
 
-/**
- * Deletes or blanks the rows past their retention period, at most once per hour.
- *
- * @remarks
- * The next sweep time is set before the sweep, so a failed sweep waits one hour instead of running again on every poll.
- */
+/** Set the next sweep before starting so failures wait an hour and the deadline persists across calls. */
 export async function sweepIfDue() {
   const now = Date.now();
   if (now < nextSweepAt) return;

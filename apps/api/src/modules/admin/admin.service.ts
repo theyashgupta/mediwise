@@ -17,23 +17,13 @@ const reportCreditKinds = ["grant", "purchase", "upload", "refund", "purchase_re
 const questionPackKinds = ["questions", "question"] as const;
 type CreditKind = (typeof reportCreditKinds)[number] | (typeof questionPackKinds)[number];
 
-/**
- * Names the kind of a ledger row.
- *
- * @remarks
- * A refund with a report gives back the credit of a failed read. A refund without one takes back the credits of a refunded payment.
- */
+/** Report refunds restore failed reads while payment refunds claw back purchased credits. */
 export function kindOf(row: { reason: string; fromReport: boolean }): CreditKind {
   if (row.reason === "refund" && !row.fromReport) return "purchase_refund";
   return row.reason as CreditKind;
 }
 
-/**
- * Sorts a failed read into a fixed error class, so the page shows no raw error text.
- *
- * @remarks
- * The report error is our own sentence when the file was the problem. Otherwise the last job error tells Claude or network trouble from a bug.
- */
+/** Classify failures without exposing raw text, using the last job error when the report gives no file issue. */
 export function errorClass(reportError: string | null, jobError: string | null) {
   const classes: [RegExp, string][] = [
     [/damaged|not a PDF|open the photos/i, "unreadable_file"],
@@ -55,7 +45,6 @@ export function errorClass(reportError: string | null, jobError: string | null) 
   return "unexpected";
 }
 
-/** Lists the alerts that hold: spend at 80 percent of the monthly cap, or a queued job older than 30 minutes. */
 export function alertsFor(monthCents: number, capCents: number, oldestQueuedMs: number | null) {
   const alerts: ("spend" | "queue")[] = [];
   if (monthCents >= capCents * spendAlertShare) alerts.push("spend");
@@ -72,12 +61,7 @@ export function ledgerFilter(query: CreditsQuery): repo.LedgerFilter {
   };
 }
 
-/**
- * Builds the credit history: totals per kind and the newest events, for report credits and for question packs apart.
- *
- * @remarks
- * User ids, counts, credits, paise and dates only. Nothing here names a patient or carries health text.
- */
+/** Limit credit history to accounting data so patient names and health text stay private. */
 export async function getCreditHistory(query: CreditsQuery) {
   const filter = ledgerFilter(query);
   const [ledger, packs, questions, sums, questionsUsed] = await Promise.all([
@@ -136,12 +120,7 @@ export async function listFailedReads() {
   }));
 }
 
-/**
- * Writes one structured warning per alert that holds, at most every 15 minutes.
- *
- * @remarks
- * The worker calls this on every poll, so an alert reaches the log when nobody opens the admin page. No email until SMTP lands.
- */
+/** The worker logs alerts, so they show with the admin page closed. There is no email until SMTP lands. */
 export async function logAlerts(now = new Date()) {
   if (now.getTime() - alertCheckedAt < alertCheckMs) return;
   alertCheckedAt = now.getTime();
@@ -158,7 +137,6 @@ export async function logAlerts(now = new Date()) {
     );
 }
 
-/** Reads a failed report again for its owner, the same as the owner's retry button. */
 export async function retryFailedReport(id: string) {
   const owner = await repo.findReportOwner(id);
   if (!owner) throw new AppError(404, "We could not find this report");

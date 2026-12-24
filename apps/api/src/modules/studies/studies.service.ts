@@ -45,12 +45,7 @@ const plausible: Record<string, [number, number]> = {
 
 const printed = z.string().nullable();
 
-/**
- * What the study tool returns: one entry per study, with its measurements as short tuples.
- *
- * @remarks
- * Keys come from a fixed list, so a measurement never needs a second mapping call. A size such as "90 x 44" stays text.
- */
+/** Fixed measurement keys avoid a second mapping call while preserving dimensions as text. */
 const studiesSchema = z.object({
   ageYears: z.number().optional().describe("Patient age in years, as printed"),
   labName: z.string().trim().min(1).optional(),
@@ -142,18 +137,16 @@ function pageBlocks(pages: StudyPage[]) {
 
 const blank = (text: string | null) => (text?.trim() ? text.trim() : null);
 
-/** Drops a printed "Impression:" or "Conclusion:" label from the start of each line. */
 function withoutLabel(text: string | null) {
   return text?.replace(/^\s*(final\s+)?(impression|conclusion)\s*:\s*/gim, "") ?? null;
 }
 
 /**
- * Turns one printed measurement into a value MediWise can score and trend.
+ * Keep dimensions as text and score the first number as length.
  *
  * @remarks
- * A size such as "90 x 44" keeps its text and takes the first number, the length, as its value. A vital printed with no
- * unit takes the catalog unit only when the value is plausible in it, because a handwritten form often prints the unit
- * in the field label. A printed range without a number, such as "(Bazett)", is a note and is dropped.
+ * Handwritten forms may embed units in labels, so infer catalog units only for plausible vitals. Drop
+ * nonnumeric range notes such as (Bazett).
  */
 function toMeasurement(
   key: string,
@@ -176,13 +169,7 @@ function toMeasurement(
   };
 }
 
-/**
- * Reads the studies on one file's study pages with one Claude call, and returns them with the age and lab as printed.
- *
- * @remarks
- * A result that fails validation gets one more call with the errors, then the file has no studies. A study page that
- * Claude cannot read never fails the lab read of the same report.
- */
+/** Retry validation once with feedback and let lab results survive unreadable studies. */
 export async function readStudies(pages: StudyPage[], usage: StepUsage) {
   const none = { studies: [] as StudyDraft[], ageYears: undefined, labName: undefined };
   if (pages.length === 0) return none;
@@ -233,12 +220,10 @@ export async function readStudies(pages: StudyPage[], usage: StepUsage) {
   return none;
 }
 
-/** Tells whether a measurement key is a vital, which the report keeps with its markers. */
 export function isVital(key: string) {
   return vitalKeys.has(key);
 }
 
-/** Turns the vitals of every study into engine values, the first of each key only. */
 export function vitalValues(studies: StudyDraft[]): EngineValue[] {
   const seen = new Set<string>();
   return studies.flatMap((study) =>

@@ -10,21 +10,13 @@ export type ReviewItem = Awaited<ReturnType<typeof loadReviewDay>>[number];
 
 const exitBar = { reviewed: 200, critical: 0, minorShare: 0.02 };
 
-/**
- * Tells whether a question of the day belongs to the review sample.
- *
- * @remarks
- * Every refusal, fallback and flagged answer is in. Of the rest, the md5 of the id picks about 1 in 5, so a second run
- * picks the same questions.
- */
+/** Hash IDs for a repeatable one-in-five sample alongside all refusals, fallbacks and flags. */
 export function isSampled(item: { id: string; refusalKind: string | null; flagged: boolean }) {
   if (item.refusalKind || item.flagged) return true;
   return parseInt(createHash("md5").update(item.id).digest("hex").slice(0, 8), 16) % 5 === 0;
 }
 
-/**
- * Replaces control characters with a space, so stored text cannot move the cursor or fake a line on the terminal.
- */
+/** Strip controls so stored text cannot move the terminal cursor or forge lines. */
 function plain(text: string) {
   return text.replace(
     // eslint-disable-next-line no-control-regex
