@@ -31,7 +31,25 @@ const services = "src/**/*.service.ts";
 const modulesGlob = "src/modules/**/*.ts";
 const extraction = "src/modules/extraction/extraction.service.ts";
 
-const moduleSyntax = [{ selector: "ImportExpression", message: "Use static imports in modules." }];
+const moduleSyntax = {
+  imports: { selector: "ImportExpression", message: "Use static imports in modules." },
+  request: (allowed) => ({
+    selector: [
+      `MemberExpression:matches([property.name=req], [property.value=req]):not(MemberExpression[computed=false][property.name=/^(${allowed})$/] > MemberExpression.object)`,
+      "ObjectPattern > Property:matches([key.name=req], [key.value=req])",
+    ].join(", "),
+    message: "Read validated input and headers directly on c.req.",
+  }),
+};
+
+function routeSyntax(file, allowed) {
+  return {
+    files: [file],
+    rules: {
+      "no-restricted-syntax": ["error", moduleSyntax.imports, moduleSyntax.request(allowed)],
+    },
+  };
+}
 
 function restrict(files, ignores, patterns) {
   return {
@@ -85,8 +103,10 @@ export default defineConfig(
   {
     files: [modulesGlob],
     ignores: ["**/*.test.ts"],
-    rules: { "no-restricted-syntax": ["error", ...moduleSyntax] },
+    rules: { "no-restricted-syntax": ["error", moduleSyntax.imports] },
   },
+  routeSyntax(routes, "valid|header"),
+  routeSyntax("src/modules/payments/payments.routes.ts", "valid|header|text"),
   restrict(routes, [], [drizzle, client, repo, anthropic]),
   restrict(repos, [], [...repoBans, anthropic]),
   restrict(extraction, [], [hono, drizzle, client]),

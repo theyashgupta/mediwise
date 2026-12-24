@@ -245,6 +245,12 @@ test("a link the owner ends early answers 404 and leaves the open list", async (
   expect((await call("DELETE", `/reports/${ids.done}/share/${body.id}`)).status).toBe(404);
 });
 
+test("a short token with encoded punctuation still reaches the share lookup", async () => {
+  const res = await open("a%2Bb");
+  expect(res.status).toBe(404);
+  expect(await res.json()).toMatchObject({ title: "This link has ended" });
+});
+
 test("an unknown token answers 404", async () => {
   expect((await open("not-a-real-token")).status).toBe(404);
 });

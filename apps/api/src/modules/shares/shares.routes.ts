@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { requestLocale } from "../../common/locale.js";
 import { idParamsSchema, validate } from "../../common/validate.js";
 import type { AuthEnv } from "../../middleware/auth.js";
-import { createShareSchema, shareParamsSchema } from "./shares.schemas.js";
+import { createShareSchema, shareParamsSchema, shareTokenParamsSchema } from "./shares.schemas.js";
 import { createShare, endShare, getSharedExport, listShares } from "./shares.service.js";
 
 export const sharesRoutes = new Hono<AuthEnv>()
@@ -26,8 +26,12 @@ export const sharesRoutes = new Hono<AuthEnv>()
   });
 
 /** Doctors lack accounts, so mount before auth and disable proxy caching to enforce link expiry. */
-export const sharedExportRoutes = new Hono().get("/:token", async (c) => {
-  c.header("Cache-Control", "no-store");
-  c.header("X-Robots-Tag", "noindex, nofollow");
-  return c.json(await getSharedExport(c.req.param("token"), requestLocale(c)));
-});
+export const sharedExportRoutes = new Hono().get(
+  "/:token",
+  validate("param", shareTokenParamsSchema),
+  async (c) => {
+    c.header("Cache-Control", "no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow");
+    return c.json(await getSharedExport(c.req.valid("param").token, requestLocale(c)));
+  },
+);

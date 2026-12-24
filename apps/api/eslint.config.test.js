@@ -130,3 +130,34 @@ test("a module cannot load a dependency dynamically", async () => {
   );
   expect(errors.map((error) => error.ruleId)).toEqual(["no-restricted-syntax"]);
 }, 30_000);
+
+const shareRoutes = "src/modules/shares/shares.routes.ts";
+const paymentRoutes = "src/modules/payments/payments.routes.ts";
+
+test.each([
+  'c.req.param("token")',
+  "c.req.query()",
+  "c.req.json()",
+  "c.req.text()",
+  "c.req.parseBody()",
+  "c.req.raw",
+  'c.req["json"]()',
+  "const request = c.req",
+  "const { param } = c.req",
+  "const { req: request } = c",
+])(
+  "L5 rejects %s in routes",
+  async (code) => {
+    expect(await boundaryErrors(shareRoutes, code)).toHaveLength(1);
+  },
+  30_000,
+);
+
+test("L5 allows validated input and headers, with text only for payments", async () => {
+  const input = 'c.req.valid("param"); c.req.header("x-id");';
+  expect(await boundaryErrors(shareRoutes, input)).toEqual([]);
+  expect(await boundaryErrors(paymentRoutes, input + "c.req.text();")).toEqual([]);
+  expect(await boundaryErrors(paymentRoutes, 'c.req.json(); import("./other.js");')).toHaveLength(
+    2,
+  );
+}, 30_000);
