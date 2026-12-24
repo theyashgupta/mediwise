@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type BrowserContext, type Locator, type Page, test } from "@playwright/test";
+import { runCommand } from "../run-command";
 
 const locale = process.env.SCREENS_LOCALE === "hi" ? "hi" : "en";
 const asked = process.env.SCREENS_LOCALE === "en" || process.env.SCREENS_LOCALE === "hi";
@@ -168,7 +168,7 @@ test("the landing phone screens in one language", async ({ browser }) => {
       const png = fileURLToPath(new URL(`${shot.name}-${theme}.png`, resultsDir));
       await shotPage.screenshot({ path: png, animations: "disabled", caret: "hide" });
       const webp = fileURLToPath(new URL(`${shot.name}-${theme}.webp`, outDir));
-      execFileSync("cwebp", ["-quiet", "-q", "80", png, "-o", webp]);
+      runCommand("cwebp", ["-quiet", "-q", "80", png, "-o", webp]);
     }
     await context.close();
   }

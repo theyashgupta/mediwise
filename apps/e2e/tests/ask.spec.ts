@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
 import { apiEnv } from "../local-env";
+import { runCommand } from "../run-command";
 
 const labPanel = new URL("../../api/fixtures/golden/sample-2025.pdf", import.meta.url).pathname;
 const email = `e2e-ask-${Date.now()}@example.com`;
@@ -38,9 +38,9 @@ test("a new user with three credits reads one report for a family member", async
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
   await expect(page.getByTestId("profile-menu")).toBeVisible();
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
     env: { ...process.env, ...apiEnv },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 
   await page.goto("/profiles");

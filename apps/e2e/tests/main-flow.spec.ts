@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { apiEnv, apiPort } from "../local-env";
+import { runCommand } from "../run-command";
 
 const sample = new URL("../../api/fixtures/golden/sample-2025.pdf", import.meta.url);
 const email = `e2e-${Date.now()}@example.com`;
@@ -63,9 +63,9 @@ test("a new user signs up with one request after a double click and two Enter pr
   page.off("request", count);
   expect(signUps).toHaveLength(1);
 
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "1", "e2e"], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "1", "e2e"], {
     env: { ...process.env, ...apiEnv },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 });
 
