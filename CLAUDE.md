@@ -32,7 +32,16 @@ See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
 - `docs/PRODUCT.md` (what is in and out of v1), `docs/DECISIONS.md` (do not change a decision inside a ticket), `docs/tickets/NOTES.md` (overrides ticket text).
 - Rules, always: `.claude/rules/structure.md`, `naming.md`, `testing.md`, `comments.md`, `copy.md` (user-facing text follows `.claude/skills/asd-ste100`).
 - Skills: `.claude/skills/frontend-standard` for `apps/web`, `.claude/skills/backend-standard` for `apps/api`.
-- Copy `modules/health` in either app to start a new module.
+- To start a new module, copy `apps/api/src/modules/shares` (API) or `apps/web/src/modules/health` (web).
+
+## API gates
+
+| Gate                                              | What it stops                                                                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                                       | An import or a request read that the layer does not permit.                                                      |
+| `module-boundaries.test.ts`                       | A wrong file name, a repo value in an `index.ts`, a query outside a repo, a new repo comparison or lint disable. |
+| `architecture.test.ts`, `routes.snapshot.test.ts` | A write with no account lock, a new public route.                                                                |
+| `pnpm deadcode`, `pnpm comment:ratchet`           | Unused code, more comment lines.                                                                                 |
 
 ## Personal data
 
