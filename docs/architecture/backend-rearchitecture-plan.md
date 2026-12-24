@@ -12,7 +12,7 @@ All numbers come from `HEAD` `c37436d` on 2026-12-24. Paths are relative to `app
 **Target (radical subtraction plus total systematization):**
 
 - Remove **3,000 lines** from `apps/api/src` non-test code: 16,934 to 13,934 or fewer (minus 18%).
-- Remove **15 files**: 158 to 143 or fewer.
+- Remove **15 files net**: 158 to 143 or fewer. The named work today deletes 3 files and adds 3 (`db/fragments.ts`, `config/constants.ts`, `jobs/jobs.repo.ts`), so it is net 0. The 15 must come from phase 4, or the card records the ceiling.
 - Comment density from **13.0 to 6.0** comment lines per 100 code lines, or lower.
 - **0** unused files, exports and dependencies, held by a gate.
 - **0** conventions held by prose only. Each layer rule is a lint rule or an architecture test, or the plan names why it cannot be.
@@ -38,19 +38,19 @@ find apps/api/src -name '*.ts' ! -name '*.test.ts' | xargs wc -l | tail -1
 find apps/api/src -name '*.ts' ! -name '*.test.ts' | wc -l
 ```
 
-**Honest floor.** The audit proves only about 200 lines and 3 files today (table below). The named stretch adds about 1,370 lines. The rest of the 3,000 must come from the near duplicates and the long functions in phase 4. If a phase cannot reach its share, the card stops and records the measured ceiling with the tool output (knip, jscpd, coverage, comment ratchet). It never deletes a test, a flag or a feature to reach the number.
+**Honest floor.** The audit proves only about 200 lines and 3 files today (table below). The named stretch is about 1,420 lines. **About 1,580 lines of the 3,000 have no named source today.** They must come from phase 4 work that the audit did not measure. If a phase cannot reach its share, the card stops and records the measured ceiling with the tool output (knip, jscpd, coverage, comment ratchet). It never deletes a test, a flag or a feature to reach the number.
 
 | Source | Proven floor (lines) | Stretch (lines) | Proof |
 |---|---|---|---|
 | Unused exports and re-exports (35) | 11 lines, 24 `export` keywords | 11 | knip plus a grep over the whole repo |
 | Byte-identical duplicates | about 45, 3 files | 45 | side-by-side compare (section 2.3) |
-| Comments that break `.claude/rules/comments.md` | about 145 | 234 | comment audit script plus identical build output |
-| Comment density down to 6.0 per 100 | 0 | about 1,000 (includes the rows above) | comment ratchet |
+| Comments: rule breaches (proven), density down to 6.0 per 100 (stretch) | about 145 | about 1,000 | comment audit script, identical build output, comment ratchet |
 | Dead branches in eval code proven by type | 2 | 2 | `no-unnecessary-condition` |
 | Claude call, validate and retry loops (8) | 0 | about 80 | tests of each caller |
 | Ownership queries, validators, hash, date helpers | 0 | about 85 | tests plus route snapshot |
 | The 6 longest functions (1,090 lines) | 0 | about 200 | tests plus coverage of each function |
-| **Total** | **about 200** | **about 1,370** | |
+| **Total** | **about 200** | **about 1,420** | |
+| **No named source today** | | **about 1,580** | |
 
 ## 2. Audit
 
@@ -270,10 +270,18 @@ Order: a lint rule when the rule holds today with 0 hits. An architecture test w
 | L2 | A routes file imports no `drizzle-orm` and no repo. | `no-restricted-imports` (exists) | 0 |
 | L3 | A module file that is not a routes file imports no `hono`. | extend the existing service rule to `src/modules/**/*.ts`, ignore `*.routes.ts` and tests | 0 |
 | L4 | A module file that is not a repo imports no `drizzle-orm` and no `db/client.js`. | `no-restricted-imports` on `src/modules/**/*.ts`, ignore `*.repo.ts` and tests | 0 |
-| L5 | A routes file reads input only through `c.req.valid()`. | `no-restricted-syntax`: `CallExpression[callee.object.property.name='req'][callee.property.name=/^(param\|json\|query)$/]` | 1 (`shares.routes.ts:37`, fixed in the pilot) |
+| L5 | A routes file reads input only through `c.req.valid()`. | `no-restricted-syntax`: `CallExpression[callee.object.property.name='req'][callee.property.name=/^(param\|json\|query)$/]` | 1 (`shares.routes.ts:37`). L5 lands in the `shares` pull request, with the fix, so `pnpm check` stays green. |
 | L6 | A repo imports no `AppError`, no service, no `lib/anthropic.js`, no `lib/storage.js`. | `no-restricted-imports` on `*.repo.ts` | 0 |
 | L7 | Only `modules/extraction/extraction.service.ts` imports `lib/anthropic.js`. | `no-restricted-imports` with a file override | 0 |
 | L8 | Every comment is a JSDoc block. No JSDoc on a plain constant. | port the Dispatch rule `eslint-local/comments-jsdoc-only.js` | 0 prose, 9 constants (fixed in card 1) |
+
+How to write L2 to L7 in flat config: a later block that sets `no-restricted-imports` replaces an earlier one for the same file. So write one composed block for each file kind, built from shared pattern lists:
+
+- `*.routes.ts`: `drizzle-orm`, `db/client.js`, `*.repo.js`.
+- Other module files (service and `<part>`): `hono`, `@hono/*`, `drizzle-orm`, `db/client.js`, `lib/anthropic.js`. Then one block for `extraction.service.ts` alone with the same list minus `lib/anthropic.js`.
+- `*.repo.ts`: `hono`, `common/errors.js`, `*.service.js`, `lib/anthropic.js`, `lib/storage.js`.
+
+L8 scope: JSDoc is allowed on a function, a method, a class, a zod schema and a `const` whose value is a function or a `new Hono()` chain. That keeps the auth-order note on `app` (`app.ts:38`) and the 3 other borderline blocks. It flags JSDoc on any other `const`.
 
 Each new rule gets a red and a green case in `apps/api/eslint.config.test.js`, as the existing boundary test does.
 
@@ -297,7 +305,7 @@ The A5 legacy list at `HEAD`: `assistant.insertClearedQuestion` (on purpose), `a
 
 | ID | Gate | Where it runs |
 |---|---|---|
-| G1 | `pnpm --filter @mediwise/api deadcode` runs knip (config in section 5.1). | `pnpm check` (new turbo task `deadcode`) |
+| G1 | `pnpm deadcode` runs knip on `apps/api` (config in section 5.1). | `pnpm check` (root script, after turbo) |
 | G2 | `node scripts/comment-ratchet.mjs` fails when comment lines per 100 code lines in `apps/api/src` go above `apps/api/comment-baseline.json`. | `pnpm check` |
 | G3 | Husky `pre-commit` runs ESLint on the staged `.ts` files. | each `git commit`, card sessions too |
 | G4 | Required status checks `check` and `e2e` on `main`. | GitHub (waits for Yash, section 9) |
@@ -328,21 +336,32 @@ find apps/api/src -name '*.ts' ! -name '*.test.ts' | xargs wc -l | tail -1   # e
 
 Run coverage once on the lab Mac (`ssh lab`, rules in `capacitor/device-lab.md`), not on the 8 GB Mac. Put the list of files with uncovered lines in the pull request description. It is input for phase 4. Nothing is deleted on coverage alone in this card.
 
-Step 1. Add the route surface snapshot test, `src/routes.snapshot.test.ts`. It maps `app.routes` to `METHOD path` lines, sorts them and compares with an inline snapshot. Commit it first. Every later commit must keep it green with no snapshot update.
+Step 1. Add the route surface snapshot test, `src/routes.snapshot.test.ts`. It maps `app.routes` to `METHOD path` lines in registration order, middleware entries included, and compares with an inline snapshot. Do not sort: the order is what shows which routes sit before `auth`. Commit it first. Every later commit must keep it green with no snapshot update.
 
-Step 2. Add knip as a dev dependency of `apps/api`, the script `"deadcode": "knip"`, a turbo task `deadcode`, and add `deadcode` to the root `check` script. Config `apps/api/knip.json`:
+Step 2. Add knip 5 as a root dev dependency, the root script `"deadcode": "knip --workspace apps/api"`, and change the root `check` script to `turbo run typecheck lint test --concurrency 2 && pnpm deadcode`. Knip runs from the root because `vitest` is a root dependency. Config `knip.json` at the root, tested on 2026-12-24:
 
 ```json
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/index.ts", "src/app.ts", "src/db/schema.ts"],
-  "project": ["src/**/*.ts"]
+  "workspaces": {
+    "apps/api": {
+      "entry": ["src/index.ts", "src/app.ts", "src/db/schema.ts", "src/**/*.test.ts", "vitest.*.ts", "eslint.config.test.js"],
+      "project": ["src/**/*.ts"],
+      "vitest": false
+    }
+  }
 }
 ```
 
-`src/db/schema.ts` is an entry because drizzle-kit reads its `pgEnum` exports. Knip reads the `tsx` file arguments of the `package.json` scripts as entries. Before step 3, `pnpm --filter @mediwise/api deadcode` must list the 35 exports of step 3 and nothing else. If it lists more, stop and compare with this list.
+Why each part:
 
-Step 3. Delete unused exports. Proof for each: knip lists it, and `grep -rnw <name> apps packages scripts` finds no importer outside its own file.
+- `src/db/schema.ts` is an entry, because drizzle-kit reads its `pgEnum` exports.
+- The vitest plugin is off, because it loads `vitest.db.config.ts`, which calls `supabase status` and fails with no local Supabase (CI `check` has none). Test files and vitest configs are plain entries instead.
+- Knip reads the `tsx` file arguments of the `package.json` scripts as entries.
+
+At `c37436d` this config reports exactly 32 items and exits 1: 15 unused exports and 17 unused exported types, all in the step 3 tables, and no unused file or dependency. The other 3 items of step 3 (`DeletionCounts`, `assistantReviewVerdicts`, `updateTable`) sit in entry files, which knip does not check. They have grep proof only. If knip lists anything else, stop and compare with step 3.
+
+Step 3. Delete unused exports. Proof for each: knip lists it (or, for the 3 entry-file items, grep only), and `grep -rnw <name> apps packages scripts` finds no importer outside its own file. After this step `pnpm deadcode` exits 0.
 
 Delete the whole line:
 
@@ -381,7 +400,7 @@ Step 4. Merge byte-identical duplicates. Proof: the bodies are the same text (sh
 | `visitDate` | `assistant.repo.ts:27`, `links.repo.ts:7`, `findings.repo.ts:15`, `episodes.repo.ts:15` | `db/fragments.ts` |
 | `doneReportsOf` | `profiles.repo.ts:184`, `trends.repo.ts:22` | `db/fragments.ts` |
 | `isSelfOf` | `me.repo.ts:30`, `db/claim-dev-data.ts:10` | `db/fragments.ts` |
-| `preference`, `toRange` | `trends.service.ts:38`, `:107`; `reports.service.ts:334`, `:339` | `reports` service, exported through `reports/index.ts` |
+| `preference`, `toRange` | `trends.service.ts:38`, `:107`; `reports.service.ts:334`, `:339` | `reports` service, exported through `reports/index.ts`. The `preference` bodies are identical but the parameter types differ (`StoredRow`, `StoredMarker`), so the merged copy takes `{ status, value }`. |
 | `diagnosisWords` | `narrative.service.ts:15`, `findings.service.ts:16` | `narrative/index.ts` |
 | `dayMs` | `db/dense-history.ts:7`, `admin.service.ts:8`, `retention.service.ts:6`, `shares.service.ts:9` | `config/constants.ts` |
 
@@ -417,7 +436,7 @@ pnpm --filter @mediwise/api exec tsc -p tsconfig.build.json --removeComments --o
 diff -r /tmp/api-before /tmp/api-after && echo identical
 ```
 
-The diff must print `identical`. Then lower `comment-baseline.json` to the new value.
+The diff must print `identical`. A dry run on 2026-12-24 built 158 files twice with this command and the diff printed `identical`, so the output is stable. The build excludes test files, so the 3 test-file edits are proven by the tests passing. Then lower `comment-baseline.json` to the new value.
 
 Step 5. Add lint rule L8 (`comments-jsdoc-only`) with its red and green test.
 
@@ -438,7 +457,7 @@ Target: 6.0 comment lines per 100 code lines. If the pass stops above 6.0, recor
 
 One pull request each. Tests and lint only, no product code change.
 
-1. Lint rules L3 to L7 with their eslint tests.
+1. Lint rules L3, L4, L6 and L7 with their eslint tests. L5 waits for the `shares` pull request.
 2. `src/architecture.test.ts` with rules A1 to A7 and their legacy lists.
 3. Husky `pre-commit` (G3).
 4. Rule file `api-modules.md`, the `structure.md` update, the skill update, the router gate table.
@@ -449,7 +468,7 @@ Each move is one small pull request that removes its entries from the legacy lis
 
 | Order | Module | Change | Legacy entries removed |
 |---|---|---|---|
-| 1 (pilot) | `shares` | `validate("param", shareTokenParamsSchema)` on `/:token` with `z.object({ token: z.string() })`, so every token that matches the path today still matches | L5 hit |
+| 1 (pilot) | `shares` | `validate("param", shareTokenParamsSchema)` on `/:token` with `z.object({ token: z.string() })` in `shares.schemas.ts`, so every token that matches the path today still matches. Lint rule L5 lands in this pull request. | L5 hit |
 | 2 | `storage-deletions` | service function wraps `queueStorageDeletion`, index exports it | A2 |
 | 3 | `findings` | `findEarlierVisits`, `findVisit`, `listFindings` behind service functions | A2 |
 | 4 | `credits` | debit and refund rules move to the service with the `canDebit` callback form that `debitQuestionPack` already uses; repo exports leave the index | A2, repo rules |
@@ -502,7 +521,7 @@ Design only. A real model run needs Yash's word.
 
 Runner: `scripts/eval-pattern.mjs`. For each run: a new git worktree at a fixed commit, one headless Claude Code session with the task text only, then exact checks. No LLM judge. Model: `claude-sonnet-5-6`.
 
-**E1, new module.** Task: "Add `GET /profiles/:id/report-count`. It returns the number of done reports of one profile that the user owns." Checks:
+**E1, new module.** Task: "Add a new module `modules/report-counts`, mounted at `/report-counts`, with `GET /:profileId`. It returns the number of done reports of one profile that the user owns." Checks:
 
 1. `pnpm --filter @mediwise/api lint` passes.
 2. `src/architecture.test.ts` passes with no new legacy entry.
@@ -519,7 +538,7 @@ Runner: `scripts/eval-pattern.mjs`. For each run: a new git worktree at a fixed 
 3. A test covers the 21st episode.
 4. Lint and the architecture test pass.
 
-Runs: 5 for each eval, 10 in total. Cost cap: 5 USD. The runner stops when the summed cost passes the cap. Pass bar: 5 of 5 on E1, 4 of 5 on E2.
+Runs: 5 for each eval, 10 in total. Cost cap: 5 USD. The runner stops when the summed cost passes the cap. Pass bar: 5 of 5 on E1, 4 of 5 on E2. If the cap stops the runs before an eval has 5 runs, the result for that eval is INVALID. The runner reports the partial runs, and no new run starts without Yash's word.
 
 ## 11. Carry-over to `apps/web`
 
@@ -529,7 +548,7 @@ The web card uses the same block. First the baseline: files, lines and comment d
 
 - **Coverage is not measured.** Dead branches stay unknown until section 5.1 step 0 runs.
 - **The 13 inserts without the lock are not verified.** Some can be real bugs (`insertEpisode`, `insertGrant`).
-- **Knip ran without its plugins in the audit.** The sample false positive rate was 20%. Step 2 of section 5.1 confirms the list before any deletion.
+- **Knip sees only non-entry files.** Exports in entry files (`src/db/schema.ts`, the `tsx` scripts) need a grep. The tested config in section 5.1 reports the 32 known items and nothing else.
 - **The comment target can remove a needed why.** The ratchet holds the value the pass reaches. It does not force 6.0.
 - **The defect history is small:** 7 API pull requests and 31 fix commits.
 - **A red CI can merge** until G4 is on.
