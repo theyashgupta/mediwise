@@ -17,6 +17,7 @@ import { AppError } from "../../common/errors.js";
 import { listAttention } from "../dashboard/index.js";
 import { listLinkedPairs } from "../links/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
+import { preference, toRange } from "../reports/index.js";
 import type { CompareQuery } from "./trends.schemas.js";
 import * as repo from "./trends.repo.js";
 
@@ -28,17 +29,6 @@ const catalog = new Map(
   [...markers, ...derived, ...studyMarkers].map((entry, order) => [entry.key, { entry, order }]),
 );
 const statusRank: Record<Status, number> = { optimal: 0, watch: 1, risk: 2, unknown: -1 };
-
-/**
- * Ranks the duplicate rows of one marker in one report so the row the engine scored comes first.
- *
- * @remarks
- * Same rule as the report page, so a trend point always matches the value the report shows.
- */
-function preference(row: StoredRow) {
-  if (row.status) return 0;
-  return row.value === null ? 2 : 1;
-}
 
 const byCatalogOrder = (a: string, b: string) =>
   (catalog.get(a)?.order ?? 0) - (catalog.get(b)?.order ?? 0);
@@ -102,10 +92,6 @@ function valueInUnit(entry: Marker, row: StoredRow, unit: string | null) {
   return unit === entry.unit
     ? (toCanonical(entry, row.value, row.unit ?? undefined) ?? null)
     : null;
-}
-
-function toRange(low: number | null, high: number | null) {
-  return low === null && high === null ? null : { low, high };
 }
 
 /** Normalises a printed lab name, so case and spacing alone never read as another lab. */

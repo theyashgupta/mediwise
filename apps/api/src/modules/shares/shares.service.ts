@@ -1,12 +1,11 @@
 import type { TextLocale } from "@mediwise/engine";
 import { createHash, randomBytes } from "node:crypto";
 import { AppError } from "../../common/errors.js";
+import { dayMs } from "../../config/constants.js";
 import { getOwnedProfile } from "../profiles/index.js";
 import { ageOn, getReport, getReportDetail } from "../reports/index.js";
 import { listEarlierValues } from "../trends/index.js";
 import * as repo from "./shares.repo.js";
-
-const dayMs = 24 * 60 * 60 * 1000;
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 

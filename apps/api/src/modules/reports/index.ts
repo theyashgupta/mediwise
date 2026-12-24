@@ -11,5 +11,7 @@ export {
   backfillReportTitles,
   getReport,
   getReportDetail,
+  preference,
   retryReport,
+  toRange,
 } from "./reports.service.js";

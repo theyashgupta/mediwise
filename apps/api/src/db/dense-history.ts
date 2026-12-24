@@ -1,10 +1,10 @@
 import fixture from "@mediwise/engine/fixtures/dense-history.json" with { type: "json" };
 import { derived, type EngineProfile, type EngineValue, runEngine } from "@mediwise/engine";
+import { dayMs } from "../config/constants.js";
 import { cipherFor } from "./user-keys.js";
 import { db } from "./client.js";
 import { profiles, reportMarkers, reports } from "./schema.js";
 
-const dayMs = 86_400_000;
 const derivedNames = new Map(derived.map((entry) => [entry.key, entry.name]));
 
 const denseHistoryProfile = fixture.profile;

@@ -1,8 +1,6 @@
 import { episodeFieldsSchema } from "@mediwise/shared";
 import { z } from "zod";
 
-export const episodeParamsSchema = z.object({ id: z.uuid() });
-
 /** Body of `POST /profiles/:id/episodes`. */
 export const createEpisodeSchema = episodeFieldsSchema.partial({ note: true }).extend({
   reportIds: z.array(z.uuid()).min(1, "Select a report").max(100),

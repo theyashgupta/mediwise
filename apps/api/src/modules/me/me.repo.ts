@@ -2,6 +2,7 @@ import type { AssistantAnswer, Narrative } from "@mediwise/shared";
 import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockUserCredits } from "../../db/deleted-accounts.js";
+import { isSelfOf } from "../../db/fragments.js";
 import {
   assistantQuestions,
   type CachedSentences,
@@ -26,9 +27,6 @@ const ownedReportIds = (ownerUserId: string) =>
     .select({ id: reports.id })
     .from(reports)
     .where(inArray(reports.profileId, ownedProfileIds(ownerUserId)));
-
-const isSelfOf = (ownerUserId: string) =>
-  and(eq(profiles.ownerUserId, ownerUserId), eq(profiles.isSelf, true));
 
 export async function findSelfName(ownerUserId: string) {
   const [row] = await db

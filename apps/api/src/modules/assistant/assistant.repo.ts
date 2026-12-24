@@ -2,6 +2,7 @@ import type { AssistantAnswer } from "@mediwise/shared";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
+import { visitDate } from "../../db/fragments.js";
 import {
   type AssistantReviewVerdict,
   assistantQuestions,
@@ -23,8 +24,6 @@ import {
 import { type Cipher, cipherFor, cipherForProfile } from "../../db/user-keys.js";
 import { findQuestionCounts, type QuestionCounts } from "../credits/index.js";
 import type { Snapshot } from "./assistant.context.js";
-
-const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
 
 export type StoredSnapshot = Omit<Snapshot, "person"> & {
   person: Omit<Snapshot["person"], "ageYears"> & { dateOfBirth: string | null };

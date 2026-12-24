@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { problem } from "../../common/problem.js";
-import { validate } from "../../common/validate.js";
+import { idParamsSchema, validate } from "../../common/validate.js";
 import { env } from "../../config/env.js";
 import type { AuthEnv } from "../../middleware/auth.js";
-import { createOrderSchema, orderParamsSchema } from "./payments.schemas.js";
+import { createOrderSchema } from "./payments.schemas.js";
 import { createOrder, getOrder, handleWebhook, listPacks } from "./payments.service.js";
 
 const paymentsEnabled = createMiddleware(async (c, next) => {
@@ -29,6 +29,6 @@ export const paymentsRoutes = new Hono<AuthEnv>()
   .post("/orders", validate("json", createOrderSchema), async (c) =>
     c.json(await createOrder(c.var.userId, c.var.email, c.req.valid("json").packId), 201),
   )
-  .get("/orders/:id", validate("param", orderParamsSchema), async (c) =>
+  .get("/orders/:id", validate("param", idParamsSchema), async (c) =>
     c.json(await getOrder(c.var.userId, c.req.valid("param").id)),
   );

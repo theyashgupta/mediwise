@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { doneReportsOf } from "../../db/fragments.js";
 import {
   episodes,
   profiles,
@@ -18,13 +19,6 @@ const reportDate = sql`coalesce(${reports.collectedAt}, ${reports.createdAt}::da
 const reportLabNames = sql<
   string[]
 >`array(select ${reports.labName} where ${reports.labName} is not null union select ${reportFiles.labName} from ${reportFiles} where ${reportFiles.reportId} = ${reports.id} and ${reportFiles.labName} is not null)`;
-
-const doneReportsOf = (ownerUserId: string, profileId: string) =>
-  and(
-    eq(profiles.ownerUserId, ownerUserId),
-    eq(reports.profileId, profileId),
-    eq(reports.status, "done"),
-  );
 
 /**
  * Lists a profile's done reports, oldest first.
