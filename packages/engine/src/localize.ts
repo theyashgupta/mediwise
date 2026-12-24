@@ -4,7 +4,9 @@ import { type FollowUpText, markerText, type TextLocale } from "./catalog/text.j
 import { alertHeadlineStart } from "./findings.js";
 import type { FollowUpKind } from "./types.js";
 
-const catalog = new Map([...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]));
+const catalog = new Map(
+  [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
+);
 
 const hindiCategoryLabels: Record<Category, string> = {
   metabolic: "ब्लड शुगर",
@@ -100,16 +102,17 @@ const hindiFollowUps: Record<FollowUpKind, (marker: Marker) => FollowUpText> = {
  * A follow-up whose title is one of the marker's text rule titles came from that rule, so it takes the rule's Hindi copy.
  * Every other follow-up came from the template of its kind.
  */
-export function localizeFollowUp<T extends FollowUpText & { kind: FollowUpKind; markerKey: string | null }>(
-  followUp: T,
-  locale: TextLocale,
-): T {
+export function localizeFollowUp<
+  T extends FollowUpText & { kind: FollowUpKind; markerKey: string | null },
+>(followUp: T, locale: TextLocale): T {
   const marker = followUp.markerKey ? catalog.get(followUp.markerKey) : undefined;
   if (locale !== "hi" || !marker) return followUp;
   const rules = markerText(marker, "en").textRuleFollowUps ?? [];
   const rule = rules.findIndex(({ title }) => title === followUp.title);
   const hindi =
-    rule >= 0 ? markerText(marker, "hi").textRuleFollowUps?.[rule] : hindiFollowUps[followUp.kind](marker);
+    rule >= 0
+      ? markerText(marker, "hi").textRuleFollowUps?.[rule]
+      : hindiFollowUps[followUp.kind](marker);
   return hindi ? { ...followUp, ...hindi } : followUp;
 }
 

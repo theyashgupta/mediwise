@@ -1,5 +1,10 @@
 import { patterns } from "../patterns/catalog.js";
-import { categoryLabel, localizeAlertHeadline, localizeFollowUp, localizeVerdict } from "../localize.js";
+import {
+  categoryLabel,
+  localizeAlertHeadline,
+  localizeFollowUp,
+  localizeVerdict,
+} from "../localize.js";
 import { alertHeadlineStart } from "../findings.js";
 import { followUpTemplates } from "../follow-ups.js";
 import { categorySchema } from "./schema.js";
@@ -27,7 +32,9 @@ function pair(label: string, english: string, hindi: string) {
  * The list is generated from the code, and a test fails when the committed copy differs, so it never drifts from the shipped text.
  */
 export function hindiReviewMarkdown(): string {
-  const entries = new Map([...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]));
+  const entries = new Map(
+    [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
+  );
   const out = [
     "# Hindi catalog review",
     "",
@@ -36,7 +43,7 @@ export function hindiReviewMarkdown(): string {
     "## How to review",
     "",
     "1. Read each Hindi sentence (HI) against its English source (EN).",
-    "2. Check that the meaning is the same. Check that each hedge stays a hedge: \"may be low\" must not become \"is low\".",
+    '2. Check that the meaning is the same. Check that each hedge stays a hedge: "may be low" must not become "is low".',
     "3. Check that each number and each printed name (HbA1c, LDL) is the same as in the English.",
     "4. Put an x in the box of a marker when all of its sentences are correct. Write each correction under the marker.",
     "",
@@ -47,8 +54,16 @@ export function hindiReviewMarkdown(): string {
       const entry = entries.get(key);
       if (!entry) continue;
       const english = markerText(entry, "en");
-      out.push(`### ${key}`, "", `- [ ] ${entry.name}${entry.shortName ? ` (${entry.shortName})` : ""}`, "");
-      for (const [field, label] of Object.entries(fieldNames) as [keyof typeof fieldNames, string][]) {
+      out.push(
+        `### ${key}`,
+        "",
+        `- [ ] ${entry.name}${entry.shortName ? ` (${entry.shortName})` : ""}`,
+        "",
+      );
+      for (const [field, label] of Object.entries(fieldNames) as [
+        keyof typeof fieldNames,
+        string,
+      ][]) {
         const source = english[field];
         const text = hindi[field];
         if (source && text) out.push(...pair(label, source, text));

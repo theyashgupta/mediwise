@@ -15,7 +15,8 @@ describe("Hindi catalog text", () => {
       const gaps = fields.filter((field) => !hindi[field]?.trim());
       if (entry.southAsianNote && !hindi.southAsianNote) gaps.push("southAsianNote" as never);
       const rules = entry.textRules?.filter(({ followUp }) => followUp) ?? [];
-      if (rules.length !== (hindi.textRuleFollowUps?.length ?? 0)) gaps.push("textRuleFollowUps" as never);
+      if (rules.length !== (hindi.textRuleFollowUps?.length ?? 0))
+        gaps.push("textRuleFollowUps" as never);
       return gaps.map((field) => `${entry.key}: ${field}`);
     });
     expect(missing).toEqual([]);
@@ -51,7 +52,9 @@ describe("Hindi catalog text", () => {
       ];
       return pairs.flatMap(([field, english, text]) =>
         english && text
-          ? hindiCopyProblems(text, english, names).map((problem) => `${entry.key} ${field}: ${problem}`)
+          ? hindiCopyProblems(text, english, names).map(
+              (problem) => `${entry.key} ${field}: ${problem}`,
+            )
           : [],
       );
     });

@@ -46,9 +46,7 @@ test("every response carries security headers and a request id", async () => {
   expect(res.headers.get("Content-Security-Policy")).toBe(
     "default-src 'none'; frame-ancestors 'none'",
   );
-  expect(res.headers.get("Strict-Transport-Security")).toBe(
-    "max-age=31536000; includeSubDomains",
-  );
+  expect(res.headers.get("Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
 });
 
 test("log lines written during a request start with its request id", async () => {
