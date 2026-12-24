@@ -25,7 +25,12 @@ const ledgerRow = (reason: string, delta: number, createdAt: string, extra = {})
   ...extra,
 });
 
+const listAbandonedReportIds = vi.hoisted(() =>
+  vi.fn<() => Promise<string[]>>().mockResolvedValue([]),
+);
+
 vi.mock("./admin.repo.js", () => ({
+  listAbandonedReportIds,
   findQueue: async () => ({ depth: 1, oldestAt: new Date("2026-10-14T04:00:00Z") }),
   listFailedReports: async () => [
     {
@@ -57,8 +62,9 @@ vi.mock("./admin.repo.js", () => ({
   findReportOwner: async () => undefined,
 }));
 
+const listJobsThisMonth = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("../spend/spend.repo.js", () => ({
-  listJobsThisMonth: async () => [],
+  listJobsThisMonth,
   listQuestionsThisMonth: async () => [],
   findPurchasesThisMonth: async () => ({ purchases: 0, revenuePaise: 0 }),
 }));
@@ -146,6 +152,35 @@ test("the alert check writes one structured warning per alert, at most every 15 
   await logAlerts(new Date(now.getTime() + 14 * minute));
 
   expect(warn.mock.calls).toEqual([["alert kind=queue depth=1 oldest_minutes=60"]]);
+
+  warn.mockClear();
+  const ids = Array.from({ length: 11 }, (_, i) => `r${i + 1}`);
+  listAbandonedReportIds.mockResolvedValueOnce(ids).mockResolvedValueOnce(ids);
+  await logAlerts(new Date(now.getTime() + 15 * minute));
+  await logAlerts(new Date(now.getTime() + 30 * minute));
+
+  const line = "alert kind=abandoned reports=11 ids=r1,r2,r3,r4,r5,r6,r7,r8,r9,r10";
+  expect(warn.mock.calls.filter(([message]) => message === line)).toEqual([[line], [line]]);
+});
+
+test("a failed abandoned report query logs a safe error and preserves spend and queue alerts", async () => {
+  vi.resetModules();
+  const { logAlerts } = await import("./admin.service.js");
+  const { log } = await import("../../middleware/logger.js");
+  const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+  const error = vi.spyOn(log, "error").mockImplementation(() => undefined);
+  listJobsThisMonth.mockResolvedValueOnce([{ outputTokens: 1_600_000 }]);
+  listAbandonedReportIds.mockRejectedValueOnce(
+    Object.assign(new Error("Query failed\nparams: private"), { params: [] }),
+  );
+
+  await logAlerts(now);
+
+  expect(error).toHaveBeenCalledWith("alert kind=abandoned error=Query failed");
+  expect(warn.mock.calls).toEqual([
+    ["alert kind=spend month_cents=1600 cap_cents=2000 share=0.80"],
+    ["alert kind=queue depth=1 oldest_minutes=60"],
+  ]);
 });
 
 test("a retry of a report that does not exist is a 404", async () => {

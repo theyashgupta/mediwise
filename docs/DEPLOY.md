@@ -736,7 +736,7 @@ Content:
 - Failed reads show the date, the start of the report id and an error class. They show no title, lab, profile name or error text.
 - "Re-read" calls `POST /admin/reports/:id/retry`. The report goes to the queue again and uses one credit of its owner, the same as the owner's own retry.
 
-Alerts: the worker checks two alerts every 15 minutes: spend at 80% of the monthly cap or more, and a job that waits more than 30 minutes. It writes `alert kind=spend ...` or `alert kind=queue ...` as a warning in the log. The page does not show them. No email is sent.
+Alerts: the worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. If the newest read job failed while the report remains queued, processing or paused, a credit may still be held. Each check with such reports logs `alert kind=abandoned reports=<count> ids=<first 10 comma-separated report IDs>`. A newer retry supersedes the earlier failure. These warnings appear only in the worker log. The admin page does not show them. No email is sent.
 
 ## Payments (Cashfree)
 
