@@ -25,12 +25,10 @@ export function panelLabel({ pct }: { pct: number | null }, capped: boolean) {
   return (pct ?? 0) >= 75 ? panels.comprehensive : panels.standard;
 }
 
-/** Returns the typed `Link` options for one marker page of a report. */
 export function markerLink(reportId: string, markerKey: string) {
   return { to: "/reports/$reportId/markers/$markerKey", params: { reportId, markerKey } } as const;
 }
 
-/** Returns the typed `Link` options for the Studies section of a report page. */
 export function studiesLink(reportId: string) {
   return { to: "/reports/$reportId", params: { reportId }, hash: "studies" } as const;
 }

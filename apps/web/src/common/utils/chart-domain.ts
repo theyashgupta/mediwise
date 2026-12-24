@@ -1,4 +1,4 @@
-type Bounds = { low: number | null; high: number | null };
+export type Bounds = { low: number | null; high: number | null };
 
 /**
  * Picks the y range of a value chart so every value and the optimal band fit with some room.

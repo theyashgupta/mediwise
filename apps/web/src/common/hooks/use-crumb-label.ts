@@ -24,9 +24,6 @@ export function useCrumbLabel(path: string, label: string | null | undefined) {
   }, [path, label]);
 }
 
-/**
- * Returns every page label set with `useCrumbLabel`, keyed by path.
- */
 export function useCrumbLabels() {
   return useSyncExternalStore(
     (listener) => {

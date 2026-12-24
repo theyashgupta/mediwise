@@ -7,9 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { notFound } from "@tanstack/react-router";
 import { queryClient } from "@/config/query-client";
-import { getCreditHistory } from "../api/get-credit-history";
-import { getFailedReports } from "../api/get-failed-reports";
-import { retryFailedReport } from "../api/retry-failed-report";
+import { getCreditHistory, getFailedReports, retryFailedReport } from "../api";
 import type { CreditFilter } from "../types";
 
 const failedReportsQuery = queryOptions({

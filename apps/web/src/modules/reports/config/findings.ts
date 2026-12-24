@@ -54,7 +54,6 @@ const fillerWords = new Set([
   "with",
 ]);
 
-/** Splits text into lowercase words without the punctuation around them. */
 function words(text: string) {
   return text
     .toLowerCase()

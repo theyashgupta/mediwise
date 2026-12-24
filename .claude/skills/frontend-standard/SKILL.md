@@ -17,7 +17,7 @@ src/
   main.tsx           render only
   app/               router.ts, providers.tsx
   routes/            file routes; import a container, render it
-  modules/<feature>/ components/ containers/ hooks/ api/ config/ types.ts index.ts
+  modules/<feature>/ components/ containers/ hooks/ api.ts config/ types.ts index.ts
   common/            components/ hooks/ utils/ shared by modules
   components/ui/     shadcn, CLI only
   layouts/           AppShell, AuthLayout
@@ -26,13 +26,13 @@ src/
   styles/            globals.css (Tailwind tokens)
 ```
 
-Data flows one way: `api/` to `hooks/` to `containers/` to `components/`. A route renders a container.
+Data flows from `api.ts` to `hooks/` to `containers/` to `components/`. A route renders a container.
 
 ## How to add a module
 
 1. Create `src/modules/<feature>/`. Use a kebab-case singular or plural noun that matches the API module (`reports`, `profiles`).
-2. Add `api/<verb>-<noun>.ts` with one function per endpoint. Call `api` from `@/lib/api`, throw on `!res.ok`, return `res.json()`.
-3. Add `hooks/use-<noun>.ts` with a TanStack Query hook that calls the `api/` function.
+2. Put all API calls for the module in `api.ts`.
+3. Add `hooks/use-<noun>.ts` with a TanStack Query hook that calls a function in `api.ts`.
 4. Add `components/<name>.tsx`: props in, JSX out. No hooks that fetch, no `api` import.
 5. Add `containers/<name>-container.tsx`: call the hooks, pick loading, empty, error or data, pass props to components.
 6. Add `types.ts` for types the module shares between its files, and `config/` for labels and constants.
@@ -41,7 +41,7 @@ Data flows one way: `api/` to `hooks/` to `containers/` to `components/`. A rout
 9. Add a test next to every file with logic.
 10. Run `pnpm check`.
 
-Copy `src/modules/health` as the starting point.
+Copy `src/modules/year-review` as the starting point.
 
 ## How to add a route
 
@@ -61,18 +61,31 @@ export const Route = createFileRoute("/reports/$reportId")({ component: ReportCo
 
 ## How to fetch data
 
-- Put the call in `api/`, the Query hook in `hooks/`. Containers call hooks; components never fetch.
-- Use the Hono client from `@/lib/api`. Never hand-write a response type; infer it with `InferResponseType` from `hono/client` when a component needs it.
+- Put the call in `api.ts`. Put the Query hook in `hooks/`. Containers call hooks. Components never fetch data.
+- Use `request()` for JSON. Use `send()` when the caller needs no response body. Both throw `problemError` on failure.
+- Keep special cases such as a 404 check in the function.
+- Use `InferResponseType` from `hono/client` if a component needs the response type.
 - Query keys: an array that starts with the module name, then ids: `["reports", reportId]`.
 - Mutations use `useMutation` in `hooks/` and invalidate the module's keys on success.
 - Never call Supabase or Postgres from the web for data. The web calls the API only.
 
 ```ts
-export async function getReport(id: string) {
-  const res = await api.reports[":id"].$get({ param: { id } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+import { api, request, send } from "@/lib/api";
+
+export function getReport(id: string) {
+  return request(api.reports[":id"].$get({ param: { id } }));
 }
+
+export function deleteReport(id: string) {
+  return send(api.reports[":id"].$delete({ param: { id } }));
+}
+```
+
+In `hooks/use-report.ts`, call the function from `api.ts`.
+
+```ts
+import { useQuery } from "@tanstack/react-query";
+import { getReport } from "../api";
 
 export function useReport(id: string) {
   return useQuery({ queryKey: ["reports", id], queryFn: () => getReport(id) });

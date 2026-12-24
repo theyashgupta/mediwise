@@ -94,7 +94,6 @@ function loadWorker({ build, online = true }: { build?: typeof shell; online?: b
   };
 }
 
-/** Lists every URL in every cache of the fake Cache Storage. */
 function cachedKeys(stored: Map<string, Map<string, Response>>) {
   return [...stored.values()].flatMap((cache) => [...cache.keys()]);
 }

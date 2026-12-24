@@ -1,4 +1,4 @@
-import local from "./eslint-local/comments-jsdoc-only.js";
+import local from "@mediwise/config/eslint-local/comments-jsdoc-only";
 import base from "@mediwise/config/eslint";
 import { readdirSync } from "node:fs";
 import { defineConfig } from "eslint/config";

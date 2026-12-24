@@ -63,7 +63,7 @@ The recording tickets use these slugs. **Both** means desktop 1920 x 1080 and ph
 | 39 | `ask-about-reports` | Ask about your reports | Assistant | demo | Desktop |
 | 40 | `ask-chat-controls` | Questions left, wrong answers and clear chat | Assistant | demo | Desktop |
 
-Three routes get no video. `/design` and `/dev/kitchen-sink` are developer pages. `/auth/callback` has no screen of its own: it finishes the Google sign-in (feature 3) and the links in auth emails.
+Two routes get no video. `/dev/kitchen-sink` is a developer page. `/auth/callback` has no screen of its own: it finishes the Google sign-in (feature 3) and the links in auth emails.
 
 ## Demo data on mediwise-dev
 

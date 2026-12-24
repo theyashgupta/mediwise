@@ -6,7 +6,6 @@ import { contact, policies as loaded, washingtonSectionId } from "./policies";
 
 type Section = { id?: string; heading: string; body: string[] };
 
-/** Splits the policy HTML into one section per h2, with the text of each block below it. */
 function sections(html: string) {
   const blocks = new DOMParser().parseFromString(html, "text/html").body.children;
   const result: Section[] = [];

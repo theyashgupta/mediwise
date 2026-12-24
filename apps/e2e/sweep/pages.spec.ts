@@ -57,7 +57,6 @@ const signedIn: Target[] = [
   { name: "settings", path: "/settings" },
   { name: "year-review", path: "/year-review" },
   { name: "admin", path: "/admin" },
-  { name: "design", path: "/design" },
   { name: "kitchen-sink", path: "/dev/kitchen-sink" },
 ];
 

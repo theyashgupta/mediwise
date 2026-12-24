@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getMarker } from "../api/get-marker";
+import { getMarker } from "../api";
 
 export function useMarker(reportId: string, markerKey: string) {
   return useQuery({

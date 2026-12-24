@@ -3,7 +3,6 @@ import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { useScrollingDown } from "./use-scrolling-down";
 
-/** Moves the page to `y` and fires the scroll event. */
 function scrollTo(y: number) {
   act(() => {
     window.scrollY = y;

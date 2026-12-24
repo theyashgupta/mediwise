@@ -1,3 +1,4 @@
+import local from "@mediwise/config/eslint-local/comments-jsdoc-only";
 import base from "@mediwise/config/eslint";
 import { readdirSync } from "node:fs";
 import { defineConfig } from "eslint/config";
@@ -13,6 +14,21 @@ const moduleIndexes = modules.map((name) => `./modules/${name}/index.ts`);
 
 export default defineConfig(
   base,
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/**", "src/routeTree.gen.ts"],
+    plugins: { local },
+    rules: {
+      "local/comments-jsdoc-only": [
+        "error",
+        {
+          noComponents: true,
+          allowCalls: ["vi.setConfig", "Object.defineProperty"],
+          allowConstants: ["supabase"],
+        },
+      ],
+    },
+  },
   { ignores: ["dist-native/**"] },
   {
     rules: {

@@ -12,13 +12,13 @@ export const navItems = [
   { to: "/settings", name: "settings", icon: Settings, key: "s" },
 ] as const;
 
-export type NavPath = (typeof navItems)[number]["to"];
+type NavPath = (typeof navItems)[number]["to"];
 
 type AppRouteId = Extract<keyof FileRoutesById, `/_app/${string}`>;
 
 type Page = { name: keyof Messages["shell"]["pages"]; parent?: AppRouteId };
 
-export const pages: Record<AppRouteId, Page> = {
+const pages: Record<AppRouteId, Page> = {
   "/_app/": { name: "home" },
   "/_app/reports/": { name: "reports" },
   "/_app/reports/upload": { name: "upload", parent: "/_app/reports/" },
@@ -37,13 +37,9 @@ export const pages: Record<AppRouteId, Page> = {
   "/_app/settings": { name: "settings" },
   "/_app/credits": { name: "credits", parent: "/_app/settings" },
   "/_app/dev/kitchen-sink": { name: "kitchenSink" },
-  "/_app/design": { name: "design" },
   "/_app/admin": { name: "admin" },
 };
 
-/**
- * Lists the pages from the top section down to the given page.
- */
 export function pageTrail(routeId: string) {
   const trail: { id: AppRouteId; page: Page }[] = [];
   let id = routeId in pages ? (routeId as AppRouteId) : undefined;
@@ -54,14 +50,11 @@ export function pageTrail(routeId: string) {
   return trail;
 }
 
-/**
- * Fills the `$param` parts of a route path, such as `/reports/$reportId`.
- */
 export function fillPath(path: string, params: Record<string, string | undefined>) {
   return path.replace(/\$(\w+)/g, (_, name: string) => params[name] ?? "");
 }
 
-export type Shortcut =
+type Shortcut =
   { action: "go"; to: NavPath } | { action: "wait-for-destination" } | { action: "show-shortcuts" };
 
 /**
@@ -80,9 +73,6 @@ export function resolveShortcut(key: string, afterG: boolean): Shortcut | undefi
   return undefined;
 }
 
-/**
- * Returns true when a key press belongs to a text field, not to the shell.
- */
 export function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);

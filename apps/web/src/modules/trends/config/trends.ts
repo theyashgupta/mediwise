@@ -97,7 +97,6 @@ export function activeFilterCount(search: TrendSearch, withCategory: boolean) {
   return [withCategory && search.category, search.direction, search.status].filter(Boolean).length;
 }
 
-/** Writes the one-line count of how markers changed between two reports. */
 export function summaryLine(summary: Comparison["summary"]) {
   const t = getT().trends.summary;
   const parts = [
@@ -131,7 +130,6 @@ export function validateTrendsSearch(search: Record<string, unknown>): TrendSear
   };
 }
 
-/** Tells whether a trend row passes every active filter. */
 export function matchesTrend(item: TrendItem, { category, direction, status }: TrendSearch) {
   return (
     (!category || item.category === category) &&

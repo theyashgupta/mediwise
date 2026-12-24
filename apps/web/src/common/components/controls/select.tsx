@@ -10,8 +10,6 @@ import {
 import { cn } from "@/lib/utils";
 import { fieldControl } from "./input";
 
-export { SelectGroup, SelectLabel, SelectSeparator } from "@/components/ui/select";
-
 const triggerSizes = {
   sm: "h-8 pr-2 pl-2.5",
   md: "h-10 pr-2.5 pl-3",

@@ -1,6 +1,7 @@
 import type { AppType } from "@mediwise/api";
-import { hc } from "hono/client";
+import { type ClientResponse, hc } from "hono/client";
 import { getLocale } from "@/common/hooks/use-locale";
+import { problemError } from "@/common/utils/problem-error";
 import { env } from "@/config/env";
 import { supabase } from "@/lib/supabase";
 
@@ -33,3 +34,18 @@ async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
 }
 
 export const api = hc<AppType>(env.apiUrl, { headers: authHeaders, fetch: authFetch });
+
+type SuccessJson<T extends ClientResponse<unknown>> = Awaited<
+  ReturnType<Exclude<T, { ok: false }>["json"]>
+>;
+
+export async function request<T extends ClientResponse<unknown>>(response: T | Promise<T>) {
+  const res = await response;
+  if (!res.ok) throw await problemError(res);
+  return res.json() as Promise<SuccessJson<T>>;
+}
+
+export async function send(response: ClientResponse<unknown> | Promise<ClientResponse<unknown>>) {
+  const res = await response;
+  if (!res.ok) throw await problemError(res);
+}

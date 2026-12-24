@@ -67,7 +67,6 @@ async function promptInstall() {
   return (await event.userChoice).outcome === "accepted";
 }
 
-/** Returns true while the browser offers to install the app. */
 function useCanInstall() {
   return useSyncExternalStore(
     (listener) => {
@@ -78,7 +77,7 @@ function useCanInstall() {
   );
 }
 
-export type InstallOffer = "banner" | "ios-hint" | undefined;
+type InstallOffer = "banner" | "ios-hint" | undefined;
 
 type InstallState = {
   visits: number;

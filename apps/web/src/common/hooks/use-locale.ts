@@ -91,9 +91,6 @@ export async function syncLocale(session: Session) {
     await supabase.auth.updateUser({ data: { locale: getLocale() } });
 }
 
-/**
- * Returns the active locale and re-renders the caller when it changes.
- */
 export function useLocale() {
   return useSyncExternalStore(
     (listener) => {
@@ -105,9 +102,6 @@ export function useLocale() {
   );
 }
 
-/**
- * Returns the message tree of the active locale.
- */
 export function useT() {
   return messages[useLocale()];
 }
@@ -122,9 +116,6 @@ export function getT() {
   return messages[getLocale()];
 }
 
-/**
- * Returns the Intl tag of the active locale for date and number formatting.
- */
 export function getIntlTag() {
   return intlTag(getLocale());
 }

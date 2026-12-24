@@ -1,7 +1,6 @@
 import { useT } from "../hooks/use-locale";
+import type { Bounds } from "../utils/chart-domain";
 import { formatBounds } from "../utils/range-scale";
-
-type Bounds = { low: number | null; high: number | null };
 
 export type LabInfo = {
   name: string | null;

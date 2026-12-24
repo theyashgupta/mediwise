@@ -24,6 +24,8 @@ function slice(flow: HTMLElement, start: number, end: number) {
  * @remarks
  * An atom (a marker row, a list item, a heading) never splits: a page takes whole atoms while its box stays at the
  * empty box height, and an atom marked `data-keep-next` moves to the next page with the atom after it.
+ *
+ * @public
  */
 export function paginate(source: HTMLElement, target: HTMLElement) {
   const flow = source.querySelector<HTMLElement>("[data-flow]");

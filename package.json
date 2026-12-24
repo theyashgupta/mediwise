@@ -16,7 +16,7 @@
     "comment:ratchet": "node scripts/comment-ratchet.mjs",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
-    "deadcode": "knip --workspace apps/api",
+    "deadcode": "knip --workspace apps/api --workspace apps/web",
     "test": "turbo run test",
     "coverage": "turbo run coverage --concurrency 2",
     "test:db": "pnpm --filter @mediwise/api test:db",

@@ -42,7 +42,7 @@ function applyThemeColor(theme: Theme) {
  * "system" removes `data-theme` so the `prefers-color-scheme` tokens in globals.css take over.
  * `index.html` applies the stored value before first paint with the same storage key.
  */
-export function setTheme(theme: Theme) {
+function setTheme(theme: Theme) {
   current = theme;
   try {
     localStorage.setItem(storageKey, theme);
@@ -54,9 +54,6 @@ export function setTheme(theme: Theme) {
   listeners.forEach((listener) => listener());
 }
 
-/**
- * Returns the active theme choice and a setter shared by every caller.
- */
 export function useTheme() {
   const theme = useSyncExternalStore(
     (listener) => {

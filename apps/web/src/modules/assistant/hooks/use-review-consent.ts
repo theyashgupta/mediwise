@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
-import { giveReviewConsent } from "../api/give-review-consent";
+import { giveReviewConsent } from "../api";
 
 /**
  * Stores the review consent and refetches `me`, sending one request for a burst of ticks.

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { updateReportNote } from "../api/update-report-note";
+import { updateReportNote } from "../api";
 import type { ReportDetail } from "../types";
 
 /**

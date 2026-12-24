@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-/** Returns false while the browser has no network connection. */
 export function useOnline() {
   return useSyncExternalStore(
     (listener) => {

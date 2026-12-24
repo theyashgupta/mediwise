@@ -82,7 +82,6 @@ polyfillBrowser();
 queryClient.setDefaultOptions({ queries: { retry: false } });
 configure({ asyncUtilTimeout: 3000 });
 
-/** A problem response as the API sends it. */
 export function problem(status: number, title = "Request failed") {
   return Response.json(
     { title },
@@ -116,7 +115,6 @@ export function fakeNetwork(handlers: Record<string, Handler>) {
   return requests;
 }
 
-/** Serves the user, the self and member profiles and an empty reports list, plus `handlers`. */
 export function familyNetwork(handlers: Record<string, Handler> = {}) {
   return fakeNetwork({
     "GET /me": () => me,
