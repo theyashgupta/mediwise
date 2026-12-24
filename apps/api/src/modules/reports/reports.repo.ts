@@ -607,7 +607,7 @@ async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
       .where(match)
       .returning({ id: reports.id, status: reports.status });
     const unfinished = deleted
-      .filter(({ status }) => status === "queued" || status === "paused")
+      .filter(({ status }) => status === "queued" || status === "paused" || status === "failed")
       .map(({ id }) => id);
     if (unfinished.length > 0) {
       const charged = await tx

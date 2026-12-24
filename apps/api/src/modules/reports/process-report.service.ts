@@ -676,8 +676,8 @@ export async function failReport(reportId: string, error: unknown) {
     error instanceof AppError
       ? error.message
       : "We could not read this report. Try again in a few minutes.";
-  await repo.updateReportStatus(reportId, "failed", message);
   await refundReport(reportId);
+  await repo.updateReportStatus(reportId, "failed", message);
 }
 
 export async function pauseReport(reportId: string) {

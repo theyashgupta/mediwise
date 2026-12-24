@@ -546,6 +546,17 @@ test.each(["queued", "paused"] as const)(
   },
 );
 
+test("Deleting a failed report with an outstanding debit restores the credit.", async () => {
+  const { userId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "failed" }).where(eq(reports.id, reportId));
+
+  expect(await deleteReport(userId, reportId)).toEqual({ deletedCount: 1 });
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
 function refundCount(reportId: string) {
   return db.$count(
     creditsLedger,

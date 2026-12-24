@@ -9,7 +9,7 @@ import { findBalance } from "../modules/credits/credits.repo.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { startWorker } from "./worker.js";
 
-test("A job stays running for reclaim when its final failure handler throws.", async () => {
+test("A job refunds the credit and stays running for reclaim when the failed status write throws.", async () => {
   const userId = randomUUID();
   const profileId = randomUUID();
   const reportId = randomUUID();
@@ -55,7 +55,16 @@ test("A job stays running for reclaim when its final failure handler throws.", a
     usage,
     status: "running",
   });
-  expect(await findBalance(userId)).toBe(0);
+  expect(await findBalance(userId)).toBe(1);
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, reportId))
+    .orderBy(creditsLedger.delta);
+  expect(entries).toEqual([
+    { reason: "upload", delta: -1 },
+    { reason: "refund", delta: 1 },
+  ]);
 
   await db.delete(userKeys).where(eq(userKeys.userId, userId));
   await db
