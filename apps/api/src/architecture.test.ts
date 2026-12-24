@@ -143,6 +143,12 @@ test("Profile, episode, report and file deletes and file updates have an earlier
   expect(hits.writes.sort()).toEqual(Object.keys(writeExemptions).sort());
 });
 
+test("An insert without an account lock is reported.", () => {
+  const code = "async function save() { await tx.insert(reports).values(row); }";
+  const tree = ts.createSourceFile("example.ts", code, ts.ScriptTarget.Latest);
+  expect(accountLockViolations(tree.statements[0]!).insert).toBe(true);
+});
+
 test("Deleting an episode requires an earlier account lock.", () => {
   const tree = ts.createSourceFile(
     "example.ts",

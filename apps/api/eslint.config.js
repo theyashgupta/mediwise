@@ -7,6 +7,42 @@ const modules = readdirSync(new URL("./src/modules", import.meta.url), { withFil
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
+const hono = { regex: "^(@hono/|hono(/|$))", message: "Keep Hono in routes." };
+const drizzle = { regex: "^drizzle-orm(/|$)", message: "Keep Drizzle in repos." };
+const client = {
+  regex: "(^|/)db/client(\\.[jt]s)?$",
+  message: "Keep the database client in repos.",
+};
+const anthropic = {
+  regex: "((^|/)lib/|^\\./)anthropic(\\.[jt]s)?$",
+  message: "Use the extraction service for Claude calls.",
+};
+const repo = { regex: "\\.repo(\\.[jt]s)?$", message: "Routes call services." };
+const repoBans = [
+  hono,
+  { regex: "(^|/)common/errors(\\.[jt]s)?$", message: "Throw application errors in services." },
+  { regex: "\\.service(\\.[jt]s)?$", message: "Services call repos." },
+  { regex: "(^|/)lib/storage(\\.[jt]s)?$", message: "Call storage from a service." },
+];
+
+const routes = "src/**/*.routes.ts";
+const repos = "src/**/*.repo.ts";
+const services = "src/**/*.service.ts";
+const modulesGlob = "src/modules/**/*.ts";
+const extraction = "src/modules/extraction/extraction.service.ts";
+
+const moduleSyntax = [{ selector: "ImportExpression", message: "Use static imports in modules." }];
+
+function restrict(files, ignores, patterns) {
+  return {
+    files: [files],
+    ignores: ["**/*.test.ts", ...ignores],
+    rules: {
+      "no-restricted-imports": ["error", { patterns }],
+    },
+  };
+}
+
 export default defineConfig(
   base,
   {
@@ -47,38 +83,16 @@ export default defineConfig(
     },
   },
   {
-    files: ["src/**/*.routes.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["drizzle-orm", "drizzle-orm/*"],
-              message: "Routes call services, not Drizzle.",
-            },
-            { group: ["*.repo.js"], message: "Routes call services, not repos." },
-          ],
-        },
-      ],
-    },
+    files: [modulesGlob],
+    ignores: ["**/*.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...moduleSyntax] },
   },
-  {
-    files: ["src/**/*.service.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["hono", "hono/*", "@hono/*"],
-              message: "Services may not use Hono. Throw AppError instead.",
-            },
-          ],
-        },
-      ],
-    },
-  },
+  restrict(routes, [], [drizzle, client, repo, anthropic]),
+  restrict(repos, [], [...repoBans, anthropic]),
+  restrict(extraction, [], [hono, drizzle, client]),
+  restrict(modulesGlob, [routes, repos, extraction], [hono, drizzle, client, anthropic]),
+  restrict(services, [modulesGlob], [hono, anthropic]),
+  restrict("src/**/*.ts", [modulesGlob, routes, repos, services], [anthropic]),
   {
     files: ["src/middleware/logger.ts"],
     rules: { "no-console": "off" },
