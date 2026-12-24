@@ -1,4 +1,4 @@
-export { finishOAuth, redirectIfSession, requireSession } from "./api/session";
+export { finishOAuth, redirectIfSession, requireSession } from "./api";
 export { loginSearchSchema } from "./config/schemas";
 export { ForgotPasswordContainer } from "./containers/forgot-password-container";
 export { LoginContainer } from "./containers/login-container";

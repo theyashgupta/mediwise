@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getYearReview } from "../api/get-year-review";
-import { writeYearReviewIntro } from "../api/write-year-review-intro";
+import { getYearReview, writeYearReviewIntro } from "../api";
 
 export function useYearReview(profileId: string | undefined) {
   return useQuery({

@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getConsents } from "../api/get-consents";
-import { giveConsents } from "../api/give-consents";
+import { getConsents, giveConsents } from "../api";
 
 const consentsKey = ["me", "consents"];
 

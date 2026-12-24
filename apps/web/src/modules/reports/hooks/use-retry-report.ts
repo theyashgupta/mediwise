@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { retryReport } from "../api/retry-report";
+import { retryReport } from "../api";
 
 export function useRetryReport() {
   const queryClient = useQueryClient();

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deleteReport } from "../api/delete-report";
+import { deleteReport } from "../api";
 
 /**
  * Deletes a report and refreshes every report query except the deleted one.

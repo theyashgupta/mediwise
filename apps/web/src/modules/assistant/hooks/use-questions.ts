@@ -1,8 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { askQuestion } from "../api/ask-question";
-import { clearQuestions } from "../api/clear-questions";
-import { flagQuestion } from "../api/flag-question";
-import { listQuestions } from "../api/list-questions";
+import { askQuestion, clearQuestions, flagQuestion, listQuestions } from "../api";
 import type { Question } from "../types";
 
 const questionsKey = (profileId: string) => ["assistant", profileId] as const;

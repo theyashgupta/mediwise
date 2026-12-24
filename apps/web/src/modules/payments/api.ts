@@ -1,5 +1,22 @@
-import { cashfreeMode } from "../config/payments";
-import type { CashfreeCheckout } from "../types";
+import { api, request } from "@/lib/api";
+import { cashfreeMode } from "./config/payments";
+import type { CashfreeCheckout } from "./types";
+
+export async function createOrder(packId: string) {
+  return request(api.payments.orders.$post({ json: { packId } }));
+}
+
+export async function getOrder(id: string) {
+  const res = await api.payments.orders[":id"].$get({ param: { id } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function getPacks() {
+  const res = await api.payments.packs.$get();
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
 
 const cashfreeScriptUrl = "https://sdk.cashfree.com/js/v3/cashfree.js";
 let loading: Promise<CashfreeCheckout> | undefined;

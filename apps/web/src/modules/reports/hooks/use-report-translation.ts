@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { translateReport } from "../api/translate-report";
+import { translateReport } from "../api";
 
 /**
  * Asks the API once for the translation of a report that has none in the active locale, then reloads the report.

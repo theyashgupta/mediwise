@@ -18,7 +18,7 @@ modules/<feature>/
   components/       presentational. Props in, JSX out. No data fetching.
   containers/       wire hooks to components. Routes render containers.
   hooks/            TanStack Query hooks and local hooks for this feature.
-  api/              typed calls through the Hono client for this feature.
+  api.ts            typed calls through the Hono client for this feature.
   config/           constants, labels, enums for this feature.
   types.ts
   index.ts          the only file other modules may import from.
@@ -33,7 +33,7 @@ lib/                api client, supabase auth client.
 styles/             globals.css with the Tailwind tokens.
 ```
 
-Create a module subfolder only when it has a file. `modules/year-review` is the reference for the web.
+Put all API calls for a module in its `api.ts`. Create a module subfolder only when it has a file. `modules/year-review` is the reference for the web.
 
 ## API: `apps/api/src`
 

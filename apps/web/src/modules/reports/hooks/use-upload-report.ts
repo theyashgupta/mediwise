@@ -2,9 +2,7 @@ import { reportFilesSchema } from "@mediwise/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getT } from "@/common/hooks/use-locale";
-import { createReport } from "../api/create-report";
-import { markReportUploaded } from "../api/mark-report-uploaded";
-import { uploadFile } from "../api/upload-file";
+import { createReport, markReportUploaded, uploadFile } from "../api";
 import { toReportFile } from "./use-selected-files";
 
 /**

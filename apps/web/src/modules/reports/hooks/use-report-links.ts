@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { linkReports, updateLink } from "../api/link-reports";
+import { linkReports, updateLink } from "../api";
 
 /**
  * Links two reports, or confirms or dismisses a link, then loads every report and trend again.

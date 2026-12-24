@@ -1,6 +1,6 @@
 import type { ParsedLocation } from "@tanstack/react-router";
 import { beforeEach, expect, test, vi } from "vitest";
-import { finishOAuth, requireSession } from "./session";
+import { finishOAuth, requireSession } from "./api";
 
 const auth = vi.hoisted(() => ({ session: null as object | null }));
 
