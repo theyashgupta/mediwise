@@ -9,6 +9,12 @@ Upload a lab report, get every marker explained, scored and tracked. Turborepo +
 - `packages/shared` - zod schemas and types shared by web and api.
 - `packages/config` - shared `tsconfig.base.json`, ESLint flat config, Prettier config.
 
+## Test builds use dev
+
+iOS Debug and Android debug install as MediWise Test.
+Use `mediwise-api-dev` and `mediwise-dev`. The device lab uses its local services.
+See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
+
 ## Commands
 
 - `pnpm dev` - api and web together. `pnpm build`, `pnpm format`.

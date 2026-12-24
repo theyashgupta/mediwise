@@ -546,13 +546,17 @@ export type DeletionCounts = {
  * @remarks
  * Holds only the SHA-256 of the user id, so the row names no person. The retention sweep deletes a row after 2 years.
  */
-export const deletionLog = pgTable("deletion_log", {
-  id: uuid().primaryKey().defaultRandom(),
-  userIdHash: text("user_id_hash").notNull(),
-  scope: text({ enum: ["account"] }).notNull(),
-  counts: jsonb().$type<DeletionCounts>().notNull(),
-  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const deletionLog = pgTable(
+  "deletion_log",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userIdHash: text("user_id_hash").notNull(),
+    scope: text({ enum: ["account"] }).notNull(),
+    counts: jsonb().$type<DeletionCounts>().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("deletion_log_user_id_hash_idx").on(t.userIdHash)],
+);
 
 export const storageDeletions = pgTable("storage_deletions", {
   storagePath: text("storage_path").primaryKey(),

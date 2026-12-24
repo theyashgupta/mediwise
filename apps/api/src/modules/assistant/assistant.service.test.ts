@@ -1,6 +1,9 @@
 import type { AssistantCite } from "@mediwise/shared";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { AppError } from "../../common/errors.js";
+import { log } from "../../middleware/logger.js";
+
 const ids = vi.hoisted(() => ({
   report: "e1000000-0000-4000-8000-000000000001",
   otherReport: "e1000000-0000-4000-8000-000000000002",
@@ -41,6 +44,8 @@ const store = vi.hoisted(() => {
     facts: [] as Record<string, unknown>[],
     reviews: [] as { questionId: string; verdict: string }[],
     repo: {
+      insertQuestion: vi.fn(),
+      insertClearedQuestion: vi.fn(),
       findCiteRows: vi.fn(async (userId: string) => (userId === "alice" ? owned : empty)),
       listReviewDay: async () => store.day,
       findMarkerFacts: vi.fn(async () => store.facts),
@@ -54,7 +59,11 @@ const store = vi.hoisted(() => {
 
 vi.mock("./assistant.repo.js", () => store.repo);
 
-const { countReviews, loadReviewDay, storeReview, withAge } =
+vi.mock("../profiles/profiles.repo.js", () => ({
+  findProfileById: async () => ({ id: "profile" }),
+}));
+
+const { askQuestion, countReviews, loadReviewDay, storeReview, withAge } =
   await import("./assistant.service.js");
 
 function question(id: string, userId: string, cites: AssistantCite[], extra = {}) {
@@ -210,3 +219,19 @@ test.each([
     expect(JSON.stringify(snapshot)).not.toContain("1984");
   },
 );
+
+test("A failed usage insert preserves the account deletion error and logs no question text.", async () => {
+  const deleted = new AppError(401, "Unauthorized");
+  store.repo.insertQuestion.mockRejectedValueOnce(deleted);
+  store.repo.insertClearedQuestion.mockRejectedValueOnce(new Error("private question"));
+  const error = vi.spyOn(log, "error").mockImplementation(() => {});
+  try {
+    await expect(askQuestion("alice", "profile", { question: "I have chest pain" })).rejects.toBe(
+      deleted,
+    );
+    expect(store.repo.insertClearedQuestion).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls).toEqual([["assistant usage insert failed"]]);
+  } finally {
+    error.mockRestore();
+  }
+});

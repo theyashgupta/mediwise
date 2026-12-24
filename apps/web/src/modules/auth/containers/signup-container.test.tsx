@@ -151,7 +151,7 @@ test.each([
   "signup in %s mode with an %s bridge shows Google = %s",
   async (mode, platform, visible) => {
     vi.stubEnv("MODE", mode);
-    window.mediwiseNative = { platform, openBrowser: vi.fn() };
+    window.mediwiseNative = { platform, getAppId: vi.fn(), openBrowser: vi.fn() };
     fakeNetwork({});
     await renderApp("/signup", { signedIn: false });
     await screen.findByTestId("auth-password");

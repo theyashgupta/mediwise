@@ -15,6 +15,7 @@ import type { ExtractedMarker, ExtractedReport, PageClass } from "@mediwise/shar
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { AppError } from "../../common/errors.js";
+import { isAccountDeleted } from "../../db/deleted-accounts.js";
 import { claudeUser } from "../../lib/claude-user.js";
 import { keepPdfPages } from "../../lib/pdf-pages.js";
 import { download, upload } from "../../lib/storage.js";
@@ -533,6 +534,7 @@ function fileLabs(
  */
 export async function processReport(reportId: string, usage: ReportUsage, reclassify = false) {
   const report = await repo.findReportForProcessing(reportId);
+  if (report === null) return;
   if (!report) throw new Error(`Report ${reportId} not found`);
   return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify));
 }
@@ -672,6 +674,7 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     studies: studyRows.map(({ study }) => study),
     uploadDate: report.createdAt.toISOString().slice(0, 10),
   });
+  if (await isAccountDeleted(report.ownerUserId)) return;
   await repo.saveReportResult(
     reportId,
     {

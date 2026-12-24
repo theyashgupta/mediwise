@@ -38,6 +38,7 @@ const signedOut: Target[] = [
   { name: "signup", path: "/signup" },
   { name: "forgot-password", path: "/forgot-password" },
   { name: "reset-password", path: "/reset-password" },
+  { name: "delete-account", path: "/delete-account" },
   { name: "privacy", path: "/privacy" },
   { name: "terms", path: "/terms" },
   { name: "refunds", path: "/refunds" },

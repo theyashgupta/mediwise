@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-const app = "me.theyashgupta.mediwise";
+const app = "me.theyashgupta.mediwise.test";
 
 function adb(...args) {
   return execFileSync("adb", args, {
@@ -101,7 +101,7 @@ export async function smoke(apk) {
   try {
     if (!apk) throw new Error("Usage: node apps/mobile/scripts/smoke.mjs <apk>");
     adb("install", apk);
-    adb("shell", "am", "start", "-W", "-n", `${app}/.MainActivity`);
+    adb("shell", "am", "start", "-W", "-n", `${app}/me.theyashgupta.mediwise.MainActivity`);
     original = pid();
     if (!original) throw new Error(`No PID for ${app}`);
     const port = adb("forward", "tcp:0", `localabstract:webview_devtools_remote_${original}`);

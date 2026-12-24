@@ -23,7 +23,7 @@ test("the native build works without a bridge", () => {
 
 test("the native build exposes the injected browser bridge", () => {
   vi.stubEnv("MODE", "native");
-  const bridge: NativeBridge = { platform: "android", openBrowser: vi.fn() };
+  const bridge: NativeBridge = { platform: "android", getAppId: vi.fn(), openBrowser: vi.fn() };
   vi.stubGlobal("window", { mediwiseNative: bridge });
   expect(getNativeBridge()).toBe(bridge);
   expect(isIosApp()).toBe(false);

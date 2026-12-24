@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { AppError } from "../../common/errors.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import type { Snapshot } from "./assistant.context.js";
@@ -506,6 +507,28 @@ describe("assistant routes", () => {
       copy: refusalCopy.not_in_data,
     });
     expect(store.create).not.toHaveBeenCalled();
+  });
+
+  test("Deletion during a Claude call retains its usage and returns 401 without a chat entry.", async () => {
+    store.create.mockResolvedValueOnce(toolUse(good));
+    const insert = vi
+      .spyOn(store.repo, "insertQuestion")
+      .mockRejectedValueOnce(new AppError(401, "Unauthorized"));
+    const cleared = vi.spyOn(store.repo, "insertClearedQuestion");
+    try {
+      const response = await ask({ question: "What was my HbA1c?" });
+      expect(response.status).toBe(401);
+      expect(store.rows).toHaveLength(0);
+      expect(cleared).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          usage: expect.objectContaining({ inputTokens: 500, outputTokens: 100 }),
+          costCents: expect.any(Number),
+        }),
+      );
+    } finally {
+      insert.mockRestore();
+      cleared.mockRestore();
+    }
   });
 
   test("a failed insert answers 500 and logs only the error code, never the question", async () => {

@@ -39,7 +39,7 @@ test("public pages keep their first link below the status bar", async ({ page })
     await expectSafe(logo);
     await expect(logo.locator("..")).toHaveCSS("padding-top", "110px");
   }
-  for (const path of ["/privacy", "/terms", "/refunds", "/contact"]) {
+  for (const path of ["/privacy", "/terms", "/refunds", "/contact", "/delete-account"]) {
     await page.goto(path);
     await expectSafe(logo);
     if (path === "/privacy") {

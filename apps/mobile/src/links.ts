@@ -1,6 +1,7 @@
-const callback = /^me\.theyashgupta\.mediwise:\/\/auth\/callback(?:\?([^#]*))?(?:#([\s\S]*))?$/;
+const callback =
+  /^me\.theyashgupta\.mediwise(?:\.test)?:\/\/auth\/callback(?:\?([^#]*))?(?:#([\s\S]*))?$/;
 const report =
-  /^me\.theyashgupta\.mediwise:\/\/reports\/([\da-fA-F]{8}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{12})$/;
+  /^me\.theyashgupta\.mediwise(?:\.test)?:\/\/reports\/([\da-fA-F]{8}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{12})$/;
 
 function localPath(next: string, origin: string) {
   try {

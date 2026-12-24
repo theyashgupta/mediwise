@@ -69,7 +69,9 @@ HOME="$HOME/app-lab/home" COLIMA_HOME="$HOME/app-lab/home/.colima" colima stop
 The Device lab workflow runs only on manual requests until the iOS header and Android share defects are fixed. Both jobs upload results, including failed runs.
 The iOS lab uses the Intel runner for Colima. Nested virtualization on this runner is unproven.
 
-GitHub Actions runs both smoke workflows for changes in `apps/mobile`, `apps/web` or `packages` on pull requests and pushes to `main`.
+Both smoke workflows run on pull requests that change `apps/mobile`, `apps/web` or `packages`.
+Android also runs on pushes to `main` with those changes.
+Both workflows build MediWise Test with the [dev services](../../docs/DEPLOY.md#test-builds-use-dev).
 You can also start each workflow manually.
 
 - Android builds a debug APK with Gradle. It uploads the APK and checks sign-in and Back on an emulator.
@@ -79,22 +81,23 @@ You can also start each workflow manually.
 
 1. Install Xcode 27, Node.js 24 and pnpm 11 on your Mac.
 2. Run `pnpm install` in the repository root.
-3. Set these variables in `apps/web/.env.native.local`.
+3. A Debug build uses the backend from the web files of the last sync. Replace any production values in `apps/web/.env.native.local` with [dev values](../../docs/DEPLOY.md#test-builds-use-dev). Sync again before you build. Check these settings.
    - `VITE_API_URL`
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `VITE_APP_ORIGIN`
+   - `VITE_APP_ORIGIN=http://localhost:5173`
+   - `VITE_PAYMENTS_ENABLED=false`
    - `VITE_LANDING_URL`
 4. Run `pnpm turbo run sync --filter @mediwise/mobile --force` in the repository root. Turbo does not detect changes to the `.env.native.local` file.
 5. Open `apps/mobile/ios/App/App.xcodeproj` in Xcode.
 6. Add your Apple Account in **Xcode > Settings > Accounts**.
 7. Select the **App** target.
 8. In **Signing & Capabilities**, select your **Personal Team** under **Team**.
-9. If Xcode requests a unique bundle identifier, enter one.
+9. Keep the Debug bundle identifier `me.theyashgupta.mediwise.test`. Report links do not work with a different identifier.
 10. Connect your iPhone to the Mac.
 11. If the iPhone asks, trust the Mac.
 12. Enable **Developer Mode** in **Settings > Privacy & Security** on the iPhone.
 13. In Xcode, select your iPhone as the run destination.
 14. Select **Product > Run**.
 15. On the iPhone, trust the developer in **Settings > General > VPN & Device Management**.
-16. Open MediWise.
+16. Open MediWise Test.

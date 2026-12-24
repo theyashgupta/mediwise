@@ -40,3 +40,34 @@ services:
         value: "sandbox"
       - key: PAYMENTS_WEBHOOK_URL
         sync: false
+  - type: web
+    name: mediwise-api-dev
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_USER_SALT
+        sync: false
+      - key: DATA_KEY_V1
+        sync: false
+      - key: CORS_ORIGINS
+        value: "https://localhost,capacitor://localhost,http://localhost:5173"
+      - key: RUN_WORKER
+        value: "true"
+      - key: CLAUDE_MONTHLY_CAP_CENTS
+        value: "500"
+      - key: CLAUDE_HARD_STOP
+        value: "false"
+      - key: PAYMENTS_ENABLED
+        value: "false"

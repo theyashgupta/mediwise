@@ -61,7 +61,11 @@ test("only native Google sign-in with a bridge opens the provider in the system 
   const openBrowser = vi.fn();
   vi.stubEnv("MODE", "native");
   await result.current.mutateAsync();
-  window.mediwiseNative = { platform: "android", openBrowser };
+  window.mediwiseNative = {
+    platform: "android",
+    getAppId: vi.fn().mockResolvedValue("me.theyashgupta.mediwise.test"),
+    openBrowser,
+  };
   vi.stubEnv("MODE", "production");
   await result.current.mutateAsync();
   const path = `/auth/callback?next=${encodeURIComponent(next)}`;
@@ -73,32 +77,39 @@ test("only native Google sign-in with a bridge opens the provider in the system 
   await result.current.mutateAsync();
   expect(oauth).toHaveBeenLastCalledWith({
     provider: "google",
-    options: { redirectTo: "me.theyashgupta.mediwise:/" + path, skipBrowserRedirect: true },
+    options: { redirectTo: "me.theyashgupta.mediwise.test:/" + path, skipBrowserRedirect: true },
   });
   expect(openBrowser).toHaveBeenCalledExactlyOnceWith(url);
 });
 
-test("a browser failure during Google sign-in returns the translated sign-in error", async () => {
-  vi.stubEnv("MODE", "native");
-  fakeNetwork({ "GET /auth/v1/settings": () => ({ external: { google: true } }) });
-  vi.spyOn(supabase.auth, "signInWithOAuth").mockResolvedValue({
-    data: { provider: "google", url: "https://example.test/authorize" },
-    error: null,
-  });
-  window.mediwiseNative = {
-    platform: "android",
-    openBrowser: vi.fn().mockRejectedValue(new Error("unavailable")),
-  };
-  const { result } = renderHook(() => useGoogleSignIn(), { wrapper: Providers });
-  await expect(result.current.mutateAsync()).rejects.toThrow(messages.en.auth.errors.oauth_failed);
-});
+test.each(["getAppId", "openBrowser"])(
+  "%s failure during Google sign-in returns the translated sign-in error",
+  async (operation) => {
+    vi.stubEnv("MODE", "native");
+    fakeNetwork({ "GET /auth/v1/settings": () => ({ external: { google: true } }) });
+    vi.spyOn(supabase.auth, "signInWithOAuth").mockResolvedValue({
+      data: { provider: "google", url: "https://example.test/authorize" },
+      error: null,
+    });
+    window.mediwiseNative = {
+      platform: "android",
+      getAppId: vi.fn().mockResolvedValue("example.app"),
+      openBrowser: vi.fn(),
+      [operation]: vi.fn().mockRejectedValue(new Error("unavailable")),
+    };
+    const { result } = renderHook(() => useGoogleSignIn(), { wrapper: Providers });
+    await expect(result.current.mutateAsync()).rejects.toThrow(
+      messages.en.auth.errors.oauth_failed,
+    );
+  },
+);
 
 test("only native login with a bridge overrides the forgot password link", () => {
   vi.stubEnv("MODE", "native");
   const { result, rerender } = renderHook(useForgotPasswordLink);
   expect(result.current).toBeUndefined();
 
-  window.mediwiseNative = { platform: "android", openBrowser: vi.fn() };
+  window.mediwiseNative = { platform: "android", getAppId: vi.fn(), openBrowser: vi.fn() };
   rerender();
   expect(result.current).toBeTypeOf("function");
 
