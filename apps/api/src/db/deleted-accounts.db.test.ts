@@ -196,6 +196,23 @@ test.each(["report debit", "report refund", "question pack"] as const)(
   },
 );
 
+test("A report save fails when the profile is deleted before it writes.", async () => {
+  const { userId, profileId, reportId } = await fixture();
+  await cipherFor(userId);
+  const transaction = db.transaction.bind(db);
+  const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (callback, config) => {
+    await db.delete(profiles).where(eq(profiles.id, profileId));
+    return transaction(callback, config);
+  });
+  try {
+    await expect(
+      saveReportResult(reportId, {}, [{ reportId, rawName: "Test" }], [], []),
+    ).rejects.toMatchObject({ cause: { code: "23503" } });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 test("A report save does not deadlock with account deletion.", async () => {
   const { userId, reportId } = await fixture();
   await cipherFor(userId);

@@ -460,9 +460,10 @@ export async function saveReportResult(
       .from(reports)
       .innerJoin(profiles, eq(profiles.id, reports.profileId))
       .where(eq(reports.id, id));
-    if (!owner) return;
-    await lockUserCredits(tx, owner.userId);
-    if (await isAccountDeleted(owner.userId, tx)) return;
+    if (owner) {
+      await lockUserCredits(tx, owner.userId);
+      if (await isAccountDeleted(owner.userId, tx)) return;
+    }
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)
