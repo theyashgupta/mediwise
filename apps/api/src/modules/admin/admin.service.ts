@@ -1,11 +1,11 @@
 import { AppError } from "../../common/errors.js";
+import { dayMs } from "../../config/constants.js";
 import { log } from "../../middleware/logger.js";
 import { retryReport } from "../reports/index.js";
 import { getSpendSummary } from "../spend/index.js";
 import * as repo from "./admin.repo.js";
 import type { CreditsQuery } from "./admin.schemas.js";
 
-const dayMs = 86_400_000;
 const eventLimit = 200;
 const failedReportLimit = 50;
 const spendAlertShare = 0.8;

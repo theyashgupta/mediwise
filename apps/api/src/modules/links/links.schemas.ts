@@ -1,8 +1,6 @@
 import { reportLinkKinds } from "@mediwise/shared";
 import { z } from "zod";
 
-export const linkReportParamsSchema = z.object({ id: z.uuid() });
-
 export const linkParamsSchema = z.object({ id: z.uuid(), linkId: z.uuid() });
 
 /** Body of `POST /reports/:id/links`. */

@@ -2,6 +2,7 @@ export {
   type NarrativeProblem,
   type NarrativeRule,
   type NarrativeUsage,
+  diagnosisWords,
   narrativeExamples,
   validateNarrative,
   withHeadline,

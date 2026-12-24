@@ -1,8 +1,6 @@
 import { cleanQuestion } from "@mediwise/shared";
 import { z } from "zod";
 
-export const assistantParamsSchema = z.object({ id: z.uuid() });
-
 export const askQuestionSchema = z.object({
   question: z
     .string()

@@ -330,13 +330,14 @@ const catalog = new Map(
  *
  * @remarks
  * The engine keeps the first value of a repeated marker, so only that row carries a status.
+ * Same rule as the report page, so a trend point always matches the value the report shows.
  */
-function preference(row: StoredMarker) {
+export function preference(row: Pick<StoredMarker, "status" | "value">) {
   if (row.status) return 0;
   return row.value === null ? 2 : 1;
 }
 
-function toRange(low: number | null, high: number | null) {
+export function toRange(low: number | null, high: number | null) {
   return low === null && high === null ? null : { low, high };
 }
 

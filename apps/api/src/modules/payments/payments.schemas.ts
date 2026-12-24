@@ -5,8 +5,6 @@ const packIds = paymentPacks.map((pack) => pack.id) as [string, ...string[]];
 
 export const createOrderSchema = z.object({ packId: z.enum(packIds) });
 
-export const orderParamsSchema = z.object({ id: z.uuid() });
-
 const cashfreeId = z.union([z.string(), z.number()]).transform(String);
 
 export const cashfreeWebhookTypeSchema = z.object({ type: z.string() });

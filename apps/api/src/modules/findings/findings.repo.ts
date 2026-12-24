@@ -1,6 +1,7 @@
 import type { Visit } from "@mediwise/engine";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { visitDate } from "../../db/fragments.js";
 import {
   findings,
   reportFiles,
@@ -12,7 +13,6 @@ import {
 import { cipherForReport } from "../../db/user-keys.js";
 
 const earlierVisitLimit = 12;
-const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
 
 /** Loads a stored report as a visit, with its profile and the patterns the engine matched. */
 export async function findVisit(reportId: string) {

@@ -10,10 +10,10 @@ import {
 } from "@mediwise/engine";
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
+import { diagnosisWords } from "../narrative/index.js";
 
 const maxWords = 20;
 const maxSentences = 3;
-const diagnosisWords = /\byou have\b|\bdiagnos|\bdisease\b/i;
 const catalogNames = [...markers, ...derived, ...studyMarkers].flatMap((entry) =>
   [entry.name, entry.shortName ?? ""]
     .filter((name) => name.length >= 3)

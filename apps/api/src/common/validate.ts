@@ -3,6 +3,8 @@ import { validator } from "hono/validator";
 import { z } from "zod";
 import { problem } from "./problem.js";
 
+export const idParamsSchema = z.object({ id: z.uuid() });
+
 /**
  * Validates one part of the request with a zod schema.
  *

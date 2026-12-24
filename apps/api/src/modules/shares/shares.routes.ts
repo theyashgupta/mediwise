@@ -1,17 +1,17 @@
 import { Hono } from "hono";
 import { requestLocale } from "../../common/locale.js";
-import { validate } from "../../common/validate.js";
+import { idParamsSchema, validate } from "../../common/validate.js";
 import type { AuthEnv } from "../../middleware/auth.js";
-import { createShareSchema, shareParamsSchema, shareReportParamsSchema } from "./shares.schemas.js";
+import { createShareSchema, shareParamsSchema } from "./shares.schemas.js";
 import { createShare, endShare, getSharedExport, listShares } from "./shares.service.js";
 
 export const sharesRoutes = new Hono<AuthEnv>()
-  .get("/:id/share", validate("param", shareReportParamsSchema), async (c) =>
+  .get("/:id/share", validate("param", idParamsSchema), async (c) =>
     c.json(await listShares(c.var.userId, c.req.valid("param").id)),
   )
   .post(
     "/:id/share",
-    validate("param", shareReportParamsSchema),
+    validate("param", idParamsSchema),
     validate("json", createShareSchema),
     async (c) =>
       c.json(

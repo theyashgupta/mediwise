@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
+import { doneReportsOf } from "../../db/fragments.js";
 import {
   assistantQuestions,
   clearedQuestion,
@@ -181,12 +182,6 @@ const exportReportColumns = {
   collectedAt: reports.collectedAt,
   title: reports.title,
 };
-const doneReportsOf = (ownerUserId: string, profileId: string) =>
-  and(
-    eq(profiles.ownerUserId, ownerUserId),
-    eq(reports.profileId, profileId),
-    eq(reports.status, "done"),
-  );
 
 /** Loads every note, marker, study and study measurement of a profile's done reports, for the CSV export. */
 export async function listExportRows(ownerUserId: string, profileId: string) {

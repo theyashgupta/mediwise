@@ -1,9 +1,9 @@
+import { dayMs } from "../../config/constants.js";
 import { log } from "../../middleware/logger.js";
 import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./retention.repo.js";
 
 const hourMs = 60 * 60 * 1000;
-const dayMs = 24 * 60 * 60 * 1000;
 
 let nextSweepAt = 0;
 

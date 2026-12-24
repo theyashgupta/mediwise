@@ -1,13 +1,12 @@
-import { and, count, eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { errorMessage, log } from "../middleware/logger.js";
+import { isSelfOf } from "./fragments.js";
 import { cipherFor } from "./user-keys.js";
 import { db } from "./client.js";
 import { rekeyRows } from "./encrypted-columns.js";
 import { profiles, reports } from "./schema.js";
-
-const isSelfOf = (owner: string) => and(eq(profiles.ownerUserId, owner), eq(profiles.isSelf, true));
 
 /**
  * Moves every profile of `DEV_USER_ID` to the given Supabase user.
