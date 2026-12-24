@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { app } from "./app.js";
+import { auth } from "./middleware/auth.js";
 
 test("the app registers routes and middleware in the expected order", () => {
   const routes = app.routes.map(({ method, path }) => `${method} ${path}`).join("\n");
@@ -15,6 +16,7 @@ test("the app registers routes and middleware in the expected order", () => {
     ALL /payments/*
     POST /payments/webhook
     ALL /share/:token
+    GET /share/:token
     GET /share/:token
     ALL /*
     ALL /reports
@@ -140,4 +142,41 @@ test("the app registers routes and middleware in the expected order", () => {
     POST /admin/reports/:id/retry
     POST /admin/reports/:id/retry"
   `);
+});
+
+function publicRoutes(routes: typeof app.routes) {
+  const boundary = routes.findIndex(({ handler }) => handler === auth);
+  if (boundary < 0 || routes[boundary]?.method !== "ALL" || routes[boundary]?.path !== "/*")
+    throw new Error("Missing global auth middleware");
+  return routes.slice(0, boundary).map(({ method, path }) => `${method} ${path}`);
+}
+
+const beforeAuth = [
+  "ALL /*",
+  "ALL /*",
+  "ALL /*",
+  "ALL /*",
+  "ALL /*",
+  "ALL /*",
+  "ALL /*",
+  "GET /health",
+  "ALL /payments/*",
+  "POST /payments/webhook",
+  "ALL /share/:token",
+  "GET /share/:token",
+  "GET /share/:token",
+];
+
+test("A6 pins every route and middleware before global auth", () => {
+  expect(publicRoutes(app.routes)).toEqual(beforeAuth);
+});
+
+test("A6 detects another handler inside a public sub-app and missing auth", () => {
+  const routes = [...app.routes];
+  const index = routes.findIndex((route) => route.path === "/health");
+  routes.splice(index, 0, { ...routes[index]!, path: "/health/debug" });
+  expect(publicRoutes(routes)).not.toEqual(beforeAuth);
+  expect(() => publicRoutes(routes.filter((route) => route.handler !== auth))).toThrow(
+    "Missing global auth",
+  );
 });

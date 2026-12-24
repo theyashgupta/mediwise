@@ -24,7 +24,12 @@ class Envelope {
 }
 async function stub(...answers: unknown[]) {
   const bodies: string[] = [];
+  const prefix = `/${crypto.randomUUID()}`;
   const server = createServer(async (req, res) => {
+    if (req.method !== "POST" || req.url !== `${prefix}/v1/chat/completions`) {
+      res.writeHead(404).end();
+      return;
+    }
     bodies.push(await text(req));
     const answer = answers.shift();
     if (answer instanceof Envelope) {
@@ -50,7 +55,7 @@ async function stub(...answers: unknown[]) {
   if (!address || typeof address === "string") throw new Error("Missing stub port");
   const config = {
     backend: "medgemma",
-    endpoint: { model: "e4b", baseUrl: `http://127.0.0.1:${address.port}` },
+    endpoint: { model: "e4b", baseUrl: `http://127.0.0.1:${address.port}${prefix}` },
   } as const;
   return { bodies, config };
 }
@@ -198,6 +203,20 @@ test("Error text hides URL origins, bare hosts and ports", () => {
       "http://test.invalid:1234/v1",
     ),
   ).toBe("<endpoint>/v1 and <endpoint> and <endpoint>");
+});
+
+test("A stray GET leaves the full-context answer for extraction", async () => {
+  const { config, bodies } = await stub(
+    new Envelope({
+      choices: [{ message: { content: "{}" } }],
+      usage: { prompt_tokens: 32760, completion_tokens: 8 },
+    }),
+  );
+  const stray = await fetch(`${config.endpoint.baseUrl}/v1/chat/completions`);
+  const row = await extraction("intl-au-hba1c-dual", "text", config, budget);
+  expect(bodies).toHaveLength(1);
+  expect(stray.status).toBe(404);
+  expect(row.overContext).toBe(true);
 });
 
 test("A full context keeps the raw answer and skips scores and retries", async () => {

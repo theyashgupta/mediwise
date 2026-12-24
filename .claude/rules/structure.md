@@ -6,7 +6,7 @@ One folder structure per app. ESLint enforces the import rules, so `pnpm lint` f
 
 - Web follows bulletproof-react: feature folders, one-way imports (shared to modules to routes), enforced with `import/no-restricted-paths` zones. We add a `containers/` split so components stay pure, and TanStack file routes stay thin.
 - Divergence: bulletproof-react no longer recommends barrel files. We keep one `index.ts` per module as its public API. Keep it narrow: export only what another module or a route needs.
-- API follows Hono's best practices: one `Hono` instance per module, handlers written inline after the path (no controller functions, they lose type inference), mounted with `app.route()` and chained so `AppType` carries every route to `hc`. Business logic and Drizzle sit behind it in `service` and `repo` files.
+- API follows the best practices of Hono. Each module has one `Hono` instance, mounted with `app.route()`. Write each handler inline after the path. A controller function loses type inference. Chain the routes, so that `AppType` carries each route to `hc`.
 
 ## Web: `apps/web/src`
 
@@ -33,28 +33,115 @@ lib/                api client, supabase auth client.
 styles/             globals.css with the Tailwind tokens.
 ```
 
-Create a module subfolder only when it has a file. `modules/health` is the reference.
+Create a module subfolder only when it has a file. `modules/health` is the reference for the web.
 
 ## API: `apps/api/src`
 
 ```
 index.ts            bootstrap only.
-app.ts              assembles routes, error handlers, exports AppType.
+app.ts              mounts the module routes, error handlers, exports AppType.
 modules/<feature>/
-  <feature>.routes.ts    Hono routes. Validate with zod. No business logic.
-  <feature>.service.ts   business logic. No Hono types.
-  <feature>.repo.ts      Drizzle queries. No business logic.
-  <feature>.schemas.ts   zod schemas for this module. Shared ones live in packages/shared.
-  index.ts
-common/             errors.ts (AppError), problem.ts (error responses), validate.ts, pagination.ts
-middleware/         auth.ts, request-id.ts, logger.ts
-db/                 client.ts, schema.ts, migrations/
+  <feature>.routes.ts    HTTP layer.
+  <feature>.service.ts   rules layer.
+  <feature>.<part>.ts    helpers of the service. The service rules apply.
+  <feature>.repo.ts      query layer.
+  <feature>.schemas.ts   zod schemas of this module.
+  index.ts               the public API of the module.
+common/             errors.ts (AppError), problem.ts (error responses), validate.ts, locale.ts
+middleware/         auth.ts, logger.ts, rate-limit.ts
+db/                 client.ts, schema.ts, fragments.ts (shared SQL), account lock, encryption, operator scripts, migrations/
 config/             env.ts, constants.ts
-lib/                supabase.ts, anthropic.ts, storage.ts
-jobs/               worker.ts and one file per job handler.
+lib/                clients of outside systems (Supabase, Anthropic, storage, PDF).
+jobs/               worker.ts, budget.ts and one file for each job handler.
+eval/               eval scripts. No module imports them.
 ```
 
-Create a file only when it has content. `modules/health` is the reference.
+Create a file only when it has content.
+
+## API layers
+
+Each module has one pattern. Copy `modules/shares`.
+
+### Routes: `<feature>.routes.ts`
+
+It is the HTTP edge of the module.
+
+- Put here:
+  - the path
+  - `validate()` and `c.req.valid()`
+  - one service call
+  - `c.json(data, status)`
+  - response headers
+- Do not put here:
+  - a rule or a loop on data
+  - Drizzle, `db/` or a repo
+  - `c.req.param()`, `c.req.json()` or `c.req.query()`
+- Copy: `modules/shares/shares.routes.ts`.
+- Gates: lint (imports, L5). A route before `auth` fails `routes.snapshot.test.ts`.
+
+### Service: `<feature>.service.ts` and `<feature>.<part>.ts`
+
+It holds the rules of the feature.
+
+- Put here:
+  - each decision
+  - `AppError`
+  - calls to the repo of this module
+  - calls to another module through its `index.ts`
+  - Claude calls through `callTool`
+- Do not put here: Hono, Drizzle, `db/client.js`, SQL.
+- Copy: `modules/shares/shares.service.ts`.
+- Gates: lint (imports). Only `extraction.service.ts` imports `lib/anthropic.js`.
+
+### Repo: `<feature>.repo.ts`
+
+It reads and writes rows. It does not decide.
+
+- Put here:
+  - Drizzle queries, with the owner filter in the query
+  - `db.transaction` and `lockActiveAccount`
+  - row encryption
+  - a call to a rule function that the service passes in (see `debitQuestionPack` in `credits.repo.ts`)
+- Do not put here:
+  - `AppError` or a service
+  - Claude or storage
+  - a comparison that decides a business result
+- Copy: `modules/shares/shares.repo.ts`.
+- Account lock: an insert takes the lock. Copy `debitQuestionPack` in `credits.repo.ts`. The two inserts in `shares.repo.ts` are exempt. Do not copy that part.
+- Gates: lint (imports). The comparison count in `module-boundaries.test.ts`. The account lock in `architecture.test.ts`.
+
+### Schemas: `<feature>.schemas.ts`
+
+- Put here: zod schemas for the params, query and body of this module.
+- Do not put here: a schema that the web also uses (put it in `packages/shared`), the `{ id }` param (use `idParamsSchema` from `common/validate.ts`).
+- Copy: `modules/shares/shares.schemas.ts`.
+
+### Index: `index.ts`
+
+- Put here: the route instance, service functions, types.
+- Do not put here: a value from a `*.repo.ts` file. Make a service function for it.
+- Copy: `modules/shares/index.ts`.
+- Gate: `module-boundaries.test.ts`.
+
+### Jobs: `jobs/`
+
+- Put here: the parse of the payload, calls to services.
+- Do not put here: a rule, Drizzle, `db/`. A query of a job goes in `jobs/<name>.repo.ts`.
+- Gate: `module-boundaries.test.ts`.
+
+### No pattern fits? STOP
+
+Do not invent a new file kind, folder or layer. Stop and tell the maintainer what does not fit.
+
+### Legacy lists
+
+`module-boundaries.test.ts` and `architecture.test.ts` hold lists of old code that breaks a rule.
+
+- Do not copy that code.
+- Do not add an entry or raise a number to make a test pass.
+- When you fix old code, remove the entry or lower the number.
+- An entry in the account lock exemption list needs the approval of the maintainer.
+- The `db/` and `eval/` entries in the pinned importer lists are permitted scripts, not old faults. A new script there adds one entry, with the approval of the maintainer.
 
 ## Import rules
 
@@ -68,8 +155,13 @@ Web (`apps/web/eslint.config.js`):
 API (`apps/api/eslint.config.js`):
 
 - A module imports another module only through its `index.ts`, and never imports `app.ts`, `index.ts` or `jobs/`.
-- `*.routes.ts` never imports `drizzle-orm` or a `*.repo` file. Routes call services.
-- `*.service.ts` never imports `hono` or `@hono/*`. Throw `AppError` instead.
+- `*.routes.ts` never imports `drizzle-orm`, `db/client.js`, a repo or `lib/anthropic.js`.
+- A module file that is not a routes file never imports `hono` or `@hono/*`. Throw `AppError`.
+- A module file that is not a repo never imports `drizzle-orm` or `db/client.js`.
+- `*.repo.ts` never imports `common/errors.js`, a `*.service.js` file, `lib/anthropic.js` or `lib/storage.js`.
+- Only a repo imports Drizzle or `db/client.js`. `module-boundaries.test.ts` pins the old exceptions.
+- Only `modules/extraction/extraction.service.ts` imports `lib/anthropic.js`.
+- A module file has no dynamic `import()`.
 
 Both apps:
 

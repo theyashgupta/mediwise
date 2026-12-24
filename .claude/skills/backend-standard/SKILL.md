@@ -12,51 +12,39 @@ description: Coding standard for apps/api (Hono on Node, zod, Drizzle, in-proces
 
 ## Structure
 
-```
-src/
-  index.ts            bootstrap only
-  app.ts              mounts module routes, error handlers, exports AppType
-  modules/<feature>/  <feature>.routes.ts .service.ts .repo.ts .schemas.ts index.ts
-  common/             errors.ts (AppError), problem.ts, validate.ts, pagination.ts
-  middleware/         auth.ts, request-id.ts, logger.ts
-  db/                 client.ts, schema.ts, migrations/
-  config/             env.ts, constants.ts
-  lib/                supabase.ts, anthropic.ts, storage.ts
-  jobs/               worker.ts, <name>.job.ts
-```
-
-Calls flow one way: routes to service to repo. Routes never touch Drizzle. Services never touch Hono.
+- `.claude/rules/structure.md` defines each layer: what goes in it, what does not, and the file to copy. Read "API layers" there first.
+- Copy `src/modules/shares`. It has each layer.
+- No pattern fits? STOP. Tell the maintainer what does not fit.
 
 ## How to add a module
 
 1. Create `src/modules/<feature>/`. Use the plural resource name (`reports`, `profiles`).
-2. Add `<feature>.schemas.ts` with zod schemas for params, query and body. If the web also needs a schema, put it in `packages/shared` instead.
-3. Add `<feature>.repo.ts` with Drizzle queries. One exported function per query.
-4. Add `<feature>.service.ts` with business logic. It calls the repo and throws `AppError` for expected failures.
-5. Add `<feature>.routes.ts`: `export const <feature>Routes = new Hono()` with chained, inline handlers that validate input and call the service. Pass the env type that `middleware/auth.ts` exports (MEDI-3) so `c.var.userId` is typed.
-6. Add `index.ts` that exports `<feature>Routes` and anything another module needs.
-7. Mount it in `app.ts` with `.route("/<feature>", <feature>Routes)` inside the existing chain, so `AppType` keeps the types.
-8. Add tests: routes through `<feature>Routes.request()`, services with a stubbed repo only where the database is the edge.
-9. Run `pnpm check`.
-
-Copy `src/modules/health` as the starting point.
+2. Add `<feature>.schemas.ts` with zod schemas for params, query and body. If the web also needs a schema, put it in `packages/shared`.
+3. Add `<feature>.repo.ts` with one exported function for each query. An insert takes the account lock (copy `debitQuestionPack` in `credits.repo.ts`, not the exempt inserts of `shares`).
+4. Add `<feature>.service.ts` with the rules. It calls the repo and throws `AppError` for an expected failure.
+5. Add `<feature>.routes.ts`: `export const <feature>Routes = new Hono<AuthEnv>()` with chained inline handlers.
+6. Add `index.ts`. Export the routes and the service functions that another module needs.
+7. Mount the routes in `app.ts` with `.route("/<feature>", <feature>Routes)` in the chain, after `.use(auth)`.
+8. Add the tests: routes through `<feature>Routes.request()`, a `*.db.test.ts` for a new query.
+9. Update the snapshot in `routes.snapshot.test.ts`. Only the lines of the new route change.
+10. Run `pnpm check`.
 
 ## Routes
 
-- Write handlers inline after the path. Do not write controller functions; they lose type inference.
+- Write handlers inline after the path. Do not write controller functions. They lose type inference.
 - Chain every route on one `Hono` instance. Breaking the chain drops routes from `AppType` and the web client.
 - Return `c.json(data)` for success, with the status as the second argument when it is not 200.
-- Every route sits behind the `auth` middleware and reads `c.var.userId`. Public routes: `/health`. Add a route to this list only with the maintainer's approval.
+- Every route sits behind the `auth` middleware and reads `c.var.userId`. Public routes: `GET /health`, `POST /payments/webhook`, `GET /share/:token`. Add a public route only with the approval of the maintainer.
 - Scope every query by the user: pass `c.var.userId` to the service and filter by owner in the repo.
 
 ## How to validate
 
-- Validate every param, query and body with `validate(target, schema)` from `common/validate.ts`. No route reads `c.req.json()` or `c.req.param()` directly.
+- Validate every param, query and body with `validate(target, schema)` from `common/validate.ts`. A route uses only `c.req.valid()` and `c.req.header()`. Lint rejects the rest in a routes file. Do not read the request in a helper. The payments webhook also reads `c.req.text()` for its signature.
 - Read the result with `c.req.valid(target)`.
 - A failure answers 400 with a problem body. You do not write that code.
 
 ```ts
-export const reportsRoutes = new Hono()
+export const reportsRoutes = new Hono<AuthEnv>()
   .get("/:id", validate("param", reportParamsSchema), async (c) => {
     const { id } = c.req.valid("param");
     return c.json(await getReport(c.var.userId, id));
@@ -77,7 +65,7 @@ export const reportsRoutes = new Hono()
 ## How to write a repo function
 
 - One exported async function per query, named for what it returns: `findReportById`, `listReportsByProfile`, `insertReport`.
-- Take plain arguments, return plain rows or `undefined`. No business rules, no `AppError`, no Hono.
+- Take plain arguments, return plain rows or `undefined`. No rules, no `AppError`, no Hono.
 - Import `db` from `src/db/client.ts` and tables from `src/db/schema.ts`.
 - Filter by owner in the query itself (join `profiles` on `owner_user_id`), never after loading rows.
 - Select the columns you need. Use a transaction (`db.transaction`) when you write more than one table.
@@ -98,7 +86,7 @@ export async function findReportById(ownerUserId: string, id: string) {
 1. Edit `src/db/schema.ts`.
 2. Run `pnpm --filter @mediwise/api db:generate` and read the generated SQL in `src/db/migrations/`.
 3. Run `pnpm --filter @mediwise/api db:migrate` against the dev database.
-4. Commit the schema change and the migration together. Never edit a migration that is merged; add a new one.
+4. Commit the schema change and the migration together. Never edit a migration that is merged. Add a new one.
 5. If a migration drops or renames a column, stop and ask the maintainer first.
 
 ## How to add a job handler
@@ -107,7 +95,7 @@ export async function findReportById(ownerUserId: string, id: string) {
 2. Register it by job kind in `src/jobs/worker.ts`.
 3. Make it idempotent: a retry (up to 3 attempts) must not duplicate rows or files.
 4. Call services for the work. A job holds no business logic and no Drizzle queries of its own.
-5. Throw on failure; the worker records the error and retries.
+5. Throw on failure. The worker records the error and retries.
 6. Test the handler directly with a payload. Do not start the worker in tests.
 
 ## Logging and config

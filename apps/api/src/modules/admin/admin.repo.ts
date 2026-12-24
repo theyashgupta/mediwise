@@ -45,6 +45,27 @@ export async function findQueue() {
   return { depth: row?.depth ?? 0, oldestAt: row?.oldestAt ? new Date(row.oldestAt) : null };
 }
 
+export async function listAbandonedReportIds() {
+  const latest = db
+    .selectDistinctOn([reports.id], { id: reports.id, status: jobs.status })
+    .from(reports)
+    .innerJoin(jobs, sql`${jobs.payload}->>'reportId' = ${reports.id}::text`)
+    .where(
+      and(
+        eq(jobs.kind, "process_report"),
+        inArray(reports.status, ["queued", "processing", "paused"]),
+      ),
+    )
+    .orderBy(reports.id, desc(jobs.createdAt), desc(jobs.id))
+    .as("latest");
+  const rows = await db
+    .select({ id: latest.id })
+    .from(latest)
+    .where(eq(latest.status, "failed"))
+    .orderBy(latest.id);
+  return rows.map(({ id }) => id);
+}
+
 /** Omit titles, labs and profile names to keep patient identities off the admin page. */
 export async function listFailedReports(limit: number) {
   const lastJobError = db

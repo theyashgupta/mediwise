@@ -1,6 +1,6 @@
 import { AppError } from "../../common/errors.js";
 import { dayMs } from "../../config/constants.js";
-import { log } from "../../middleware/logger.js";
+import { errorMessage, log } from "../../middleware/logger.js";
 import { retryReport } from "../reports/index.js";
 import { getSpendSummary } from "../spend/index.js";
 import * as repo from "./admin.repo.js";
@@ -10,6 +10,7 @@ const eventLimit = 200;
 const failedReportLimit = 50;
 const spendAlertShare = 0.8;
 const queueAlertMs = 30 * 60_000;
+const abandonedIdLimit = 10;
 const alertCheckMs = 15 * 60_000;
 let alertCheckedAt = 0;
 
@@ -124,7 +125,14 @@ export async function listFailedReads() {
 export async function logAlerts(now = new Date()) {
   if (now.getTime() - alertCheckedAt < alertCheckMs) return;
   alertCheckedAt = now.getTime();
-  const [queue, spend] = await Promise.all([repo.findQueue(), getSpendSummary()]);
+  const [queue, spend, abandoned] = await Promise.all([
+    repo.findQueue(),
+    getSpendSummary(),
+    repo.listAbandonedReportIds().catch((error) => {
+      log.error(`alert kind=abandoned error=${errorMessage(error)}`);
+      return [];
+    }),
+  ]);
   const oldestQueuedMs = queue.oldestAt ? now.getTime() - queue.oldestAt.getTime() : null;
   const alerts = alertsFor(spend.costCents, spend.capCents, oldestQueuedMs);
   if (alerts.includes("spend"))
@@ -134,6 +142,10 @@ export async function logAlerts(now = new Date()) {
   if (alerts.includes("queue"))
     log.warn(
       `alert kind=queue depth=${queue.depth} oldest_minutes=${Math.floor((oldestQueuedMs ?? 0) / 60_000)}`,
+    );
+  if (abandoned.length > 0)
+    log.warn(
+      `alert kind=abandoned reports=${abandoned.length} ids=${abandoned.slice(0, abandonedIdLimit).join(",")}`,
     );
 }
 
