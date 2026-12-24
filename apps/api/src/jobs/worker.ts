@@ -20,6 +20,7 @@ const handlers: Record<string, Handler> = {
 
 const pollMs = 5_000;
 const maxAttempts = 3;
+const lastFailureAttempt = 9;
 const retryDelay = sql`now() + interval '30 seconds'`;
 const staleBefore = sql`now() - interval '10 minutes'`;
 
@@ -74,12 +75,19 @@ async function runJob(job: Job) {
     const message = errorMessage(error);
     const final = !handler || job.attempts >= maxAttempts;
     let status: Job["status"] = final ? "failed" : "queued";
-    if (final && handler) {
+    let abandoned = job.attempts > lastFailureAttempt;
+    let detail = message;
+    if (final && handler && !abandoned) {
       try {
         await handler.fail(job.payload, error);
       } catch (failure) {
-        status = "running";
-        log.error(`${line} step=fail error=${errorMessage(failure)}`);
+        if (job.attempts === lastFailureAttempt) {
+          abandoned = true;
+          detail = `${message} failure=${errorMessage(failure)}`;
+        } else {
+          status = "running";
+          log.error(`${line} step=fail error=${errorMessage(failure)}`);
+        }
       }
     }
     await db
@@ -92,7 +100,15 @@ async function runJob(job: Job) {
         ...(!final && { runAfter: retryDelay }),
       })
       .where(eq(jobs.id, job.id));
-    log.error(`${line} status=${final ? status : "retry"} error=${message}`);
+    if (job.attempts > lastFailureAttempt && handler) {
+      try {
+        await handler.fail(job.payload, error);
+      } catch (failure) {
+        detail = `${message} failure=${errorMessage(failure)}`;
+      }
+    }
+    const outcome = abandoned ? "abandoned" : final ? status : "retry";
+    log.error(`${line} status=${outcome} error=${detail}`);
   }
 }
 
@@ -102,7 +118,9 @@ async function tick() {
     await logAlerts();
     await sweepIfDue();
     const job = await claimJob();
-    if (job && !(await parkIfOverBudget(job))) await runJob(job);
+    if (job && (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job)))) {
+      await runJob(job);
+    }
   } catch (error) {
     log.error(`worker tick failed: ${errorMessage(error)}`);
   }
