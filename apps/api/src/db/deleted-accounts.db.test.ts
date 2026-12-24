@@ -10,6 +10,7 @@ import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
   debitReportCredit,
+  insertGrant,
   lockUserCredits,
   refundReportCredit,
 } from "../modules/credits/credits.repo.js";
@@ -137,6 +138,7 @@ async function race(userId: string, write: () => Promise<unknown>, deleting = fa
     }
   }
   expect.soft(blocked).toBe(true);
+  return result;
 }
 
 test("Account deletion waits for the owner's credit lock and commits the account log.", async () => {
@@ -146,6 +148,26 @@ test("Account deletion waits for the owner's credit lock and commits the account
   expect(await db.$count(profiles, eq(profiles.id, profileId))).toBe(0);
   const rows = await db.select().from(deletionLog).where(eq(deletionLog.userIdHash, userIdHash));
   expect(rows).toMatchObject([{ scope: "account", counts: { profiles: 1, reports: 1 } }]);
+});
+
+const deletedGrantMessage = "This account is deleted. No credits were added.";
+
+test("A pending grant adds no ledger row after deletion commits.", async () => {
+  const userId = testOwner();
+  const result = await race(userId, () => insertGrant(userId, 2, "Test"));
+  expect(await db.$count(creditsLedger, eq(creditsLedger.userId, userId))).toBe(0);
+  expect(result).toMatchObject({ status: "rejected", reason: { message: deletedGrantMessage } });
+});
+
+test("A grant for an already deleted account is rejected and adds no ledger row.", async () => {
+  const userId = testOwner();
+  await db.insert(deletionLog).values({
+    userIdHash: hash(userId),
+    scope: "account",
+    counts: { profiles: 0, reports: 0, files: 0 },
+  });
+  await expect.soft(insertGrant(userId, 2, "Test")).rejects.toThrow(new Error(deletedGrantMessage));
+  expect(await db.$count(creditsLedger, eq(creditsLedger.userId, userId))).toBe(0);
 });
 
 test.each(["report debit", "report refund", "question pack"] as const)(

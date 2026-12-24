@@ -130,5 +130,11 @@ export async function debitQuestionPack(
 }
 
 export async function insertGrant(userId: string, delta: number, note: string) {
-  await db.insert(creditsLedger).values({ userId, delta, reason: "grant", note });
+  await db.transaction(async (tx) => {
+    await lockUserCredits(tx, userId);
+    if (await isAccountDeleted(userId, tx)) {
+      throw new Error("This account is deleted. No credits were added.");
+    }
+    await tx.insert(creditsLedger).values({ userId, delta, reason: "grant", note });
+  });
 }
