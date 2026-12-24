@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
@@ -10,6 +10,7 @@ import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
   debitReportCredit,
+  insertGrant,
   lockUserCredits,
   refundReportCredit,
 } from "../modules/credits/credits.repo.js";
@@ -21,6 +22,7 @@ import {
   insertDraftReport,
   queueDraftReport,
   requeueFailedReport,
+  saveReportResult,
 } from "../modules/reports/reports.repo.js";
 import { db } from "./client.js";
 import {
@@ -34,6 +36,7 @@ import {
   reportFiles,
   reports,
   storageDeletions,
+  studies,
   userKeys,
 } from "./schema.js";
 import { cipherFor, forgetUserKey } from "./user-keys.js";
@@ -137,6 +140,7 @@ async function race(userId: string, write: () => Promise<unknown>, deleting = fa
     }
   }
   expect.soft(blocked).toBe(true);
+  return result;
 }
 
 test("Account deletion waits for the owner's credit lock and commits the account log.", async () => {
@@ -146,6 +150,26 @@ test("Account deletion waits for the owner's credit lock and commits the account
   expect(await db.$count(profiles, eq(profiles.id, profileId))).toBe(0);
   const rows = await db.select().from(deletionLog).where(eq(deletionLog.userIdHash, userIdHash));
   expect(rows).toMatchObject([{ scope: "account", counts: { profiles: 1, reports: 1 } }]);
+});
+
+const deletedGrantMessage = "This account is deleted. No credits were added.";
+
+test("A pending grant adds no ledger row after deletion commits.", async () => {
+  const userId = testOwner();
+  const result = await race(userId, () => insertGrant(userId, 2, "Test"));
+  expect(await db.$count(creditsLedger, eq(creditsLedger.userId, userId))).toBe(0);
+  expect(result).toMatchObject({ status: "rejected", reason: { message: deletedGrantMessage } });
+});
+
+test("A grant for an already deleted account is rejected and adds no ledger row.", async () => {
+  const userId = testOwner();
+  await db.insert(deletionLog).values({
+    userIdHash: hash(userId),
+    scope: "account",
+    counts: { profiles: 0, reports: 0, files: 0 },
+  });
+  await expect.soft(insertGrant(userId, 2, "Test")).rejects.toThrow(new Error(deletedGrantMessage));
+  expect(await db.$count(creditsLedger, eq(creditsLedger.userId, userId))).toBe(0);
 });
 
 test.each(["report debit", "report refund", "question pack"] as const)(
@@ -171,6 +195,86 @@ test.each(["report debit", "report refund", "question pack"] as const)(
     expect(await ledger()).toEqual(before);
   },
 );
+
+test("A report save fails when the profile is deleted before it writes.", async () => {
+  const { userId, profileId, reportId } = await fixture();
+  await cipherFor(userId);
+  const transaction = db.transaction.bind(db);
+  const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (callback, config) => {
+    await db.delete(profiles).where(eq(profiles.id, profileId));
+    return transaction(callback, config);
+  });
+  try {
+    await expect(
+      saveReportResult(reportId, {}, [{ reportId, rawName: "Test" }], [], []),
+    ).rejects.toMatchObject({ cause: { code: "23503" } });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("A report save does not deadlock with account deletion.", async () => {
+  const { userId, reportId } = await fixture();
+  await cipherFor(userId);
+  const lab = randomUUID();
+  const film = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
+    await db.delete(storageDeletions).where(inArray(storageDeletions.storagePath, [lab, film]));
+  });
+  await db.insert(reportFiles).values([
+    { id: lab, reportId, storagePath: lab, mime: "application/pdf", size: 1, pageIndex: 0 },
+    { id: film, reportId, storagePath: film, mime: "image/jpeg", size: 1, pageIndex: 1 },
+  ]);
+
+  let pending: Promise<PromiseSettledResult<void>[]> | undefined;
+  const deletion = db.transaction(async (tx) => {
+    await lockUserCredits(tx, userId);
+    await tx.select().from(reportFiles).where(eq(reportFiles.id, film)).for("update");
+    const study = {
+      reportId,
+      kind: "xray" as const,
+      reportFileId: lab,
+      filmFileId: film,
+      pageIndex: 0,
+    };
+    pending = Promise.allSettled([
+      saveReportResult(
+        reportId,
+        {},
+        [],
+        [],
+        [],
+        [{ study, measurements: [] }],
+        [],
+        [{ id: lab, labName: "Test" }],
+      ),
+    ]);
+    await vi.waitFor(
+      async () => {
+        const waiting = await tx.execute(sql`
+        select 1 from pg_locks
+        where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+        expect(waiting.length).toBeGreaterThan(0);
+      },
+      { interval: 10, timeout: 2000 },
+    );
+    await tx.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
+    await tx.insert(deletionLog).values({
+      userIdHash: hash(userId),
+      scope: "account",
+      counts: { profiles: 1, reports: 1, files: 2 },
+    });
+  });
+
+  const results = await Promise.allSettled([deletion]);
+  const saves = await pending;
+  expect(results).toMatchObject([{ status: "fulfilled" }]);
+  expect(saves).toMatchObject([{ status: "fulfilled" }]);
+  expect(await db.$count(studies, eq(studies.reportId, reportId))).toBe(0);
+  expect(await db.$count(reportFiles, eq(reportFiles.reportId, reportId))).toBe(0);
+});
 
 test("A pending draft creates neither report nor file after deletion commits.", async () => {
   const { userId, profileId } = await fixture();
