@@ -1,0 +1,42 @@
+{
+  "note": "T-f. Method words printed in the name cell are part of the name.",
+  "pages": [
+    [
+      "Calculated VLDL           21                        mg/dL",
+      "Kinetic Urea              32                        mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Calculated VLDL", 21, "mg/dL", null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Kinetic Urea", 32, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["VLDL", 21, "mg/dL", null, 1],
+      "why": "Method prefix removed from Calculated VLDL",
+      "replaces": 0
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Urea", 32, "mg/dL", null, 1],
+      "why": "Method prefix removed from Kinetic Urea",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

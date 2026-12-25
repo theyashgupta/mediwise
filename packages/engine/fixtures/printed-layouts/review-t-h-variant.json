@@ -1,0 +1,37 @@
+{
+  "note": "T-h. The second line identifies the laboratory.",
+  "pages": [
+    [
+      "Laboratory Findings",
+      "Pebble Finch Diagnostics",
+      "",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": "Pebble Finch Diagnostics",
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "labName",
+      "why": "Document heading as lab",
+      "labName": "Laboratory Findings"
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "note": "The HBsAg result cell is empty.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "14, Example Enclave, Indore, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 29 Y/M",
+      " Sample ID : SD25-803            Ref Doctor : Self",
+      " Collected: 17/04/2025 07:45     Reported: 17/04/2025 16:20",
+      "",
+      "Red Cell Indices",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. MCV                      90            fL               80 - 100",
+      " 2. MCH                      32            pg               27 - 33",
+      " 3. MCHC                     31            g/dL             31 - 36",
+      "",
+      "Serology",
+      " Test                            Result           Reference",
+      " HBsAg                                            Non Reactive",
+      " HCV                             Reactive         Non Reactive",
+      "",
+      "Immunoassays",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " hs-CRP                          <0.3             mg/L               < 3",
+      " IgE                             >500             IU/mL              < 100",
+      " RF                              <10              IU/mL              < 14",
+      " Anti TPO                        <5               IU/mL              < 34",
+      "",
+      "Lipid Profile",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Total Cholesterol              175                < 200                             mg/dL",
+      " HDL Cholesterol                53                 > 40                              mg/dL",
+      " LDL Cholesterol                99                 < 130                             mg/dL",
+      " Triglycerides                  109                < 150                             mg/dL",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-04-17",
+  "reportedAt": "2025-04-17",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["MCV", 90, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 32, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 31, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["HCV", "Reactive", null, "Non Reactive", 1],
+      "panel": "Serology",
+      "class": "comparisons"
+    },
+    {
+      "row": ["hs-CRP", "<0.3", "mg/L", "< 3", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["IgE", ">500", "IU/mL", "< 100", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    { "row": ["RF", "<10", "IU/mL", "< 14", 1], "panel": "Immunoassays", "class": "comparisons" },
+    {
+      "row": ["Anti TPO", "<5", "IU/mL", "< 34", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["Total Cholesterol", 175, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 53, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 99, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 109, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "comparisons",
+      "panel": "Serology",
+      "row": ["HBsAg", "Non Reactive", null, null, 1],
+      "why": "Blank HBsAg takes reference",
+      "replaces": null
+    },
+    {
+      "class": "comparisons",
+      "panel": "Serology",
+      "row": ["HCV", "Non Reactive", null, "Non Reactive", 1],
+      "why": "HCV takes reference",
+      "replaces": 3
+    },
+    {
+      "row": ["hs-CRP", 0.3, "mg/L", "< 3", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "hs-CRP loses comparison",
+      "replaces": 4
+    },
+    {
+      "row": ["IgE", 500.0, "IU/mL", "< 100", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "IgE loses comparison",
+      "replaces": 5
+    },
+    {
+      "row": ["RF", 10.0, "IU/mL", "< 14", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "RF loses comparison",
+      "replaces": 6
+    },
+    {
+      "row": ["Anti TPO", 5.0, "IU/mL", "< 34", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "Anti TPO loses comparison",
+      "replaces": 7
+    }
+  ],
+  "wrongReads": []
+}

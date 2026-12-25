@@ -1,0 +1,37 @@
+{
+  "note": "T-g. History qualifiers apply only to their own fields.",
+  "pages": [
+    [
+      "Past History : Nil     Collected : 12-Mar-2025",
+      "Last Meal : 9 PM     Reported : 25/03/2025",
+      "",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": "2025-03-12",
+  "reportedAt": "2025-03-25",
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "reportedAt",
+      "why": "Collection date as report date",
+      "reportedAt": "2025-03-12"
+    }
+  ]
+}

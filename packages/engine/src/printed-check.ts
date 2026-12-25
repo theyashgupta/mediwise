@@ -1,4 +1,15 @@
 import { derived, findMarker, markers, normalizeName } from "./catalog/index.js";
+import { dateMatches, hasLab } from "./printed-metadata.js";
+import { cellsOf, type Columns, tableHeader, tableLine, resultBlock } from "./printed-columns.js";
+import {
+  isAnnotation,
+  isReportStructure,
+  isMethod,
+  isHistory,
+  isPanel,
+  nonResultSection,
+  specimen,
+} from "./printed-sections.js";
 import { isPopulationRow } from "./printed-names.js";
 
 export type PrintedRow = readonly [
@@ -10,6 +21,7 @@ export type PrintedRow = readonly [
 ];
 export type PrintedRead = {
   rows: readonly PrintedRow[];
+  panels?: readonly (string | null)[];
   collectedAt?: string | null;
   reportedAt?: string | null;
   dateAmbiguous?: boolean;
@@ -18,13 +30,28 @@ export type PrintedRead = {
 
 type RowRule = "L1" | "L2" | "L3" | "L4" | "L5";
 type DateField = "collectedAt" | "reportedAt";
-type Line = { page: number; line: number };
-type Result = { source: Line; value: string; units: string[]; ranges: string[]; dual: boolean };
+type Line = {
+  page: number;
+  line: number;
+  specimen: string;
+  historical: boolean;
+  collectionDate?: string;
+  grouped: boolean;
+};
+type Result = {
+  source: Line;
+  value: string;
+  flag?: string;
+  units: string[];
+  ranges: string[];
+  scaled?: boolean;
+  dual: boolean;
+};
 type Entry = { results: Result[]; failure: "L2" | "L5" };
 
 const textKey = (s: string) => s.normalize("NFKC").toLowerCase().trim();
 const fold = (s: string) => textKey(s).replace(/\s+/g, " ");
-const key = (s: string) => fold(s).replace(/[^\p{L}\p{N}%#]/gu, "");
+const key = (s: string) => fold(s).replace(/[^\p{L}\p{N}%#+/]/gu, "");
 const devanagari = /[\u0900-\u097f]/;
 const aliases = new Set(
   [...markers, ...derived]
@@ -58,18 +85,25 @@ const number = String.raw`-?\d+(?:[.,]\d+)*`;
 const measured = String.raw`(?:[<>]=?\s*|[≤≥]\s*)?${number}`;
 const interval = String.raw`${number}\s*(?:[-–—]|to)\s*${number}`;
 const limit = String.raw`(?:[<>](?:\s*(?:or\s*)?=)?|[≤≥]|up\s*to)\s*${number}`;
-const reference = String.raw`(?:(?:male|female|men|women|normal|desirable|ref(?:erence)?(?: range)?)\s*:?\s*)?(?:\(\s*${interval}\s*\)|${interval}|${limit})`;
-const qualitative = String.raw`(?:non[ -]?reactive|reactive|negative|positive|absent|present|normal|trace|nil)`;
+const population = String.raw`(?:male|female|men|women|child(?:ren)?|adults?|infants?|neonates?|elderly|[<>]?\s*\d+(?:\s*[-–]\s*\d+)?\s*(?:years?|yrs?|months?|days?)|(?:near )?optimal|borderline(?: high)?|(?:very )?(?:high|low)(?: risk)?|normal|desirable|ref(?:erence)?(?: range)?)`;
+const singleRange = String.raw`(?:${population}\s*:?\s*)?(?:\(\s*${interval}\s*\)|${interval}|${limit}(?::\d+)?)`;
+const reference = String.raw`${singleRange}(?:,\s+${singleRange})*`;
+const qualitative = String.raw`(?:non[ -]?reactive|reactive|negative|positive|absent|present|normal|trace|nil|few|occasional|rare|many|not (?:seen|detected|present)|detected|(?:slightly )?(?:turbid|cloudy)|clear|present \(\++\)|\d\+|\d+:\d+)`;
 const flag = String.raw`(?:high|low|hh?|ll?|\*+|↑|↓)`;
+const flaggedValue = new RegExp(String.raw`^(?:(${flag})\s*)?(${number})(?:\s*(${flag}))?$`);
+const leadingFlag = new RegExp(String.raw`^(${flag})\s*(?=\d)`, "i");
+const trailingFlag = new RegExp(`(?:^| )(${flag})(?: |$)`);
+const scaleUnit = /^(?:lakhs?|lacs?|thousands?|millions?|x?10\^[36]|x1000)(?:\/|$)/;
 const multiplier = String.raw`(?:10\^\d+|x1000)`;
 const denominator = String.raw`(?:[a-z]+(?:\.[a-z]+)*[23]?|\d+(?:\.\d+)?(?:st|nd|rd|th)? ?[a-z]+\d*)`;
 const quotient = String.raw`(?:[a-z]+|${multiplier})?(?:/${denominator})+(?: (?:[a-z]{2,3}|creatinine|\([a-z]{2,8}\)))??`;
 const unit = String.raw`(?:${quotient}|${multiplier}|(?:[a-z]+ ?)?%|ph|ratio|fl|pg|mmhg|bpm|kg|cm|mm|seconds?|secs?)`;
+const standaloneValue = new RegExp("^" + measured + "$");
 const resultStart = new RegExp(`^${measured}`);
 const textResult = new RegExp(`^${qualitative}$`, "i");
 const wholeUnit = new RegExp(`^${unit}$`, "i");
 const comparator = /^[<>≤≥]/;
-const historicalValue = new RegExp(String.raw`^${measured}(?:\s*${flag})?$`, "i");
+
 const pair = new RegExp(String.raw`^(${measured})\s*(${unit})\s+(${measured})\s*(${unit})$`, "i");
 const standaloneRange = new RegExp(`^${reference}$`, "i");
 const tail = new RegExp(
@@ -96,15 +130,43 @@ function rangeKey(raw: string) {
     .replace(/–|—|(?<=\d)to/g, "-");
 }
 
+function printedNumber(
+  value: string,
+  unit: string | undefined,
+  range: string | undefined,
+  grouped: boolean,
+) {
+  if (!/^\d{1,3}[.,]\d{3}$/.test(value)) return value;
+  if (
+    unit &&
+    /^(?:cells?)?\/(?:cumm|cu\.mm|mm3|ul)$/.test(unit) &&
+    range &&
+    (/^\d{3,}\s*[-–]\s*\d{4,}$/.test(range) ||
+      (value.includes(",") &&
+        /^\d{1,3}(?:,\d{2,3})+,\d{3}\s*[-–]\s*\d{1,3}(?:,\d{2,3})+,\d{3}$/.test(range)))
+  )
+    return value.replace(/[.,]/, "");
+  if (!grouped && value.includes(",") && range && /\d,\d{1,2}\b/.test(range))
+    return decimal(value.replace(",", ".")) ?? value;
+  return value;
+}
+
 function sameValue(result: Result, value: PrintedRow[1], ambiguousPoint: boolean) {
   const printed = result.value;
+  if (
+    typeof value === "number" &&
+    printed === String(value) &&
+    !(ambiguousPoint && /\.\d{3}$/.test(printed))
+  )
+    return true;
   if (typeof value === "string" && textKey(value).replace(/^([<>])\s+/, "$1") === printed)
     return true;
   const canonical = decimal(printed, ambiguousPoint);
-  return (
-    canonical !== undefined &&
-    canonical === decimal(String(value).replace(/(?<=\d)\s*(?:HH?|LL?|High|Low|\*+|↑|↓)$/i, ""))
-  );
+  const claimed = flaggedValue.exec(textKey(String(value)));
+  if (claimed?.[1] && claimed[3]) return false;
+  const mark = claimed?.[1] ?? claimed?.[3];
+  if (mark && mark !== result.flag) return false;
+  return canonical !== undefined && canonical === decimal(claimed?.[2] ?? String(value));
 }
 
 function rangeLines(lines: string[], i: number) {
@@ -124,23 +186,42 @@ function parse(
   source: Line,
   lines: string[],
   header: Columns | undefined,
-  aligned: boolean,
 ): Entry {
   const invalid: Entry = { results: [], failure: "L2" };
   const conflict: Entry = { results: [], failure: "L5" };
   const next = lines[source.line]?.trim() ?? "";
   const previous = lines[source.line - 2]?.trim() ?? "";
+  if (/^(?:[<>]=?|[≤≥])$/.test(previous)) {
+    if (!/^\d/.test(body)) return invalid;
+    body = previous + body;
+  }
+  const continuation = next.replace(/^\((.*)\)$/, "$1");
+  if (wholeUnit.test(unitKey(continuation)) && !/\s{2}/.test(next)) {
+    const [first, ...rest] = body.split(gap);
+    if (rest.length === 0 || (rest.length === 1 && standaloneRange.test(rest[0]!)))
+      body = [first, continuation, ...rest].join("  ");
+  }
   if (/^\d{1,2}$/.test(previous) && /^10\s*\//.test(body)) return invalid;
   if (/\d\s*[-–—]$/.test(body) && /^-?\d+([.,]\d+)?$/.test(next)) body += " " + next;
   else if (/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(next)) return invalid;
+  if (
+    header?.cols.some((c) => c.role === "unit") &&
+    !header.cols.some((c) => c.role === "previous" || c.role === "control")
+  ) {
+    body = body.replace(/^(\d+(?:[.,]\d+)?) \1(?=\s{2,})/, "$1");
+  }
+  if (
+    /^(?:blood group|abo(?: group)?)$/i.test(name) &&
+    /^(?:ab?|b|o)\s+(?:positive|negative)$/i.test(body)
+  )
+    body = fold(body);
   const cells = body.split(gap);
   if (
     textResult.test(cells[0]!) &&
     textResult.test(cells[1] ?? "") &&
     fold(cells[0]!) !== fold(cells[1]!)
   ) {
-    if (!header || header.reference < 0 || header.result < 0) return invalid;
-    if (header.reference < header.result) body = [cells[1], cells[0], ...cells.slice(2)].join("  ");
+    if (!header?.cols.some((c) => c.role === "reference")) return invalid;
   }
   const dual = pair.exec(unitKey(body));
   if (dual) {
@@ -153,14 +234,19 @@ function parse(
         value: dual[i]!,
         units: [dual[i + 1]!],
         ranges: [],
-        dual: true,
+        dual: dual[i + 1] !== "%" || !header?.cols.some((c) => c.role === "absolute"),
       })),
     };
   }
+  const prefix = leadingFlag.exec(body);
+  if (prefix) body = body.slice(prefix[0].length);
   const [cell] = body.split(gap);
-  const count = /^\d+-\d+(?=\s|$)/.exec(body);
-  const numeric = resultStart.exec(body);
+  const count = /^\d+\s*-\s*\d+(?=\s|$)/.exec(body);
+  if (count && /\s/.test(count[0]) && !header) return invalid;
+  const numeric = textResult.test(cell!) ? null : resultStart.exec(body);
   const value = count?.[0] ?? numeric?.[0] ?? cell!;
+  if (source.grouped && /,/.test(value) && !/^\d{1,3}(?:,\d{2,3})*,\d{3}$/.test(value))
+    return invalid;
   if (!numeric && (textResult.test(next) || !isTextResult(name, value))) return invalid;
   if (numeric && /^\d+[./-]\d+[./-]\d+$/.test(value)) return invalid;
   const rest = unitKey(body.slice(value.length));
@@ -174,17 +260,22 @@ function parse(
   const annotation = reversed?.[3];
   if (annotation) units.push(printedUnit + annotation);
   const range = fields?.[2] ?? reversed?.[1];
+  if (count && header && !range) return invalid;
   const ranges = rangeLines(lines, source.line - 1);
   if (range) ranges.unshift(range);
-  if (comparator.test(value) && printedUnit && !ranges.length && !aligned) return invalid;
+  if (comparator.test(value) && printedUnit && !ranges.length && !header) return invalid;
   const bare = ranges.map((r) =>
     r
       .replace(/^(?:male|female|men|women|normal|desirable|ref(?:erence)?(?: range)?)\s*:?\s*/i, "")
       .replace(/^\((.*)\)$/, "$1"),
   );
-  if (ranges.length > 1) ranges.push(ranges.join(", "), bare.join(", "));
-  ranges.push(...bare);
-  if (range) {
+  if (ranges.length > 1) {
+    const joined = ranges.join(", ");
+    ranges.length = 0;
+    ranges.push(joined);
+    if (!header) ranges.push(...bare, bare.join(", "));
+  } else ranges.push(...bare);
+  if (range && ranges[0] === range) {
     for (const u of units) ranges.push(range + " " + u);
     if (annotation) ranges.push(range + annotation);
   }
@@ -193,7 +284,17 @@ function parse(
     results: [
       {
         source,
-        value: textKey(value).replace(/^([<>])\s+/, "$1"),
+        value: printedNumber(
+          textKey(value).replace(/^([<>])\s+/, "$1"),
+          printedUnit,
+          range,
+          source.grouped,
+        ),
+        flag: prefix?.[1]?.toLowerCase() ?? trailingFlag.exec(rest)?.[1],
+        scaled:
+          !!printedUnit &&
+          scaleUnit.test(printedUnit) &&
+          (!!header || gap.test(body) || /count|cytes|phils|platelet|\b[wr]bc\b/i.test(name)),
         units,
         ranges: ranges.map(rangeKey),
         dual: false,
@@ -207,7 +308,11 @@ const inline = new RegExp(String.raw`\s+(?=(?:[<>≤≥]=?\s*)?-?\d|${qualitativ
 
 function splitLine(line: string) {
   const text = line.replace(serial, "");
-  const at = (gap.exec(text) ?? inline.exec(text))?.index;
+  const overflow = /\)\s(?=[<>≤≥]?\d+(?:[.,]\d+)?\s{2,})/.exec(text);
+  const at =
+    overflow && !gap.test(text.slice(0, overflow.index))
+      ? overflow.index + 1
+      : (gap.exec(text) ?? inline.exec(text))?.index;
   if (!at) return;
   const name = text.slice(0, at).trim();
   if (
@@ -224,6 +329,9 @@ function splitLine(line: string) {
 function isTextResult(name: string, value: string) {
   return (
     textResult.test(value) ||
+    (/^(?:abo|blood|rh)\b/i.test(name) &&
+      /^(?:a|b|ab|o)(?: (?:positive|negative))?$/i.test(value)) ||
+    (/^peripheral smear\b/i.test(name) && /^[\p{L} .,()-]+$/u.test(value)) ||
     (/^[\p{L} ./()-]+$/u.test(value) &&
       (findMarker(name)?.unit === "text" || findMarker(name, "urine")?.unit === "text"))
   );
@@ -238,67 +346,74 @@ function hasValue(line: string) {
   );
 }
 
-function isReportStructure(line: string) {
-  return (
-    /\b(?:panel|profile|function tests?)$/i.test(line) ||
-    /^(?:end of (?:the )?report|page \d+)\b/i.test(line) ||
-    /^(?:method(?:ology)?\s*:|\(?ise\b)|\buv\)?$/i.test(line)
-  );
-}
-
 function joinedName(lines: string[], index: number, name: string) {
+  const fraction = /^(?:total|direct|indirect|free|conjugated|unconjugated|bound)$/i;
+  if (fraction.test(name)) {
+    const indent = lines[index]!.search(/\S/);
+    if (indent <= 0) return;
+    for (let i = index - 1; i >= Math.max(0, index - 8); i--) {
+      const prev = lines[i]!;
+      if (!prev.trim()) return;
+      if (prev.search(/\S/) < indent) {
+        if (
+          !isReportStructure(prev.trim()) &&
+          !tableHeader(prev) &&
+          !hasValue(prev) &&
+          !fraction.test(prev.trim())
+        )
+          return prev.trim() + " " + name;
+        return;
+      }
+      if (prev.search(/\S/) !== indent || !fraction.test(splitLine(prev.trim())?.name ?? ""))
+        return;
+    }
+    return;
+  }
   let joined = name;
   for (const offset of [-1, 1]) {
-    const part = lines[index + offset]?.trim();
+    let part = lines[index + offset]?.trim();
+    if (
+      offset < 0 &&
+      part === "" &&
+      fraction.test(lines[index - 2]?.trim() ?? "") &&
+      !hasValue(lines[index - 3] ?? "")
+    )
+      return;
+    if (
+      part &&
+      /^method(?:ology)?\s*:/i.test(part) &&
+      /\b(?:hdl|ldl|vldl|ionized|free|total)\b/i.test(part)
+    )
+      return;
+    const qualifier =
+      part &&
+      (/^\(ise\s+ioni[sz]ed\)$/i.test(part) ||
+        /^(?:urine \d+\s*h(?:ours?|rs?)?|dihydroxy \d+,\d+)$/i.test(part));
+    part = part?.replace(/^(\([^)]+\))\s+(?:enzymatic|kinetic|colorimetric|assay|uv)\b.*$/i, "$1");
     if (
       !part ||
       !/\p{L}/u.test(part) ||
       standaloneRange.test(part) ||
-      hasValue(part) ||
+      wholeUnit.test(unitKey(part.replace(/^\((.*)\)$/, "$1"))) ||
+      (!qualifier && (hasValue(part) || (gap.test(part) && /\d/.test(part)))) ||
       textResult.test(part) ||
-      tableHeader(part) ||
-      isReportStructure(part) ||
+      tableHeader(part)?.cols.length ||
+      (!qualifier && isReportStructure(part)) ||
       /\d+[./-]\d+[./-]\d+/.test(part)
     )
       continue;
-    if (hasValue(lines[index + 2 * offset] ?? "")) return;
+    if (tableHeader(part) || hasValue(lines[index + 2 * offset] ?? "")) return;
+    if (
+      !qualifier &&
+      !/^(?:\([^)]+\)|(?:hdl|ldl|vldl)(?:\s+direct| \(ref\. \d+\))?|reverse|fetal|corrected|bioavailable|spot(?: urine)?|urinary|urine:?|24[ -]?hour urine|pleural fluid|1,25[- ]dihydroxy|corpuscular|clearance|receptor antibody|capacity \([a-z]+\)|ca \d+|f)$/i.test(
+        part,
+      ) &&
+      !fraction.test(part)
+    )
+      return;
     joined = offset < 0 ? part + " " + joined : joined + " " + part;
   }
   return joined;
-}
-
-type Columns = { result: number; previous: number; reference: number; unit: number };
-function tableHeader(line: string): Columns | undefined {
-  const result = line.search(/\b(?:result|ergebnis)\b/i);
-  const previous = line.search(/\b(?:previous|prior|vorwert)\b/i);
-  const reference = line.search(/\b(?:ref(?:erence)?|range|referenzbereich)\b/i);
-  const unit = line.search(/\b(?:units?|einheit)\b/i);
-  if (!/\b(?:test|analyte|investigation|parameter|untersuchung)\b/i.test(line) && result < 0)
-    return;
-  if (Math.max(result, previous, reference, unit) < 0) return;
-  if (hasValue(line) || /(?:^|\s)[<>≤≥]?\d+(?:[.,]\d+)?(?=\s|$)/.test(line)) return;
-  return { result, previous, reference, unit };
-}
-
-function inResultColumn({ result, previous, reference, unit }: Columns, position: number) {
-  return (
-    result >= 0 &&
-    position >= result &&
-    [previous, reference, unit].every((start) => start <= result || position < start)
-  );
-}
-
-/** Preserve horizontal offsets so a blank result cannot shift history into its place. */
-function currentBlock(raw: string, header: Columns | undefined) {
-  if (!header || header.previous < 0) return raw;
-  const end = Math.min(
-    ...Object.values(header).filter((start) => start > header.previous),
-    raw.length,
-  );
-  if (end <= header.previous || !/\s{2}$/.test(raw.slice(0, header.previous))) return raw;
-  const old = raw.slice(header.previous, end).trim();
-  if (!historicalValue.test(old)) return raw;
-  return raw.slice(0, header.previous) + " ".repeat(end - header.previous) + raw.slice(end);
 }
 
 function needsRow(line: string, next: string) {
@@ -332,89 +447,12 @@ function blocks(line: string) {
   }
   return [line];
 }
-const months =
-  "january february march april may june july august september october november december".split(
-    " ",
-  );
-
-const labels = {
-  collectedAt: /(?:sample drawn|date taken|prélèvement|collected|collection|entnahme(?:datum)?)/,
-  reportedAt:
-    /(?:report(?: date| print time| released)|reporting time|reported|befunddatum|édité le)/,
-};
-
-function dateOrder(document: string) {
-  const orders = new Set<string>();
-  for (const d of document.matchAll(/\b(\d{1,2})([./-])(\d{1,2})\2\d{4}\b/g)) {
-    const a = Number(d[1]),
-      b = Number(d[3]);
-    if (a > 12 && a <= 31 && b >= 1 && b <= 12) orders.add("day");
-    if (b > 12 && b <= 31 && a >= 1 && a <= 12) orders.add("month");
-  }
-  return orders.size > 1 ? "conflict" : orders.values().next().value;
-}
-
-function dateMatches(pages: readonly string[], field: DateField, iso: string, ambiguous: boolean) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(iso)) return false;
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
-  if (!month || month > 12 || !day || day > new Date(Date.UTC(year, month, 0)).getUTCDate())
-    return false;
-  let order = dateOrder(pages.join("\n"));
-  const pattern = new RegExp(
-    String.raw`(?:^[ \t]*| {2,}|\t)(?:(?:date(?: of)?|sample|specimen|final) )?${labels[field].source}(?: (?:date(?: & time)?|time|at|on))?[ \t]*:?[ \t]*(?=\d|[a-z]+ +\d)`,
-    "gim",
-  );
-  let found = false;
-  for (const [i, page] of pages.entries()) {
-    for (const label of page.matchAll(pattern)) {
-      const raw = page.slice(label.index + label[0].length);
-      if (/^\d{1,2}:\d{2}\b/.test(raw)) continue;
-      if (!matches(raw)) return false;
-      if (i < 2) found = true;
-    }
-  }
-  return found;
-
-  function matches(raw: string) {
-    if (/^\d{4}-\d\d-\d\d(?:\b|T\d\d:\d\d)/.test(raw)) return raw.startsWith(iso);
-    const names = [months[month - 1]!, months[month - 1]!.slice(0, 3)];
-    const named = /^([a-z]+)\s+(\d{1,2}),?\s+(\d{4})\b/i.exec(raw);
-    if (named)
-      return (
-        names.includes(named[1]!.toLowerCase()) &&
-        Number(named[2]) === day &&
-        Number(named[3]) === year
-      );
-    const d = /^(\d{1,2})([./ -])([a-z]+|\d{1,2})\2(\d{4})\b/i.exec(raw);
-    if (!d || Number(d[4]) !== year) return false;
-    const a = Number(d[1]),
-      b = Number(d[3]);
-    if (Number.isNaN(b)) return day === a && names.includes(d[3]!.toLowerCase());
-    if (d[2] === ".") return a === day && b === month;
-    if (a === b) return a === day && b === month;
-    if (!order && ambiguous) order = a === day ? "day" : "month";
-    return (
-      (order === "day" && a === day && b === month) ||
-      (order === "month" && a === month && b === day)
-    );
-  }
-}
-
-function hasLab(page: string, lab: string) {
-  const excluded = /^(?:requested by|referred by|(?:ref )?doctor|patient(?: name)?|name|client)\b/i;
-  return page.split("\n").some((line) => {
-    const text = line.trim();
-    if (excluded.test(fold(text))) return false;
-    if ((" " + fold(text) + " ").startsWith(" " + lab + " ")) return true;
-    const fields = text.split(gap);
-    return fields.some(
-      (field, i) => fold(field) === lab && !excluded.test(fold(fields[i - 1] ?? "")),
-    );
-  });
-}
-
 /** Adjacent results can occupy separate rows in one table. Distant readings may belong to different visits. */
-function conflictingResults(groups: Map<string, Result[]>, ambiguousPoint: boolean) {
+function conflictingResults(
+  groups: Map<string, Result[]>,
+  ambiguousPoint: boolean,
+  bySpecimen = false,
+) {
   const conflicts = new Set<Result>();
   for (const group of groups.values()) {
     if (group.length < 2) continue;
@@ -430,7 +468,10 @@ function conflictingResults(groups: Map<string, Result[]>, ambiguousPoint: boole
       if (
         plain.some(
           (other) =>
-            (other.source.page !== page || Math.abs(other.source.line - line) !== 1) &&
+            (!bySpecimen || other.source.specimen === result.source.specimen) &&
+            (other.source.page !== page ||
+              Math.abs(other.source.line - line) !== 1 ||
+              other.source.collectionDate !== result.source.collectionDate) &&
             canonical(other) !== canonical(result),
         )
       )
@@ -440,10 +481,41 @@ function conflictingResults(groups: Map<string, Result[]>, ambiguousPoint: boole
   return conflicts;
 }
 
-/** Reuse the same evidence across alternative reads while keeping ownership local to each read. */
-export function preparePrintedCheck(pages: readonly string[]) {
+/** Bound the cache to the report so alternative reads can reuse normalized fields. */
+function normalizer(normalize: (s: string) => string) {
+  const values = new Map<string, string>();
+  return (s: string) => {
+    const known = values.get(s);
+    if (known !== undefined) return known;
+    const result = normalize(s);
+    if (values.size < 1024) values.set(s, result);
+    return result;
+  };
+}
+
+/** A replacement table must not inherit column positions from the last one. */
+function unknownHeader(line: string, smear: boolean) {
+  if (!gap.test(line.trim()) || isAnnotation(line) || hasValue(line) || /[.!?]$/.test(line)) return;
+  const cells = cellsOf(line);
+  if (
+    cells.length === 2 &&
+    (/^(?:non|direct)$/i.test(cells[1]![0]) ||
+      (smear && /^(?:rbc|wbc|platelets)$/i.test(cells[0]![0])))
+  )
+    return;
+  if (
+    cells.length >= 2 &&
+    cells.every((c) => /^[\p{L}][\p{L}\d .()/-]*$/u.test(c[0])) &&
+    !/\d/.test(cells[0]![0])
+  )
+    return { cols: [] };
+}
+
+function indexPages(pages: readonly string[]) {
+  const unreadable = new Set<string>();
   const byName = new Map<string, Entry>();
   const required: Line[] = [];
+  const observed = new Map<Line, string>();
   const groups = new Map<string, Result[]>();
   const unsupported = pages.some((page) => devanagari.test(page));
   let point = false;
@@ -453,30 +525,144 @@ export function preparePrintedCheck(pages: readonly string[]) {
   pages.forEach((page, p) => {
     const lines = page.split(/\r?\n/);
     let header: Columns | undefined;
+    let excluded = false;
+    let historical = false;
+    const grouped =
+      /\b\d{1,3}(?:(?:,\d{2,3})+,\d{3}\b|,\d{3}\s+(?:cells?)?\/(?:cumm|cu\.mm|mm3|ul)\b)/i.test(
+        page,
+      );
+    let sample = specimen(null);
+    let smear = false;
     lines.forEach((raw, i) => {
-      const heading = tableHeader(raw);
-      if (heading) {
-        header = heading;
+      const line = raw.trim();
+      const candidate = tableLine(raw, !!header);
+      const invalidated = candidate === "blocked";
+      const heading: Columns | undefined = invalidated
+        ? undefined
+        : (candidate ?? unknownHeader(raw, smear));
+      if (invalidated) header = { cols: [] };
+      const requiresRow =
+        invalidated ||
+        needsRow(line, lines[i + 1] ?? "") ||
+        (header?.cols.length === 0 &&
+          !heading &&
+          cellsOf(line)
+            .slice(1)
+            .some((cell) => standaloneValue.test(cell[0])));
+      const recordUnreadable = () => {
+        const fields = splitLine(line);
+        if (fields && hasValue(line)) unreadable.add(key(fields.name));
+        if (requiresRow && !historical && !excluded)
+          required.push({ page: p + 1, line: i + 1, specimen: sample, historical, grouped });
+      };
+      if (!heading && isAnnotation(line) && !hasValue(line)) return recordUnreadable();
+      if (isHistory(line)) {
+        historical = true;
+        if (heading) header = heading;
         return;
       }
-      const text = currentBlock(raw, header);
-      const parts = blocks(text.trim());
-      for (const block of parts) {
-        const source = { page: p + 1, line: i + 1 };
-        if (needsRow(parts.length === 1 ? raw.trim() : block, lines[i + 1] ?? ""))
-          required.push(source);
+      if (
+        !heading &&
+        /^(?:(?:positive|negative|assay) control|control(?: value| sample)?|normal pool|cut[ -]?off)\b/i.test(
+          line,
+        ) &&
+        hasValue(line)
+      )
+        return;
+      if (
+        (/\bquality control\b/i.test(line) || (!heading && nonResultSection(line))) &&
+        !hasValue(line)
+      ) {
+        excluded = true;
+        return;
+      }
+      if (
+        isPanel(line, excluded || historical) ||
+        (/^24[ -]?h(?:rs?|ours?)? urine$/i.test(line) && tableHeader(lines[i + 1] ?? ""))
+      ) {
+        excluded = false;
+        historical = false;
+        sample = specimen(line);
+        smear = /^peripheral (?:blood )?smear$/i.test(line);
+      }
+      if (
+        excluded ||
+        (!heading &&
+          isMethod(line) &&
+          !(hasValue(line) && /^(?:calculated|enzymatic|kinetic) [a-z]/i.test(line)))
+      )
+        return recordUnreadable();
+      if (heading) {
+        header = heading;
+        if (!requiresRow) return;
+      }
+      const boundary = header?.right?.cols[0]?.start;
+      if (
+        boundary !== undefined &&
+        cellsOf(raw).some((c) => c.index < boundary && c.index + c[0].length > boundary)
+      )
+        return recordUnreadable();
+      const parts =
+        boundary === undefined
+          ? header
+            ? [line]
+            : blocks(line)
+          : [raw.slice(0, boundary).trim(), raw.slice(boundary).trim()];
+      for (const [part, block] of parts.entries()) {
+        if (!block) continue;
+        const columns = part ? header?.right : header;
         const fields = splitLine(block);
+        const mapped =
+          fields && columns
+            ? resultBlock(
+                columns,
+                fields.body,
+                raw.indexOf(block, part ? boundary : 0) + block.length - fields.body.length,
+              )
+            : undefined;
+        const body = columns ? mapped?.body : fields?.body;
+        const source: Line = {
+          page: p + 1,
+          line: i + 1,
+          specimen: sample,
+          historical,
+          grouped,
+          collectionDate: mapped?.time?.match(/^\d{1,2}[./-]\S+/)?.[0],
+        };
+        if (!historical && (parts.length === 1 ? requiresRow : needsRow(block, lines[i + 1] ?? "")))
+          required.push(source);
         if (!fields || fields.bareInteger || unsupported) continue;
-        const name = joinedName(lines, i, fields.name);
-        if (!name) continue;
+        const name =
+          smear && !/^peripheral smear/i.test(fields.name)
+            ? "Peripheral Smear " + fields.name
+            : joinedName(lines, i, fields.name);
+        if (!name) {
+          if (
+            hasValue(block) &&
+            (columns ||
+              [lines[i - 1], lines[i + 1]].some(
+                (part) => part && gap.test(part.trim()) && !hasValue(part),
+              ))
+          ) {
+            unreadable.add(key(fields.name));
+          }
+          continue;
+        }
         const id = source.page + ":" + key(name);
-        const aligned =
-          !!header &&
-          inResultColumn(header, text.indexOf(block) + block.length - fields.body.length);
-        const entry: Entry =
-          header && header.previous >= 0 && !aligned
-            ? { results: [], failure: "L2" }
-            : parse(fields.name, fields.body, source, lines, header, aligned);
+        const entry: Entry = body
+          ? parse(name, body, source, lines, columns)
+          : { results: [], failure: "L2" };
+        if (!historical && entry.results.length) observed.set(source, key(name));
+        if (columns && !entry.results.length && hasValue(block)) {
+          unreadable.add(key(name));
+          const value = fields.body.split(gap)[0]!;
+          if (
+            !historical &&
+            !fields.name.endsWith(":") &&
+            (standaloneValue.test(value) || textResult.test(value))
+          )
+            observed.set(source, key(name));
+        }
         for (const result of entry.results) {
           if (
             /^[-<>]?(?:\d+\.\d{1,2}|0\.\d+)$/.test(result.value) ||
@@ -484,10 +670,26 @@ export function preparePrintedCheck(pages: readonly string[]) {
             result.ranges.some((r) => /(?:^|[^\d.])0\.\d/.test(r))
           )
             point = true;
-          const group = key(name) + "|" + (result.units[0] ?? "");
-          const prior = groups.get(group) ?? [];
-          prior.push(result);
-          groups.set(group, prior);
+          const keys = [key(name) + "|" + (result.units[0] ?? "")];
+          if (source.collectionDate) keys.push(key(name));
+          for (const group of keys) {
+            const prior = groups.get(group) ?? [];
+            prior.push(result);
+            groups.set(group, prior);
+          }
+        }
+        if (/^eGFR$/i.test(name)) {
+          const note = (lines[i + 1]?.trim() || lines[i + 2]?.trim()) ?? "";
+          const equations = [
+            ...note.matchAll(/\b(?:CKD[- ]EPI(?: (?:2009|2021))?|MDRD|Cockcroft[- ]Gault)\b/gi),
+          ];
+          const equation = equations[0];
+          if (
+            equations.length === 1 &&
+            equation &&
+            /\begfr is calculated (?:with|using|by)\b/i.test(note)
+          )
+            byName.set(source.page + ":" + key(name + " " + equation[0]), entry);
         }
         const known = byName.get(id);
         if (known) known.results.push(...entry.results);
@@ -495,8 +697,43 @@ export function preparePrintedCheck(pages: readonly string[]) {
       }
     });
   });
+  const tracked = new Set(required);
+  for (const [source, name] of observed) {
+    if (unreadable.has(name) && !tracked.has(source)) required.push(source);
+  }
   const ambiguousPoint = !point || comma;
   const conflicts = conflictingResults(groups, ambiguousPoint);
+  const specimenConflicts = conflictingResults(groups, ambiguousPoint, true);
+  return {
+    byName,
+    required,
+    unsupported,
+    ambiguousPoint,
+    conflicts,
+    specimenConflicts,
+    unreadable,
+  };
+}
+
+/** Reuse the same evidence across alternative reads while keeping ownership local to each read. */
+export function preparePrintedCheck(pages: readonly string[]) {
+  const {
+    byName,
+    required,
+    unsupported,
+    ambiguousPoint,
+    conflicts,
+    specimenConflicts,
+    unreadable,
+  } = indexPages(pages);
+  const claimName = normalizer(key);
+  const claimUnit = normalizer(unitKey);
+  const claimRange = normalizer(rangeKey);
+  const metadata = new Map<string, boolean>();
+  function cached(key: string, compute: () => boolean) {
+    if (!metadata.has(key)) metadata.set(key, compute());
+    return metadata.get(key)!;
+  }
   return (read: PrintedRead) => {
     const rejectedRows: { index: number; reason: "text_mismatch"; rule: RowRule }[] = [];
     const rejectedDates: { field: DateField; reason: "text_mismatch"; rule: "L6" }[] = [];
@@ -504,50 +741,86 @@ export function preparePrintedCheck(pages: readonly string[]) {
     const claims = new Map<string, number>();
     const covered = new Set<Line>();
     /** A conflicting first claim must not let a later duplicate reuse a single printed slot. */
-    function check([name, value, unit, range, page]: PrintedRow): RowRule | undefined {
-      const id = page + ":" + key(name);
+    function check(
+      [name, value, unit, range, page]: PrintedRow,
+      index: number,
+    ): RowRule | undefined {
+      const normalized = claimName(name);
+      const id = page + ":" + normalized;
       const entry = byName.get(id);
       if (!entry) return "L1";
-      const candidates = entry.results;
-      const count = (claims.get(id) ?? 0) + 1;
-      claims.set(id, count);
+      const panel = read.panels?.[index];
+      if (read.panels && panel === undefined) return "L1";
+      const candidates =
+        panel === undefined
+          ? entry.results
+          : entry.results.filter((r) => r.source.specimen === specimen(panel));
+      const claimId = panel === undefined ? id : id + "|" + specimen(panel);
+      const count = (claims.get(claimId) ?? 0) + 1;
+      claims.set(claimId, count);
       if (!candidates.length) return entry.failure;
       if (count > candidates.length) return "L5";
       const matching = candidates.filter((c) => sameValue(c, value, ambiguousPoint));
       if (!matching.length) return "L2";
       const withUnit = matching.filter((c) =>
-        unit === null ? !c.dual : c.units.includes(unitKey(unit)),
+        unit === null ? !c.dual && !c.scaled : c.units.includes(claimUnit(unit)),
       );
       if (!withUnit.length) return matching.every((c) => c.dual) ? "L5" : "L3";
       const withRange = withUnit.filter(
-        (c) => range === null || c.ranges.includes(rangeKey(range)),
+        (c) => range === null || c.ranges.includes(claimRange(range)),
       );
       if (!withRange.length) return "L4";
-      const owner = withRange.find((c) => !used.has(c) && !conflicts.has(c));
+      const ordered =
+        candidates.length > 1 &&
+        candidates.some((c) => c.value !== candidates[0]!.value) &&
+        read.rows.filter(
+          (r, i) =>
+            r[4] === page &&
+            claimName(r[0]) === normalized &&
+            (panel === undefined || specimen(read.panels![i]!) === specimen(panel)),
+        ).length === candidates.length;
+      if (ordered && !withRange.includes(candidates[count - 1]!)) return "L5";
+      const blocked = read.panels ? specimenConflicts : conflicts;
+      const owner = withRange.find((c) => !c.source.historical && !used.has(c) && !blocked.has(c));
       if (!owner) return "L5";
       used.add(owner);
+      if (unreadable.has(normalized)) return "L5";
       covered.add(owner.source);
     }
     read.rows.forEach((row, index) => {
-      const rule = check(row);
+      const rule = check(row, index);
       if (rule) rejectedRows.push({ index, reason: "text_mismatch", rule });
     });
+    const unambiguous = (field: DateField, date: string) =>
+      cached(field + date + false, () => dateMatches(pages, field, date, false));
+    const disclosed = !!(
+      read.dateAmbiguous &&
+      read.collectedAt &&
+      read.reportedAt &&
+      (unambiguous("collectedAt", read.collectedAt) || unambiguous("reportedAt", read.reportedAt))
+    );
     for (const field of ["collectedAt", "reportedAt"] as const) {
       const date = read[field];
       if (
         date != null &&
         (unsupported ||
           (read.collectedAt && read.reportedAt && read.reportedAt < read.collectedAt) ||
-          !dateMatches(pages, field, date, !!read.dateAmbiguous))
+          !cached(field + date + disclosed, () => dateMatches(pages, field, date, disclosed)))
       )
         rejectedDates.push({ field, reason: "text_mismatch", rule: "L6" });
     }
     const misses = required
       .filter((l) => !covered.has(l))
-      .map((l) => ({ ...l, rule: "R2" as const, reason: "low_coverage" as const }));
+      .map(({ page, line }) => ({
+        page,
+        line,
+        rule: "R2" as const,
+        reason: "low_coverage" as const,
+      }));
     const lab = fold(read.labName ?? "");
     const labNameRemoved =
-      read.labName != null && (!lab || unsupported || !hasLab(pages[0] ?? "", lab));
+      read.labName != null &&
+      (!lab || unsupported || !cached("lab:" + lab, () => hasLab(pages[0] ?? "", lab)));
     return { rejectedRows, rejectedDates, misses, labNameRemoved };
   };
 }

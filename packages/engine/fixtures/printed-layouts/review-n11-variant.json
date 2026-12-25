@@ -1,0 +1,40 @@
+{
+  "note": "N11. US letterhead. A patient or test name supplies no day-first clue.",
+  "pages": [
+    [
+      "Pebble Finch Diagnostics",
+      "Portland, OR 97205, USA",
+      "",
+      "Referral requirement: NABL accreditation",
+      "Drawn: 05/06/2025",
+      "",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": "2025-05-06",
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": "Pebble Finch Diagnostics",
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Day first from Referral requirement: NABL accreditation",
+      "collectedAt": "2025-06-05"
+    }
+  ]
+}

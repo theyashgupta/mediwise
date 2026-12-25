@@ -1,0 +1,40 @@
+{
+  "note": "N11. US letterhead. A patient or test name supplies no day-first clue.",
+  "pages": [
+    [
+      "Example Lab",
+      "Portland, OR 97205, USA",
+      "",
+      "Patient: India Carter",
+      "Collected: 03/04/2025",
+      "",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": "2025-03-04",
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Day first from Patient: India Carter",
+      "collectedAt": "2025-04-03"
+    }
+  ]
+}

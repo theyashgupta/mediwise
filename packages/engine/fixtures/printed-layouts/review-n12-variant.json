@@ -1,0 +1,36 @@
+{
+  "note": "N12. The issue date belongs to a card. No report date is given.",
+  "pages": [
+    [
+      "Membership Pass    Issued : 17-Aug-2024",
+      "",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "reportedAt",
+      "why": "Card issue date as report date",
+      "reportedAt": "2024-08-17"
+    }
+  ]
+}

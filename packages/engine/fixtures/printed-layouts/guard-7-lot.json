@@ -1,0 +1,40 @@
+{
+  "note": "7. The numeric order or the collection date has contradictory evidence.",
+  "pages": [
+    [
+      "Collected: 03/04/2024",
+      "Lot A-12-25-2024",
+      "Printed 25/12/2024",
+      "",
+      "Test                      Result                    Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Ignored conflicting date evidence",
+      "collectedAt": "2024-04-03",
+      "dateAmbiguous": false
+    }
+  ]
+}

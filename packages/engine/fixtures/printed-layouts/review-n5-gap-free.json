@@ -1,0 +1,30 @@
+{
+  "note": "N5. A detached qualifier separated by a blank line cannot identify the following result.",
+  "pages": [["Testosterone        450", "Free", "", "Thyroxine           8.1"]],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Testosterone", 450, null, null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Thyroxine", 8.1, null, null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Free Thyroxine", 8.1, null, null, 1],
+      "why": "Detached qualifier crosses a blank line",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

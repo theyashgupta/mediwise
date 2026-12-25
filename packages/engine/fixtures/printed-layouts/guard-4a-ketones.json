@@ -1,0 +1,46 @@
+{
+  "note": "4A. Two separated readings disagree. Neither can be chosen as current.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Ketones             Absent",
+      "",
+      "Ketones             Present"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Ketones", "Absent", null, null, 1],
+      "why": "Ignored Present",
+      "replaces": null
+    },
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Ketones", "Present", null, null, 1],
+      "why": "Ignored Absent",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

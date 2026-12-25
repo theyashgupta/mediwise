@@ -1,0 +1,7 @@
+Fernbell Diagnostics
+Fasting glucose thresholds
+Interpretation  Guide
+Test            Result          Unit
+Glucose         126             mg/dL
+
+The table lists the decision threshold for this assay.

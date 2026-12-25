@@ -1,0 +1,40 @@
+{
+  "note": "N7. The collection date starts one space before its heading.",
+  "pages": [
+    [
+      "Example Lab",
+      "Delhi, India",
+      "",
+      "Patient ID              Collected               Reported",
+      "AX-317                 12-03-2025 08:45         12-03-2025 17:10",
+      "",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": "2025-03-12",
+  "reportedAt": "2025-03-12",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Leading day digit lost",
+      "collectedAt": "2025-03-02"
+    }
+  ]
+}

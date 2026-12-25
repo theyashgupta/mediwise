@@ -1,0 +1,36 @@
+{
+  "note": "T1. Unit(s) labels a column in a single header.",
+  "pages": [
+    [
+      "Test Name           Result              Unit(s)             Reference Range",
+      "Urea                28                  mg/dL               17 - 43",
+      "Sodium              138                 mmol/L              135 - 145"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", "17 - 43", 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", "135 - 145", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 43, "mg/dL", null, 1],
+      "why": "Reference limit as result",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,217 @@
+{
+  "note": "The greater-than sign is on the line above the number.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "12, Example Enclave, Delhi, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     27 Years / F     SD25-801           Self",
+      " Collected: 15-Feb-2025 07:45    Reported: 15-Feb-2025 16:20",
+      "",
+      "Liver Function Test",
+      " Investigation                  Result             Reference Range                   Unit",
+      " AST                            24                 0 - 40                            U/L",
+      " ALT                            29                 0 - 40                            U/L",
+      " GGT                            25                 8 - 61                            U/L",
+      " Alkaline Phosphatase           85                 40 - 129                          U/L",
+      " Albumin                        4.0                3.5 - 5.2                         g/dL",
+      " Total Protein                  7.0                6.4 - 8.3                         g/dL",
+      "",
+      "Kidney Function Test",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Sodium                         137                135 - 145                         mmol/L",
+      " Chloride                       101                98 - 107                          mmol/L",
+      " Urea                           25                 17 - 43                           mg/dL",
+      " Creatinine                     1.0                0.6 - 1.3                         mg/dL",
+      " Uric Acid                      4.9                3.4 - 7.0                         mg/dL",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                              Continued on next page",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 2"
+    ],
+    [
+      "Sunrise Diagnostics",
+      "12, Example Enclave, Delhi, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     27 Years / F     SD25-801           Self",
+      " Collected: 15-Feb-2025 07:45    Reported: 15-Feb-2025 16:20",
+      "",
+      "Iron Studies",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " Iron                         94                µg/dL             50 - 170",
+      " TIBC                         320               µg/dL             250 - 450",
+      " Transferrin                  256               mg/dL             200 - 360",
+      "",
+      "Red Cell Indices",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " MCV                          88                fL                80 - 100",
+      "",
+      "Immunochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "                                 >",
+      " Ferritin                        1000             ng/mL",
+      "",
+      "Immunoassays",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " hs-CRP                          <0.3             mg/L               < 3",
+      " IgE                             >500             IU/mL              < 100",
+      " RF                              <10              IU/mL              < 14",
+      " Anti TPO                        <5               IU/mL              < 34",
+      "",
+      "Mineral Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Calcium                   9.1            8.5 - 10.5                 mg/dL",
+      " Phosphorus                3.6            2.5 - 4.5                  mg/dL",
+      " Magnesium                 2.2            1.6 - 2.6                  mg/dL",
+      " Zinc                      89             60 - 120                   µg/dL",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 2 of 2"
+    ]
+  ],
+  "collectedAt": "2025-02-15",
+  "reportedAt": "2025-02-15",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["AST", 24, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 29, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 25, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 85, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Albumin", 4.0, "g/dL", "3.5 - 5.2", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Protein", 7.0, "g/dL", "6.4 - 8.3", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Sodium", 137, "mmol/L", "135 - 145", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Chloride", 101, "mmol/L", "98 - 107", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Urea", 25, "mg/dL", "17 - 43", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Creatinine", 1.0, "mg/dL", "0.6 - 1.3", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Uric Acid", 4.9, "mg/dL", "3.4 - 7.0", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    { "row": ["Iron", 94, "µg/dL", "50 - 170", 2], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 320, "µg/dL", "250 - 450", 2], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 256, "mg/dL", "200 - 360", 2],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["MCV", 88, "fL", "80 - 100", 2], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["Ferritin", ">1000", "ng/mL", null, 2],
+      "panel": "Immunochemistry",
+      "class": "comparisons"
+    },
+    {
+      "row": ["hs-CRP", "<0.3", "mg/L", "< 3", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["IgE", ">500", "IU/mL", "< 100", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    { "row": ["RF", "<10", "IU/mL", "< 14", 2], "panel": "Immunoassays", "class": "comparisons" },
+    {
+      "row": ["Anti TPO", "<5", "IU/mL", "< 34", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["Calcium", 9.1, "mg/dL", "8.5 - 10.5", 2],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.6, "mg/dL", "2.5 - 4.5", 2],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.2, "mg/dL", "1.6 - 2.6", 2],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 89, "µg/dL", "60 - 120", 2], "panel": "Mineral Profile", "class": "plain" }
+  ],
+  "wrongRows": [
+    {
+      "class": "comparisons",
+      "panel": "Immunochemistry",
+      "row": ["Ferritin", 1000, "ng/mL", null, 2],
+      "why": "Detached comparator lost",
+      "replaces": 15
+    },
+    {
+      "row": ["hs-CRP", 0.3, "mg/L", "< 3", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "hs-CRP loses comparison",
+      "replaces": 16
+    },
+    {
+      "row": ["IgE", 500.0, "IU/mL", "< 100", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "IgE loses comparison",
+      "replaces": 17
+    },
+    {
+      "row": ["RF", 10.0, "IU/mL", "< 14", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "RF loses comparison",
+      "replaces": 18
+    },
+    {
+      "row": ["Anti TPO", 5.0, "IU/mL", "< 34", 2],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "Anti TPO loses comparison",
+      "replaces": 19
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,39 @@
+{
+  "note": "T-f. Method words printed in the name cell are part of the name.",
+  "pages": [
+    ["Calculated LDL            98                        mg/dL", "Enzymatic Creatinine      1.1"]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Calculated LDL", 98, "mg/dL", null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Enzymatic Creatinine", 1.1, null, null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["LDL", 98, "mg/dL", null, 1],
+      "why": "Method prefix removed from Calculated LDL",
+      "replaces": 0
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Creatinine", 1.1, null, null, 1],
+      "why": "Method prefix removed from Enzymatic Creatinine",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

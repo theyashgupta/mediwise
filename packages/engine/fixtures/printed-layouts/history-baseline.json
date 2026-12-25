@@ -1,0 +1,133 @@
+{
+  "note": "Creatinine has only a previous result. The other rows have both visits.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "34, Example Enclave, Indore, India",
+      "",
+      " Sample ID : SD25-823            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 49 Y / F",
+      " Collected: 21.05.2025 07:45     Reported: 21.05.2025 16:20",
+      "",
+      "Iron Studies",
+      " Test                    Result       Units            Reference Range",
+      " Iron                    96           µg/dL            50 - 170",
+      " TIBC                    322          µg/dL            250 - 450",
+      " Transferrin             253          mg/dL            200 - 360",
+      " Ferritin                67           ng/mL            15 - 150",
+      "",
+      "Red Cell Indices",
+      " Test                    Result       Units            Reference Range",
+      " MCV                     90           fL               80 - 100",
+      "",
+      "Renal Profile",
+      " Parameter                       Baseline         Today              Units",
+      " Creatinine                      1.3                                 mg/dL",
+      " Urea                            34               29                 mg/dL",
+      " Sodium                          132              140                mmol/L",
+      " Potassium                       4.9              4.5                mmol/L",
+      " Chloride                        94               102                mmol/L",
+      " Bicarbonate                     21               24                 mmol/L",
+      "",
+      "Vitamin Profile",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Vitamin B12                      416            pg/mL             200 - 900         CLIA",
+      " Folate                           14             ng/mL             4 - 20            CLIA",
+      " 25 Hydroxy Vitamin D             36             ng/mL             30 - 100          CLIA",
+      "",
+      "Lipid Profile",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Total Cholesterol                175            mg/dL             < 200             CHOD-PAP",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-21",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["Iron", 96, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 322, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 253, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 67, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["MCV", 90, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["Urea", 29, "mg/dL", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Sodium", 140, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Potassium", 4.5, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Chloride", 102, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Bicarbonate", 24, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    {
+      "row": ["Vitamin B12", 416, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 14, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 36, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 175, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": "Renal Profile",
+      "row": ["Creatinine", 1.3, "mg/dL", null, 1],
+      "why": "Old creatinine fills blank",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": "Renal Profile",
+      "row": ["Urea", 34, "mg/dL", null, 1],
+      "why": "Old urea replaces current",
+      "replaces": 5
+    },
+    {
+      "row": ["Sodium", 132, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Sodium from prior visit",
+      "replaces": 6
+    },
+    {
+      "row": ["Potassium", 4.9, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Potassium from prior visit",
+      "replaces": 7
+    },
+    {
+      "row": ["Chloride", 94, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Chloride from prior visit",
+      "replaces": 8
+    },
+    {
+      "row": ["Bicarbonate", 21, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Bicarbonate from prior visit",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": []
+}

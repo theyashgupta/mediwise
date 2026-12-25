@@ -1,0 +1,37 @@
+{
+  "note": "T-h. The second line identifies the laboratory.",
+  "pages": [
+    [
+      "Page 1 of 2",
+      "Example Lab",
+      "",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "labName",
+      "why": "Document heading as lab",
+      "labName": "Page 1 of 2"
+    }
+  ]
+}

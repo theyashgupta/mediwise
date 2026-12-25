@@ -1,0 +1,51 @@
+{
+  "note": "N5. Total follows its parent. The unindented final fraction has no reliable parent and must be omitted.",
+  "pages": [
+    [
+      "Testosterone",
+      "Total                     450                       ng/dL",
+      "PSA                       2.1                       ng/mL",
+      "Free                      0.4                       ng/mL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Testosterone Total", 450, "ng/dL", null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["PSA", 2.1, "ng/mL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Testosterone Free", 0.4, "ng/mL", null, 1],
+      "why": "Fraction attached across unrelated tests",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Free", 0.4, "ng/mL", null, 1],
+      "why": "Orphan fraction alone",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["PSA Free", 0.4, "ng/mL", null, 1],
+      "why": "Unindented fraction assigned to nearest measurement",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

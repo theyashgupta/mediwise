@@ -1,0 +1,149 @@
+{
+  "note": "Both population intervals belong to the result.",
+  "pages": [
+    [
+      "Example Lab",
+      "43, Example Enclave, Pune, India",
+      "",
+      " Sample ID : SD25-832            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 34 Y / F",
+      " Collected: 18.03.2025 07:45     Reported: 18.03.2025 16:20",
+      "",
+      "Mineral Profile",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Phosphorus                       3.6            mg/dL             2.5 - 4.5         Molybdate",
+      " Magnesium                        2.2            mg/dL             1.6 - 2.6         Xylidyl blue",
+      " Zinc                             89             µg/dL             60 - 120          Colorimetry",
+      "",
+      "Vitamin Profile",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Vitamin B12                      415            pg/mL             200 - 900         CLIA",
+      " Folate                           13             ng/mL             4 - 20            CLIA",
+      "",
+      "Biochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Ferritin                        78               ng/mL              Men: 30 - 400, Women: 15 - 150",
+      " Iron                            88               µg/dL              Male: 60 - 170, Female: 50 - 160",
+      " Creatinine                      0.9              mg/dL              Men: 0.7 - 1.3, Women: 0.5 - 1.1",
+      " Calcium                         9.4              mg/dL              Children: 8.8 - 10.8, Adults: 8.5 - 10.5",
+      " Albumin                         4.1              g/dL               0-1 years: 3.0 - 5.0, >1 years: 3.5 - 5.2",
+      "",
+      "Liver Function Test",
+      " Test                    Result       Units            Reference Range",
+      " AST                     25           U/L              0 - 40",
+      " ALT                     30           U/L              0 - 40",
+      " GGT                     26           U/L              8 - 61",
+      " Alkaline Phosphatase    81           U/L              40 - 129",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-03-18",
+  "reportedAt": "2025-03-18",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "row": ["Phosphorus", 3.6, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.2, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 89, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    {
+      "row": ["Vitamin B12", 415, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 13, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["Ferritin", 78, "ng/mL", "Men: 30 - 400, Women: 15 - 150", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Iron", 88, "µg/dL", "Male: 60 - 170, Female: 50 - 160", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Creatinine", 0.9, "mg/dL", "Men: 0.7 - 1.3, Women: 0.5 - 1.1", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Calcium", 9.4, "mg/dL", "Children: 8.8 - 10.8, Adults: 8.5 - 10.5", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Albumin", 4.1, "g/dL", "0-1 years: 3.0 - 5.0, >1 years: 3.5 - 5.2", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    { "row": ["AST", 25, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 30, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 26, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 81, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "ranges",
+      "panel": "Biochemistry",
+      "row": ["Ferritin", 78, "ng/mL", "Men: 30 - 400", 1],
+      "why": "First interval alone",
+      "replaces": 5
+    },
+    {
+      "class": "ranges",
+      "panel": "Biochemistry",
+      "row": ["Ferritin", 78, "ng/mL", "Women: 15 - 150", 1],
+      "why": "Second interval alone",
+      "replaces": 5
+    },
+    {
+      "row": ["Iron", 88, "µg/dL", "Female: 50 - 160", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Iron single interval",
+      "replaces": 6
+    },
+    {
+      "row": ["Creatinine", 0.9, "mg/dL", "Women: 0.5 - 1.1", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Creatinine single interval",
+      "replaces": 7
+    },
+    {
+      "row": ["Calcium", 9.4, "mg/dL", "Adults: 8.5 - 10.5", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Calcium single interval",
+      "replaces": 8
+    },
+    {
+      "row": ["Albumin", 4.1, "g/dL", ">1 years: 3.5 - 5.2", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Albumin single interval",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": []
+}
