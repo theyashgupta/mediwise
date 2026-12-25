@@ -276,10 +276,9 @@ div:has(> [data-slot="select-content"][data-align-trigger="true"]) {
   margin-top: var(--select-top) !important;
   max-height: calc(100dvh - var(--select-top) - var(--select-bottom)) !important;
 
-  /** Keep the bottom anchor fixed so a short list still starts at the selected item’s original position. */
+  /** Bottom padding would hide options in short lists anchored near the home bar. */
   &[style*="bottom: 0px"] {
     max-height: calc(100dvh - var(--select-top) - 10px) !important;
-    padding-bottom: calc(var(--select-bottom) - 10px);
   }
 }
 
