@@ -270,6 +270,18 @@
   height: calc(100% - var(--safe-top));
 }
 
+div:has(> [data-slot="select-content"][data-align-trigger="true"]) {
+  --select-top: max(10px, env(safe-area-inset-top));
+  --select-bottom: max(10px, env(safe-area-inset-bottom));
+  margin-top: var(--select-top) !important;
+  max-height: calc(100dvh - var(--select-top) - var(--select-bottom)) !important;
+
+  /** A short list anchored at the bottom keeps Radix's 10px margin: more would hide options. */
+  &[style*="bottom: 0px"] {
+    max-height: calc(100dvh - var(--select-top) - 10px) !important;
+  }
+}
+
 :root,
 [data-theme] {
   --shadow-flat: 0 0 0 0 transparent;
@@ -357,5 +369,12 @@
   textarea,
   [data-slot="select-trigger"] {
     font-size: max(16px, 1rem);
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }

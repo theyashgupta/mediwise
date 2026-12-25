@@ -14,7 +14,13 @@ if (import.meta.env.MODE !== "native") {
 
 function ThemedToaster() {
   const { theme } = useTheme();
-  return <Toaster theme={theme} />;
+  return (
+    <Toaster
+      theme={theme}
+      offset={{ bottom: "calc(24px + env(safe-area-inset-bottom))" }}
+      mobileOffset={{ bottom: "calc(16px + env(safe-area-inset-bottom))" }}
+    />
+  );
 }
 
 export function Providers({ children }: { children: ReactNode }) {
