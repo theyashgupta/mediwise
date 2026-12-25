@@ -120,16 +120,7 @@ test("comparison, report anchors, export and shared reports clear the status bar
   page,
 }) => {
   await setTopInset(page);
-  const email = await signUp(page);
-  runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
-    env: { ...process.env, ...apiEnv },
-    stdio: ["ignore", "ignore", "pipe"],
-  });
-  await page.goto("/");
-  const switcher = page.locator("header").getByTestId("profile-switcher-inline");
-  await switcher.click();
-  await page.getByTestId("profile-option").filter({ hasText: "Dense History" }).click();
-  await expect(switcher).toContainText("Dense History");
+  await selectDenseHistory(page);
   await page.goto("/compare");
   await page.getByTestId("report-a").click();
   await page.getByTestId("report-a-option").last().click();
@@ -179,4 +170,71 @@ test("comparison, report anchors, export and shared reports clear the status bar
   const card = page.locator("main aside > .sticky");
   await expectSafe(card, top + 96);
   await expect(card).toHaveCSS("top", `${top + 96}px`);
+});
+
+async function selectDenseHistory(page: Page) {
+  const email = await signUp(page);
+  runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
+    env: { ...process.env, ...apiEnv },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  await page.goto("/");
+  const switcher = page.locator("header").getByTestId("profile-switcher-inline");
+  await switcher.click();
+  await page.getByTestId("profile-option").filter({ hasText: "Dense History" }).click();
+  await expect(switcher).toContainText("Dense History");
+}
+
+for (const bottom of [0, 34]) {
+  test(`a toast keeps its mobile gap above a ${bottom}px bottom inset`, async ({ page }) => {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom } });
+    await signUp(page);
+    await page.goto("/dev/kitchen-sink");
+    await page.getByRole("button", { name: "Toast", exact: true }).first().click();
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]');
+    await expect(toast).toBeVisible();
+    const gap = await toast.evaluate(async (node) => {
+      await Promise.all(node.getAnimations().map((animation) => animation.finished));
+      return window.innerHeight - node.getBoundingClientRect().bottom;
+    });
+    if (bottom === 0) expect(gap).toBe(16);
+    else expect(gap).toBeGreaterThanOrEqual(bottom + 16);
+  });
+}
+
+test("the long report picker stays below the status bar", async ({ page }) => {
+  const bottom = 34;
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom } });
+  await selectDenseHistory(page);
+  await page.goto("/compare");
+  const trigger = page.getByTestId("report-a");
+  await trigger.click();
+  const options = page.getByTestId("report-a-option");
+  await expect.poll(() => options.count()).toBeGreaterThanOrEqual(12);
+  const last = options.last();
+  const label = await last.innerText();
+  await last.click();
+  await expect(trigger).toHaveText(label);
+  await trigger.click();
+  const list = page.getByRole("listbox");
+  await expect(list).toBeVisible();
+  await expect(last).toHaveAttribute("data-state", "checked");
+  await expect(last).toBeVisible();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  const bounds = await list.evaluate((node) => {
+    const { top, bottom, left, right } = node.getBoundingClientRect();
+    return { top, bottom, left, right };
+  });
+  expect.soft(bounds.top).toBeGreaterThanOrEqual(top);
+  expect(bounds.bottom).toBeLessThanOrEqual(phone.height - bottom);
+  const selected = await last.evaluate((node) => {
+    const { top, bottom, left, right } = node.getBoundingClientRect();
+    return { top, bottom, left, right };
+  });
+  expect(selected.top).toBeGreaterThanOrEqual(bounds.top);
+  expect(selected.bottom).toBeLessThanOrEqual(bounds.bottom);
+  expect(selected.left).toBeGreaterThanOrEqual(bounds.left);
+  expect(selected.right).toBeLessThanOrEqual(bounds.right);
 });
