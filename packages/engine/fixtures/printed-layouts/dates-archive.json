@@ -89,8 +89,23 @@
   ],
   "wrongRows": [],
   "wrongReads": [
-    { "class": "dates", "why": "Old date in sentence", "reportedAt": "2024-02-14" },
-    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-805" },
-    { "class": "dates", "why": "Patient used as lab", "labName": "Meera Mehta" }
+    {
+      "class": "dates",
+      "why": "Old date in sentence",
+      "reportedAt": "2024-02-14",
+      "target": "reportedAt"
+    },
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-805",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Patient used as lab",
+      "labName": "Meera Mehta",
+      "target": "labName"
+    }
   ]
 }

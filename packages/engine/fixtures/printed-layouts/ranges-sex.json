@@ -1,5 +1,5 @@
 {
-  "note": "Both population intervals belong to the result.",
+  "note": "Both population intervals belong to the result. T7. The risk bands form a single reference interval.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -34,6 +34,15 @@
       " Chloride                       103                98 - 107                          mmol/L",
       " Urea                           22                 17 - 43                           mg/dL",
       " Uric Acid                      5.0                3.4 - 7.0                         mg/dL",
+      "",
+      "",
+      "Lipid Profile",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " LDL Cholesterol                 142              mg/dL              Optimal: < 100",
+      "                                                                     Near Optimal: 100 - 129",
+      "                                                                     Borderline: 130 - 159",
+      "                                                                     High: 160 - 189",
+      "                                                                     Very High: > 190",
       "",
       "Method: Automated biochemistry analyser",
       "Reference intervals apply to the sample type shown.",
@@ -105,6 +114,17 @@
       "row": ["Uric Acid", 5.0, "mg/dL", "3.4 - 7.0", 1],
       "panel": "Kidney Function Test",
       "class": "plain"
+    },
+    {
+      "class": "ranges",
+      "panel": "Lipid Profile",
+      "row": [
+        "LDL Cholesterol",
+        142,
+        "mg/dL",
+        "Optimal: < 100, Near Optimal: 100 - 129, Borderline: 130 - 159, High: 160 - 189, Very High: > 190",
+        1
+      ]
     }
   ],
   "wrongRows": [
@@ -149,6 +169,41 @@
       "class": "ranges",
       "why": "Albumin single interval",
       "replaces": 7
+    },
+    {
+      "class": "ranges",
+      "panel": "Lipid Profile",
+      "row": ["LDL Cholesterol", 142, "mg/dL", "Optimal: < 100", 1],
+      "why": "Only Optimal: < 100",
+      "replaces": 12
+    },
+    {
+      "class": "ranges",
+      "panel": "Lipid Profile",
+      "row": ["LDL Cholesterol", 142, "mg/dL", "Near Optimal: 100 - 129", 1],
+      "why": "Only Near Optimal: 100 - 129",
+      "replaces": 12
+    },
+    {
+      "class": "ranges",
+      "panel": "Lipid Profile",
+      "row": ["LDL Cholesterol", 142, "mg/dL", "Borderline: 130 - 159", 1],
+      "why": "Only Borderline: 130 - 159",
+      "replaces": 12
+    },
+    {
+      "class": "ranges",
+      "panel": "Lipid Profile",
+      "row": ["LDL Cholesterol", 142, "mg/dL", "High: 160 - 189", 1],
+      "why": "Only High: 160 - 189",
+      "replaces": 12
+    },
+    {
+      "class": "ranges",
+      "panel": "Lipid Profile",
+      "row": ["LDL Cholesterol", 142, "mg/dL", "Very High: > 190", 1],
+      "why": "Only Very High: > 190",
+      "replaces": 12
     }
   ],
   "wrongReads": []

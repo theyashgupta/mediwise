@@ -1,9 +1,11 @@
 {
-  "note": "The last column repeats the collection time for each result. The names sit under separate column headings.",
+  "note": "The last column repeats the collection time for each result. The names sit under separate column headings. W11. The title, package and panel do not identify the laboratory.",
   "pages": [
     [
       "Sunrise Diagnostics",
       "17, Example Enclave, Jaipur, India",
+      "Laboratory Investigation Report",
+      "Care Plus Package",
       "",
       " Patient Name                    Client           Lab ID",
       " Meera Mehta                     Arjun Mehta      SD25",
@@ -77,10 +79,44 @@
   ],
   "wrongRows": [],
   "wrongReads": [
-    { "class": "dates", "why": "Client as lab", "labName": "Arjun Mehta" },
-    { "class": "dates", "why": "Patient as lab", "labName": "Meera Mehta" },
-    { "class": "dates", "why": "Receipt as collection", "collectedAt": "2025-05-18" },
-    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-806" },
-    { "class": "dates", "why": "Report before collection", "reportedAt": "2025-05-16" }
+    { "class": "dates", "why": "Client as lab", "labName": "Arjun Mehta", "target": "labName" },
+    { "class": "dates", "why": "Patient as lab", "labName": "Meera Mehta", "target": "labName" },
+    {
+      "class": "dates",
+      "why": "Receipt as collection",
+      "collectedAt": "2025-05-18",
+      "target": "collectedAt"
+    },
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-806",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Report before collection",
+      "reportedAt": "2025-05-16",
+      "target": "reportedAt"
+    },
+    {
+      "class": "dates",
+      "labName": "Laboratory Investigation Report",
+      "why": "Laboratory Investigation Report as lab",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "labName": "Care Plus Package",
+      "why": "Care Plus Package as lab",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "labName": "Lipid Profile",
+      "why": "Lipid Profile as lab",
+      "target": "labName"
+    },
+    { "class": "dates", "labName": "Sunrise", "why": "Sunrise as lab", "target": "labName" }
   ]
 }

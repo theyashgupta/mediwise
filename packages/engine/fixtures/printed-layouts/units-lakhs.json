@@ -20,9 +20,9 @@
       " Platelet Count                  2.3              lakhs/cumm         1.5 - 4.5",
       " RBC Count                       5.1              million/cumm       4 - 6",
       " Neutrophils                     3.6              x10^3/µL           2 - 7",
-      " Lymphocytes                     2.1              thousand/cumm      1 - 4",
-      " Basophils                       40               cells/cumm         0 - 100",
-      " Monocytes                       0.4              10^3/uL            0.2 - 0.8",
+      " Lymphocytes                     2.1              x10^3/µL           1 - 4",
+      " Basophils                       0.04             x10^3/µL           0 - 0.1",
+      " Monocytes                       0.4              x10^3/µL           0.2 - 0.8",
       "",
       "Lipid Profile",
       " Investigation                  Result             Reference Range                   Unit",
@@ -65,17 +65,17 @@
       "class": "units"
     },
     {
-      "row": ["Lymphocytes", 2.1, "thousand/cumm", "1 - 4", 1],
+      "row": ["Lymphocytes", 2.1, "x10^3/µL", "1 - 4", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Basophils", 40, "cells/cumm", "0 - 100", 1],
+      "row": ["Basophils", 0.04, "x10^3/µL", "0 - 0.1", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Monocytes", 0.4, "10^3/uL", "0.2 - 0.8", 1],
+      "row": ["Monocytes", 0.4, "x10^3/µL", "0.2 - 0.8", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },

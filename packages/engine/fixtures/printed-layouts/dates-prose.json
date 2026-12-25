@@ -85,8 +85,23 @@
   ],
   "wrongRows": [],
   "wrongReads": [
-    { "class": "dates", "why": "Review mistaken for report", "reportedAt": "2025-05-28" },
-    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-808" },
-    { "class": "dates", "why": "Patient used as lab", "labName": "Meera Mehta" }
+    {
+      "class": "dates",
+      "why": "Review mistaken for report",
+      "reportedAt": "2025-05-28",
+      "target": "reportedAt"
+    },
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-808",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Patient used as lab",
+      "labName": "Meera Mehta",
+      "target": "labName"
+    }
   ]
 }

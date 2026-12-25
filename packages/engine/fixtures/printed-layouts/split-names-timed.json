@@ -1,5 +1,5 @@
 {
-  "note": "Keep the measured fraction or specimen. Omit the assay method.",
+  "note": "Keep the measured fraction or specimen. Omit the assay method. W10. The explanatory line supports both the printed name and the name with the equation. T5. The long names leave one space before the result.",
   "pages": [
     [
       "Example Lab",
@@ -50,6 +50,18 @@
       "Lipid Profile",
       " Test                    Result       Units            Reference Range",
       " Total Cholesterol       176          mg/dL            < 200",
+      "",
+      "",
+      "Renal Function",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " eGFR                            92               mL/min/1.73m2      > 60",
+      "",
+      "eGFR is calculated with the CKD-EPI 2021 equation.",
+      "",
+      "Immunochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glycosylated Haemoglobin (HbA1c) 6.1              %                  4.0 - 5.6",
+      " Anti Thyroid Peroxidase Antibody (Anti TPO) 12               IU/mL              < 34",
       "",
       "Method: Automated analysis",
       "Reference intervals vary with the assay method.",
@@ -107,6 +119,21 @@
       "row": ["Total Cholesterol", 176, "mg/dL", "< 200", 1],
       "panel": "Lipid Profile",
       "class": "plain"
+    },
+    {
+      "class": "split-names",
+      "panel": "Renal Function",
+      "row": ["eGFR (CKD-EPI 2021)", 92, "mL/min/1.73m2", "> 60", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Immunochemistry",
+      "row": ["Glycosylated Haemoglobin (HbA1c)", 6.1, "%", "4.0 - 5.6", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Immunochemistry",
+      "row": ["Anti Thyroid Peroxidase Antibody (Anti TPO)", 12, "IU/mL", "< 34", 1]
     }
   ],
   "wrongRows": [
@@ -144,6 +171,13 @@
       "class": "split-names",
       "why": "Bioavailable omitted from Testosterone",
       "replaces": 9
+    },
+    {
+      "class": "split-names",
+      "panel": "Renal Function",
+      "row": ["eGFR (MDRD)", 92, "mL/min/1.73m2", "> 60", 1],
+      "why": "Wrong filtration equation",
+      "replaces": 14
     }
   ],
   "wrongReads": []

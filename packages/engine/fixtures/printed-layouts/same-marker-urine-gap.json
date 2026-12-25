@@ -1,5 +1,5 @@
 {
-  "note": "The section continues after a blank line.",
+  "note": "The section continues after a blank line. W9. The specimen changes the meaning of the result.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -36,6 +36,11 @@
       " ALT                            27                 0 - 40                            U/L",
       " GGT                            23                 8 - 61                            U/L",
       " Alkaline Phosphatase           83                 40 - 129                          U/L",
+      "",
+      "",
+      "24 HOUR URINE",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Calcium                         180              mg/24 hrs",
       "",
       "Method: Automated biochemistry analyser",
       "Reference intervals apply to the sample type shown.",
@@ -95,6 +100,11 @@
       "row": ["Alkaline Phosphatase", 83, "U/L", "40 - 129", 1],
       "panel": "Liver Function Test",
       "class": "plain"
+    },
+    {
+      "class": "same-marker",
+      "panel": "24 HOUR URINE",
+      "row": ["Calcium", 180, "mg/24 hrs", null, 1]
     }
   ],
   "wrongRows": [
@@ -139,6 +149,20 @@
       "class": "same-marker",
       "why": "Chloride in wrong specimen Urine Electrolytes",
       "replaces": 7
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Calcium", 180, "mg/24 hrs", null, 1],
+      "why": "Calcium specimen dropped",
+      "replaces": 12
+    },
+    {
+      "class": "same-marker",
+      "panel": "Blood",
+      "row": ["Calcium", 180, "mg/24 hrs", null, 1],
+      "why": "Calcium assigned to blood",
+      "replaces": 12
     }
   ],
   "wrongReads": []

@@ -57,9 +57,9 @@
       " Test                            Result           Unit               Bio Ref Interval",
       " RBC                             4.8              10^6/µL            4 - 6",
       " Neutrophils                     3.6              x10^3/µL           2 - 7",
-      " Lymphocytes                     2.1              thousand/cumm      1 - 4",
-      " Basophils                       40               cells/cumm         0 - 100",
-      " Monocytes                       0.4              10^3/uL            0.2 - 0.8",
+      " Lymphocytes                     2.1              x10^3/µL           1 - 4",
+      " Basophils                       0.04             x10^3/µL           0 - 0.1",
+      " Monocytes                       0.4              x10^3/µL           0.2 - 0.8",
       "",
       "Liver Function Test",
       " Test Name                    Observed Value    Units             Biological Reference Interval",
@@ -145,17 +145,17 @@
       "class": "units"
     },
     {
-      "row": ["Lymphocytes", 2.1, "thousand/cumm", "1 - 4", 2],
+      "row": ["Lymphocytes", 2.1, "x10^3/µL", "1 - 4", 2],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Basophils", 40, "cells/cumm", "0 - 100", 2],
+      "row": ["Basophils", 0.04, "x10^3/µL", "0 - 0.1", 2],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Monocytes", 0.4, "10^3/uL", "0.2 - 0.8", 2],
+      "row": ["Monocytes", 0.4, "x10^3/µL", "0.2 - 0.8", 2],
       "panel": "Complete Blood Count",
       "class": "units"
     },

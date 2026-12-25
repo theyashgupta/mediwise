@@ -1,5 +1,5 @@
 {
-  "note": "Only the number belongs in the value.",
+  "note": "The numeric result may retain the printed flag. A different flag changes the read.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -112,38 +112,24 @@
       "replaces": 3
     },
     {
-      "class": "flags",
-      "panel": "Clinical Chemistry",
-      "row": ["Sodium", "129 L", "mmol/L", "135 - 145", 1],
-      "why": "Sodium - Value includes L",
-      "replaces": 4
-    },
-    {
-      "row": ["Chloride", "92 ↓", "mmol/L", "98 - 107", 1],
+      "row": ["Chloride", "92 ↑", "mmol/L", "98 - 107", 1],
       "panel": "Clinical Chemistry",
       "class": "flags",
-      "why": "Chloride includes flag",
+      "why": "Chloride flag reversed",
       "replaces": 5
     },
     {
-      "row": ["Magnesium", "2.9 *", "mg/dL", "1.6 - 2.6", 1],
+      "row": ["Phosphorus", "5.4 L", "mg/dL", "2.5 - 4.5", 1],
       "panel": "Clinical Chemistry",
       "class": "flags",
-      "why": "Magnesium includes flag",
-      "replaces": 6
-    },
-    {
-      "row": ["Phosphorus", "5.4 H", "mg/dL", "2.5 - 4.5", 1],
-      "panel": "Clinical Chemistry",
-      "class": "flags",
-      "why": "Phosphorus includes flag",
+      "why": "Phosphorus flag reversed",
       "replaces": 7
     },
     {
-      "row": ["LDH", "290 High", "U/L", "120 - 240", 1],
+      "row": ["LDH", "290 Low", "U/L", "120 - 240", 1],
       "panel": "Clinical Chemistry",
       "class": "flags",
-      "why": "LDH includes flag",
+      "why": "LDH flag reversed",
       "replaces": 8
     }
   ],

@@ -1,5 +1,5 @@
 {
-  "note": "Keep the measured fraction or specimen. Omit the assay method.",
+  "note": "Keep the measured fraction or specimen. Omit the assay method. W10. The explanatory line supports both the printed name and the name with the equation.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -88,6 +88,13 @@
       " TIBC                             320            µg/dL             250 - 450         Ferrozine",
       " Transferrin                      256            mg/dL             200 - 360         Turbidimetry",
       " Ferritin                         70             ng/mL             15 - 150          CLIA",
+      "",
+      "",
+      "Renal Function",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " eGFR                            92               mL/min/1.73m2      > 60",
+      "",
+      "eGFR is calculated with the CKD-EPI 2021 equation.",
       "",
       "Method: Automated analysis",
       "Reference intervals vary with the assay method.",
@@ -189,7 +196,12 @@
       "panel": "Iron Studies",
       "class": "plain"
     },
-    { "row": ["Ferritin", 70, "ng/mL", "15 - 150", 2], "panel": "Iron Studies", "class": "plain" }
+    { "row": ["Ferritin", 70, "ng/mL", "15 - 150", 2], "panel": "Iron Studies", "class": "plain" },
+    {
+      "class": "split-names",
+      "panel": "Renal Function",
+      "row": ["eGFR", 92, "mL/min/1.73m2", "> 60", 2]
+    }
   ],
   "wrongRows": [
     {
@@ -233,6 +245,13 @@
       "class": "split-names",
       "why": "Bioavailable omitted from Testosterone",
       "replaces": 21
+    },
+    {
+      "class": "split-names",
+      "panel": "Renal Function",
+      "row": ["eGFR (MDRD)", 92, "mL/min/1.73m2", "> 60", 2],
+      "why": "Wrong filtration equation",
+      "replaces": 26
     }
   ],
   "wrongReads": []

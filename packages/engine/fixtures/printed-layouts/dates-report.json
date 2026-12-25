@@ -83,10 +83,26 @@
       "class": "dates",
       "why": "Report month first with ambiguity",
       "reportedAt": "2025-03-04",
-      "dateAmbiguous": true
+      "dateAmbiguous": true,
+      "target": "reportedAt"
     },
-    { "class": "dates", "why": "Report date used for collection", "collectedAt": "2025-04-03" },
-    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-809" },
-    { "class": "dates", "why": "Patient used as lab", "labName": "Arjun Mehta" }
+    {
+      "class": "dates",
+      "why": "Report date used for collection",
+      "collectedAt": "2025-04-03",
+      "target": "collectedAt"
+    },
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-809",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Patient used as lab",
+      "labName": "Arjun Mehta",
+      "target": "labName"
+    }
   ]
 }

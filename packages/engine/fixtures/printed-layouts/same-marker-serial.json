@@ -1,5 +1,5 @@
 {
-  "note": "Two current readings in collection order.",
+  "note": "Two current readings in collection order. W6. Percentages and absolute counts belong to different blocks.",
   "pages": [
     [
       "Example Lab",
@@ -41,6 +41,15 @@
       " HDL Cholesterol         53           mg/dL            > 40",
       " LDL Cholesterol         99           mg/dL            < 130",
       " Triglycerides           109          mg/dL            < 150",
+      "",
+      "",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      "DIFFERENTIAL",
+      " Lymphocytes                     28               %                  20 - 40",
+      "",
+      "ABSOLUTE",
+      " Lymphocytes                     1960             /cumm              1000 - 3000",
       "",
       "Method: Automated analysis",
       "Reference intervals vary with the assay method.",
@@ -115,6 +124,16 @@
       "row": ["Triglycerides", 109, "mg/dL", "< 150", 1],
       "panel": "Lipid Profile",
       "class": "plain"
+    },
+    {
+      "class": "same-marker",
+      "panel": "DIFFERENTIAL",
+      "row": ["Lymphocytes", 28, "%", "20 - 40", 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "ABSOLUTE",
+      "row": ["Lymphocytes", 1960, "/cumm", "1000 - 3000", 1]
     }
   ],
   "wrongRows": [
@@ -159,6 +178,20 @@
       "class": "same-marker",
       "why": "Chloride in wrong specimen Urine Electrolytes",
       "replaces": 10
+    },
+    {
+      "class": "same-marker",
+      "panel": "DIFFERENTIAL",
+      "row": ["Lymphocytes", 28, null, "1000 - 3000", 1],
+      "why": "Absolute range on percentage",
+      "replaces": 15
+    },
+    {
+      "class": "same-marker",
+      "panel": "ABSOLUTE",
+      "row": ["Lymphocytes", 1960, "%", null, 1],
+      "why": "Percentage unit on count",
+      "replaces": 16
     }
   ],
   "wrongReads": []

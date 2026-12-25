@@ -1,5 +1,5 @@
 {
-  "note": "Both specimens have their own creatinine result.",
+  "note": "Both specimens have their own creatinine result. W9. The specimen changes the meaning of the result.",
   "pages": [
     [
       "Example Lab",
@@ -39,6 +39,11 @@
       " 2. Phosphorus               3.6           mg/dL            2.5 - 4.5",
       " 3. Magnesium                2.2           mg/dL            1.6 - 2.6",
       " 4. Zinc                     89            µg/dL            60 - 120",
+      "",
+      "",
+      "CSF EXAMINATION",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Protein                         32               mg/dL              15 - 45",
       "",
       "Method: Automated biochemistry analyser",
       "Reference intervals apply to the sample type shown.",
@@ -99,7 +104,12 @@
       "panel": "Mineral Profile",
       "class": "plain"
     },
-    { "row": ["Zinc", 89, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" }
+    { "row": ["Zinc", 89, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    {
+      "class": "same-marker",
+      "panel": "CSF EXAMINATION",
+      "row": ["Protein", 32, "mg/dL", "15 - 45", 1]
+    }
   ],
   "wrongRows": [
     {
@@ -143,6 +153,20 @@
       "class": "same-marker",
       "why": "Chloride in wrong specimen Urine Electrolytes",
       "replaces": 8
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Protein", 32, "mg/dL", "15 - 45", 1],
+      "why": "Protein specimen dropped",
+      "replaces": 13
+    },
+    {
+      "class": "same-marker",
+      "panel": "Blood",
+      "row": ["Protein", 32, "mg/dL", "15 - 45", 1],
+      "why": "Protein assigned to blood",
+      "replaces": 13
     }
   ],
   "wrongReads": []

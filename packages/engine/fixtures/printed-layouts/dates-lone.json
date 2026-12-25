@@ -1,5 +1,5 @@
 {
-  "note": "The last column repeats the collection time for each result. The Indian address establishes day-first order.",
+  "note": "The last column repeats the collection time for each result. The Indian address establishes day-first order. T11. Same day supplies no explicit report date.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -42,7 +42,7 @@
     ]
   ],
   "collectedAt": "2025-04-03",
-  "reportedAt": "2025-04-03",
+  "reportedAt": null,
   "dateAmbiguous": false,
   "labName": "Sunrise Diagnostics",
   "rows": [
@@ -66,20 +66,37 @@
   ],
   "wrongRows": [],
   "wrongReads": [
-    { "class": "dates", "why": "Month first", "collectedAt": "2025-03-04" },
+    {
+      "class": "dates",
+      "why": "Month first",
+      "collectedAt": "2025-03-04",
+      "target": "collectedAt"
+    },
     {
       "class": "dates",
       "why": "Month first with ambiguity",
       "collectedAt": "2025-03-04",
-      "dateAmbiguous": true
+      "dateAmbiguous": true,
+      "target": "collectedAt"
     },
     {
       "class": "dates",
       "why": "Unwarranted ambiguity on day first",
       "collectedAt": "2025-04-03",
-      "dateAmbiguous": true
+      "dateAmbiguous": true,
+      "target": "collectedAt"
     },
-    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-807" },
-    { "class": "dates", "why": "Patient used as lab", "labName": "Meera Mehta" }
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-807",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Patient used as lab",
+      "labName": "Meera Mehta",
+      "target": "labName"
+    }
   ]
 }

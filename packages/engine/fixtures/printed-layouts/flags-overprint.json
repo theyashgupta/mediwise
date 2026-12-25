@@ -1,5 +1,5 @@
 {
-  "note": "Bold text left two copies of one result.",
+  "note": "Bold text left two copies of one result. T4. Leading flags and attached units do not change the measurement.",
   "pages": [
     [
       "Example Lab",
@@ -70,6 +70,14 @@
       " LDL Cholesterol              101               mg/dL             < 130",
       " Triglycerides                111               mg/dL             < 150",
       " Apo A1                       137               mg/dL             100 - 180",
+      "",
+      "",
+      "Basic Metabolic Panel",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          138mmol/L",
+      " Potassium                       *5.8             mmol/L",
+      " Glucose Fasting                 H 112            mg/dL",
+      " * Calcium                       9.4              mg/dL",
       "",
       "Method: Photometry and immunoassay",
       "Interpretation depends on the clinical history.",
@@ -165,7 +173,27 @@
       "panel": "Lipid Profile",
       "class": "plain"
     },
-    { "row": ["Apo A1", 137, "mg/dL", "100 - 180", 2], "panel": "Lipid Profile", "class": "plain" }
+    { "row": ["Apo A1", 137, "mg/dL", "100 - 180", 2], "panel": "Lipid Profile", "class": "plain" },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Sodium", 138, "mmol/L", null, 2]
+    },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Potassium", 5.8, "mmol/L", null, 2]
+    },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Glucose Fasting", 112, "mg/dL", null, 2]
+    },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Calcium", 9.4, "mg/dL", null, 2]
+    }
   ],
   "wrongRows": [
     {
@@ -176,31 +204,24 @@
       "replaces": 15
     },
     {
-      "row": ["Chloride", "92 ↓", "mmol/L", "98 - 107", 2],
+      "row": ["Chloride", "92 ↑", "mmol/L", "98 - 107", 2],
       "panel": "Clinical Chemistry",
       "class": "flags",
-      "why": "Chloride includes flag",
+      "why": "Chloride flag reversed",
       "replaces": 16
     },
     {
-      "row": ["Magnesium", "2.9 *", "mg/dL", "1.6 - 2.6", 2],
+      "row": ["Phosphorus", "5.4 L", "mg/dL", "2.5 - 4.5", 2],
       "panel": "Clinical Chemistry",
       "class": "flags",
-      "why": "Magnesium includes flag",
-      "replaces": 17
-    },
-    {
-      "row": ["Phosphorus", "5.4 H", "mg/dL", "2.5 - 4.5", 2],
-      "panel": "Clinical Chemistry",
-      "class": "flags",
-      "why": "Phosphorus includes flag",
+      "why": "Phosphorus flag reversed",
       "replaces": 18
     },
     {
-      "row": ["LDH", "290 High", "U/L", "120 - 240", 2],
+      "row": ["LDH", "290 Low", "U/L", "120 - 240", 2],
       "panel": "Clinical Chemistry",
       "class": "flags",
-      "why": "LDH includes flag",
+      "why": "LDH flag reversed",
       "replaces": 19
     }
   ],

@@ -1,0 +1,135 @@
+{
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "48, Example Enclave, Delhi, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     39 Years / F     SD25-901           Self",
+      " Collected: 21/05/2025 07:30     Reported: 22/05/2025 10:00",
+      "",
+      "Red Cell Indices",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " MCV                                   88         fL                 80 - 100",
+      " MCH                                   30         pg                 27 - 33",
+      " MCHC                                  33         g/dL               31 - 36",
+      " RDW                                   13         %                  11 - 16",
+      "",
+      "Biochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Total Cholesterol               179              mg/dL              < 200",
+      " HDL Cholesterol                 49               mg/dL              > 40",
+      " LDL Cholesterol                 103              mg/dL              < 130",
+      " Apo A1                          131              mg/dL              100 - 180",
+      " Apo B                           82               mg/dL              60 - 120",
+      "",
+      "Treatment goal",
+      " Parameter                       Goal             Unit",
+      " Triglycerides                   150              mg/dL",
+      " Non HDL Cholesterol             130              mg/dL",
+      "",
+      "Goals for adults with diabetes",
+      "",
+      " Glucose Fasting                 130              mg/dL",
+      "",
+      " Glucose Postprandial            180              mg/dL",
+      "",
+      "Mineral Profile",
+      " Test Name                       Observed Value   Units              Biological Reference Interval",
+      " Calcium                          9.3             mg/dL              8.5 - 10.5",
+      " Phosphorus                        3.4            mg/dL              2.5 - 4.5",
+      " Magnesium                          2.1           mg/dL              1.6 - 2.6",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "rows": [
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["MCV", 88, "fL", "80 - 100", 1] },
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["MCH", 30, "pg", "27 - 33", 1] },
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["MCHC", 33, "g/dL", "31 - 36", 1] },
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["RDW", 13, "%", "11 - 16", 1] },
+    {
+      "class": "reference-tables",
+      "panel": "Biochemistry",
+      "row": ["Total Cholesterol", 179, "mg/dL", "< 200", 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Biochemistry",
+      "row": ["HDL Cholesterol", 49, "mg/dL", "> 40", 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Biochemistry",
+      "row": ["LDL Cholesterol", 103, "mg/dL", "< 130", 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Biochemistry",
+      "row": ["Apo A1", 131, "mg/dL", "100 - 180", 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Biochemistry",
+      "row": ["Apo B", 82, "mg/dL", "60 - 120", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Calcium", 9.3, "mg/dL", "8.5 - 10.5", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Phosphorus", 3.4, "mg/dL", "2.5 - 4.5", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Magnesium", 2.1, "mg/dL", "1.6 - 2.6", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "reference-tables",
+      "panel": "Treatment goal",
+      "row": ["Triglycerides", 150, "mg/dL", null, 1],
+      "why": "Triglyceride goal",
+      "replaces": null
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Treatment goal",
+      "row": ["Non HDL Cholesterol", 130, "mg/dL", null, 1],
+      "why": "Non HDL goal",
+      "replaces": null
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Goals for adults with diabetes",
+      "row": ["Glucose Fasting", 130, "mg/dL", null, 1],
+      "why": "Fasting target",
+      "replaces": null
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Goals for adults with diabetes",
+      "row": ["Glucose Postprandial", 180, "mg/dL", null, 1],
+      "why": "Postprandial target",
+      "replaces": null
+    }
+  ],
+  "wrongReads": [],
+  "note": "W1. The two tables after the lipid results give treatment goals.",
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-22",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics"
+}

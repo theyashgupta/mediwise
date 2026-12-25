@@ -23,10 +23,10 @@
       "Complete Blood Count",
       " Test                            Result           Unit               Bio Ref Interval",
       " WBC                             7.2              x10^3/uL           4 - 11",
-      " Neutrophils                     3.6              x10^3/µL           2 - 7",
-      " Lymphocytes                     2.1              thousand/cumm      1 - 4",
-      " Basophils                       40               cells/cumm         0 - 100",
-      " Monocytes                       0.4              10^3/uL            0.2 - 0.8",
+      " Neutrophils                     3.6              x10^3/uL           2 - 7",
+      " Lymphocytes                     2.1              x10^3/uL           1 - 4",
+      " Basophils                       0.04             x10^3/uL           0 - 0.1",
+      " Monocytes                       0.4              x10^3/uL           0.2 - 0.8",
       "",
       "Kidney Function Test",
       " Parameter                        Result         Unit              Reference Range   Method",
@@ -77,22 +77,22 @@
       "class": "units"
     },
     {
-      "row": ["Neutrophils", 3.6, "x10^3/µL", "2 - 7", 1],
+      "row": ["Neutrophils", 3.6, "x10^3/uL", "2 - 7", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Lymphocytes", 2.1, "thousand/cumm", "1 - 4", 1],
+      "row": ["Lymphocytes", 2.1, "x10^3/uL", "1 - 4", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Basophils", 40, "cells/cumm", "0 - 100", 1],
+      "row": ["Basophils", 0.04, "x10^3/uL", "0 - 0.1", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Monocytes", 0.4, "10^3/uL", "0.2 - 0.8", 1],
+      "row": ["Monocytes", 0.4, "x10^3/uL", "0.2 - 0.8", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },

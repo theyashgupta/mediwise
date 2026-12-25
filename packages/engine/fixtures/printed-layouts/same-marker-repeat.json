@@ -1,5 +1,5 @@
 {
-  "note": "The first and repeat results use separate rows.",
+  "note": "The first and repeat results use separate rows. W6. Percentages and absolute counts belong to different blocks.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -42,6 +42,15 @@
       "Lipid Profile",
       " Test                      Result         Reference Range            Unit",
       " Total Cholesterol         174            < 200                      mg/dL",
+      "",
+      "",
+      "DIFFERENTIAL",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Lymphocytes                     28               %                  20 - 40",
+      "",
+      "ABSOLUTE",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Lymphocytes                     1960             /cumm              1000 - 3000",
       "",
       "Method: Photometry and immunoassay",
       "Interpretation depends on the clinical history.",
@@ -111,6 +120,16 @@
       "row": ["Total Cholesterol", 174, "mg/dL", "< 200", 1],
       "panel": "Lipid Profile",
       "class": "plain"
+    },
+    {
+      "class": "same-marker",
+      "panel": "DIFFERENTIAL",
+      "row": ["Lymphocytes", 28, "%", "20 - 40", 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "ABSOLUTE",
+      "row": ["Lymphocytes", 1960, "/cumm", "1000 - 3000", 1]
     }
   ],
   "wrongRows": [
@@ -155,6 +174,20 @@
       "class": "same-marker",
       "why": "Chloride in wrong specimen Urine Electrolytes",
       "replaces": 9
+    },
+    {
+      "class": "same-marker",
+      "panel": "DIFFERENTIAL",
+      "row": ["Lymphocytes", 28, null, "1000 - 3000", 1],
+      "why": "Absolute range on percentage",
+      "replaces": 14
+    },
+    {
+      "class": "same-marker",
+      "panel": "ABSOLUTE",
+      "row": ["Lymphocytes", 1960, "%", null, 1],
+      "why": "Percentage unit on count",
+      "replaces": 15
     }
   ],
   "wrongReads": []

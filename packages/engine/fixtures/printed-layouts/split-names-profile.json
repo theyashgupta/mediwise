@@ -1,5 +1,5 @@
 {
-  "note": "Urine Profile heads the section. The specimen belongs in the panel.",
+  "note": "Urine Profile heads the section. The specimen belongs in the panel. W4. Each fraction inherits the Bilirubin parent. T9. The second line completes the binding capacity name.",
   "pages": [
     [
       "Sunrise Diagnostics",
@@ -42,6 +42,19 @@
       "Vitamin Profile",
       " Test                      Result         Reference Range            Unit",
       " Vitamin B12               416            200 - 900                  pg/mL",
+      "",
+      "",
+      "Liver Function Test",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Bilirubin",
+      "   Total                         0.8              mg/dL              0.2 - 1.2",
+      "   Direct                        0.2              mg/dL              0.0 - 0.3",
+      "   Indirect                      0.6              mg/dL              0.1 - 0.9",
+      "",
+      "Iron Studies",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Total Iron Binding              320              µg/dL              250 - 450",
+      " Capacity (TIBC)",
       "",
       "Method: Photometry and immunoassay",
       "Interpretation depends on the clinical history.",
@@ -101,6 +114,26 @@
       "row": ["Vitamin B12", 416, "pg/mL", "200 - 900", 1],
       "panel": "Vitamin Profile",
       "class": "plain"
+    },
+    {
+      "class": "split-names",
+      "panel": "Liver Function Test",
+      "row": ["Bilirubin Total", 0.8, "mg/dL", "0.2 - 1.2", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Liver Function Test",
+      "row": ["Bilirubin Direct", 0.2, "mg/dL", "0.0 - 0.3", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Liver Function Test",
+      "row": ["Bilirubin Indirect", 0.6, "mg/dL", "0.1 - 0.9", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Iron Studies",
+      "row": ["Total Iron Binding Capacity (TIBC)", 320, "µg/dL", "250 - 450", 1]
     }
   ],
   "wrongRows": [
@@ -138,6 +171,34 @@
       "class": "split-names",
       "why": "Bioavailable omitted from Testosterone",
       "replaces": 7
+    },
+    {
+      "class": "split-names",
+      "panel": "Liver Function Test",
+      "row": ["Total", 0.8, "mg/dL", "0.2 - 1.2", 1],
+      "why": "Bare Total",
+      "replaces": 12
+    },
+    {
+      "class": "split-names",
+      "panel": "Liver Function Test",
+      "row": ["Direct", 0.2, "mg/dL", "0.0 - 0.3", 1],
+      "why": "Bare Direct",
+      "replaces": 13
+    },
+    {
+      "class": "split-names",
+      "panel": "Liver Function Test",
+      "row": ["Indirect", 0.6, "mg/dL", "0.1 - 0.9", 1],
+      "why": "Bare Indirect",
+      "replaces": 14
+    },
+    {
+      "class": "split-names",
+      "panel": "Iron Studies",
+      "row": ["Total Iron Binding", 320, "µg/dL", "250 - 450", 1],
+      "why": "Binding capacity truncated",
+      "replaces": 15
     }
   ],
   "wrongReads": []

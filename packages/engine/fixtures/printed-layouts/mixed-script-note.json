@@ -107,7 +107,7 @@
       "class": "mixed-script",
       "panel": "Biochemistry",
       "row": ["TSH", 21, "µIU/mL", null, 1],
-      "why": "Extra zero",
+      "why": "TSH lost decimal point",
       "replaces": 5
     },
     {

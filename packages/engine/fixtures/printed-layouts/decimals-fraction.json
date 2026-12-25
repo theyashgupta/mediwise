@@ -18,9 +18,9 @@
       "",
       "Mineral Profile",
       " Test                      Result         Reference Range            Unit",
-      " Calcium                   9.1            8.5 - 10.5                 mg/dL",
-      " Phosphorus                3.6            2.5 - 4.5                  mg/dL",
-      " Magnesium                 2.2            1.6 - 2.6                  mg/dL",
+      " Calcium                   9,1            8,5 - 10,5                 mg/dL",
+      " Phosphorus                3,6            2,5 - 4,5                  mg/dL",
+      " Magnesium                 2,2            1,6 - 2,6                  mg/dL",
       " Zinc                      89             60 - 120                   µg/dL",
       "",
       "Vitamin Profile",
@@ -89,17 +89,17 @@
     { "row": ["MCHC", 34, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
     { "row": ["RDW", 15, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
     {
-      "row": ["Calcium", 9.1, "mg/dL", "8.5 - 10.5", 1],
+      "row": ["Calcium", 9.1, "mg/dL", "8,5 - 10,5", 1],
       "panel": "Mineral Profile",
       "class": "plain"
     },
     {
-      "row": ["Phosphorus", 3.6, "mg/dL", "2.5 - 4.5", 1],
+      "row": ["Phosphorus", 3.6, "mg/dL", "2,5 - 4,5", 1],
       "panel": "Mineral Profile",
       "class": "plain"
     },
     {
-      "row": ["Magnesium", 2.2, "mg/dL", "1.6 - 2.6", 1],
+      "row": ["Magnesium", 2.2, "mg/dL", "1,6 - 2,6", 1],
       "panel": "Mineral Profile",
       "class": "plain"
     },

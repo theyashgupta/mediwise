@@ -1,5 +1,5 @@
 {
-  "note": "The count uses the scale printed in the unit column.",
+  "note": "The count uses the scale printed in the unit column. W5. Ordinary units and intervals may be omitted.",
   "pages": [
     [
       "Example Lab",
@@ -18,10 +18,10 @@
       "Complete Blood Count",
       " Test                            Result           Unit               Bio Ref Interval",
       " Platelets                       205              thousand/cumm      150 - 450",
-      " Neutrophils                     3.6              x10^3/µL           2 - 7",
+      " Neutrophils                     3.6              thousand/cumm      2 - 7",
       " Lymphocytes                     2.1              thousand/cumm      1 - 4",
-      " Basophils                       40               cells/cumm         0 - 100",
-      " Monocytes                       0.4              10^3/uL            0.2 - 0.8",
+      " Basophils                       0.04             thousand/cumm      0 - 0.1",
+      " Monocytes                       0.4              thousand/cumm      0.2 - 0.8",
       "",
       "Iron Studies",
       " Analyte                     Result        Units            Reference Range",
@@ -29,6 +29,12 @@
       " 2. TIBC                     322           µg/dL            250 - 450",
       " 3. Transferrin              253           mg/dL            200 - 360",
       " 4. Ferritin                 67            ng/mL            15 - 150",
+      "",
+      "",
+      "Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glucose                         5.4              mmol/L             3.9 - 5.6",
+      " Creatinine                      88               umol/L             60 - 110",
       "",
       "Method: Automated biochemistry analyser",
       "Reference intervals apply to the sample type shown.",
@@ -66,7 +72,7 @@
       "class": "units"
     },
     {
-      "row": ["Neutrophils", 3.6, "x10^3/µL", "2 - 7", 1],
+      "row": ["Neutrophils", 3.6, "thousand/cumm", "2 - 7", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
@@ -76,12 +82,12 @@
       "class": "units"
     },
     {
-      "row": ["Basophils", 40, "cells/cumm", "0 - 100", 1],
+      "row": ["Basophils", 0.04, "thousand/cumm", "0 - 0.1", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
     {
-      "row": ["Monocytes", 0.4, "10^3/uL", "0.2 - 0.8", 1],
+      "row": ["Monocytes", 0.4, "thousand/cumm", "0.2 - 0.8", 1],
       "panel": "Complete Blood Count",
       "class": "units"
     },
@@ -92,7 +98,9 @@
       "panel": "Iron Studies",
       "class": "plain"
     },
-    { "row": ["Ferritin", 67, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" }
+    { "row": ["Ferritin", 67, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" },
+    { "class": "units", "panel": "Chemistry", "row": ["Glucose", 5.4, "mmol/L", "3.9 - 5.6", 1] },
+    { "class": "units", "panel": "Chemistry", "row": ["Creatinine", 88, "umol/L", "60 - 110", 1] }
   ],
   "wrongRows": [
     {

@@ -1,5 +1,5 @@
 {
-  "note": "Keep the measured fraction or specimen. Omit the assay method.",
+  "note": "Keep the parenthesised name fragments, including ISE Ionized. Enzymatic UV describes the assay. T5. The long names leave one space before the result.",
   "pages": [
     [
       "Example Lab",
@@ -46,6 +46,12 @@
       " 3. MCHC                     35            g/dL             31 - 36",
       " 4. RDW                      11            %                11 - 16",
       "",
+      "",
+      "Immunochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glycosylated Haemoglobin (HbA1c) 6.1              %                  4.0 - 5.6",
+      " Anti Thyroid Peroxidase Antibody (Anti TPO) 12               IU/mL              < 34",
+      "",
       "Method: Automated biochemistry analyser",
       "Reference intervals apply to the sample type shown.",
       "",
@@ -70,7 +76,7 @@
       "class": "split-names"
     },
     {
-      "row": ["Calcium (Ionized)", 1.2, "mmol/L", null, 1],
+      "row": ["Calcium (ISE Ionized)", 1.2, "mmol/L", null, 1],
       "panel": "Special Chemistry",
       "class": "split-names"
     },
@@ -89,7 +95,17 @@
     { "row": ["MCV", 89, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
     { "row": ["MCH", 31, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
     { "row": ["MCHC", 35, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
-    { "row": ["RDW", 11, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" }
+    { "row": ["RDW", 11, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "class": "split-names",
+      "panel": "Immunochemistry",
+      "row": ["Glycosylated Haemoglobin (HbA1c)", 6.1, "%", "4.0 - 5.6", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Immunochemistry",
+      "row": ["Anti Thyroid Peroxidase Antibody (Anti TPO)", 12, "IU/mL", "< 34", 1]
+    }
   ],
   "wrongRows": [
     {
@@ -110,14 +126,7 @@
       "class": "split-names",
       "panel": "Special Chemistry",
       "row": ["Calcium", 1.2, "mmol/L", null, 1],
-      "why": "Qualifier lost from Calcium (Ionized)",
-      "replaces": 4
-    },
-    {
-      "class": "split-names",
-      "panel": "Special Chemistry",
-      "row": ["Calcium (ISE Ionized)", 1.2, "mmol/L", null, 1],
-      "why": "Calcium (ISE Ionized) - Method copied into name",
+      "why": "Ionized qualifier dropped",
       "replaces": 4
     },
     {

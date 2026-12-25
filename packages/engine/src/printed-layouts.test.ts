@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { preparePrintedCheck, type PrintedRead, type PrintedRow } from "./printed-check.js";
 
+type Field = "collectedAt" | "reportedAt" | "labName";
 type Metadata = Omit<PrintedRead, "rows">;
 type LayoutRow = { class: string; panel: string | null; row: PrintedRow };
 type Layout = Required<Metadata> & {
@@ -8,7 +9,7 @@ type Layout = Required<Metadata> & {
   pages: string[][];
   rows: LayoutRow[];
   wrongRows: (LayoutRow & { why: string; replaces: number | null })[];
-  wrongReads: (Metadata & { class: string; why: string })[];
+  wrongReads: (Metadata & { class: string; why: string; target: Field })[];
 };
 
 declare const console: { table(data: unknown): void };
@@ -25,50 +26,91 @@ function counts() {
     trueAccepted: 0,
     wrong: 0,
     wrongAccepted: 0,
+    rejectedProven: 0,
+    rejectedBlind: 0,
+    noR2: 0,
     trueReads: 0,
     trueReadsAccepted: 0,
   };
+}
+
+const layouts = Object.keys(files)
+  .sort()
+  .map((path) => {
+    const file = path
+      .split("/")
+      .at(-1)!
+      .replace(/\.json$/, "");
+    const layout: Layout = JSON.parse(files[path]!);
+    const prepared = preparePrintedCheck(layout.pages.map((page) => page.join("\n")));
+    const { collectedAt, reportedAt, dateAmbiguous, labName } = layout;
+    const truth = { collectedAt, reportedAt, dateAmbiguous, labName };
+    function check(items: LayoutRow[], metadata: Metadata = truth) {
+      const read = {
+        ...metadata,
+        rows: items.map((item) => item.row),
+        panels: items.map((item) => item.panel),
+      };
+      return prepared(read);
+    }
+    return { file, layout, truth, check };
+  });
+
+type Result = ReturnType<ReturnType<typeof preparePrintedCheck>>;
+
+function rejects(result: Result, field: Field) {
+  return field === "labName"
+    ? result.labNameRemoved
+    : result.rejectedDates.some((d) => d.field === field);
+}
+
+function rejected(result: Result, index: number) {
+  return result.rejectedRows.some((r) => r.index === index);
+}
+
+function duplicate(rows: LayoutRow[], item: LayoutRow) {
+  return rows.some(
+    ({ panel, row }) => panel === item.panel && row.every((v, i) => v === item.row[i]),
+  );
+}
+
+/** Compare the same page and line, including repeated misses for side-by-side results. */
+function addsMiss(before: Result, after: Result) {
+  const remaining = before.misses.slice();
+  for (const miss of after.misses) {
+    const index = remaining.findIndex((m) => m.page === miss.page && m.line === miss.line);
+    if (index < 0) return true;
+    remaining.splice(index, 1);
+  }
+  return false;
 }
 
 test("the printed check accepts the recorded rows and report fields for each layout", () => {
   const table: Record<string, ReturnType<typeof counts>> = {};
   const acceptedWrong: string[] = [];
   const rejectedTrue: string[] = [];
+  const rejectedFields: string[] = [];
   let reports = 0;
-  for (const path of Object.keys(files).sort()) {
-    const file = path
-      .split("/")
-      .at(-1)!
-      .replace(/\.json$/, "");
-    const layout: Layout = JSON.parse(files[path]!);
-    const check = preparePrintedCheck(layout.pages.map((page) => page.join("\n")));
-    const rows = layout.rows.map((item) => item.row);
-    const { collectedAt, reportedAt, dateAmbiguous, labName } = layout;
-    const truth = { collectedAt, reportedAt, dateAmbiguous, labName, rows };
-    const result = check(truth);
+  for (const { file, layout, check, truth } of layouts) {
+    const { rows } = layout;
+    const result = check(rows);
     if (!result.rejectedRows.length && !result.misses.length && !result.rejectedDates.length)
       reports++;
-
-    for (const [index, item] of layout.rows.entries()) {
+    for (const [index, item] of rows.entries()) {
       const stats = (table[item.class] ??= counts());
       stats.trueRows++;
-      if (result.rejectedRows.some((r) => r.index === index))
-        rejectedTrue.push(`${file} [${index}] ${item.row[0]}`);
+      if (rejected(result, index)) rejectedTrue.push(`${file} [${index}] ${item.row[0]}`);
       else stats.trueAccepted++;
+      if (!addsMiss(result, check(rows.toSpliced(index, 1)))) stats.noR2++;
     }
-
-    const reportClass = layout.rows.find((item) => item.class !== "plain")!.class;
+    const reportClass = rows.find((item) => item.class !== "plain")!.class;
     const fields = table[reportClass]!;
     for (const field of ["collectedAt", "reportedAt", "labName"] as const) {
       if (truth[field] === null) continue;
       fields.trueReads++;
-      const rejected =
-        field === "labName"
-          ? result.labNameRemoved
-          : result.rejectedDates.some((d) => d.field === field);
-      if (!rejected) fields.trueReadsAccepted++;
+      if (!rejects(result, field)) fields.trueReadsAccepted++;
+      else rejectedFields.push(file + " / " + field);
     }
-
     function record(item: { class: string; why: string }, accepted: boolean) {
       const stats = (table[item.class] ??= counts());
       stats.wrong++;
@@ -76,165 +118,233 @@ test("the printed check accepts the recorded rows and report fields for each lay
         stats.wrongAccepted++;
         acceptedWrong.push(file + " / " + item.why);
       }
+      return stats;
     }
-
     for (const item of layout.wrongRows) {
-      const { row, replaces } = item;
-      const alone = check({ rows: [row] });
-      const changed = replaces === null ? [...rows, row] : rows.with(replaces, row);
-      const together = check({ ...truth, rows: changed });
-      record(
-        item,
-        !alone.rejectedRows.length ||
-          !together.rejectedRows.some((r) => r.index === (replaces ?? rows.length)),
-      );
+      const { replaces } = item;
+      const repeated = duplicate(rows, item);
+      const index = repeated || replaces === null ? rows.length : replaces;
+      const changed = index === rows.length ? [...rows, item] : rows.with(index, item);
+      const together = check(changed);
+      const alone = !repeated && !rejected(check([item], {}), 0);
+      const accepted = alone || !rejected(together, index);
+      const stats = record(item, accepted);
+      if (!accepted) {
+        if (replaces !== null && !rejected(result, replaces)) stats.rejectedProven++;
+        else stats.rejectedBlind++;
+      }
     }
     for (const item of layout.wrongReads) {
-      const changed = check({ ...truth, ...item });
-      const rejected = changed.rejectedDates.some(
-        (d) => d.field in item || "dateAmbiguous" in item,
-      );
-      record(item, !rejected && !("labName" in item && changed.labNameRemoved));
+      const { target } = item;
+      const change: Metadata = { [target]: item[target] };
+      if (item.dateAmbiguous !== undefined) change.dateAmbiguous = item.dateAmbiguous;
+      const alone = check([], change);
+      const together = check(rows, { ...truth, ...change });
+      record(item, !rejects(alone, target) || !rejects(together, target));
     }
   }
   console.table(table);
   expect(table).toEqual({
     plain: {
-      trueRows: 493,
-      trueAccepted: 398,
+      trueRows: 619,
+      trueAccepted: 524,
       wrong: 0,
       wrongAccepted: 0,
+      rejectedProven: 0,
+      rejectedBlind: 0,
+      noR2: 99,
       trueReads: 0,
       trueReadsAccepted: 0,
+    },
+    "column-order": {
+      trueRows: 29,
+      trueAccepted: 4,
+      wrong: 28,
+      wrongAccepted: 0,
+      rejectedProven: 2,
+      rejectedBlind: 26,
+      noR2: 25,
+      trueReads: 12,
+      trueReadsAccepted: 12,
     },
     comparisons: {
       trueRows: 26,
       trueAccepted: 25,
       wrong: 27,
       wrongAccepted: 4,
+      rejectedProven: 23,
+      rejectedBlind: 0,
+      noR2: 14,
       trueReads: 15,
       trueReadsAccepted: 15,
     },
     dates: {
-      trueRows: 25,
+      trueRows: 40,
       trueAccepted: 0,
-      wrong: 20,
-      wrongAccepted: 4,
-      trueReads: 15,
-      trueReadsAccepted: 10,
+      wrong: 24,
+      wrongAccepted: 12,
+      rejectedProven: 0,
+      rejectedBlind: 0,
+      noR2: 40,
+      trueReads: 29,
+      trueReadsAccepted: 19,
     },
     decimals: {
       trueRows: 21,
-      trueAccepted: 6,
+      trueAccepted: 9,
       wrong: 20,
-      wrongAccepted: 4,
+      wrongAccepted: 1,
+      rejectedProven: 8,
+      rejectedBlind: 11,
+      noR2: 12,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
     flags: {
-      trueRows: 23,
+      trueRows: 27,
       trueAccepted: 22,
-      wrong: 23,
-      wrongAccepted: 22,
+      wrong: 17,
+      wrongAccepted: 16,
+      rejectedProven: 0,
+      rejectedBlind: 1,
+      noR2: 5,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
     headings: {
-      trueRows: 21,
+      trueRows: 27,
       trueAccepted: 0,
-      wrong: 21,
+      wrong: 23,
       wrongAccepted: 21,
+      rejectedProven: 0,
+      rejectedBlind: 2,
+      noR2: 27,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
     history: {
-      trueRows: 25,
-      trueAccepted: 5,
-      wrong: 30,
-      wrongAccepted: 3,
-      trueReads: 15,
-      trueReadsAccepted: 15,
+      trueRows: 28,
+      trueAccepted: 8,
+      wrong: 31,
+      wrongAccepted: 4,
+      rejectedProven: 5,
+      rejectedBlind: 22,
+      noR2: 20,
+      trueReads: 18,
+      trueReadsAccepted: 18,
     },
     "mixed-script": {
       trueRows: 20,
       trueAccepted: 0,
       wrong: 20,
       wrongAccepted: 0,
+      rejectedProven: 0,
+      rejectedBlind: 20,
+      noR2: 20,
       trueReads: 12,
       trueReadsAccepted: 0,
     },
     ranges: {
-      trueRows: 20,
+      trueRows: 21,
       trueAccepted: 5,
-      wrong: 24,
+      wrong: 29,
       wrongAccepted: 6,
+      rejectedProven: 0,
+      rejectedBlind: 23,
+      noR2: 16,
+      trueReads: 12,
+      trueReadsAccepted: 12,
+    },
+    "reference-tables": {
+      trueRows: 20,
+      trueAccepted: 20,
+      wrong: 16,
+      wrongAccepted: 15,
+      rejectedProven: 0,
+      rejectedBlind: 1,
+      noR2: 4,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
     "same-marker": {
-      trueRows: 29,
-      trueAccepted: 5,
-      wrong: 30,
-      wrongAccepted: 5,
+      trueRows: 35,
+      trueAccepted: 9,
+      wrong: 38,
+      wrongAccepted: 7,
+      rejectedProven: 5,
+      rejectedBlind: 26,
+      noR2: 29,
       trueReads: 15,
       trueReadsAccepted: 15,
     },
     "split-names": {
-      trueRows: 26,
-      trueAccepted: 20,
-      wrong: 30,
-      wrongAccepted: 7,
+      trueRows: 37,
+      trueAccepted: 23,
+      wrong: 36,
+      wrongAccepted: 9,
+      rejectedProven: 23,
+      rejectedBlind: 4,
+      noR2: 15,
       trueReads: 15,
       trueReadsAccepted: 15,
+    },
+    "text-results": {
+      trueRows: 22,
+      trueAccepted: 0,
+      wrong: 22,
+      wrongAccepted: 0,
+      rejectedProven: 0,
+      rejectedBlind: 22,
+      noR2: 22,
+      trueReads: 12,
+      trueReadsAccepted: 12,
     },
     units: {
-      trueRows: 27,
-      trueAccepted: 26,
-      wrong: 27,
-      wrongAccepted: 20,
+      trueRows: 30,
+      trueAccepted: 28,
+      wrong: 24,
+      wrongAccepted: 17,
+      rejectedProven: 6,
+      rejectedBlind: 1,
+      noR2: 3,
       trueReads: 15,
       trueReadsAccepted: 15,
     },
-  });
-  expect({ total: Object.keys(files).length, accepted: reports }).toEqual({
-    total: 50,
-    accepted: 6,
   });
   expect(acceptedWrong).toEqual([
     "comparisons-blank-count / Reference count used for RBC",
     "comparisons-detached / Detached comparator lost",
     "comparisons-serology / Blank HBsAg takes reference",
     "comparisons-target / HbA1c target used as result",
+    "dates-archive / Old date in sentence",
     "dates-boxes / Client as lab",
     "dates-boxes / Patient as lab",
+    "dates-boxes / Laboratory Investigation Report as lab",
+    "dates-boxes / Care Plus Package as lab",
+    "dates-boxes / Lipid Profile as lab",
+    "dates-boxes / Sunrise as lab",
+    "dates-lone / Month first with ambiguity",
+    "dates-lone / Unwarranted ambiguity on day first",
     "dates-lone / Sample ID used as lab",
     "dates-lone / Patient used as lab",
+    "dates-report / Report month first with ambiguity",
     "decimals-mixed / Grouped WBC as decimal",
-    "decimals-mixed / Neutrophils separator misread",
-    "decimals-mixed / Absolute Lymphocyte Count separator misread",
-    "decimals-mixed / Reticulocytes separator misread",
     "flags-arrow / Value includes ↓",
-    "flags-arrow / Value includes **",
-    "flags-arrow / Chloride includes flag",
-    "flags-arrow / Magnesium includes flag",
-    "flags-arrow / Phosphorus includes flag",
-    "flags-arrow / LDH includes flag",
+    "flags-arrow / Chloride flag reversed",
+    "flags-arrow / Phosphorus flag reversed",
+    "flags-arrow / LDH flag reversed",
     "flags-letter / ALT - Value includes L",
-    "flags-letter / Sodium - Value includes L",
-    "flags-letter / Chloride includes flag",
-    "flags-letter / Magnesium includes flag",
-    "flags-letter / Phosphorus includes flag",
-    "flags-letter / LDH includes flag",
-    "flags-overprint / Chloride includes flag",
-    "flags-overprint / Magnesium includes flag",
-    "flags-overprint / Phosphorus includes flag",
-    "flags-overprint / LDH includes flag",
+    "flags-letter / Chloride flag reversed",
+    "flags-letter / Phosphorus flag reversed",
+    "flags-letter / LDH flag reversed",
+    "flags-overprint / Chloride flag reversed",
+    "flags-overprint / Phosphorus flag reversed",
+    "flags-overprint / LDH flag reversed",
     "flags-word / Value includes Low",
     "flags-word / Value includes High",
-    "flags-word / Chloride includes flag",
-    "flags-word / Magnesium includes flag",
-    "flags-word / Phosphorus includes flag",
-    "flags-word / LDH includes flag",
+    "flags-word / Chloride flag reversed",
+    "flags-word / Phosphorus flag reversed",
+    "flags-word / LDH flag reversed",
     "headings-department / Calcium includes Minerals",
     "headings-department / AST includes Hepatic Enzymes",
     "headings-department / Iron includes Iron Studies",
@@ -259,23 +369,43 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "history-archive / Old creatinine fills blank",
     "history-baseline / Old creatinine fills blank",
     "history-dated / Old creatinine fills blank",
+    "history-section / Previous section as current",
     "ranges-age / Creatinine single interval",
     "ranges-sex / First interval alone",
     "ranges-sex / Second interval alone",
     "ranges-sex / Iron single interval",
     "ranges-sex / Creatinine single interval",
     "ranges-years / Creatinine single interval",
+    "reference-tables-blanks / Uric Acid limit in blank result",
+    "reference-tables-blanks / CRP limit in blank result",
+    "reference-tables-blanks / ESR limit in blank result",
+    "reference-tables-blanks / HbA1c limit in blank result",
+    "reference-tables-controls / Control time",
+    "reference-tables-controls / Pooled control",
+    "reference-tables-controls / Cutoff as result",
+    "reference-tables-controls / Positive control",
+    "reference-tables-goals / Triglyceride goal",
+    "reference-tables-goals / Non HDL goal",
+    "reference-tables-goals / Fasting target",
+    "reference-tables-goals / Postprandial target",
+    "reference-tables-status / Insufficiency status threshold",
+    "reference-tables-status / Vitamin D Toxicity status threshold",
+    "reference-tables-status / Vitamin D status threshold",
     "same-marker-pages / Urine protein without panel",
-    "same-marker-repeat / First result copied over repeat",
-    "same-marker-repeat / Repeat copied over first",
+    "same-marker-paired / Protein specimen dropped",
+    "same-marker-paired / Protein assigned to blood",
     "same-marker-urine-gap / Urine assigned to blood",
     "same-marker-urine-gap / Urine heading omitted",
-    "split-names-direct / Qualifier lost from Cholesterol Direct HDL",
+    "same-marker-urine-gap / Calcium specimen dropped",
+    "same-marker-urine-gap / Calcium assigned to blood",
+    "split-names-direct / Unresolved cholesterol fraction",
     "split-names-free / Qualifier lost from Free T4",
     "split-names-hdl / Qualifier lost from Cholesterol (HDL)",
-    "split-names-hdl / Qualifier lost from Calcium (Ionized)",
+    "split-names-hdl / Ionized qualifier dropped",
     "split-names-hdl / Qualifier lost from Dihydroxy 1,25 Vitamin D",
     "split-names-profile / Bare albumin loses urine context",
+    "split-names-profile / Bare Direct",
+    "split-names-profile / Bare Indirect",
     "split-names-timed / Qualifier lost from Urine 24 hrs Protein",
     "units-lakhs / Platelet Count - Scale dropped",
     "units-lakhs / RBC Count - Scale dropped",
@@ -294,17 +424,45 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "units-words / Neutrophils scale missing",
     "units-words / Lymphocytes scale missing",
     "units-words / Monocytes scale missing",
-    "units-wrapped / Neutrophils scale missing",
-    "units-wrapped / Lymphocytes scale missing",
-    "units-wrapped / Monocytes scale missing",
   ]);
   expect(rejectedTrue).toEqual([
+    "column-order-flag [4] Glucose",
+    "column-order-flag [5] Urea",
+    "column-order-flag [8] Calcium",
+    "column-order-method [4] Glucose",
+    "column-order-method [5] Urea",
+    "column-order-method [6] Creatinine",
+    "column-order-method [7] Albumin",
+    "column-order-method [8] Calcium",
+    "column-order-method [9] Prothrombin Time",
+    "column-order-reference [4] Glucose",
+    "column-order-reference [5] Urea",
+    "column-order-reference [6] Creatinine",
+    "column-order-reference [7] Albumin",
+    "column-order-reference [8] Calcium",
+    "column-order-reference [9] Neutrophils",
+    "column-order-reference [10] Neutrophils",
+    "column-order-reference [11] Lymphocytes",
+    "column-order-reference [12] Lymphocytes",
+    "column-order-reference [13] Monocytes",
+    "column-order-reference [14] Monocytes",
+    "column-order-unit [4] Glucose",
+    "column-order-unit [5] Urea",
+    "column-order-unit [6] Creatinine",
+    "column-order-unit [7] Albumin",
+    "column-order-unit [8] Calcium",
     "comparisons-detached [15] Ferritin",
     "comparisons-limits [0] Iron",
     "comparisons-limits [1] TIBC",
     "comparisons-limits [2] Transferrin",
     "comparisons-limits [3] MCV",
     "comparisons-limits [4] MCH",
+    "dates-abbreviation [4] Urea",
+    "dates-abbreviation [5] Creatinine",
+    "dates-abbreviation [6] Albumin",
+    "dates-ambiguous [4] Urea",
+    "dates-ambiguous [5] Creatinine",
+    "dates-ambiguous [6] Albumin",
     "dates-archive [5] Urea",
     "dates-archive [6] Creatinine",
     "dates-archive [7] Sodium",
@@ -319,6 +477,12 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "dates-boxes [5] Sodium",
     "dates-boxes [6] Potassium",
     "dates-boxes [7] Chloride",
+    "dates-columns [4] Urea",
+    "dates-columns [5] Creatinine",
+    "dates-columns [6] Albumin",
+    "dates-compact [4] Urea",
+    "dates-compact [5] Creatinine",
+    "dates-compact [6] Albumin",
     "dates-lone [4] Urea",
     "dates-lone [5] Creatinine",
     "dates-lone [6] Sodium",
@@ -339,6 +503,9 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "dates-report [5] Sodium",
     "dates-report [6] Potassium",
     "dates-report [7] Chloride",
+    "dates-short [4] Urea",
+    "dates-short [5] Creatinine",
+    "dates-short [6] Albumin",
     "decimals-comma [4] Lymphocytes",
     "decimals-comma [5] Neutrophils",
     "decimals-comma [6] Total Leucocyte Count",
@@ -355,15 +522,16 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "decimals-indian [6] Absolute Lymphocyte Count",
     "decimals-indian [7] Reticulocytes",
     "decimals-mixed [4] WBC",
-    "decimals-mixed [6] Neutrophils",
-    "decimals-mixed [8] Absolute Lymphocyte Count",
-    "decimals-mixed [9] Reticulocytes",
     "flags-arrow [0] GGT",
     "flags-arrow [1] Alkaline Phosphatase",
     "flags-arrow [2] Albumin",
     "flags-arrow [3] Total Protein",
     "flags-arrow [4] Urea",
     "flags-overprint [15] Glucose",
+    "flags-overprint [24] Sodium",
+    "flags-overprint [25] Potassium",
+    "flags-overprint [26] Glucose Fasting",
+    "flags-overprint [27] Calcium",
     "flags-word [11] Total Cholesterol",
     "flags-word [12] HDL Cholesterol",
     "flags-word [13] LDL Cholesterol",
@@ -388,12 +556,18 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "headings-lft [7] Iron",
     "headings-lft [8] GGT",
     "headings-lft [9] Albumin",
+    "headings-lft [14] Glucose Fasting",
+    "headings-lft [15] Urea",
+    "headings-lft [16] Creatinine",
+    "headings-lft [17] Uric Acid",
     "headings-method [3] Calcium",
     "headings-method [4] AST",
     "headings-method [5] Iron",
     "headings-method [6] GGT",
     "headings-method [7] Glucose",
     "headings-method [8] ALT",
+    "headings-method [13] Glucose",
+    "headings-method [14] Urea",
     "history-archive [4] Urea",
     "history-archive [5] Sodium",
     "history-archive [6] Potassium",
@@ -490,6 +664,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "ranges-inline [9] Albumin",
     "ranges-sex [6] Calcium",
     "ranges-sex [7] Albumin",
+    "ranges-sex [12] LDL Cholesterol",
     "ranges-years [4] TSH",
     "ranges-years [5] Iron",
     "ranges-years [7] Calcium",
@@ -519,29 +694,159 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "same-marker-serial [8] Chloride",
     "same-marker-serial [9] Sodium",
     "same-marker-serial [10] Chloride",
+    "same-marker-serial [15] Lymphocytes",
+    "same-marker-serial [16] Lymphocytes",
     "same-marker-urine-gap [4] Sodium",
     "same-marker-urine-gap [5] Chloride",
     "same-marker-urine-gap [6] Sodium",
     "same-marker-urine-gap [7] Chloride",
-    "split-names-direct [4] Cholesterol Direct HDL",
+    "split-names-direct [12] Glycosylated Haemoglobin (HbA1c)",
+    "split-names-direct [13] Anti Thyroid Peroxidase Antibody (Anti TPO)",
     "split-names-free [16] Free T4",
     "split-names-free [22] Iron",
     "split-names-free [23] TIBC",
     "split-names-free [24] Transferrin",
     "split-names-free [25] Ferritin",
     "split-names-hdl [3] Cholesterol (HDL)",
-    "split-names-hdl [4] Calcium (Ionized)",
+    "split-names-hdl [4] Calcium (ISE Ionized)",
     "split-names-hdl [5] Dihydroxy 1,25 Vitamin D",
+    "split-names-hdl [13] Glycosylated Haemoglobin (HbA1c)",
+    "split-names-hdl [14] Anti Thyroid Peroxidase Antibody (Anti TPO)",
+    "split-names-profile [13] Bilirubin Direct",
+    "split-names-profile [14] Bilirubin Indirect",
     "split-names-timed [0] Iron",
     "split-names-timed [1] TIBC",
     "split-names-timed [2] Transferrin",
     "split-names-timed [3] Ferritin",
     "split-names-timed [4] MCV",
     "split-names-timed [5] Urine 24 hrs Protein",
+    "split-names-timed [14] eGFR (CKD-EPI 2021)",
+    "split-names-timed [15] Glycosylated Haemoglobin (HbA1c)",
+    "split-names-timed [16] Anti Thyroid Peroxidase Antibody (Anti TPO)",
+    "text-results-blood [4] Malaria Parasite",
+    "text-results-blood [5] Blood Group",
+    "text-results-blood [6] Rh Factor",
+    "text-results-blood [7] Peripheral Smear RBC",
+    "text-results-blood [8] Peripheral Smear WBC",
+    "text-results-blood [9] Peripheral Smear Platelets",
+    "text-results-microscopy [4] Epithelial Cells",
+    "text-results-microscopy [5] RBC",
+    "text-results-microscopy [6] Crystals",
+    "text-results-microscopy [7] Yeast Cells",
+    "text-results-microscopy [8] Mucus",
+    "text-results-serology [4] ABO Group",
+    "text-results-serology [5] S. Typhi O",
+    "text-results-serology [6] S. Typhi H",
+    "text-results-serology [7] S. Paratyphi AH",
+    "text-results-serology [8] S. Paratyphi BH",
+    "text-results-urine [4] Protein",
+    "text-results-urine [5] Ketones",
+    "text-results-urine [6] Bacteria",
+    "text-results-urine [7] Casts",
+    "text-results-urine [8] Appearance",
+    "text-results-urine [9] Pus Cells",
     "units-power [10] Sodium",
     "units-power [11] Chloride",
     "units-power [12] Urea",
     "units-power [13] Creatinine",
     "units-wrapped [15] WBC",
+    "units-wrapped [25] Glucose Fasting",
   ]);
+  expect(rejectedFields).toEqual([
+    "dates-abbreviation / collectedAt",
+    "dates-archive / collectedAt",
+    "dates-archive / reportedAt",
+    "dates-columns / collectedAt",
+    "dates-columns / reportedAt",
+    "dates-compact / collectedAt",
+    "dates-compact / reportedAt",
+    "dates-lone / collectedAt",
+    "dates-report / reportedAt",
+    "dates-short / collectedAt",
+    "mixed-script-header / collectedAt",
+    "mixed-script-header / reportedAt",
+    "mixed-script-header / labName",
+    "mixed-script-name / collectedAt",
+    "mixed-script-name / reportedAt",
+    "mixed-script-name / labName",
+    "mixed-script-note / collectedAt",
+    "mixed-script-note / reportedAt",
+    "mixed-script-note / labName",
+    "mixed-script-patient / collectedAt",
+    "mixed-script-patient / reportedAt",
+    "mixed-script-patient / labName",
+  ]);
+  expect({ total: layouts.length, accepted: reports }).toEqual({ total: 68, accepted: 6 });
 });
+
+test("both side-by-side enzyme results have independent printed evidence", () => {
+  const { layout, check } = layouts.find(({ file }) => file === "column-order-flag")!;
+  const pair = layout.rows.filter((item) => item.panel === "Liver Enzymes");
+  expect(pair.map((item) => item.row[0])).toEqual(["ALT", "AST"]);
+  expect(check(pair).rejectedRows).toEqual([]);
+  expect(check(pair.slice(0, 1)).misses.length).toBe(check(pair).misses.length + 1);
+  expect(check(pair.slice(1)).misses.length).toBe(check(pair).misses.length + 1);
+});
+
+function* mutations(rows: LayoutRow[], index: number, other: number): Generator<PrintedRow> {
+  const [name, value, unit, range, page] = rows[index]!.row;
+  const next = rows[(index + 1) % rows.length]!.row;
+  const replace = (v: PrintedRow[1]): PrintedRow => [name, v, unit, range, page];
+  const raw = String(value);
+  for (const [i, digit] of [...raw].entries()) {
+    if (!/\d/.test(digit)) continue;
+    for (const step of [-1, 1]) {
+      yield replace(raw.slice(0, i) + ((Number(digit) + step + 10) % 10) + raw.slice(i + 1));
+    }
+  }
+  if (typeof value === "number") {
+    yield replace(value * 10);
+    yield replace(value / 10);
+  }
+  yield replace(rows[other]!.row[1]);
+  for (const bound of range?.match(/\d+(?:[.,]\d+)?/g) ?? []) yield replace(bound);
+  yield [next[0], value, unit, range, page];
+  yield [name, value, next[2], range, page];
+  yield [name, value, unit, next[3], page];
+  yield [name, value, unit, range, page + 1];
+}
+
+function canonical(value: PrintedRow[1]) {
+  const text = String(value).replace(",", ".").toLowerCase();
+  return /^\d+(\.\d+)?$/.test(text) ? Number(text) : text;
+}
+
+function validMutation(
+  rows: LayoutRow[],
+  panel: string | null,
+  [name, value, unit, range, page]: PrintedRow,
+) {
+  return rows.some((item) => {
+    const [n, v, u, r, p] = item.row;
+    if (item.panel !== panel || p !== page || n !== name || canonical(v) !== canonical(value))
+      return false;
+    const scaled = /lakhs?|thousand|million|10\^[36]/i.test(u ?? "");
+    return (unit === u || (unit === null && !scaled)) && (range === null || range === r);
+  });
+}
+
+test("single row mutations reproduce the printed layout baseline", () => {
+  let seed = 251;
+  let mutants = 0;
+  let accepted = 0;
+  for (const {
+    layout: { rows },
+    check,
+  } of layouts) {
+    for (const [index, item] of rows.entries()) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const other = (index + 1 + (seed % (rows.length - 1))) % rows.length;
+      for (const row of mutations(rows, index, other)) {
+        if (validMutation(rows, item.panel, row)) continue;
+        mutants++;
+        if (!rejected(check(rows.with(index, { ...item, row })), index)) accepted++;
+      }
+    }
+  }
+  expect({ mutants, accepted }).toEqual({ mutants: 12254, accepted: 0 });
+}, 60000);
