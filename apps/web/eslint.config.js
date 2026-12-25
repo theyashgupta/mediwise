@@ -25,7 +25,7 @@ const ui = "src/components/ui/**";
 const dataImports = ["@tanstack/react-query", "@/lib/api", supabase, "../api"];
 const render = { name: "@testing-library/react", importNames: ["render"] };
 const locale = [
-  "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]",
+  "CallExpression[callee.property.name=/^toLocale((Date|Time)?String|(Upper|Lower)Case)$/]",
   "CallExpression[callee.object.name='Intl'][callee.property.name=/^(NumberFormat|DateTimeFormat)$/]",
   "NewExpression[callee.object.name='Intl'][callee.property.name!='Collator']",
 ].map((selector) => ({
@@ -35,10 +35,104 @@ const locale = [
   message: "Specify the locale.",
 }));
 const style = { selector: "JSXAttribute[name.name='style']", message: "Use Tailwind classes." };
-const hex = { selector: "Literal[value=/^#[0-9a-fA-F]{3,8}$/]", message: "Use colour tokens." };
-
 const sourceRoot = resolve(import.meta.dirname, "src");
-const clientPackages = new Set(["@supabase/supabase-js", "@supabase/auth-js", "hono/client"]);
+const clientPackages = ["@supabase/supabase-js", "@supabase/auth-js", "hono/client"];
+
+function checkClient(context, file, node) {
+  if (typeOnly(node)) return false;
+  if (
+    node.type !== "ImportDeclaration" ||
+    !/^lib\/(?:api\.ts|supabase\.ts|.+\.test\.tsx?)$/.test(file)
+  )
+    return true;
+  for (const spec of node.specifiers) {
+    if (spec.importKind === "type") continue;
+    for (const variable of context.sourceCode.getDeclaredVariables(spec)) {
+      for (const ref of variable.references) {
+        const id = ref.identifier;
+        const parent = id.parent;
+        if (
+          !ref.isValueReference ||
+          parent.type === "TSTypeQuery" ||
+          parent.exportKind === "type" ||
+          parent.parent?.exportKind === "type"
+        )
+          continue;
+        if (
+          (parent.type === "CallExpression" || parent.type === "NewExpression") &&
+          parent.callee === id
+        )
+          continue;
+        context.report({
+          node: id,
+          message: "Use the client binding only as a constructor or function.",
+        });
+      }
+    }
+  }
+  return false;
+}
+
+const colour =
+  /(?<!&)#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})(?![\w-])|\b(?:rgba?|hsla?|hwb|(?:ok)?l(?:ab|ch))\s*\(|\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b/i;
+
+function member(node) {
+  if (node?.type !== "MemberExpression") return;
+  return node.computed ? node.property.value : node.property.name;
+}
+
+const formatting = {
+  meta: { schema: [] },
+  create(context) {
+    const google =
+      context.filename === resolve(sourceRoot, "modules/auth/components/google-button.tsx");
+    function checkColour(node) {
+      const value = node.type === "TemplateElement" ? node.value.cooked : node.value;
+      if (typeof value !== "string" || !colour.test(value)) return;
+      if (context.filename.endsWith(".ts") && /^(#FBFAF7|#181715)$/.test(value)) return;
+      if (google && node.type === "Literal" && /^#(EA4335|4285F4|FBBC05|34A853)$/.test(value))
+        return;
+      context.report({ node, message: "Use colour tokens." });
+    }
+    function checkLocale(node) {
+      const name = member(node.callee);
+      const intl = node.callee.object?.name === "Intl" || member(node.callee.object) === "Intl";
+      if (intl && ["supportedValuesOf", "getCanonicalLocales"].includes(name)) return;
+      if (!intl && !/^toLocale((Date|Time)?String|(Upper|Lower)Case)$/.test(name)) {
+        if (name === "toDateString" || name === "toTimeString")
+          context.report({ node, message: "Use a locale-aware date formatter." });
+        return;
+      }
+      let arg = node.arguments[0];
+      while (arg?.type === "TSAsExpression" || arg?.type === "TSNonNullExpression")
+        arg = arg.expression;
+      if (
+        ["Literal", "TemplateLiteral", "ArrayExpression"].includes(arg?.type) ||
+        (["language", "languages"].includes(member(arg)) &&
+          (arg.object.name === "navigator" || member(arg.object) === "navigator"))
+      )
+        context.report({ node, message: "Use the app locale." });
+    }
+    return {
+      Literal: checkColour,
+      TemplateElement: checkColour,
+      CallExpression: checkLocale,
+      NewExpression: checkLocale,
+      MemberExpression(node) {
+        if (
+          (node.object.name === "Intl" || member(node.object) === "Intl") &&
+          node.parent.callee !== node &&
+          node.parent.object !== node
+        )
+          context.report({ node, message: "Call Intl members directly." });
+      },
+      "VariableDeclarator[init.name='Intl'], AssignmentExpression[right.name='Intl']"(node) {
+        context.report({ node, message: "Use Intl directly." });
+      },
+    };
+  },
+};
+
 const sectionHooks = new Map([
   ["@/modules/reports/hooks/use-open-sections", "useOpenSections"],
   ["@/modules/reports/hooks/use-reveal-hash", "useRevealHash"],
@@ -120,7 +214,8 @@ const dataLayer = {
       if (
         (container && (moduleApi || name === "@tanstack/react-query" || path === "../api")) ||
         (blocked.component && blockedHook(file, name, node)) ||
-        (!file.startsWith("lib/") && clientPackages.has(name) && !typeOnly(node)) ||
+        (clientPackages.some((pkg) => name === pkg || name.startsWith(pkg + "/")) &&
+          checkClient(context, file, node)) ||
         (productionModule && /^@\/test(?:\/|$)/.test(name)) ||
         (/^(layouts|app)\//.test(file) &&
           name.startsWith("@/modules/") &&
@@ -157,6 +252,11 @@ const dataLayer = {
         context.report({ node, message: "This layer cannot import " + name + "." });
     }
     return {
+      "MemberExpression[property.name='sendBeacon'], MemberExpression[property.value='sendBeacon'], ObjectPattern > Property[key.name='sendBeacon'], ObjectPattern > Property[key.value='sendBeacon']"(
+        node,
+      ) {
+        context.report({ node, message: "Do not use sendBeacon." });
+      },
       ImportDeclaration: check,
       ExportNamedDeclaration: check,
       ExportAllDeclaration: check,
@@ -208,7 +308,7 @@ function imports(files, paths, includeControls = true, allowOverlay = false) {
 
 export default defineConfig(
   base,
-  { plugins: { web: { rules: { "data-layer": dataLayer } } } },
+  { plugins: { web: { rules: { "data-layer": dataLayer, formatting } } } },
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/components/ui/**", "src/routeTree.gen.ts"],
@@ -279,34 +379,34 @@ export default defineConfig(
   imports(["src/common/components/controls/overlay-content{,.test}.tsx"], dataImports, false, true),
   imports(["src/modules/*/containers/*.test.{ts,tsx}"], [apiValue, supabase, render]),
   imports(["src/modules/auth/containers/*.test.{ts,tsx}"], [apiValue, render]),
-  {
-    files: components,
+  ...[
+    [["src/**/*.{ts,tsx}"], []],
+    [["src/**/hooks/**"], ["XMLHttpRequest"]],
+    [
+      [...components, "src/components/**", "src/modules/*/containers/**"],
+      ["XMLHttpRequest", "fetch"],
+    ],
+  ].map(([files, extra]) => ({
+    files,
     rules: {
       "no-restricted-globals": [
         "error",
-        { globals: ["fetch"], checkGlobalObject: true, globalObjects: ["window", "self"] },
+        {
+          globals: ["WebSocket", "EventSource", ...extra],
+          checkGlobalObject: true,
+          globalObjects: ["window", "self"],
+        },
       ],
     },
-  },
+  })),
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: [ui],
-    rules: { "no-restricted-syntax": ["error", ...locale] },
+    rules: { "web/formatting": "error", "no-restricted-syntax": ["error", ...locale] },
   },
   {
     files: ["src/**/*.tsx"],
     ignores: [ui],
-    rules: { "no-restricted-syntax": ["error", ...locale, style, hex] },
-  },
-  {
-    files: ["src/modules/auth/components/google-button.tsx"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...locale,
-        style,
-        { ...hex, selector: hex.selector + ":not([value=/^#(EA4335|4285F4|FBBC05|34A853)$/])" },
-      ],
-    },
+    rules: { "no-restricted-syntax": ["error", ...locale, style] },
   },
 );
