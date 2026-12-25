@@ -67,6 +67,11 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
+test("loading the client rejects an empty anon key", async () => {
+  vi.stubEnv("VITE_SUPABASE_ANON_KEY", "");
+  await expect(loadClient()).rejects.toThrow(new Error("supabaseKey is required."));
+});
+
 test.each([
   [host, key],
   [host + "/", key],

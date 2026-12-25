@@ -4,6 +4,7 @@ import { env } from "@/config/env";
 const url = env.supabaseUrl.trim();
 const baseUrl = new URL(url.endsWith("/") ? url : url + "/");
 const anonKey = env.supabaseAnonKey;
+if (!anonKey) throw new Error("supabaseKey is required.");
 
 /**
  * The browser Supabase client.
