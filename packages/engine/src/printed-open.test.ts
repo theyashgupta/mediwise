@@ -40,6 +40,11 @@ test.fails("KNOWN OPEN: glucose from the last visit passes as current", () => {
   expect(history.rejectedRows).toHaveLength(1);
 });
 
+const inlineHistory = check("lastvisit-inline", glucose);
+test("rejects glucose from the last visit when the date appears inline", () => {
+  expect(inlineHistory.rejectedRows).toHaveLength(1);
+});
+
 const blocks = check("blocks-conflict", { rows: [["Creatinine", 1.4, "mg/dL", null, 1]] });
 test.fails("KNOWN OPEN: creatinine passes despite a conflicting value in the right block", () => {
   expect(blocks.rejectedRows).toHaveLength(1);

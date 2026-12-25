@@ -527,7 +527,7 @@ The check has **9 known open cases**. Each case is a wrong row that the check ac
 
 Each test checks one row. On some pages the same call also returns a missed line (R2), and section 7.3 then sends the report to Claude. So not each case reaches a user.
 
-**Patch rounds do not converge.** 4 review rounds with new pages each found new wrong accepts: 12, then 5, then 8, then 7. A different design is necessary. Do not start one more patch round.
+**Patch rounds do not converge.** 4 review rounds with new pages each found new wrong accepts: 12, then 5, then 8, then 7 (counts from the review rounds of MEDI-256). A different design is necessary. Do not start one more patch round.
 
 | # | Wrong row that passes | `main` |
 | --- | --- | --- |
