@@ -195,7 +195,8 @@ This folder connects the app to libraries and services.
 - Gates: `import/no-restricted-paths`, `no-restricted-imports` and `web/data-layer`.
   The client restrictions cover `@supabase/supabase-js`, `@supabase/auth-js`, `hono/client` and their subpaths.
   Only `lib/api.ts`, `lib/supabase.ts` and library tests can import client values.
-  Use each value only for a direct call or constructor. Re-export only types from client packages.
+  Call the client directly, construct it with `new` or extend it in a local class.
+  Do not export the subclass in its declaration. Re-export only types from client packages.
   The architecture test pins library files, their exports and the packages that production code imports by value.
   Only `modules/auth/`, `app/router.ts` and `common/hooks/use-locale.ts` can import `@/lib/supabase` in production outside `lib/`.
   The component restrictions also apply to `modules/auth/components/`.
@@ -227,7 +228,8 @@ The shadcn CLI generates these components.
 
 - Computed member names and import paths that depend on runtime values.
 - A helper that reads the response body.
-- A wrapper in `config/`, `hooks/` or an existing library export.
+- A wrapper in `config/` or `hooks/`.
+- A wrapper or subclass method behind an existing library export.
 - Named CSS colours, CSS files, black and white classes, and colours split across expressions.
 - ESLint can mistake a number such as `#1234` in text for a hex colour.
 - `localeCompare` and the value of a locale variable.

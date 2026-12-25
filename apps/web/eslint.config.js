@@ -63,9 +63,18 @@ function checkClient(context, file, node) {
           parent.callee === id
         )
           continue;
+        if (parent.superClass === id) {
+          const declaration =
+            parent.parent.type === "VariableDeclarator" ? parent.parent.parent : parent;
+          if (
+            declaration.parent.type !== "ExportNamedDeclaration" &&
+            declaration.parent.type !== "ExportDefaultDeclaration"
+          )
+            continue;
+        }
         context.report({
           node: id,
-          message: "Use the client binding only as a constructor or function.",
+          message: "Call the client, construct it or extend it in a local class.",
         });
       }
     }

@@ -83,6 +83,7 @@ const containerTest = "modules/a/containers/page-container.test.tsx";
 const hook = "modules/a/hooks/use-data.ts";
 const api = 'import { api as client } from "@/lib/api";';
 const auth = 'import { supabase } from "@/lib/supabase";';
+const authClient = 'import { AuthClient } from "@supabase/auth-js";';
 const render = 'import { render as mount } from "@testing-library/react";';
 
 test.each([
@@ -248,6 +249,11 @@ test.each([
   ["lib/api.ts", 'export * from "hono/client"'],
   ["lib/api.ts", 'import {hc as client} from "hono/client"; export {client}'],
   ["lib/api.ts", 'import {hc} from "hono/client"; const other=hc'],
+  ["lib/supabase.ts", authClient + "export class X extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "export default class extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "export const X = class extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "class X extends AuthClient { client = AuthClient }"],
+  ["lib/x.ts", authClient + "class X extends AuthClient {}"],
   ["lib/x.ts", 'import {hc} from "hono/client"; hc()'],
   ...clients.map((pkg) => [hook, `import {x} from "${pkg}/utils"`]),
   [google, 'const x = "#000000";'],
@@ -318,6 +324,8 @@ test.each([
   [hook, "fetch(url); x.localeCompare(y); x.toLocaleLowerCase(tag); new Intl.Segmenter(undefined)"],
   ["modules/a/api.ts", "new XMLHttpRequest()"],
   ["lib/api.ts", 'import {hc} from "hono/client"; type C=typeof hc; hc()'],
+  ["lib/supabase.ts", authClient + "class BrowserAuthClient extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "const X = class extends AuthClient {}"],
   ["lib/x.test.ts", 'import {AuthClient} from "@supabase/auth-js"; new AuthClient()'],
   ["components/ui/x.tsx", '<div style={{color:"#abc"}} />'],
   [containerTest, 'import { screen } from "@testing-library/react";'],
