@@ -1,3 +1,4 @@
+import { DialogContent, SheetContent } from "@/common/components/controls/overlay-content";
 import {
   FileDown,
   GitCompareArrows,
@@ -40,7 +41,6 @@ import {
 import {
   Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -70,7 +70,6 @@ import { Select, SelectItem } from "@/common/components/controls/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,

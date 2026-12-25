@@ -16,8 +16,8 @@ test("a count of one file or one marker reads in the singular", () => {
 
 test("a count of a thousand or more reads with the locale separator", () => {
   vi.stubGlobal("navigator", { language: "en-US" });
-  expect(messages.en.credits.left(1284)).toBe("1,284 reports left");
-  expect(messages.hi.credits.left(1284)).toBe("1,284 रिपोर्ट बाकी");
+  expect(messages.en.credits.left(1284)).toBe("1,284 report credits left");
+  expect(messages.hi.credits.left(1284)).toBe("1,284 रिपोर्ट क्रेडिट बाकी");
   expect(messages.en.assistant.left(1284)).toBe("1,284 questions left");
   expect(messages.en.dashboard.recent.files(1284)).toBe("1,284 files");
   expect(messages.en.report.markerCount(1284)).toBe("1,284 markers");

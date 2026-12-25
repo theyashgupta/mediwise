@@ -165,7 +165,7 @@ const dataLayer = {
   },
 };
 
-function imports(files, paths, includeControls = true) {
+function imports(files, paths, includeControls = true, allowOverlay = false) {
   return {
     files,
     rules: {
@@ -184,6 +184,20 @@ function imports(files, paths, includeControls = true) {
           paths: [...(includeControls ? controls : []), ...paths],
           patterns: [
             crossAppImports,
+            {
+              regex: "(^|/)ui/chart([.][jt]sx?)?$",
+              importNames: ["ChartTooltipContent"],
+              message: "Format tooltip values with getIntlTag().",
+            },
+            ...(allowOverlay
+              ? []
+              : [
+                  {
+                    regex: "(^|/)ui/(dialog|sheet)([.][jt]sx?)?$",
+                    importNames: ["DialogContent", "SheetContent"],
+                    message: "Use @/common/components/controls/overlay-content.",
+                  },
+                ]),
             { group: ["@capacitor/*", "@capacitor-community/*", "@capgo/*"] },
           ],
         },
@@ -262,6 +276,7 @@ export default defineConfig(
   ),
   imports(components, dataImports),
   imports([controlLayer], dataImports, false),
+  imports(["src/common/components/controls/overlay-content{,.test}.tsx"], dataImports, false, true),
   imports(["src/modules/*/containers/*.test.{ts,tsx}"], [apiValue, supabase, render]),
   imports(["src/modules/auth/containers/*.test.{ts,tsx}"], [apiValue, render]),
   {

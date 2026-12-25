@@ -14,7 +14,7 @@ appId: me.theyashgupta.mediwise.test
     text: "Sign in"
     index: 1
 - extendedWaitUntil:
-    visible: "Family"
+    visible: "Profiles"
     timeout: 30000
 - takeScreenshot: sign-in
 - stopRecording

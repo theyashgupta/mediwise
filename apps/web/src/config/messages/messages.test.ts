@@ -43,7 +43,6 @@ test("every Hindi string except a printed name contains Devanagari", () => {
 
 const src = join(import.meta.dirname, "../..");
 const skipped = [
-  "components/ui/",
   "config/messages/",
   "modules/admin/",
   "modules/kitchen-sink/",
@@ -88,35 +87,40 @@ function literalText(node: ts.Node) {
  * Finds user-facing text written in a source file instead of the message files.
  *
  * @remarks
- * It checks JSX text, copy attributes, copy properties such as `label`, and toast calls. Class names and keys never match these.
+ * It checks JSX text, copy attributes, copy properties such as `label`, toast calls and error constructors.
  */
-function hardCoded(path: string) {
-  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+function hardCoded(path: string, source: string) {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const found: string[] = [];
-  const report = (node: ts.Node, text: string) => {
-    const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-    found.push(`${relative(src, path)}:${line} ${text.trim()}`);
+  const report = (text: string) => {
+    found.push(`${relative(src, path)}: ${text.trim()}`);
   };
-  const check = (node: ts.Node, value: ts.Node | undefined) => {
+  const check = (value: ts.Node | undefined) => {
     const text = value && literalText(value);
-    if (text && isCopy(text)) report(node, text);
+    if (text && isCopy(text)) report(text);
   };
   const visit = (node: ts.Node) => {
-    if (ts.isJsxText(node) && isCopy(node.text)) report(node, node.text);
-    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) check(node, node.expression);
+    if (ts.isJsxText(node) && isCopy(node.text)) report(node.text);
+    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) check(node.expression);
     if (ts.isJsxAttribute(node) && node.initializer && copyAttributes.has(node.name.getText())) {
       const init = node.initializer;
-      check(node, ts.isJsxExpression(init) ? init.expression : init);
+      check(ts.isJsxExpression(init) ? init.expression : init);
     }
     if (ts.isPropertyAssignment(node) && copyProperties.has(node.name.getText())) {
-      check(node, node.initializer);
+      check(node.initializer);
     }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       node.expression.expression.getText() === "toast"
     ) {
-      check(node, node.arguments[0]);
+      check(node.arguments[0]);
+    }
+    if (ts.isNewExpression(node) && node.expression.getText().endsWith("Error")) {
+      const message = node.arguments?.[0];
+      if (message && isCopy(literalText(message) ?? "")) {
+        report(message.getText());
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -124,9 +128,98 @@ function hardCoded(path: string) {
   return found;
 }
 
+const pinned = {
+  'components/ui/chart.tsx: "useChart must be used within a <ChartContainer />"': {
+    count: 1,
+    reason: "Chart context assertion for developers.",
+  },
+  "components/ui/dialog.tsx: Close": {
+    count: 2,
+    reason:
+      "DialogContent disables the generated close button. No caller enables the optional DialogFooter close button.",
+  },
+  'components/ui/form.tsx: "useFormField should be used within <FormField>"': {
+    count: 1,
+    reason: "Form field context assertion for developers.",
+  },
+  "components/ui/sheet.tsx: Close": {
+    count: 1,
+    reason: "SheetContent disables the generated close button.",
+  },
+  'lib/supabase.ts: "supabaseKey is required."': {
+    count: 1,
+    reason: "Startup configuration check before the app renders.",
+  },
+  'modules/assistant/config/ask-search.ts: "Invalid ask search"': {
+    count: 1,
+    reason: "The router passes an object to the ask search validator.",
+  },
+  'modules/auth/config/login-search.ts: "Invalid login search"': {
+    count: 1,
+    reason: "The router passes an object to the login search validator.",
+  },
+  "modules/me/api.ts: `HTTP ${res.status}`": {
+    count: 1,
+    reason: "Account views read data or show a translated load error.",
+  },
+  "modules/payments/api.ts: `HTTP ${res.status}`": {
+    count: 2,
+    reason:
+      "Purchase status reads order data and never renders query errors. The packs view shows payments.buy.loadError.",
+  },
+  'modules/payments/api.ts: "Cashfree checkout did not load"': {
+    count: 2,
+    reason:
+      "A missing Cashfree client shows payments.buy.checkoutError. A script load failure shows payments.buy.checkoutError.",
+  },
+  'modules/reports/hooks/use-photo-flags.ts: "No canvas"': {
+    count: 1,
+    reason: "Photo checks return only flag data and discard errors.",
+  },
+  "test/render-app.tsx: `Failed to fetch ${method} ${url.pathname}`": {
+    count: 1,
+    reason: "Test helper for missing mock requests.",
+  },
+};
+
 test("no user-facing text in apps/web/src sits outside the message files", () => {
   const files = sourceFiles(src).filter(
     (path) => !skipped.some((skip) => relative(src, path).startsWith(skip)),
   );
-  expect(files.flatMap(hardCoded)).toEqual([]);
+  const found = files.flatMap((path) => hardCoded(path, readFileSync(path, "utf8")));
+  const expected = Object.entries(pinned).flatMap(([key, { count }]) =>
+    Array<string>(count).fill(key),
+  );
+  expect(found.sort()).toEqual(expected.sort());
+});
+
+test("the tab and deletion instructions name the same screen", () => {
+  expect(messages.en.shell.tabs.profiles).toBe("Profiles");
+  expect(messages.hi.shell.tabs.profiles).toBe("प्रोफ़ाइल");
+  expect(messages.en.payments.deletion.remove).toMatch(/^Open Profiles\./);
+  expect(messages.hi.payments.deletion.remove).toMatch(/^“प्रोफ़ाइल” पेज खोलें।/);
+});
+
+test("the scan reports UI text and error messages but ignores unrelated constructors", () => {
+  const path = "components/ui/sample.tsx";
+  expect(
+    hardCoded(
+      join(src, path),
+      [
+        "<span>Close</span>;",
+        'new Error("Failed");',
+        "new ProblemError(`HTTP ${status}`);",
+        'new URL("https://example.com");',
+        'new Set("letters");',
+      ].join("\n"),
+    ),
+  ).toEqual([`${path}: Close`, `${path}: "Failed"`, path + ": `HTTP ${status}`"]);
+});
+
+test("moving a literal preserves its key and every copy counts", () => {
+  const path = join(src, "components/ui/sample.tsx");
+  const source = "<span>Close</span>;";
+  const hits = hardCoded(path, source);
+  expect(hardCoded(path, "\n" + source)).toEqual(hits);
+  expect(hardCoded(path, source + "\n" + source)).toEqual([...hits, ...hits]);
 });

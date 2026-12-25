@@ -1,3 +1,4 @@
+import { DialogContent } from "@/common/components/controls/overlay-content";
 import { useState } from "react";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
@@ -5,7 +6,6 @@ import { Button } from "@/common/components/controls/button";
 import {
   Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,

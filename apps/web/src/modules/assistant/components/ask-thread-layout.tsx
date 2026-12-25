@@ -1,3 +1,4 @@
+import { SheetContent } from "@/common/components/controls/overlay-content";
 import { Link } from "@tanstack/react-router";
 import { Maximize2, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -7,7 +8,6 @@ import { useT } from "@/common/hooks/use-locale";
 import {
   Sheet,
   SheetClose,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,

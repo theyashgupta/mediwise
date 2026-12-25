@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { creditsLeftLabel, validateCreditsSearch } from "./credits";
 
-test("the label counts reports left, in the singular for one", () => {
-  expect(creditsLeftLabel(3)).toBe("3 reports left");
-  expect(creditsLeftLabel(1)).toBe("1 report left");
-  expect(creditsLeftLabel(0)).toBe("0 reports left");
+test("the label counts report credits left, in the singular for one", () => {
+  expect(creditsLeftLabel(3)).toBe("3 report credits left");
+  expect(creditsLeftLabel(1)).toBe("1 report credit left");
+  expect(creditsLeftLabel(0)).toBe("0 report credits left");
 });
 
 test("the credits search keeps an order id only when it is a UUID", () => {
