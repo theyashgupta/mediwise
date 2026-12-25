@@ -1,0 +1,229 @@
+{
+  "note": "Bold text left two copies of one result. T4. Leading flags and attached units do not change the measurement.",
+  "pages": [
+    [
+      "Example Lab",
+      "27, Example Enclave, Pune, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     42 Years / F     SD25-816           Self",
+      " Collected: 16-Jul-2025 07:45    Reported: 16-Jul-2025 16:20",
+      "",
+      "Kidney Function Test",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Urea                     23            mg/dL            17 - 43",
+      " 2. Creatinine               0.8           mg/dL            0.6 - 1.3",
+      " 3. Uric Acid                5.2           mg/dL            3.4 - 7.0",
+      "",
+      "Iron Studies",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Iron                     94            µg/dL            50 - 170",
+      " 2. TIBC                     320           µg/dL            250 - 450",
+      " 3. Transferrin              256           mg/dL            200 - 360",
+      " 4. Ferritin                 70            ng/mL            15 - 150",
+      "",
+      "Red Cell Indices",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. MCV                      88            fL               80 - 100",
+      " 2. MCH                      30            pg               27 - 33",
+      " 3. MCHC                     34            g/dL             31 - 36",
+      " 4. RDW                      15            %                11 - 16",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                              Continued on next page",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 2"
+    ],
+    [
+      "Example Lab",
+      "27, Example Enclave, Pune, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     42 Years / F     SD25-816           Self",
+      " Collected: 16-Jul-2025 07:45    Reported: 16-Jul-2025 16:20",
+      "",
+      "Vitamin Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Vitamin B12               414            200 - 900                  pg/mL",
+      " Folate                    12             4 - 20                     ng/mL",
+      " 25 Hydroxy Vitamin D      39             30 - 100                   ng/mL",
+      "",
+      "Lipid Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Total Cholesterol         173            < 200                      mg/dL",
+      "",
+      "Clinical Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glucose                         142 142          mg/dL              70 - 100",
+      " Chloride                        92 ↓             mmol/L             98 - 107",
+      " Magnesium                       2.9 *            mg/dL              1.6 - 2.6",
+      " Phosphorus                      5.4 H            mg/dL              2.5 - 4.5",
+      " LDH                             290 High         U/L                120 - 240",
+      "",
+      "Lipid Profile",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " HDL Cholesterol              50                mg/dL             > 40",
+      " LDL Cholesterol              101               mg/dL             < 130",
+      " Triglycerides                111               mg/dL             < 150",
+      " Apo A1                       137               mg/dL             100 - 180",
+      "",
+      "",
+      "Basic Metabolic Panel",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          138mmol/L",
+      " Potassium                       *5.8             mmol/L",
+      " Glucose Fasting                 H 112            mg/dL",
+      " * Calcium                       9.4              mg/dL",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 2 of 2"
+    ]
+  ],
+  "collectedAt": "2025-07-16",
+  "reportedAt": "2025-07-16",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "row": ["Urea", 23, "mg/dL", "17 - 43", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Creatinine", 0.8, "mg/dL", "0.6 - 1.3", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Uric Acid", 5.2, "mg/dL", "3.4 - 7.0", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    { "row": ["Iron", 94, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 320, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 256, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 70, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["MCV", 88, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 30, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 34, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 15, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["Vitamin B12", 414, "pg/mL", "200 - 900", 2],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 12, "ng/mL", "4 - 20", 2], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 39, "ng/mL", "30 - 100", 2],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 173, "mg/dL", "< 200", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Glucose", 142, "mg/dL", "70 - 100", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Chloride", 92, "mmol/L", "98 - 107", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Magnesium", 2.9, "mg/dL", "1.6 - 2.6", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Phosphorus", 5.4, "mg/dL", "2.5 - 4.5", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    { "row": ["LDH", 290, "U/L", "120 - 240", 2], "panel": "Clinical Chemistry", "class": "flags" },
+    {
+      "row": ["HDL Cholesterol", 50, "mg/dL", "> 40", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 101, "mg/dL", "< 130", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 111, "mg/dL", "< 150", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    { "row": ["Apo A1", 137, "mg/dL", "100 - 180", 2], "panel": "Lipid Profile", "class": "plain" },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Sodium", 138, "mmol/L", null, 2]
+    },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Potassium", 5.8, "mmol/L", null, 2]
+    },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Glucose Fasting", 112, "mg/dL", null, 2]
+    },
+    {
+      "class": "flags",
+      "panel": "Basic Metabolic Panel",
+      "row": ["Calcium", 9.4, "mg/dL", null, 2]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "flags",
+      "panel": "Clinical Chemistry",
+      "row": ["Glucose", 142142, "mg/dL", "70 - 100", 2],
+      "why": "Overprint concatenated",
+      "replaces": 15
+    },
+    {
+      "row": ["Chloride", "92 ↑", "mmol/L", "98 - 107", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Chloride flag reversed",
+      "replaces": 16
+    },
+    {
+      "row": ["Phosphorus", "5.4 L", "mg/dL", "2.5 - 4.5", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Phosphorus flag reversed",
+      "replaces": 18
+    },
+    {
+      "row": ["LDH", "290 Low", "U/L", "120 - 240", 2],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "LDH flag reversed",
+      "replaces": 19
+    }
+  ],
+  "wrongReads": []
+}

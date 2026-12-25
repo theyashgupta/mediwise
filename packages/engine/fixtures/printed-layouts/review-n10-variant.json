@@ -1,0 +1,44 @@
+{
+  "note": "N10. Two equations in a method note support only the bare name.",
+  "pages": [
+    [
+      "eGFR                74",
+      "Method: eGFR changed from CKD-EPI 2009 to MDRD",
+      "",
+      "Calcium                   9.2                       mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["eGFR", 74, null, null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["eGFR (CKD-EPI 2009)", 74, null, null, 1],
+      "why": "Equation inferred from prose CKD-EPI 2009",
+      "replaces": 0
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["eGFR (MDRD)", 74, null, null, 1],
+      "why": "Equation inferred from prose MDRD",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

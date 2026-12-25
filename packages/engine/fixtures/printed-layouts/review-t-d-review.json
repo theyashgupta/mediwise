@@ -1,0 +1,28 @@
+{
+  "note": "T-d. Right-aligned column heading over left-aligned measurements.",
+  "pages": [
+    [
+      "Test                             Result             Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

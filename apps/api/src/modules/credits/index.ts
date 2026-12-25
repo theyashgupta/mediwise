@@ -8,5 +8,6 @@ export {
   grantCredits,
   questionsLeftOf,
   refundReport,
+  skipReportJob,
   takeQuestionPack,
 } from "./credits.service.js";

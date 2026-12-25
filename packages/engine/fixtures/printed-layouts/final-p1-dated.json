@@ -1,0 +1,46 @@
+{
+  "note": "P1. Both columns have ambiguous dates. Neither is established as current.",
+  "pages": [
+    [
+      "Test                      Result                    Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Test                05/01/2025          04/02/2025          Units",
+      "HbA1c               6.2                 8.4                 %"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["HbA1c", 8.4, "%", null, 1],
+      "why": "Ambiguous second date",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["HbA1c", 6.2, "%", null, 1],
+      "why": "Ambiguous first date",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

@@ -34,7 +34,7 @@ description: Coding standard for apps/api (Hono on Node, zod, Drizzle, in-proces
 - Write handlers inline after the path. Do not write controller functions. They lose type inference.
 - Chain every route on one `Hono` instance. Breaking the chain drops routes from `AppType` and the web client.
 - Return `c.json(data)` for success, with the status as the second argument when it is not 200.
-- Every route sits behind the `auth` middleware and reads `c.var.userId`. Public routes: `GET /health`, `POST /payments/webhook`, `GET /share/:token`. Add a public route only with the approval of the maintainer.
+- Every route sits behind the `auth` middleware and reads `c.var.userId`. Public routes: `GET /health`, `GET /health/reads`, `POST /payments/webhook`, `GET /share/:token`. Add a public route only with the approval of the maintainer.
 - Scope every query by the user: pass `c.var.userId` to the service and filter by owner in the repo.
 
 ## How to validate

@@ -1,8 +1,10 @@
 export {
   ageOn,
   failReport,
+  isReportDone,
   pauseReport,
   processReport,
+  readFailureMessage,
   readReport,
 } from "./process-report.service.js";
 export { reportsRoutes } from "./reports.routes.js";

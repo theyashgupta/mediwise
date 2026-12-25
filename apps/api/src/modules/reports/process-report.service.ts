@@ -31,7 +31,7 @@ import {
   type ReportUsage,
   type StepUsage,
 } from "../extraction/index.js";
-import { refundReport } from "../credits/index.js";
+import { refundReport, skipReportJob } from "../credits/index.js";
 import {
   fallbackFindings,
   findEarlierVisits,
@@ -487,18 +487,32 @@ function fileLabs(
 }
 
 /** Workers lack request context, so carry the owner on each call and keep failed-attempt usage on the job. */
-export async function processReport(reportId: string, usage: ReportUsage, reclassify = false) {
+export async function processReport(
+  reportId: string,
+  usage: ReportUsage,
+  reclassify = false,
+  source: "job" | "operator" = "operator",
+) {
   const report = await repo.findReportForProcessing(reportId);
   if (report === null) return false;
+  if (!report && source === "job") return false;
   if (!report) throw new Error(`Report ${reportId} not found`);
-  return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify));
+  const skip = (status: string) => source === "job" && skipReportJob(status);
+  const started = await repo.updateReportStatus(reportId, "processing", null, skip);
+  if (started === "missing") return false;
+  if (started === "skipped") return true;
+  return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify, skip));
 }
 
 /** Study-only reads succeed without scores and changed page categories require explicit reclassification. */
-async function readReportFiles(report: StoredReport, usage: ReportUsage, reclassify: boolean) {
+async function readReportFiles(
+  report: StoredReport,
+  usage: ReportUsage,
+  reclassify: boolean,
+  skip: (status: string) => boolean,
+) {
   const reportId = report.id;
   const step = stepLogger(reportId);
-  await repo.updateReportStatus(reportId, "processing");
   step("processing");
 
   const { lab, labFiles, studyFiles, films } = await sortFiles(report, usage.classify, reclassify);
@@ -636,6 +650,7 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     reportId,
     {
       title,
+      birth: read?.birth,
       labName: read?.extraction.lab?.name ?? null,
       collectedAt,
       reportedAt: read?.extraction.reportedAt ?? null,
@@ -658,30 +673,35 @@ async function readReportFiles(report: StoredReport, usage: ReportUsage, reclass
     studyRows,
     findings.map((finding) => ({ ...finding, reportId })),
     labs,
+    skip,
   );
+  if (saved === "skipped") return true;
   if (!saved) {
     step("discarded");
     return false;
-  }
-  if (read?.birth) {
-    await repo.fillDateOfBirth(report.profileId, read.birth.dateOfBirth, read.birth.approximate);
   }
   step("save", ` studies=${studyRows.length}`);
   return true;
 }
 
+export const readFailureMessage = "We could not read this report. Try again in a few minutes.";
+
 /** Refund failures but expose only AppError messages so provider and billing details stay private. */
 export async function failReport(reportId: string, error: unknown) {
-  const message =
-    error instanceof AppError
-      ? error.message
-      : "We could not read this report. Try again in a few minutes.";
-  await refundReport(reportId);
-  await repo.updateReportStatus(reportId, "failed", message);
+  const message = error instanceof AppError ? error.message : readFailureMessage;
+  const result = await repo.updateReportStatus(reportId, "failed", message, isDone, [reportId]);
+  if (result === "missing") await refundReport(reportId);
+}
+
+function isDone(status: string | undefined) {
+  return status === "done";
+}
+
+export async function isReportDone(reportId: string) {
+  return isDone(await repo.findReportStatus(reportId));
 }
 
 export async function pauseReport(reportId: string) {
-  await repo.updateReportStatus(reportId, "paused");
-  const report = await repo.findReportForProcessing(reportId);
-  if (report === undefined) return refundReport(reportId);
+  const result = await repo.updateReportStatus(reportId, "paused", null, isDone);
+  if (result === "missing") await refundReport(reportId);
 }

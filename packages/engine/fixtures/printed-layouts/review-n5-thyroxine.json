@@ -1,0 +1,51 @@
+{
+  "note": "N5. Total follows its parent. The unindented final fraction has no reliable parent and must be omitted.",
+  "pages": [
+    [
+      "Thyroxine",
+      "Total                     8.1",
+      "Triiodothyronine          1.2",
+      "Free                      3.1"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Thyroxine Total", 8.1, null, null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Triiodothyronine", 1.2, null, null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Thyroxine Free", 3.1, null, null, 1],
+      "why": "Fraction attached across unrelated tests",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Free", 3.1, null, null, 1],
+      "why": "Orphan fraction alone",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Triiodothyronine Free", 3.1, null, null, 1],
+      "why": "Unindented fraction assigned to nearest measurement",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

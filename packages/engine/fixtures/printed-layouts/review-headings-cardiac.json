@@ -1,0 +1,36 @@
+{
+  "note": "HEADINGS. The section applies to both rows and is not part of either name.",
+  "pages": [
+    [
+      "Cardiac Markers",
+      "Troponin I                6                         ng/L",
+      "CK-MB                     3                         ng/mL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": "Cardiac Markers",
+      "row": ["Troponin I", 6, "ng/L", null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": "Cardiac Markers",
+      "row": ["CK-MB", 3, "ng/mL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "headings",
+      "panel": "Cardiac Markers",
+      "row": ["Cardiac Markers Troponin I", 6, "ng/L", null, 1],
+      "why": "Section attached to first test",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

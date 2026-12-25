@@ -49,6 +49,7 @@ jobs:
           ping "mediwise-dev" yes 30 "$DEV_URL/storage/v1/bucket" "$DEV_KEY"
           ping "CMS export" no 90 "https://cms.mediwise.theyashgupta.me/api/content/export?locale=en"
           ping "API health" no 90 "https://mediwise-api-ij2v.onrender.com/health"
+          ping "API reads" yes 90 "https://mediwise-api-ij2v.onrender.com/health/reads"
           exit "$failed"
 
       # Enabling a workflow resets its 60-day inactivity timer, so no dummy commit is needed.

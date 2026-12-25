@@ -1,0 +1,113 @@
+{
+  "note": "The last column repeats the collection time for each result. The follow-up date is neither collection nor issue.",
+  "pages": [
+    [
+      "Example Lab",
+      "19, Example Enclave, Pune, India",
+      "",
+      " Sample ID : SD25-808            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 34 Y / F",
+      " Sample drawn: 22-May-2025 08:30    Reported: 23-May-2025 10:30",
+      "",
+      "Iron Studies",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Iron                             96             µg/dL             50 - 170          Ferrozine",
+      " TIBC                             322            µg/dL             250 - 450         Ferrozine",
+      " Transferrin                      253            mg/dL             200 - 360         Turbidimetry",
+      " Ferritin                         67             ng/mL             15 - 150          CLIA",
+      "",
+      "Red Cell Indices",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " MCV                              90             fL                80 - 100          Impedance",
+      "",
+      "Renal Panel",
+      " Test                            Result           Unit               Collected",
+      " Urea                            25               mg/dL              22-May-2025 08:30",
+      " Creatinine                      0.8              mg/dL              22-May-2025 08:30",
+      " Sodium                          139              mmol/L             22-May-2025 08:30",
+      " Potassium                       4.2              mmol/L             22-May-2025 08:30",
+      " Chloride                        101              mmol/L             22-May-2025 08:30",
+      "",
+      "Review planned for 28-May-2025 after this visit.",
+      "",
+      "Mineral Profile",
+      " Test                    Result       Units            Reference Range",
+      " Calcium                 9.3          mg/dL            8.5 - 10.5",
+      " Phosphorus              3.8          mg/dL            2.5 - 4.5",
+      " Magnesium               1.9          mg/dL            1.6 - 2.6",
+      " Zinc                    86           µg/dL            60 - 120",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-05-22",
+  "reportedAt": "2025-05-23",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["Iron", 96, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 322, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 253, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 67, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["MCV", 90, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["Urea", 25, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Creatinine", 0.8, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Sodium", 139, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Potassium", 4.2, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Chloride", 101, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    {
+      "row": ["Calcium", 9.3, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.8, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 1.9, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 86, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "why": "Review mistaken for report",
+      "reportedAt": "2025-05-28",
+      "target": "reportedAt"
+    },
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-808",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Patient used as lab",
+      "labName": "Meera Mehta",
+      "target": "labName"
+    },
+    {
+      "why": "Report date used for collection",
+      "target": "collectedAt",
+      "collectedAt": "2025-05-23",
+      "class": "dates"
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "note": "The final line describes the method or closes the report. T12. A signature separates two results.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "32, Example Enclave, Delhi, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 47 Y/M",
+      " Sample ID : SD25-821            Ref Doctor : Self",
+      " Collected: 21/02/2025 07:45     Reported: 21/02/2025 16:20",
+      "",
+      "Liver Function Test",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Alkaline Phosphatase     82            U/L              40 - 129",
+      " 2. Albumin                  4.2           g/dL             3.5 - 5.2",
+      " 3. Total Protein            7.2           g/dL             6.4 - 8.3",
+      "",
+      " Test                            Result           Unit",
+      "Minerals",
+      "",
+      " Calcium                         9.4              mg/dL",
+      "   Arsenazo III",
+      "",
+      " Test                            Result           Unit",
+      "Hepatic Enzymes",
+      "",
+      " AST                             26               U/L",
+      "   IFCC",
+      "",
+      " Test                            Result           Unit",
+      "Iron Studies",
+      "",
+      " Iron                            77               µg/dL",
+      "   Ferrozine",
+      "",
+      " Test                            Result           Unit",
+      "Liver Enzymes",
+      "",
+      " GGT                             30               U/L",
+      "   Kinetic",
+      "",
+      "Blood Sugar",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glucose                         87               mg/dL",
+      "   Hexokinase",
+      "",
+      "Liver Enzymes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " ALT                             34               U/L",
+      "                     Electronically authorised",
+      "",
+      "Red Cell Indices",
+      " Investigation                  Result             Reference Range                   Unit",
+      " MCV                            88                 80 - 100                          fL",
+      " MCH                            30                 27 - 33                           pg",
+      " MCHC                           34                 31 - 36                           g/dL",
+      " RDW                            15                 11 - 16                           %",
+      "",
+      "",
+      "Serum Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glucose                         92               mg/dL              70 - 100",
+      " Dr. Example Rao, MD Pathology",
+      " Urea                            26               mg/dL              17 - 43",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-02-21",
+  "reportedAt": "2025-02-21",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Alkaline Phosphatase", 82, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Albumin", 4.2, "g/dL", "3.5 - 5.2", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Protein", 7.2, "g/dL", "6.4 - 8.3", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    { "row": ["Calcium", 9.4, "mg/dL", null, 1], "panel": "Minerals", "class": "headings" },
+    { "row": ["AST", 26, "U/L", null, 1], "panel": "Hepatic Enzymes", "class": "headings" },
+    { "row": ["Iron", 77, "µg/dL", null, 1], "panel": "Iron Studies", "class": "headings" },
+    { "row": ["GGT", 30, "U/L", null, 1], "panel": "Liver Enzymes", "class": "headings" },
+    { "row": ["Glucose", 87, "mg/dL", null, 1], "panel": "Blood Sugar", "class": "headings" },
+    { "row": ["ALT", 34, "U/L", null, 1], "panel": "Liver Enzymes", "class": "headings" },
+    { "row": ["MCV", 88, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 30, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 34, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 15, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "class": "headings",
+      "panel": "Serum Chemistry",
+      "row": ["Glucose", 92, "mg/dL", "70 - 100", 1]
+    },
+    { "class": "headings", "panel": "Serum Chemistry", "row": ["Urea", 26, "mg/dL", "17 - 43", 1] }
+  ],
+  "wrongRows": [
+    {
+      "row": ["Calcium Arsenazo III", 9.4, "mg/dL", null, 1],
+      "panel": "Minerals",
+      "class": "headings",
+      "why": "Calcium includes Arsenazo III",
+      "replaces": 3
+    },
+    {
+      "row": ["AST IFCC", 26, "U/L", null, 1],
+      "panel": "Hepatic Enzymes",
+      "class": "headings",
+      "why": "AST includes IFCC",
+      "replaces": 4
+    },
+    {
+      "row": ["Iron Ferrozine", 77, "µg/dL", null, 1],
+      "panel": "Iron Studies",
+      "class": "headings",
+      "why": "Iron includes Ferrozine",
+      "replaces": 5
+    },
+    {
+      "row": ["GGT Kinetic", 30, "U/L", null, 1],
+      "panel": "Liver Enzymes",
+      "class": "headings",
+      "why": "GGT includes Kinetic",
+      "replaces": 6
+    },
+    {
+      "class": "headings",
+      "panel": "Blood Sugar",
+      "row": ["Glucose Hexokinase", 87, "mg/dL", null, 1],
+      "why": "Glucose Hexokinase - Trailing text included in name",
+      "replaces": 7
+    },
+    {
+      "class": "headings",
+      "panel": "Liver Enzymes",
+      "row": ["ALT Electronically authorised", 34, "U/L", null, 1],
+      "why": "ALT Electronically authorised - Trailing text included in name",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

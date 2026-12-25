@@ -1,0 +1,31 @@
+{
+  "note": "O4. A test appears only under Longitudinal Record. Copy evidence alone cannot establish recency. This is documented only and has no wrong case.",
+  "pages": [
+    [
+      "Analyte                   Reading                   Units",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL",
+      "",
+      "Longitudinal Record",
+      "Iron                39"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

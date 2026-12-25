@@ -1,0 +1,45 @@
+{
+  "note": "T-e. The heading establishes the urine specimen across the blank line.",
+  "pages": [
+    [
+      "Midstream Urinary Sediment",
+      "",
+      "Analyte                   Reading                   Units",
+      "RBC                       0 - 2                     /hpf",
+      "WBC                       1 - 3                     /hpf"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "same-marker",
+      "panel": "Midstream Urinary Sediment",
+      "row": ["RBC", "0 - 2", "/hpf", null, 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "Midstream Urinary Sediment",
+      "row": ["WBC", "1 - 3", "/hpf", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["RBC", "0 - 2", "/hpf", null, 1],
+      "why": "Lost specimen for RBC",
+      "replaces": 0
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["WBC", "1 - 3", "/hpf", null, 1],
+      "why": "Lost specimen for WBC",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

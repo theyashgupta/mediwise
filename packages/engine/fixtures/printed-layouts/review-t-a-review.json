@@ -1,0 +1,28 @@
+{
+  "note": "T-a. The value column contains patient measurements.",
+  "pages": [
+    [
+      "Test Name                 Value                     Unit                      Reference Range",
+      "Urea                      28                        mg/dL                     17 - 43",
+      "Sodium                    138                       mmol/L                    135 - 145"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", "17 - 43", 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", "135 - 145", 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

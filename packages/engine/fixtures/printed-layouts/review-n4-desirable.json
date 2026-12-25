@@ -1,0 +1,39 @@
+{
+  "note": "N4. No result appears between the name and the reference column.",
+  "pages": [
+    [
+      "Test                Result              Desirable",
+      "LDL Cholesterol                         Low 100",
+      "",
+      "Test                      Result                    Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["LDL Cholesterol", 100, null, null, 1],
+      "why": "Reference as LDL Cholesterol",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,144 @@
+{
+  "note": "The numeric result may retain the printed flag. A different flag changes the read.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "28, Example Enclave, Delhi, India",
+      "",
+      " Sample ID : SD25-817            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 43 Y / F",
+      " Collected: 17.08.2025 07:45     Reported: 17.08.2025 16:20",
+      "",
+      "Red Cell Indices",
+      " Test                    Result       Units            Reference Range",
+      " MCV                     89           fL               80 - 100",
+      " MCH                     31           pg               27 - 33",
+      " MCHC                    35           g/dL             31 - 36",
+      " RDW                     11           %                11 - 16",
+      "",
+      "Mineral Profile",
+      " Test                    Result       Units            Reference Range",
+      " Zinc                    87           µg/dL            60 - 120",
+      "",
+      "Clinical Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Potassium                       5.8 High         mmol/L             3.5 - 5.1",
+      " Calcium                         7.2 Low          mg/dL              8.5 - 10.5",
+      " Chloride                        92 ↓             mmol/L             98 - 107",
+      " Magnesium                       2.9 *            mg/dL              1.6 - 2.6",
+      " Phosphorus                      5.4 H            mg/dL              2.5 - 4.5",
+      " LDH                             290 High         U/L                120 - 240",
+      "",
+      "Lipid Profile",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Total Cholesterol                174            mg/dL             < 200             CHOD-PAP",
+      " HDL Cholesterol                  52             mg/dL             > 40              Direct",
+      " LDL Cholesterol                  103            mg/dL             < 130             Direct",
+      " Triglycerides                    108            mg/dL             < 150             GPO-PAP",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-08-17",
+  "reportedAt": "2025-08-17",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["MCV", 89, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 31, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 35, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 11, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["Zinc", 87, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    {
+      "row": ["Potassium", 5.8, "mmol/L", "3.5 - 5.1", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Calcium", 7.2, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Chloride", 92, "mmol/L", "98 - 107", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Magnesium", 2.9, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Phosphorus", 5.4, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    { "row": ["LDH", 290, "U/L", "120 - 240", 1], "panel": "Clinical Chemistry", "class": "flags" },
+    {
+      "row": ["Total Cholesterol", 174, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 52, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 103, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 108, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "flags",
+      "panel": "Clinical Chemistry",
+      "row": ["Potassium", "5.8 Low", "mmol/L", "3.5 - 5.1", 1],
+      "why": "Value includes Low",
+      "replaces": 5
+    },
+    {
+      "class": "flags",
+      "panel": "Clinical Chemistry",
+      "row": ["Calcium", "7.2 High", "mg/dL", "8.5 - 10.5", 1],
+      "why": "Value includes High",
+      "replaces": 6
+    },
+    {
+      "row": ["Chloride", "92 ↑", "mmol/L", "98 - 107", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Chloride flag reversed",
+      "replaces": 7
+    },
+    {
+      "row": ["Phosphorus", "5.4 L", "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Phosphorus flag reversed",
+      "replaces": 9
+    },
+    {
+      "row": ["LDH", "290 Low", "U/L", "120 - 240", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "LDH flag reversed",
+      "replaces": 10
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,37 @@
+{
+  "note": "N3. The second measurement has no current value.",
+  "pages": [
+    [
+      "Measurand           Reading             Prior Reading       Units",
+      "Iron                81                  74                  µg/dL",
+      "Ferritin                                19                  ng/mL",
+      "Albumin             4.2                                     g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Iron", 81, "µg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Ferritin", 19, "ng/mL", null, 1],
+      "why": "Previous Ferritin under Measurand",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

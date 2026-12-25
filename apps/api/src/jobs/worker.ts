@@ -4,7 +4,11 @@ import { type ReportUsage, reportUsage, usageTotals } from "../modules/extractio
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
 import { claimJob, type Job, updateJob } from "./jobs.repo.js";
-import { failProcessReport, handleProcessReport } from "./process-report.job.js";
+import {
+  failProcessReport,
+  finishedProcessReport,
+  handleProcessReport,
+} from "./process-report.job.js";
 
 type Handler = {
   run: (payload: unknown, usage: ReportUsage) => Promise<void>;
@@ -30,14 +34,17 @@ async function runJob(job: Job) {
   const usage = job.usage ?? reportUsage();
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
+  const finish = async () => {
+    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
+    log.info(`${line} status=done`);
+  };
   try {
     if (!handler) throw new Error(`No handler for job kind ${job.kind}`);
     if (job.attempts > maxAttempts) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
     await handler.run(job.payload, usage);
-    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
-    log.info(`${line} status=done`);
+    await finish();
   } catch (error) {
     const message = errorMessage(error);
     const final = !handler || job.attempts >= maxAttempts;
@@ -56,6 +63,10 @@ async function runJob(job: Job) {
           log.error(`${line} step=fail error=${errorMessage(failure)}`);
         }
       }
+    }
+    if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      log.warn(`${line} report=done error=${detail}`);
+      return finish();
     }
     await updateJob(job.id, { status, error: message, ...tokens() }, !final);
     if (job.attempts > lastFailureAttempt && handler) {
@@ -76,7 +87,22 @@ async function tick() {
     await logAlerts();
     await sweepIfDue();
     const job = await claimJob();
-    if (job && (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job)))) {
+    if (!job) return;
+    if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      await updateJob(
+        job.id,
+        {
+          status: "done",
+          error: null,
+          usage: job.usage,
+          inputTokens: job.inputTokens,
+          outputTokens: job.outputTokens,
+        },
+        false,
+      );
+      return;
+    }
+    if (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job))) {
       await runJob(job);
     }
   } catch (error) {

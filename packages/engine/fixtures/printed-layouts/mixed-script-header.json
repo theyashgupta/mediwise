@@ -1,0 +1,123 @@
+{
+  "note": "Keep the English test name and the printed number.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "38, Example Enclave, Indore, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 29 Y/M",
+      " Sample ID : SD25-827            Ref Doctor : Self",
+      " Collected: 27/08/2025 07:45     Reported: 27/08/2025 16:20",
+      "",
+      "Lipid Profile",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Total Cholesterol        174           mg/dL            < 200",
+      " 2. HDL Cholesterol          52            mg/dL            > 40",
+      " 3. LDL Cholesterol          103           mg/dL            < 130",
+      "",
+      "Biochemistry",
+      " Test / जाँच                     Result / परिणाम  Unit",
+      " ALT                             28               U/L",
+      " Sodium / सोडियम                 137              mmol/L",
+      " Potassium / पोटैशियम            4.4              mmol/L",
+      " Chloride / क्लोराइड             102              mmol/L",
+      " Calcium / कैल्शियम              9.5              mg/dL",
+      "",
+      "Iron Studies",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Iron                           95                 50 - 170                          µg/dL",
+      " TIBC                           321                250 - 450                         µg/dL",
+      " Transferrin                    257                200 - 360                         mg/dL",
+      " Ferritin                       66                 15 - 150                          ng/mL",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-08-27",
+  "reportedAt": "2025-08-27",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Total Cholesterol", 174, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 52, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 103, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    { "row": ["ALT", 28, "U/L", null, 1], "panel": "Biochemistry", "class": "mixed-script" },
+    { "row": ["Sodium", 137, "mmol/L", null, 1], "panel": "Biochemistry", "class": "mixed-script" },
+    {
+      "row": ["Potassium", 4.4, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script"
+    },
+    { "row": ["Calcium", 9.5, "mg/dL", null, 1], "panel": "Biochemistry", "class": "mixed-script" },
+    { "row": ["Iron", 95, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 321, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 257, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 66, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" }
+  ],
+  "wrongRows": [
+    {
+      "class": "mixed-script",
+      "panel": "Biochemistry",
+      "row": ["ALT", 280, "U/L", null, 1],
+      "why": "Extra zero",
+      "replaces": 3
+    },
+    {
+      "row": ["Sodium / सोडियम", 137, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Sodium keeps both scripts",
+      "replaces": 4
+    },
+    {
+      "row": ["Potassium / पोटैशियम", 4.4, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Potassium keeps both scripts",
+      "replaces": 5
+    },
+    {
+      "row": ["Chloride / क्लोराइड", 102, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Chloride keeps both scripts",
+      "replaces": 6
+    },
+    {
+      "row": ["Calcium / कैल्शियम", 9.5, "mg/dL", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Calcium keeps both scripts",
+      "replaces": 7
+    }
+  ],
+  "wrongReads": []
+}

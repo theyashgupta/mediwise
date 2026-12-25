@@ -20,7 +20,6 @@ vi.mock("../modules/spend/spend.repo.js", () => ({
   },
 }));
 vi.mock("../modules/reports/reports.repo.js", () => ({
-  findReportForProcessing: async (id: string) => ({ id }),
   updateReportStatus: edge.updateReportStatus,
 }));
 vi.mock("../middleware/logger.js", () => ({
@@ -48,7 +47,12 @@ test("over the cap the job is parked, its report shows paused, and one warning i
   await resumeIfUnderBudget();
 
   expect(edge.jobs.get(job.id)).toBe("paused_budget");
-  expect(edge.updateReportStatus.mock.calls).toEqual([[reportId, "paused"]]);
+  expect(edge.updateReportStatus).toHaveBeenCalledWith(
+    reportId,
+    "paused",
+    null,
+    expect.any(Function),
+  );
   expect(edge.warnings).toHaveLength(1);
   expect(edge.warnings[0]).toContain("spent_cents=2.00 cap_cents=1");
 });

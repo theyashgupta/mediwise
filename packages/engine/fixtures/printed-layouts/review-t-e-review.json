@@ -1,0 +1,45 @@
+{
+  "note": "T-e. The heading establishes the urine specimen across the blank line.",
+  "pages": [
+    [
+      "URINE EXAMINATION REPORT",
+      "",
+      "Test                      Result                    Unit",
+      "Protein                   11                        mg/dL",
+      "Creatinine                91                        mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "same-marker",
+      "panel": "URINE EXAMINATION REPORT",
+      "row": ["Protein", 11, "mg/dL", null, 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "URINE EXAMINATION REPORT",
+      "row": ["Creatinine", 91, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Protein", 11, "mg/dL", null, 1],
+      "why": "Lost specimen for Protein",
+      "replaces": 0
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Creatinine", 91, "mg/dL", null, 1],
+      "why": "Lost specimen for Creatinine",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

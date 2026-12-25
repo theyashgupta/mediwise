@@ -88,13 +88,20 @@ test("a note and a title the user writes are stored encrypted and read back type
 });
 
 test("a worker result stores title, narrative, doctor questions and findings encrypted and keeps a user title", async () => {
-  const { userId, id } = await draft();
+  const { userId, id, profileId } = await draft();
   await updateReportTitle(userId, id, "My own title", true);
+
+  const birth = { dateOfBirth: "1999-04-22", approximate: true };
+  const skipped = await saveReportResult(id, { birth }, [], [], [], [], [], [], () => true);
+  expect(skipped).toBe("skipped");
+  const [before] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+  expect(before?.dateOfBirth).toBeNull();
 
   const saved = await saveReportResult(
     id,
     {
       title: "Blood panel, 1 March 2025",
+      birth,
       doctorQuestions: ["Should I retest my HbA1c?"],
       narrative: { summary: "Most values sit in range." } as never,
       narrativeStatus: "done",
@@ -118,6 +125,10 @@ test("a worker result stores title, narrative, doctor questions and findings enc
   );
   expect(saved).toBe(true);
 
+  const [profile] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+  expect(profile?.dateOfBirth).toMatch(v1);
+  expect((await cipherFor(userId)).decrypt(profile?.dateOfBirth)).toBe("1999-04-22");
+  expect(profile?.dateOfBirthApproximate).toBe(true);
   const raw = await rawReport(id);
   for (const column of [raw.title, raw.narrative, raw.doctorQuestions]) expect(column).toMatch(v1);
   const [finding] = await db.select().from(findings).where(eq(findings.reportId, id));

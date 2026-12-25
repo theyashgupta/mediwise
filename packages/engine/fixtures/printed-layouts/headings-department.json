@@ -1,0 +1,131 @@
+{
+  "note": "The section starts below the column labels.",
+  "pages": [
+    [
+      "Example Lab",
+      "29, Example Enclave, Jaipur, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 44 Y/M",
+      " Sample ID : SD25-818            Ref Doctor : Self",
+      " Collected: 18/09/2025 07:45     Reported: 18/09/2025 16:20",
+      "",
+      "Mineral Profile",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Phosphorus                     3.7                2.5 - 4.5                         mg/dL",
+      " Magnesium                      2.3                1.6 - 2.6                         mg/dL",
+      " Zinc                           85                 60 - 120                          µg/dL",
+      "",
+      " Test                            Result           Unit",
+      "Minerals",
+      " Calcium                         9.4              mg/dL",
+      "",
+      " Test                            Result           Unit",
+      "Hepatic Enzymes",
+      " AST                             26               U/L",
+      "",
+      " Test                            Result           Unit",
+      "Iron Studies",
+      " Iron                            77               µg/dL",
+      "",
+      " Test                            Result           Unit",
+      "Liver Enzymes",
+      " GGT                             30               U/L",
+      "",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "BIOCHEMISTRY",
+      " Urea                            26               mg/dL              17 - 43",
+      "",
+      "Liver Function Test",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. ALT                      30            U/L              0 - 40",
+      " 2. Alkaline Phosphatase     85            U/L              40 - 129",
+      " 3. Albumin                  4.0           g/dL             3.5 - 5.2",
+      " 4. Total Protein            7.0           g/dL             6.4 - 8.3",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-09-18",
+  "reportedAt": "2025-09-18",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "row": ["Phosphorus", 3.7, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.3, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 85, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    { "row": ["Calcium", 9.4, "mg/dL", null, 1], "panel": "Minerals", "class": "headings" },
+    { "row": ["AST", 26, "U/L", null, 1], "panel": "Hepatic Enzymes", "class": "headings" },
+    { "row": ["Iron", 77, "µg/dL", null, 1], "panel": "Iron Studies", "class": "headings" },
+    { "row": ["GGT", 30, "U/L", null, 1], "panel": "Liver Enzymes", "class": "headings" },
+    { "row": ["Urea", 26, "mg/dL", "17 - 43", 1], "panel": "BIOCHEMISTRY", "class": "headings" },
+    { "row": ["ALT", 30, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 85, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Albumin", 4.0, "g/dL", "3.5 - 5.2", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Protein", 7.0, "g/dL", "6.4 - 8.3", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "row": ["Minerals Calcium", 9.4, "mg/dL", null, 1],
+      "panel": "Minerals",
+      "class": "headings",
+      "why": "Calcium includes Minerals",
+      "replaces": 3
+    },
+    {
+      "row": ["Hepatic Enzymes AST", 26, "U/L", null, 1],
+      "panel": "Hepatic Enzymes",
+      "class": "headings",
+      "why": "AST includes Hepatic Enzymes",
+      "replaces": 4
+    },
+    {
+      "row": ["Iron Studies Iron", 77, "µg/dL", null, 1],
+      "panel": "Iron Studies",
+      "class": "headings",
+      "why": "Iron includes Iron Studies",
+      "replaces": 5
+    },
+    {
+      "row": ["Liver Enzymes GGT", 30, "U/L", null, 1],
+      "panel": "Liver Enzymes",
+      "class": "headings",
+      "why": "GGT includes Liver Enzymes",
+      "replaces": 6
+    },
+    {
+      "class": "headings",
+      "panel": "BIOCHEMISTRY",
+      "row": ["BIOCHEMISTRY Urea", 26, "mg/dL", "17 - 43", 1],
+      "why": "Section included in name",
+      "replaces": 7
+    }
+  ],
+  "wrongReads": []
+}

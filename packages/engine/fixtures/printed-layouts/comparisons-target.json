@@ -1,0 +1,140 @@
+{
+  "note": "The target table has no patient measurements.",
+  "pages": [
+    [
+      "Example Lab",
+      "15, Example Enclave, Pune, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     30 Years / F     SD25-804           Self",
+      " Collected: 18-May-2025 07:45    Reported: 18-May-2025 16:20",
+      "",
+      "Mineral Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Calcium                   9.4            8.5 - 10.5                 mg/dL",
+      " Phosphorus                3.4            2.5 - 4.5                  mg/dL",
+      " Magnesium                 2.0            1.6 - 2.6                  mg/dL",
+      " Zinc                      87             60 - 120                   µg/dL",
+      "",
+      "Blood Sugar",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glucose                         94               mg/dL",
+      "",
+      "Control targets",
+      "",
+      " HbA1c                           < 5.7",
+      "",
+      "Immunoassays",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Anti HCV                        Non Reactive                        Non Reactive",
+      " HIV I & II                      Negative                            Negative",
+      " HBsAb                           <3.0             mIU/mL             > 10",
+      " ASO                             <200             IU/mL              < 200",
+      "",
+      "Liver Function Test",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " AST                          27                U/L               0 - 40",
+      " ALT                          27                U/L               0 - 40",
+      " GGT                          23                U/L               8 - 61",
+      " Alkaline Phosphatase         83                U/L               40 - 129",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-05-18",
+  "reportedAt": "2025-05-18",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "row": ["Calcium", 9.4, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.4, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.0, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 87, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    { "row": ["Glucose", 94, "mg/dL", null, 1], "panel": "Blood Sugar", "class": "comparisons" },
+    {
+      "row": ["Anti HCV", "Non Reactive", null, "Non Reactive", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["HIV I & II", "Negative", null, "Negative", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["HBsAb", "<3.0", "mIU/mL", "> 10", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    {
+      "row": ["ASO", "<200", "IU/mL", "< 200", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons"
+    },
+    { "row": ["AST", 27, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 27, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 23, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 83, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "comparisons",
+      "panel": "Control targets",
+      "row": ["HbA1c", "< 5.7", null, null, 1],
+      "why": "HbA1c target used as result",
+      "replaces": null
+    },
+    {
+      "row": ["Anti HCV", "Reactive", null, "Non Reactive", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "Anti HCV polarity reversed",
+      "replaces": 5
+    },
+    {
+      "row": ["HIV I & II", "Positive", null, "Negative", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "HIV I & II polarity reversed",
+      "replaces": 6
+    },
+    {
+      "row": ["HBsAb", 3.0, "mIU/mL", "> 10", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "HBsAb loses comparison",
+      "replaces": 7
+    },
+    {
+      "row": ["ASO", 200.0, "IU/mL", "< 200", 1],
+      "panel": "Immunoassays",
+      "class": "comparisons",
+      "why": "ASO loses comparison",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

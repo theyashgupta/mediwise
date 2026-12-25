@@ -13,6 +13,7 @@ test("the app registers routes and middleware in the expected order", () => {
     ALL /*
     ALL /*
     GET /health
+    GET /health/reads
     ALL /payments/*
     POST /payments/webhook
     ALL /share/:token
@@ -162,6 +163,7 @@ const beforeAuth = [
   "ALL /*",
   "ALL /*",
   "GET /health",
+  "GET /health/reads",
   "ALL /payments/*",
   "POST /payments/webhook",
   "ALL /share/:token",

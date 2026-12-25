@@ -1,0 +1,169 @@
+{
+  "note": "The section continues after a blank line. W9. The specimen changes the meaning of the result.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "50, Example Enclave, Indore, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 41 Y/M",
+      " Sample ID : SD25-839            Ref Doctor : Self",
+      " Collected: 25/10/2025 07:45     Reported: 25/10/2025 16:20",
+      "",
+      "Mineral Profile",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Calcium                  9.4           mg/dL            8.5 - 10.5",
+      " 2. Phosphorus               3.4           mg/dL            2.5 - 4.5",
+      " 3. Magnesium                2.0           mg/dL            1.6 - 2.6",
+      "",
+      " Test                            Result           Unit",
+      "URINE",
+      "",
+      " Creatinine                      90               mg/dL",
+      "",
+      "Serum Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          138              mmol/L",
+      " Chloride                        102              mmol/L",
+      "",
+      "Urine Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          85               mmol/L",
+      " Chloride                        76               mmol/L",
+      "",
+      "Liver Function Test",
+      " Investigation                  Result             Reference Range                   Unit",
+      " AST                            27                 0 - 40                            U/L",
+      " ALT                            27                 0 - 40                            U/L",
+      " GGT                            23                 8 - 61                            U/L",
+      " Alkaline Phosphatase           83                 40 - 129                          U/L",
+      "",
+      "",
+      "24 HOUR URINE",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Calcium                         180              mg/24 hrs",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-10-25",
+  "reportedAt": "2025-10-25",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Calcium", 9.4, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.4, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.0, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Creatinine", 90, "mg/dL", null, 1], "panel": "URINE", "class": "same-marker" },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    { "row": ["AST", 27, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 27, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 23, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 83, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "class": "same-marker",
+      "panel": "24 HOUR URINE",
+      "row": ["Calcium", 180, "mg/24 hrs", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": "Blood",
+      "row": ["Creatinine", 90, "mg/dL", null, 1],
+      "why": "Urine assigned to blood",
+      "replaces": 3
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Creatinine", 90, "mg/dL", null, 1],
+      "why": "Urine heading omitted",
+      "replaces": 3
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Serum Electrolytes",
+      "replaces": 4
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Serum Electrolytes",
+      "replaces": 5
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Urine Electrolytes",
+      "replaces": 6
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Urine Electrolytes",
+      "replaces": 7
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Calcium", 180, "mg/24 hrs", null, 1],
+      "why": "Calcium specimen dropped",
+      "replaces": 12
+    },
+    {
+      "class": "same-marker",
+      "panel": "Blood",
+      "row": ["Calcium", 180, "mg/24 hrs", null, 1],
+      "why": "Calcium assigned to blood",
+      "replaces": 12
+    }
+  ],
+  "wrongReads": []
+}
