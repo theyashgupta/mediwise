@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { webBases, webChecks, webTasks } from "./eval-web.mjs";
 
@@ -275,7 +275,7 @@ function attempt(commit, id, n, allowance, replay) {
   const worktree = (...args) => execFileSync("git", ["worktree", ...args], { cwd: root });
   const git = (...args) =>
     execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
-  const out = process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out");
+  const out = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
   mkdirSync(out, { recursive: true });
   worktree("add", "--detach", cwd, webBases[id] ?? commit);
   try {
