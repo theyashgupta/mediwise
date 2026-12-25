@@ -276,7 +276,7 @@ div:has(> [data-slot="select-content"][data-align-trigger="true"]) {
   margin-top: var(--select-top) !important;
   max-height: calc(100dvh - var(--select-top) - var(--select-bottom)) !important;
 
-  /** Bottom padding would hide options in short lists anchored near the home bar. */
+  /** A short list anchored at the bottom keeps Radix's 10px margin: more would hide options. */
   &[style*="bottom: 0px"] {
     max-height: calc(100dvh - var(--select-top) - 10px) !important;
   }
