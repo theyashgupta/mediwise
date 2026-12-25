@@ -66,8 +66,6 @@ function repoExports(files: Map<string, string>) {
 
 test("A2 module indexes keep repo values private", () => {
   const legacy: Record<string, string> = {
-    "credits#findCreditUsage": "Shares ledger usage with other modules.",
-    "credits#findQuestionCounts": "Supplies counts for assistant charges.",
     "reports#markerLabName": "Selects the lab for a marker across report files.",
     "reports#openReport": "Decrypts shared report rows.",
     "reports#reportColumns": "Shares the report column selection.",
@@ -276,7 +274,6 @@ const pinned = {
     "jobs/worker.ts": "Claims jobs in a transaction.",
   },
   repo: {
-    "modules/credits/index.ts": "Exports usage and question counts.",
     "modules/reports/index.ts": "Exports report selection and decryption helpers.",
   },
   sdk: {
@@ -316,10 +313,7 @@ test("A3 jobs outside repos do not import database code", () => {
 });
 
 test("A4 only lib imports the Supabase client", () => {
-  const legacy: Record<string, string> = {
-    "modules/credits/credits.service.ts": "Looks up users by email through Auth admin.",
-  };
-  expect(current.A4).toEqual(Object.keys(legacy));
+  expect(current.A4).toEqual([]);
   expect(inspect("example.ts", 'import "./lib/supabase.js";').supabase).toHaveLength(1);
 });
 
@@ -345,7 +339,6 @@ test("A9 repo comparison counts cannot drift", () => {
   const legacy: Record<string, string> = {
     "modules/admin/admin.repo.ts#1": "Checks for an optional user filter.",
     "modules/assistant/assistant.repo.ts#2": "Matches study rows and checks row existence.",
-    "modules/credits/credits.repo.ts#3": "Checks holds and balance for charges and refunds.",
     "modules/episodes/episodes.repo.ts#1": "Checks whether a report left its episode.",
     "modules/findings/findings.repo.ts#1": "Matches measurements to studies.",
     "modules/links/links.repo.ts#2": "Identifies the other linked report.",

@@ -11,7 +11,8 @@ import { getOwnedProfile } from "../profiles/index.js";
 import { ageOn } from "../reports/index.js";
 import { isOverBudget, stepCostCents } from "../spend/index.js";
 import { type AssistantContext, buildContext, nameOf, type Snapshot } from "./assistant.context.js";
-import { assertQuestionLeft, type QuestionCounts, questionsLeftOf } from "../credits/index.js";
+import type { QuestionCounts } from "../../db/fragments.js";
+import { assertQuestionLeft, questionsLeftOf } from "../credits/index.js";
 import {
   dailyCapCopy,
   minuteLimitCopy,

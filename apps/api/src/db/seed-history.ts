@@ -1,5 +1,5 @@
 import { errorMessage, log } from "../middleware/logger.js";
-import { findUserIdByEmail } from "../modules/credits/index.js";
+import { findUserIdByEmail } from "../lib/supabase-users.js";
 import { db } from "./client.js";
 import { denseHistoryReports, insertDenseHistory } from "./dense-history.js";
 

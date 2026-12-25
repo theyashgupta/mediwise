@@ -9,13 +9,15 @@ import { insertClearedQuestion, insertQuestion } from "../modules/assistant/assi
 import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
-  debitReportCredit,
   findBalance,
   insertGrant,
   lockUserCredits,
-  refundReportCredit,
   type Tx,
 } from "../modules/credits/credits.repo.js";
+import {
+  debitReportCredit,
+  refundReport as refundReportCredit,
+} from "../modules/credits/credits.service.js";
 import { deleteEpisode, setReportEpisode } from "../modules/episodes/episodes.service.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { insertDetectedLinks, upsertUserLink } from "../modules/links/links.repo.js";

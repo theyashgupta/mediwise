@@ -16,6 +16,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
 import { isAccountDeleted, lockActiveAccount, lockUserCredits } from "../../db/deleted-accounts.js";
+import { findCreditUsage } from "../../db/fragments.js";
 import {
   creditsLedger,
   findings,
@@ -31,7 +32,6 @@ import {
   studyMeasurements,
 } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForProfile, cipherForReport } from "../../db/user-keys.js";
-import { findCreditUsage } from "../credits/index.js";
 import type { StepUsage } from "../extraction/index.js";
 
 const ownedBy = (ownerUserId: string) =>
