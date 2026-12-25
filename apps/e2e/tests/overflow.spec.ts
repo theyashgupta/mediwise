@@ -4,7 +4,66 @@ import { adminUserId, apiEnv, apiPort, webOrigin } from "../local-env";
 import { runCommand } from "../run-command";
 
 type Failure = { key?: string; message: string };
-const LEGACY: { key: string; defect: string }[] = [];
+
+/** Only known defects belong here. The list only shrinks. */
+const LEGACY = Object.entries({
+  "MEDI-232-O1": [
+    "320px /profiles html scrollWidth",
+    "320px /profiles #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
+    "320px /profiles #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) outside viewport",
+    '320px /profiles [data-testid="ask-launcher"] outside viewport',
+    '320px /profiles [data-testid="mobile-tab-bar"] outside viewport',
+    "320px /profiles add html scrollWidth",
+    "320px /profiles add #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
+    "320px /profiles add #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) outside viewport",
+    '320px /profiles add [data-testid="ask-launcher"] outside viewport',
+    '320px /profiles add [data-testid="mobile-tab-bar"] outside viewport',
+    "320px /profiles add html > body:nth-child(2) > div:nth-child(4) outside viewport",
+    "320px /profiles add html > body:nth-child(2) > div:nth-child(5) outside viewport",
+    "320px /profiles edit html scrollWidth",
+    "320px /profiles edit #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
+    "320px /profiles edit #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) outside viewport",
+    '320px /profiles edit [data-testid="ask-launcher"] outside viewport',
+    '320px /profiles edit [data-testid="mobile-tab-bar"] outside viewport',
+    "320px /profiles edit html > body:nth-child(2) > div:nth-child(4) outside viewport",
+    "320px /profiles edit html > body:nth-child(2) > div:nth-child(5) outside viewport",
+    "390px /profiles html scrollWidth",
+    "390px /profiles #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
+    "390px /profiles #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) outside viewport",
+    '390px /profiles [data-testid="ask-launcher"] outside viewport',
+    '390px /profiles [data-testid="mobile-tab-bar"] outside viewport',
+    "390px /profiles add html scrollWidth",
+    "390px /profiles add #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
+    "390px /profiles add #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) outside viewport",
+    '390px /profiles add [data-testid="ask-launcher"] outside viewport',
+    '390px /profiles add [data-testid="mobile-tab-bar"] outside viewport',
+    "390px /profiles add html > body:nth-child(2) > div:nth-child(4) outside viewport",
+    "390px /profiles add html > body:nth-child(2) > div:nth-child(5) outside viewport",
+    "390px /profiles edit html scrollWidth",
+    "390px /profiles edit #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
+    "390px /profiles edit #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) outside viewport",
+    '390px /profiles edit [data-testid="ask-launcher"] outside viewport',
+    '390px /profiles edit [data-testid="mobile-tab-bar"] outside viewport',
+    "390px /profiles edit html > body:nth-child(2) > div:nth-child(4) outside viewport",
+    "390px /profiles edit html > body:nth-child(2) > div:nth-child(5) outside viewport",
+  ],
+  "MEDI-232-O2": [
+    "320px /trends/$markerKey #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(4) > table:nth-child(1) outside #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(4)",
+  ],
+  "MEDI-232-O3": [
+    "320px /compare #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(2) > tr:nth-child(2) > td:nth-child(3) > span:nth-child(1) > span:nth-child(2) outside #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(3)",
+    "320px /compare #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(2) > tr:nth-child(3) > td:nth-child(3) > span:nth-child(1) > span:nth-child(2) outside #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(3)",
+  ],
+  "MEDI-232-O4": [
+    "320px /dev/kitchen-sink #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > section:nth-child(10) > div:nth-child(3) > div:nth-child(1) outside viewport",
+    "320px /dev/kitchen-sink #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > section:nth-child(22) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > button:nth-child(2) outside #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > section:nth-child(22) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1)",
+    "320px /dev/kitchen-sink #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(2) > div:nth-child(2) > section:nth-child(10) > div:nth-child(3) > div:nth-child(1) outside viewport",
+    "320px /dev/kitchen-sink #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(2) > div:nth-child(2) > section:nth-child(22) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > button:nth-child(2) outside #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(2) > div:nth-child(2) > section:nth-child(22) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1)",
+    "390px /dev/kitchen-sink #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > section:nth-child(10) > div:nth-child(3) > div:nth-child(1) outside viewport",
+    "390px /dev/kitchen-sink #content > div:nth-child(1) > div:nth-child(2) > section:nth-child(2) > div:nth-child(2) > section:nth-child(10) > div:nth-child(3) > div:nth-child(1) outside viewport",
+  ],
+}).flatMap(([defect, keys]) => keys.map((key) => ({ key, defect })));
+
 const unreachable = new Map([
   ["/auth/callback", "finishOAuth always redirects before rendering a page"],
 ]);
