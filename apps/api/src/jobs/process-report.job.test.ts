@@ -108,9 +108,9 @@ const edge = vi.hoisted(() => ({
   queued: [] as string[],
   removed: [] as string[],
   deleted: false,
+  status: "queued",
   credits: { balance: 1, held: 0 },
   dateOfBirth: "1986-05-20" as string | null,
-  filledBirths: [] as unknown[][],
   earlier: [] as Visit[],
   note: null as string | null,
   visits: new Map<string, Visit>(),
@@ -150,7 +150,13 @@ vi.mock("../middleware/logger.js", () => ({
 }));
 vi.mock("../db/deleted-accounts.js", () => ({ isAccountDeleted: async () => false }));
 vi.mock("../modules/credits/credits.repo.js", () => ({
-  debitReportCredit: async () => {
+  debitReportCredit: async (
+    _id: string,
+    _held: unknown,
+    _balance: unknown,
+    skip: (status: string) => boolean,
+  ) => {
+    if (skip(edge.status)) return "skipped";
     if (edge.deleted) return "deleted";
     if (edge.credits.held < 0) return true;
     if (edge.credits.balance < 1) return false;
@@ -183,12 +189,25 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
     if (row && file.skipReason) edge.queued.push(row.storagePath);
     return !!row;
   },
-  updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
-  saveReportResult: async (...args: unknown[]) => {
-    edge.saved.push(args);
-    return true;
+  updateReportStatus: (
+    id: string,
+    status: string,
+    error: string | null,
+    skip: (status: string) => boolean,
+    refundIds: string[] = [],
+  ) => {
+    if (skip(edge.status)) return Promise.resolve("skipped");
+    edge.statuses.push(error ? [id, status, error] : [id, status]);
+    if (refundIds.includes(id) && edge.credits.held < 0) {
+      edge.credits.balance++;
+      edge.credits.held++;
+    }
+    return Promise.resolve("updated");
   },
-  fillDateOfBirth: async (...args: unknown[]) => edge.filledBirths.push(args),
+  saveReportResult: (...args: unknown[]) => {
+    edge.saved.push(args);
+    return Promise.resolve(true);
+  },
 }));
 
 vi.mock("../modules/findings/findings.repo.js", () => ({
@@ -305,9 +324,9 @@ beforeEach(() => {
   edge.deleteDuringUpload = false;
   edge.queued.length = 0;
   edge.deleted = false;
+  edge.status = "queued";
   edge.credits = { balance: 1, held: 0 };
   edge.dateOfBirth = "1986-05-20";
-  edge.filledBirths.length = 0;
   edge.earlier = [];
   edge.note = null;
   edge.visits.clear();
@@ -434,7 +453,9 @@ test("a profile without a date of birth gets the collection date minus the print
 
   const engineAge = await readWithAge("24 Y 8 M 21 D /M", "2024-01-13");
 
-  expect(edge.filledBirths).toEqual([["profile-1", "1999-04-22", false]]);
+  expect(edge.saved[0]?.[1]).toMatchObject({
+    birth: { dateOfBirth: "1999-04-22", approximate: false },
+  });
   expect(engineAge).toBe("24");
 });
 
@@ -443,7 +464,9 @@ test("a report that prints only years fills an approximate date of birth, clampe
 
   const engineAge = await readWithAge("47 Y /F", "2024-02-29");
 
-  expect(edge.filledBirths).toEqual([["profile-1", "1977-02-28", true]]);
+  expect(edge.saved[0]?.[1]).toMatchObject({
+    birth: { dateOfBirth: "1977-02-28", approximate: true },
+  });
   expect(engineAge).toBe("47");
 });
 
@@ -452,7 +475,7 @@ test("a date of birth already on the profile is kept and scores the report", asy
 
   const engineAge = await readWithAge("24 Y 8 M 21 D /M", "2024-01-13");
 
-  expect(edge.filledBirths).toEqual([]);
+  expect(edge.saved[0]?.[1]).toMatchObject({ birth: undefined });
   expect(engineAge).toBe("24");
 });
 
@@ -1373,4 +1396,16 @@ test("a later ultrasound of the same region with no alert line settles the mass 
   expect(report.narrative.sections[0]?.sentences.map(({ text }) => text)).toEqual([
     "Most markers are optimal.",
   ]);
+});
+
+test("a finished read keeps its debit and result through a rerun, failure and pause", async () => {
+  edge.status = "done";
+  edge.credits = { balance: 0, held: -1 };
+  await read();
+  await failProcessReport({ reportId }, new Error("Worker stopped"));
+  await pauseProcessReport({ reportId });
+  expect(edge.credits).toEqual({ balance: 0, held: -1 });
+  expect(edge.statuses).toEqual([]);
+  expect(edge.saved).toEqual([]);
+  expect(edge.create).not.toHaveBeenCalled();
 });

@@ -27,17 +27,23 @@ export function assertCanAddReport(usage: CreditUsage) {
   }
 }
 
-export function debitReportCredit(reportId: string) {
+export function skipReportJob(status: string) {
+  return status === "done" || status === "failed";
+}
+
+export function debitReportCredit(reportId: string, source?: "job") {
   return repo.debitReportCredit(
     reportId,
     (held) => held < 0,
     (balance) => balance < 1,
+    (status) => source === "job" && skipReportJob(status),
   );
 }
 
 /** A deleted owner stops the job quietly, while insufficient credit still fails the read. */
-export async function chargeReport(reportId: string) {
-  const result = await debitReportCredit(reportId);
+export async function chargeReport(reportId: string, source?: "job") {
+  const result = await debitReportCredit(reportId, source);
+  if (result === "skipped") return result;
   if (!result) throw new AppError(402, noCreditsMessage);
   return result !== "deleted";
 }

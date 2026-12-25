@@ -1,7 +1,7 @@
 import { AppError } from "../../common/errors.js";
 import { dayMs } from "../../config/constants.js";
 import { errorMessage, log } from "../../middleware/logger.js";
-import { failReport, retryReport } from "../reports/index.js";
+import { readFailureMessage, retryReport } from "../reports/index.js";
 import { getSpendSummary } from "../spend/index.js";
 import * as repo from "./admin.repo.js";
 import type { CreditsQuery } from "./admin.schemas.js";
@@ -121,7 +121,7 @@ export async function listFailedReads() {
   }));
 }
 
-/** The worker logs alerts, so they show with the admin page closed. There is no email until SMTP lands. */
+/** The worker logs alerts so they remain visible when the admin page is closed. */
 export async function logAlerts(now = new Date()) {
   if (now.getTime() - alertCheckedAt < alertCheckMs) return;
   alertCheckedAt = now.getTime();
@@ -156,7 +156,10 @@ export async function retryFailedReport(id: string) {
 }
 
 export async function releaseAbandonedReport(id: string) {
-  const abandoned = await repo.listAbandonedReportIds();
-  if (!abandoned.includes(id)) throw new AppError(404, "We could not find this report");
-  await failReport(id, undefined);
+  const released = await repo.releaseHeldCredit(id, readFailureMessage);
+  if (!released) throw new AppError(404, "We could not find this report");
+}
+
+export async function hasAbandonedReads() {
+  return (await repo.listAbandonedReportIds()).length > 0;
 }

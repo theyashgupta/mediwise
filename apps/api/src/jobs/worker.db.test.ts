@@ -1,15 +1,25 @@
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../config/env.js";
 import { db } from "../db/client.js";
-import { creditsLedger, jobs, profiles, reports, userKeys } from "../db/schema.js";
+import {
+  creditsLedger,
+  jobs,
+  profiles,
+  reportFiles,
+  reports,
+  storageDeletions,
+  userKeys,
+} from "../db/schema.js";
 import { forgetUserKey } from "../db/user-keys.js";
 import * as storage from "../lib/storage.js";
 import { log } from "../middleware/logger.js";
 import { findBalance } from "../modules/credits/credits.repo.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { getSpendSummary } from "../modules/spend/spend.service.js";
+import * as jobsRepo from "./jobs.repo.js";
 import { startWorker } from "./worker.js";
 
 async function workerJob(attempts: number) {
@@ -58,6 +68,92 @@ async function workerJob(attempts: number) {
 
   return { id, userId, reportId, usage };
 }
+
+async function filmJob(attempts: number) {
+  const job = await workerJob(attempts);
+  const { reportId, userId } = job;
+  await db.delete(userKeys).where(eq(userKeys.userId, userId));
+  const image = await sharp({ create: { width: 20, height: 20, channels: 3, background: "white" } })
+    .jpeg()
+    .toBuffer();
+  const download = vi.spyOn(storage, "download").mockResolvedValue(image);
+  onTestFinished(async () => {
+    download.mockRestore();
+    await db.delete(reportFiles).where(eq(reportFiles.reportId, reportId));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, reportId));
+  });
+  await db.insert(reportFiles).values({
+    reportId,
+    storagePath: reportId,
+    mime: "image/jpeg",
+    size: image.length,
+    pageClasses: ["raw_image"],
+  });
+  return { ...job, image, download };
+}
+
+test("a failed job update on attempt three preserves the completed read and job", async () => {
+  const { id, userId, reportId, download } = await filmJob(2);
+  const update = vi.spyOn(jobsRepo, "updateJob").mockRejectedValueOnce(new Error("Write failed"));
+  onTestFinished(() => update.mockRestore());
+  const warnings = vi.spyOn(log, "warn");
+  onTestFinished(() => warnings.mockRestore());
+
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(report?.status).toBe("done");
+  expect(job).toMatchObject({ attempts: 3, status: "done", error: null, inputTokens: 12 });
+  expect(warnings).toHaveBeenCalledWith(
+    `worker job=${id} kind=process_report attempt=3 report=done error=Write failed`,
+  );
+  expect(await findBalance(userId)).toBe(0);
+});
+
+test.each([false, true])(
+  "a stale third attempt ends without another read or refund when over budget is %s",
+  async (overBudget) => {
+    const { id, userId, reportId, download } = await filmJob(3);
+    await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+    await db.insert(creditsLedger).values({ userId, reportId, reason: "upload", delta: -1 });
+    if (overBudget) env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+
+    await startWorker().stop();
+
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+    const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+    expect(job).toMatchObject({ attempts: 4, status: "done", error: null });
+    expect(report?.status).toBe("done");
+    expect(download).not.toHaveBeenCalled();
+    expect(await findBalance(userId)).toBe(0);
+    expect(await db.$count(creditsLedger, eq(creditsLedger.reportId, reportId))).toBe(1);
+  },
+);
+
+test("a report completed during download keeps the other worker's result and debit", async () => {
+  const { id, userId, reportId, image, download } = await filmJob(0);
+  const read = () => db.select().from(reports).where(eq(reports.id, reportId));
+  let completed: Awaited<ReturnType<typeof read>> | undefined;
+  download.mockImplementationOnce(async () => {
+    expect(await findBalance(userId)).toBe(0);
+    await db
+      .update(reports)
+      .set({ status: "done", labName: "Sample Lab", score: 84 })
+      .where(eq(reports.id, reportId));
+    completed = await read();
+    return image;
+  });
+
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job?.status).toBe("done");
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(await read()).toEqual(completed);
+  expect(await findBalance(userId)).toBe(0);
+});
 
 test("A job refunds the credit and stays running for reclaim when the failed status write throws.", async () => {
   const { id, userId, reportId, usage } = await workerJob(2);

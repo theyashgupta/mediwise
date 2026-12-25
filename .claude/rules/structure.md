@@ -149,7 +149,7 @@ Do not invent a new file kind, folder or layer. Stop and tell the maintainer wha
 `module-boundaries.test.ts` and `architecture.test.ts` hold lists of old code that breaks a rule.
 
 - Each entry gives a reason. Do not copy that code.
-- `module-boundaries.test.ts` checks both trees with the same rules. No rule total or comment baseline may rise above the merge base of `HEAD` and `origin/main` (`git merge-base HEAD origin/main`). Fetch `origin/main` with `git fetch origin main` if missing.
+- `module-boundaries.test.ts` checks both trees with the same rules. No rule total or comment baseline may rise above the merge base of `HEAD` and `origin/main` (`git merge-base HEAD origin/main`) without a new entry in `apps/api/ratchet-override.json`. Each entry permits one rise for the named `total`, with `from` equal to the merge base, `to` equal to HEAD and a non-empty `reason`. Fetch `origin/main` with `git fetch origin main` if missing.
 - Do not add an entry or raise a number to make a test pass.
 - When you fix old code, remove the entry or lower the number.
 - An entry in the account lock exemption list needs the approval of the maintainer.

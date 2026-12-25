@@ -1,5 +1,7 @@
-import { type Column, and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { type Column, type SQL, and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount, type Tx } from "../../db/deleted-accounts.js";
+import { prepareReportStatus, refundHeldCredits } from "../../db/fragments.js";
 import {
   assistantQuestions,
   creditReason,
@@ -45,20 +47,24 @@ export async function findQueue() {
   return { depth: row?.depth ?? 0, oldestAt: row?.oldestAt ? new Date(row.oldestAt) : null };
 }
 
-export async function listAbandonedReportIds() {
-  const latest = db
+export async function listAbandonedReportIds(
+  executor: Pick<Tx, "select" | "selectDistinctOn"> = db,
+  filter?: SQL,
+) {
+  const latest = executor
     .selectDistinctOn([reports.id], { id: reports.id, status: jobs.status })
     .from(reports)
     .innerJoin(jobs, sql`${jobs.payload}->>'reportId' = ${reports.id}::text`)
     .where(
       and(
+        filter,
         eq(jobs.kind, "process_report"),
         inArray(reports.status, ["queued", "processing", "paused"]),
       ),
     )
     .orderBy(reports.id, desc(jobs.createdAt), desc(jobs.id))
     .as("latest");
-  const rows = await db
+  const rows = await executor
     .select({ id: latest.id })
     .from(latest)
     .where(eq(latest.status, "failed"))
@@ -174,4 +180,20 @@ export async function findReportOwner(id: string) {
     .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(eq(reports.id, id));
   return row?.ownerUserId;
+}
+
+export async function releaseHeldCredit(id: string, message: string) {
+  const owner = await findReportOwner(id);
+  if (!owner) return false;
+  const status = await prepareReportStatus(cipherFor(owner), id, "failed", message);
+  const released = await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, owner);
+    const abandoned = await listAbandonedReportIds(tx, eq(reports.id, id));
+    if (abandoned.length === 0) return false;
+    await refundHeldCredits(tx, owner, abandoned);
+    await status.write(tx);
+    return true;
+  });
+  status.rethrowAfterCommit();
+  return released;
 }

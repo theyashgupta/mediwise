@@ -44,6 +44,8 @@ See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
 | `architecture.test.ts`, `routes.snapshot.test.ts` | A write with no account lock, a new public route.                                                                                        |
 | `pnpm deadcode`, `pnpm comment:ratchet`           | Unused code, more comment lines.                                                                                                         |
 
+For one rise, add a new entry to `apps/api/ratchet-override.json` with `total`, `from` (merge base), `to` (HEAD) and a non-empty `reason`.
+
 ## Web gates
 
 Read the [web module rules](.claude/rules/web-modules.md) before you change `apps/web/src/`.

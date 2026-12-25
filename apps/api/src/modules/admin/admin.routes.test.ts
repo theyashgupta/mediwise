@@ -13,12 +13,7 @@ vi.mock("./admin.repo.js", () => ({
   sumLedger: async () => [],
   countChargedQuestions: async () => 0,
   findReportOwner: async () => undefined,
-  listAbandonedReportIds: async () => [abandonedId],
-}));
-
-vi.mock("../credits/credits.repo.js", () => ({ refundReportCredit: async () => {} }));
-vi.mock("../reports/reports.repo.js", () => ({
-  updateReportStatus: async () => {},
+  releaseHeldCredit: (id: string) => Promise.resolve(id === abandonedId),
 }));
 
 vi.mock("../spend/spend.repo.js", () => ({

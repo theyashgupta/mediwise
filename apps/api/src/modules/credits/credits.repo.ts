@@ -37,6 +37,7 @@ export async function debitReportCredit(
   reportId: string,
   isHeld: (held: number) => boolean,
   insufficientBalance: (balance: number) => boolean,
+  skip: (status: string) => boolean,
 ) {
   return db.transaction(async (tx) => {
     const [owner] = await tx
@@ -48,10 +49,11 @@ export async function debitReportCredit(
     await lockUserCredits(tx, owner.userId);
     if (await isAccountDeleted(owner.userId, tx)) return "deleted" as const;
     const [report] = await tx
-      .select({ id: reports.id })
+      .select({ status: reports.status })
       .from(reports)
       .where(eq(reports.id, reportId));
     if (!report) return "deleted" as const;
+    if (skip(report.status)) return "skipped" as const;
     const [row] = await tx
       .select({
         balance,
