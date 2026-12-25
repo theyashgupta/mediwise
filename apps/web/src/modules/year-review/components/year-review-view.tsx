@@ -8,7 +8,7 @@ import { Button } from "@/common/components/controls/button";
 import { cn } from "@/lib/utils";
 import { MarkerValue } from "@/modules/reports";
 import { formatReviewDate } from "../config/year-review";
-import type { Reading, YearReview } from "../types";
+import type { MarkerInfo, Reading, YearReview } from "../types";
 
 type YearReviewViewProps = {
   review: YearReview;
@@ -17,27 +17,18 @@ type YearReviewViewProps = {
   onWriteIntro: () => void;
 };
 
-type MarkerInfo = {
-  markerKey: string;
-  name: string;
-  unit: string | null;
-  precision: number;
-};
-
 const directionStyles = {
   improved: "bg-optimal-soft text-optimal",
   worsened: "bg-risk-soft text-risk",
 };
 
-function ReadingCell({
-  marker,
-  reading,
-  status = true,
-}: {
+type ReadingCellProps = {
   marker: MarkerInfo;
   reading: Reading;
   status?: boolean;
-}) {
+};
+
+function ReadingCell({ marker, reading, status = true }: ReadingCellProps) {
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <MarkerValue
@@ -52,7 +43,9 @@ function ReadingCell({
   );
 }
 
-function MarkerName({ marker }: { marker: MarkerInfo }) {
+type MarkerNameProps = { marker: MarkerInfo };
+
+function MarkerName({ marker }: MarkerNameProps) {
   return (
     <Link
       to="/trends/$markerKey"
@@ -64,13 +57,12 @@ function MarkerName({ marker }: { marker: MarkerInfo }) {
   );
 }
 
-function ChangeList({
-  items,
-  status = true,
-}: {
-  items: (MarkerInfo & { from: Reading; to: Reading; direction?: "improved" | "worsened" })[];
+type ChangeListProps = {
+  items: YearReview["moved" | "stillAtRisk"];
   status?: boolean;
-}) {
+};
+
+function ChangeList({ items, status = true }: ChangeListProps) {
   const t = useT();
   return (
     <ul className="divide-y rounded-xl border bg-card">
@@ -85,7 +77,7 @@ function ChangeList({
             <ArrowRight className="size-4 text-muted-foreground" aria-label={t.yearReview.to} />
             <ReadingCell marker={item} reading={item.to} status={status} />
           </span>
-          {item.direction && (
+          {"direction" in item && item.direction && (
             <span
               className={cn(
                 "justify-self-start rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",

@@ -30,7 +30,7 @@ function Side({ value, status, unit, precision, badge = true }: SideProps) {
     return <span className="text-sm text-muted-foreground">{t.trends.compare.notMeasured}</span>;
   }
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 max-[22.5rem]:[&>[data-slot=badge]]:gap-1 max-[22.5rem]:[&>[data-slot=badge]]:px-1">
       <MarkerValue
         value={typeof value === "number" ? value : null}
         valueText={typeof value === "string" ? value : null}
@@ -64,12 +64,15 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
             <th scope="col" className={cn(headCell, "w-[40%] rounded-tl-xl pl-4 lg:w-[26%]")}>
               {t.trends.columns.marker}
             </th>
-            <th scope="col" className={cn(headCell, "w-[30%] lg:w-[21%]")}>
+            <th scope="col" className={cn(headCell, "w-[30%] max-[22.5rem]:px-1 lg:w-[21%]")}>
               {t.trends.columns.a} <span className="font-normal">· {labelA}</span>
             </th>
             <th
               scope="col"
-              className={cn(headCell, "w-[30%] rounded-tr-xl lg:w-[21%] lg:rounded-none")}
+              className={cn(
+                headCell,
+                "w-[30%] rounded-tr-xl max-[22.5rem]:px-1 lg:w-[21%] lg:rounded-none",
+              )}
             >
               {t.trends.columns.b} <span className="font-normal">· {labelB}</span>
             </th>
@@ -110,7 +113,7 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
                   </Link>
                   <Verdict row={row} className="mt-1 lg:hidden" />
                 </th>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3 max-[22.5rem]:px-1">
                   <Side
                     value={row.valueA}
                     status={row.statusA}
@@ -118,7 +121,7 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
                     precision={row.precision}
                   />
                 </td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3 max-[22.5rem]:px-1">
                   <Side
                     value={row.valueB}
                     status={row.statusB}

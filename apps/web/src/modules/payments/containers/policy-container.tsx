@@ -1,10 +1,17 @@
 import { PolicyPage } from "../components/policy-page";
-import type { PolicyPage as Page } from "../config/policies";
 
-type PolicyContainerProps = {
-  page: Page;
-};
+export function ContactContainer() {
+  return <PolicyPage page="contact" />;
+}
 
-export function PolicyContainer({ page }: PolicyContainerProps) {
-  return <PolicyPage page={page} />;
+export function PrivacyContainer() {
+  return <PolicyPage page="privacy" />;
+}
+
+export function RefundsContainer() {
+  return <PolicyPage page="refunds" />;
+}
+
+export function TermsContainer() {
+  return <PolicyPage page="terms" />;
 }

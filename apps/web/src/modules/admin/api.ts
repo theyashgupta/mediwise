@@ -1,5 +1,4 @@
-import { problemError } from "@/common/utils/problem-error";
-import { api, send } from "@/lib/api";
+import { api, request, send } from "@/lib/api";
 import type { CreditFilter } from "./types";
 
 /**
@@ -11,8 +10,7 @@ import type { CreditFilter } from "./types";
 export async function getCreditHistory(filter: CreditFilter) {
   const res = await api.admin.credits.$get({ query: filter });
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }
 
 /**
@@ -24,8 +22,7 @@ export async function getCreditHistory(filter: CreditFilter) {
 export async function getFailedReports() {
   const res = await api.admin["failed-reports"].$get();
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }
 
 export async function retryFailedReport(id: string) {

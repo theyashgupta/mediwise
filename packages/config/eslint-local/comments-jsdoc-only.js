@@ -90,7 +90,20 @@ function isAttached(source, comment, options) {
 }
 
 const pragma =
-  /^\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?|globals?|@ts-(?:expect-error|ignore|check|nocheck)|prettier-ignore|v8 ignore|istanbul ignore|\/\s*<reference)\b/;
+  /^\s*(?:eslint-disable-(?:next-line|line)|@ts-(?:expect-error|ignore|check|nocheck)|prettier-ignore|v8 ignore|istanbul ignore|\/\s*<reference)\b/;
+
+function isPragma(comment) {
+  const text = comment.value.trim();
+  if (pragma.test(text)) return true;
+  if (comment.type !== "Block") return false;
+  if (/^eslint-(?:disable|enable)(?:\s|$)/.test(text)) return true;
+  const directive = text.split(/\s+--+\s+/)[0];
+  return (
+    /^globals?\s+[\w$]+(?:\s*:\s*(?:true|false|readonly|writable|off))?(?:\s*,\s*[\w$]+(?:\s*:\s*(?:true|false|readonly|writable|off))?)*$/.test(
+      directive,
+    ) || /^eslint\s+["']?[@\w/-]+["']?\s*:\s*\[?\s*["']?(?:off|warn|error|[012])\b/.test(directive)
+  );
+}
 
 const rule = {
   meta: {
@@ -119,8 +132,7 @@ const rule = {
     return {
       "Program:exit"() {
         for (const comment of source.getAllComments()) {
-          if (["Hashbang", "Shebang"].includes(comment.type) || pragma.test(comment.value))
-            continue;
+          if (["Hashbang", "Shebang"].includes(comment.type) || isPragma(comment)) continue;
           if (web && /^\*?\s*@vitest-environment\b/.test(comment.value)) continue;
           const jsdoc = comment.type === "Block" && comment.value.startsWith("*");
           if (jsdoc && isAttached(source, comment, options)) continue;

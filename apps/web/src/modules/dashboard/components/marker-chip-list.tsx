@@ -1,14 +1,9 @@
 import { conditionValue, MarkerChip } from "@/modules/reports";
+import type { PatternTrend, Suggestion } from "../types";
 
 type MarkerChipListProps = {
   label: string;
-  markers: {
-    markerKey: string;
-    name: string;
-    value: number | string;
-    unit: string | null;
-    reportId: string;
-  }[];
+  markers: Suggestion["markers"] | PatternTrend["matched"];
 };
 
 export function MarkerChipList({ label, markers }: MarkerChipListProps) {

@@ -57,3 +57,239 @@ test.each([
   },
   30_000,
 );
+
+const lint = new ESLint({ cwd: import.meta.dirname, allowInlineConfig: false });
+async function violations(filePath, code) {
+  const [result] = await lint.lintText(code + "\n", { filePath: "src/" + filePath });
+  expect(result.fatalErrorCount).toBe(0);
+  return result.messages
+    .filter(
+      (m) =>
+        m.ruleId?.startsWith("no-restricted-") ||
+        m.ruleId === "web/data-layer" ||
+        m.ruleId === "local/comments-jsdoc-only",
+    )
+    .map((m) => m.ruleId);
+}
+const component = "modules/a/components/view.tsx";
+const google = "modules/auth/components/google-button.tsx";
+const container = "modules/a/containers/page-container.tsx";
+const sections = "modules/reports/components/report-sections.tsx";
+const openSections = 'import { useOpenSections } from "../hooks/use-open-sections"';
+const revealHash = 'import { useRevealHash } from "../hooks/use-reveal-hash"';
+const clients = ["@supabase/supabase-js", "@supabase/auth-js", "hono/client"];
+const wrapped = ["button", "input", "select", "textarea"];
+const containerTest = "modules/a/containers/page-container.test.tsx";
+const hook = "modules/a/hooks/use-data.ts";
+const api = 'import { api as client } from "@/lib/api";';
+const auth = 'import { supabase } from "@/lib/supabase";';
+const render = 'import { render as mount } from "@testing-library/react";';
+
+test.each([
+  component,
+  google,
+  containerTest,
+  hook,
+  "modules/a/api.ts",
+  "modules/auth/api.ts",
+  "modules/auth/hooks/use-auth.ts",
+  "common/components/card.tsx",
+  "app/router.ts",
+  "app/router.test.tsx",
+  "modules/auth/containers/login-container.test.tsx",
+  "common/hooks/use-locale.ts",
+  "lib/x.ts",
+])(
+  "control, cross-app and native bans compose in %s",
+  async (file) => {
+    for (const source of ["@/components/ui/input", "../../../mobile/src/bridge", "@capacitor/core"])
+      expect(await violations(file, `import "${source}";`)).toContain("no-restricted-imports");
+  },
+  30000,
+);
+
+test.each([
+  ...[container, containerTest, "modules/auth/containers/login-container.tsx"].flatMap((file) =>
+    [
+      'import { useQuery } from "@tanstack/react-query"',
+      'import { getMe } from "../api"',
+      'export { getMe } from ".././api.ts"',
+      'await import("@/modules/a/api")',
+      'await import("/src/modules/a/api.ts")',
+      'await import("@tanstack/react-query")',
+      "await import(`../api`)",
+    ].map((code) => [file, code]),
+  ),
+  [component, 'import { useYearReview } from "../hooks/use-year-review"'],
+  [component, 'import { useMe } from "@/modules/me"'],
+  [component, 'import { useMe as read } from "../../me/index.ts"'],
+  [component, 'import * as me from "@/modules/me"'],
+  [component, 'await import("@/modules/me")'],
+  [component, 'await import(".././hooks/use-data.ts")'],
+  [component, 'export { useMe } from "@/modules/me"'],
+  ["common/components/card.tsx", 'import { useMe } from "@/modules/me"'],
+  ["modules/reports/components/other.tsx", openSections],
+  ["modules/reports/components/other.tsx", revealHash],
+  [sections, 'import { useOpenSections, useData } from "../hooks/use-open-sections"'],
+  [sections, 'import { useRevealHash } from "../hooks/use-open-sections"'],
+  [sections, 'import { useOpenSections } from "../hooks/use-reveal-hash"'],
+  [sections, 'await import("../hooks/use-reveal-hash")'],
+  [sections, 'import { useOpenSections } from "@/modules/reports"'],
+  ...clients.flatMap((pkg) => [
+    [hook, `import * as client from "${pkg}"`],
+    ["modules/auth/api.ts", `import { type A, client } from "${pkg}"`],
+    ["app/router.test.tsx", `await import("${pkg}")`],
+    ["common/hooks/use-locale.ts", `export * from "${pkg}"`],
+  ]),
+  [hook, 'import { renderApp } from "@/test/render-app"'],
+  [component, 'await import("../../../test/render-app")'],
+  ...["layouts/nav.ts", "app/router.ts"].flatMap((file) => [
+    [file, 'import { useMe } from "@/modules/me/hooks/use-me"'],
+    [file, 'await import("../modules/reports/api.ts")'],
+  ]),
+  [component, 'import { Button } from "../../../components/ui/button"'],
+  ...wrapped.map((control) => [container, `await import("../../../components/ui/${control}.tsx")`]),
+  ["common/components/card.tsx", 'import "../../components/ui/input"'],
+  ["modules/auth/containers/login-container.test.tsx", render],
+  ["app/router.test.tsx", api],
+  ["app/router.test.tsx", 'import { other } from "@/lib/supabase";'],
+  [hook, api],
+  [hook, api.replace("@/lib", "../../../lib")],
+  [hook, auth.replace("@/lib", "../../../lib")],
+  [hook, 'await import("@/lib/api")'],
+  [hook, 'await import("../../../lib/supabase")'],
+  [hook, 'import * as client from "../../../lib/api.ts"'],
+  ["modules/a/api.ts", 'await import("../../lib/supabase")'],
+  [hook, auth],
+  [containerTest, api],
+  [containerTest, auth],
+  [containerTest, render],
+  ["modules/a/api.ts", auth],
+  ["app/router.ts", api],
+  ["common/hooks/use-locale.ts", api],
+  ["modules/auth/hooks/use-auth.ts", api],
+  ["app/other.ts", auth],
+  ["common/hooks/use-other.ts", auth],
+  ...[
+    component,
+    "common/components/card.tsx",
+    "common/components/controls/card.tsx",
+    google,
+  ].flatMap((file) =>
+    [
+      auth,
+      'import type { api } from "@/lib/api";',
+      'import "../api";',
+      'import "@/modules/a/api";',
+      'await import("../api")',
+      'await import("@/modules/a/api")',
+      'await import("@tanstack/react-query")',
+      'await import("@/lib/api")',
+      file === "common/components/card.tsx"
+        ? 'import { request } from "../../lib/api";'
+        : 'import { request } from "../../../lib/api";',
+      'import "@tanstack/react-query";',
+      "fetch(url);",
+      "window.fetch(url);",
+      "globalThis.fetch(url);",
+    ].map((code) => [file, code]),
+  ),
+  ...[hook, component, google].flatMap((file) =>
+    [
+      "n.toLocaleString()",
+      "d.toLocaleDateString()",
+      "d.toLocaleTimeString()",
+      "new Intl.NumberFormat()",
+      "Intl.NumberFormat().format(n)",
+      "Intl.DateTimeFormat(undefined)",
+      "d.toLocaleDateString(void 0)",
+      "d.toLocaleDateString((undefined))",
+      "new Intl.DateTimeFormat(undefined)",
+    ].map((code) => [file, code]),
+  ),
+  [component, 'const x = "#abc";'],
+  [google, 'const x = "#000000";'],
+  [component, 'const x = "#EA4335";'],
+  [google, "<div style={{}} />"],
+  [component, "<div style={{}} />"],
+])(
+  "%s rejects %s",
+  async (file, code) => {
+    expect((await violations(file, code)).length).toBeGreaterThan(0);
+  },
+  30000,
+);
+
+test.each([
+  [container, 'import { useYearReview } from "../hooks/use-year-review"'],
+  [container, 'import { useMe } from "@/modules/me"'],
+  [hook, 'import { useQuery } from "@tanstack/react-query"'],
+  [component, 'import { ConsentLabel } from "@/modules/me"'],
+  [component, 'import { useT } from "@/common/hooks/use-locale"'],
+  ["modules/reports/components/paged-export.tsx", 'await import("../config/paginate")'],
+  [sections, openSections],
+  [sections, revealHash],
+  ...clients.flatMap((pkg) => [
+    [hook, `import type { A } from "${pkg}"`],
+    [component, `import { type A } from "${pkg}"`],
+    ["lib/api.ts", `import * as client from "${pkg}"`],
+  ]),
+  [containerTest, 'import { renderApp } from "@/test/render-app"'],
+  ["layouts/nav.ts", 'import { UserMenuContainer } from "@/modules/me"'],
+  ["app/router.ts", 'import { UserMenuContainer } from "../modules/me/index.ts"'],
+  ...wrapped.map((control) => [
+    "common/components/controls/card.tsx",
+    `import "../../../components/ui/${control}"`,
+  ]),
+  [hook, 'import type { api } from "@/lib/api";'],
+  [hook, 'import { type api, request } from "@/lib/api";'],
+  ["app/router.test.tsx", auth],
+  ["modules/auth/containers/login-container.test.tsx", auth],
+  ["lib/x.ts", api],
+  [hook, 'import type {api} from "../../../lib/api"'],
+  [hook, 'import {request} from "../../../lib/api"'],
+  [hook, 'await import("../api")'],
+  ["modules/a/api.ts", 'await import("../../lib/api")'],
+  ["modules/auth/api.ts", 'await import("../../lib/supabase")'],
+  [hook, "Intl.NumberFormat(locale).format(n)"],
+  ["modules/a/api.ts", api],
+  ...[
+    "lib/x.ts",
+    "app/router.ts",
+    "common/hooks/use-locale.ts",
+    "modules/auth/api.ts",
+    "modules/auth/hooks/use-auth.ts",
+  ].map((file) => [file, auth]),
+  [component, "function show(fetch){fetch()}"],
+  [component, "new Intl.Collator(); new Intl.NumberFormat(locale); d.toLocaleString(locale);"],
+  [google, '<path fill="#EA4335" />'],
+  [hook, 'const x = "#abc";'],
+  ["components/ui/x.tsx", '<div style={{color:"#abc"}} />'],
+  [containerTest, 'import { screen } from "@testing-library/react";'],
+  ["modules/a/components/view.test.tsx", render],
+  ["common/components/controls/card.tsx", 'import "@/components/ui/input";'],
+])(
+  "%s permits %s",
+  async (file, code) => {
+    expect(await violations(file, code)).toEqual([]);
+  },
+  30000,
+);
+
+test.each([
+  ["// global state is shared", true],
+  ["// eslint should allow this", true],
+  ["// eslint-disable prose", true],
+  ["// eslint-enable prose", true],
+  ["// eslint-disable-line no-alert", false],
+  ["/* eslint-disable no-alert */", false],
+  ["/* eslint-enable no-alert */", false],
+  ["/* global state is shared */", true],
+  ["/* eslint should allow this */", true],
+  ["/* global Widget:readonly, app */", false],
+  ["/* eslint no-alert: off */", false],
+  ["// eslint-disable-next-line no-alert", false],
+  ["// @ts-expect-error reason", false],
+])("checks pragma syntax in %s", async (code, rejected) => {
+  expect((await violations(hook, code)).includes("local/comments-jsdoc-only")).toBe(rejected);
+});

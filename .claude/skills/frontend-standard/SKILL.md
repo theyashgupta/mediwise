@@ -1,149 +1,129 @@
 ---
 name: frontend-standard
-description: Coding standard for apps/web (Vite, React 19, TanStack Router and Query, Tailwind v4, shadcn/ui). Use before you add or change a route, module, component, hook, form or data fetch in apps/web.
+description: Use this skill before you add or change a file in apps/web/src.
 ---
 
 # Frontend standard
 
-## When to use
+Read the [structure](../../rules/structure.md), [naming](../../rules/naming.md), [testing](../../rules/testing.md), [comments](../../rules/comments.md) and [copy](../../rules/copy.md) rules first.
+Read the [web module rules](../../rules/web-modules.md) for each layer and its example.
 
-- Before you write or change any file in `apps/web/src`.
-- Read `.claude/rules/structure.md`, `naming.md`, `testing.md` and `comments.md` first. This skill does not repeat them.
-
-## Structure
-
-```
-src/
-  main.tsx           render only
-  app/               router.ts, providers.tsx
-  routes/            file routes; import a container, render it
-  modules/<feature>/ components/ containers/ hooks/ api.ts config/ types.ts index.ts
-  common/            components/ hooks/ utils/ shared by modules
-  components/ui/     shadcn, CLI only
-  layouts/           AppShell, AuthLayout
-  config/            env.ts, query-client.ts, route constants
-  lib/               api.ts (Hono client), utils.ts (cn)
-  styles/            globals.css (Tailwind tokens)
-```
-
-Data flows from `api.ts` to `hooks/` to `containers/` to `components/`. A route renders a container.
+App paths start at `apps/web/`.
 
 ## How to add a module
 
-1. Create `src/modules/<feature>/`. Use a kebab-case singular or plural noun that matches the API module (`reports`, `profiles`).
-2. Put all API calls for the module in `api.ts`.
-3. Add `hooks/use-<noun>.ts` with a TanStack Query hook that calls a function in `api.ts`.
-4. Add `components/<name>.tsx`: props in, JSX out. No hooks that fetch, no `api` import.
-5. Add `containers/<name>-container.tsx`: call the hooks, pick loading, empty, error or data, pass props to components.
-6. Add `types.ts` for types the module shares between its files, and `config/` for labels and constants.
-7. Add `index.ts` that exports only what a route or another module needs (usually containers).
-8. Add a route file that imports the container from `@/modules/<feature>` and renders it.
-9. Add a test next to every file with logic.
-10. Run `pnpm check`.
-
-Copy `src/modules/year-review` as the starting point.
+1. Use `src/modules/year-review/` as the example.
+2. Create `src/modules/<feature>/` with a noun that matches the API module.
+3. Use only the layers that the feature needs.
+4. For server data, follow [How to fetch data](#how-to-fetch-data).
+5. Connect the container to the components through props.
+6. For a list or detail view, follow [How to show each state](#how-to-show-each-state).
+7. Export the public names from `index.ts`.
+8. If the feature needs a URL, follow [How to add a route](#how-to-add-a-route).
+9. Add a test beside each file that contains logic.
+10. Use `src/modules/year-review/containers/year-review-container.test.tsx` as the example for a container test.
 
 ## How to add a route
 
-1. Create the file under `src/routes/` (`reports/$reportId.tsx` for `/reports/:reportId`). The path is the URL.
-2. Export `Route` from `createFileRoute` and set `component` to the container.
-3. Import only from `@/modules/<feature>` (its `index.ts`) or `@/layouts`. Lint rejects anything else.
-4. Read params in the container with `getRouteApi("/reports/$reportId").useParams()`. A module never imports a route file.
-5. Do not edit `routeTree.gen.ts`. `pnpm dev` and `pnpm build` regenerate it.
-6. Prefix a file or folder with `-` to keep it out of the route tree.
+1. Select the layout for the route.
+2. Create the route file under `src/routes/`.
+   For example, `src/routes/_app/reports/$reportId.tsx` serves `/reports/$reportId` under the authenticated layout.
+3. Import the container and other route options from the module index.
+4. Export `Route` with the route ID, including the layout.
+   Use `src/routes/_app/year-review.tsx` as the example.
+5. In the container, use the same ID with `getRouteApi()`.
+   For example, `getRouteApi("/_app/reports/$reportId").useParams()` returns the report parameters.
+6. Run `pnpm build` in `apps/web/` to generate `src/routeTree.gen.ts`.
+7. Check the changes to full paths, route IDs and option bindings in `src/architecture.test.ts`.
+8. Update only the snapshots that correspond to the intended route change.
 
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { ReportContainer } from "@/modules/reports";
-
-export const Route = createFileRoute("/reports/$reportId")({ component: ReportContainer });
-```
+Do not edit `src/routeTree.gen.ts` by hand.
+Use a leading `-` to exclude a file or folder from the route tree.
 
 ## How to fetch data
 
-- Put the call in `api.ts`. Put the Query hook in `hooks/`. Containers call hooks. Components never fetch data.
-- Use `request()` for JSON. Use `send()` when the caller needs no response body. Both throw `problemError` on failure.
-- Keep special cases such as a 404 check in the function.
-- Use `InferResponseType` from `hono/client` if a component needs the response type.
-- Query keys: an array that starts with the module name, then ids: `["reports", reportId]`.
-- Mutations use `useMutation` in `hooks/` and invalidate the module's keys on success.
-- Never call Supabase or Postgres from the web for data. The web calls the API only.
+1. Select the endpoint on `api` from `@/lib/api`.
+2. In the module's `api.ts`, pass the call to `request()` for a JSON response.
+   For example, `getReport(id)` returns `request(api.reports[":id"].$get({ param: { id } }))`.
+3. If the caller needs no response body, use `send()` instead.
+   For example, `deleteReport(id)` returns `send(api.reports[":id"].$delete({ param: { id } }))`.
+4. If a status requires special handling, check it before you call the helper.
+   See the 404 check in `src/modules/year-review/api.ts`.
+   Both helpers throw the error from `problemError()` for unsuccessful responses.
+5. In the hook, pass the module function to `useQuery` through `queryFn`.
+6. Start the query key with the module name.
+7. Add the IDs to the key, as in `["year-review", profileId]`.
+8. For a write, pass the module function to `useMutation` through `mutationFn`.
+9. On success, invalidate the affected queries.
+   If the response contains the complete result, use `setQueryData` as in `src/modules/year-review/hooks/use-year-review.ts`.
+10. Call the hook in the container.
 
-```ts
-import { api, request, send } from "@/lib/api";
+## How to show each state
 
-export function getReport(id: string) {
-  return request(api.reports[":id"].$get({ param: { id } }));
-}
+Test all four states in each list or detail view.
 
-export function deleteReport(id: string) {
-  return send(api.reports[":id"].$delete({ param: { id } }));
-}
-```
-
-In `hooks/use-report.ts`, call the function from `api.ts`.
-
-```ts
-import { useQuery } from "@tanstack/react-query";
-import { getReport } from "../api";
-
-export function useReport(id: string) {
-  return useQuery({ queryKey: ["reports", id], queryFn: () => getReport(id) });
-}
-```
-
-## Loading, empty and error states
-
-Every list view and every detail view renders all of these. A view that skips one is not done.
-
-- Loading: a skeleton or spinner from `components/ui` while `isPending`.
-- Empty: `EmptyState` from `common/components` with one sentence and the next action.
-- Error: one sentence and a retry button that calls `refetch()`. Never show a raw error message or stack.
-- Data: the view.
-
-Decide the state in the container. Pass plain props to the component.
+- While `isPending` is true, show a skeleton with `LoadingState` or a spinner.
+- For an empty result, use `EmptyState` with one sentence and the next action.
+- For an error, use `ErrorState` with one sentence and a retry button that calls `refetch()`.
+  Never show a raw error or stack trace.
+- For a successful result with data, show the data in the view.
 
 ## How to add a shadcn component
 
-1. Run from `apps/web`: `pnpm dlx shadcn@latest add <name>`.
-2. Commit the generated file in `src/components/ui/` as the CLI wrote it.
-3. Do not edit it by hand. To change behaviour, wrap it in `src/common/components/`.
-4. Use only shadcn. Do not add another UI kit.
+1. In `apps/web`, run `pnpm dlx shadcn@latest add <name>`.
+2. Check the CLI output in `src/components/ui/`.
+3. Update only the corresponding file hashes in the snapshot in `src/architecture.test.ts`.
+4. Include the unchanged CLI output with the snapshot change.
+5. If you need different behaviour, add a wrapper in `src/common/components/`.
 
-## Forms
+## How to add a form
 
-- Use react-hook-form with `zodResolver` and a zod schema. Add `react-hook-form`, `@hookform/resolvers` and `zod` in the first ticket that builds a form, and name them in its report.
-- Reuse the API's schema from `packages/shared` when one exists. Do not write a second schema for the same payload.
-- Use the shadcn `form` components for fields, labels and messages.
-- Submit through a `useMutation` hook. Disable the submit button while pending. Show server errors from the problem `title` and `detail`.
+1. Use `src/modules/settings/components/name-form.tsx` as the example.
+2. Reuse the Zod schema from `packages/shared` at the repository root when one exists.
+3. Pass the schema to `zodResolver` in `useForm` from `react-hook-form`.
+4. Use the shadcn form components for fields, labels and messages.
+5. Connect the submit callback to the mutation hook in the container.
+6. Disable the submit button while the mutation runs.
+7. Show the user message that `problemError()` derives from the problem title and detail.
 
 ## Styling
 
-- Tailwind classes only. No inline `style`, no CSS modules, no new CSS files.
-- Colours, radii and fonts come from tokens in `src/styles/globals.css`. Never hard-code a hex value.
-- Support light and dark. Use token classes (`bg-background`, `text-muted-foreground`), not raw colours.
-- Merge classes with `cn` from `@/lib/utils`.
+- Use only Tailwind classes.
+- Do not add inline styles, CSS modules or CSS files.
+- Use tokens from `src/styles/globals.css` for colours, radii and fonts.
+- Use token classes such as `bg-background` and `text-muted-foreground`.
+- Do not use literal colour values.
+- Support light and dark modes.
+- Combine classes with `cn` from `@/lib/utils`.
 
 ## Security headers
 
-- `public/_headers` sets the CSP on Cloudflare Pages. A new external origin (script, API, image, frame) goes into the CSP in the same change. Load fonts from `public/fonts` only.
-- An inline script in `index.html` needs its SHA-256 in `script-src`. `src/config/headers.test.ts` fails until the hash matches. Prefer a module script to a new inline one.
+- Add each new external origin to the content security policy in `public/_headers` in the same change.
+- Load fonts only from `public/fonts/`.
+- Prefer a module script to a new inline script.
+- For each inline script in `index.html`, add its SHA-256 hash to `script-src`.
+- Check the policy with `src/config/headers.test.ts`.
 
 ## TypeScript
 
-- No `any`. Use `unknown` and narrow, or infer from the Hono client or a zod schema.
-- No non-null `!` except on `document.getElementById("root")` in `main.tsx`.
-- Props are a `type <Name>Props` above the component. No JSDoc on components or props.
+- Do not use `any`.
+- Narrow `unknown` values before use.
+- Use the non-null assertion only on `document.getElementById("root")` in `src/main.tsx`.
 
-## Copy
+## User text
 
-- Plain English for adults anywhere. No diagnosis language. No India-only phrase outside payments.
-- Say "doctor". Never write "GP" or "clinician".
-- Every report and marker view shows: "MediWise is for information, not diagnosis. It does not replace a doctor."
-- Format every date and number with `getIntlTag()`. English follows the browser's English variant (en-US when the browser is in another language). Hindi uses `hi-IN-u-nu-latn`. Never hard-code a tag such as `en-IN`.
+- Use plain English for adults.
+- Do not use diagnostic language.
+- Use phrases specific to India only for payments.
+- Use “doctor” instead of “GP” or “clinician”.
+- Show this text in every report and marker view.
+  “MediWise is for information, not diagnosis. It does not replace a doctor.”
+- Use `getIntlTag()` for dates and numbers.
+- Do not specify a fixed locale in the view.
+  `getIntlTag()` uses the browser’s English variant or `en-US` for English.
+  It uses `hi-IN-u-nu-latn` for Hindi.
 
-## Before you report done
+## Before you finish
 
-- `pnpm check` passes from the repo root.
-- No file breaks the import rules (lint enforces them).
-- Every new list or detail view has loading, empty and error states.
+1. Check the changes against the [web module rules](../../rules/web-modules.md).
+2. Run `pnpm check` from the repository root.

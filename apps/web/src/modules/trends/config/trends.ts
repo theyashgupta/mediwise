@@ -4,6 +4,7 @@ import { formatReportDate } from "@/modules/reports";
 import type {
   Change,
   Comparison,
+  ComparisonQuery,
   CompareRow,
   Direction,
   ReportHeader,
@@ -138,7 +139,9 @@ export function matchesTrend(item: TrendItem, { category, direction, status }: T
   );
 }
 
-export function validateCompareSearch(search: Record<string, unknown>): { a?: string; b?: string } {
+export function validateCompareSearch(
+  search: Record<string, unknown>,
+): Pick<ComparisonQuery, "a" | "b"> {
   const id = (value: unknown) => (typeof value === "string" && value ? value : undefined);
   return { a: id(search.a), b: id(search.b) };
 }

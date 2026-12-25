@@ -15,15 +15,20 @@
     },
     "apps/web": {
       "entry": [
-        "src/main.tsx",
-        "src/routes/**/*.tsx",
+        "src/main.tsx!",
+        "src/routes/**/*.tsx!",
         "src/**/*.test.{ts,tsx}",
         "src/test/setup.ts",
-        "scripts/*.ts",
-        "vite.config.ts",
+        "scripts/*.ts!",
+        "vite.config.ts!",
         "eslint.config.test.js"
       ],
-      "project": ["src/**/*.{ts,tsx}", "scripts/*.ts"],
+      "project": [
+        "src/**/*.{ts,tsx}!",
+        "scripts/*.ts!",
+        "!src/**/*.test.{ts,tsx}!",
+        "!src/test/**!"
+      ],
       "ignore": ["src/routeTree.gen.ts"],
       "ignoreDependencies": ["tailwindcss", "tw-animate-css", "shadcn", "@mediwise/design-tokens"],
       "vite": false,

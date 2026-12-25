@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { tryStorage } from "@/common/utils/try-storage";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -44,10 +45,7 @@ function applyThemeColor(theme: Theme) {
  */
 function setTheme(theme: Theme) {
   current = theme;
-  try {
-    localStorage.setItem(storageKey, theme);
-    // eslint-disable-next-line no-empty
-  } catch {}
+  tryStorage(() => localStorage.setItem(storageKey, theme), undefined);
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
   applyThemeColor(theme);
