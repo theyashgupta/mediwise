@@ -155,16 +155,19 @@ test("Home leads with what needs attention, puts the advice in one Next steps ca
 test("Home at 1280 px puts Your family, Recent reports and More in one row", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const tops = await Promise.all(
-    ["Your family", "Recent reports", "More"].map(async (name) => {
-      const box = await page.getByRole("region", { name }).boundingBox();
-      return box?.y;
-    }),
+  const family = page.getByRole("region", { name: "Your family", exact: true });
+  const recent = page.getByRole("region", { name: "Recent reports", exact: true });
+  const more = page.getByRole("region", { name: "More", exact: true });
+  await expect(page.getByTestId("episode-proposal")).toBeVisible();
+  for (const region of [family, recent, more]) {
+    await expect(region).toBeVisible();
+  }
+
+  const row = family.or(recent).or(more);
+  const tops = await row.evaluateAll((regions) =>
+    regions.map((region) => region.getBoundingClientRect().top),
   );
-  expect(
-    tops.every((top) => top !== undefined),
-    tops.join(", "),
-  ).toBe(true);
+  expect(tops).toHaveLength(3);
   expect(new Set(tops).size, tops.join(", ")).toBe(1);
 });
 

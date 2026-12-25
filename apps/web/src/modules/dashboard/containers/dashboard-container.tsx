@@ -6,7 +6,7 @@ import { useT } from "@/common/hooks/use-locale";
 import { downloadFile } from "@/common/utils/download";
 import { cn } from "@/lib/utils";
 import { useOpenAsk } from "@/modules/assistant";
-import { EpisodeCardContainer } from "@/modules/episodes";
+import { EpisodeCardContainer, useEpisodes } from "@/modules/episodes";
 import { useMe } from "@/modules/me";
 import { ConsentPromptContainer, useActiveProfile } from "@/modules/profiles";
 import { ReportFailed, useRetryReport } from "@/modules/reports";
@@ -39,6 +39,7 @@ export function DashboardContainer() {
   const text = t.dashboard;
   const { profile, setActiveProfileId } = useActiveProfile();
   const dashboard = useDashboard(profile?.id);
+  const episodes = useEpisodes(profile?.id);
   const yearReview = useYearReview(profile?.id);
   const me = useMe();
   const openAsk = useOpenAsk();
@@ -48,6 +49,7 @@ export function DashboardContainer() {
   const large = useMediaQuery("(width >= 64rem)");
   const data = dashboard.data;
   const latest = data?.latest;
+  const waitingForEpisodes = latest && episodes.isLoading && episodes.failureCount === 0;
   const isEmpty = data?.recent.length === 0;
   const lastFailed = data?.recent[0]?.status === "failed" ? data.recent[0] : undefined;
   const [birthPromptDismissed, dismissBirthPrompt] = useDismissedForSession(
@@ -134,46 +136,50 @@ export function DashboardContainer() {
             action={<UploadButton />}
           />
         )}
-        <div
-          className={cn(
-            "grid grid-cols-1 items-start gap-8 empty:hidden",
-            latest && "lg:grid-cols-3 lg:gap-6",
-          )}
-        >
-          {!dashboard.isPending && family.data && (
-            <FamilyList
-              members={family.data}
-              activeId={profile?.id}
-              today={new Date()}
-              onSelect={setActiveProfileId}
-            />
-          )}
-          {recent.length > 0 && (
-            <RecentReports reports={recent} className={latest ? "max-lg:hidden" : undefined} />
-          )}
-          {latest && (
-            <MoreList
-              yearReview={
-                profile &&
-                yearReview.data && <YearReviewRow review={yearReview.data} profileId={profile.id} />
-              }
-              recent={
-                data.recent[0] && {
-                  count: data.recent.length,
-                  latestDate: data.recent[0].date,
+        {!waitingForEpisodes && (
+          <div
+            className={cn(
+              "grid grid-cols-1 items-start gap-8 empty:hidden",
+              latest && "lg:grid-cols-3 lg:gap-6",
+            )}
+          >
+            {!dashboard.isPending && family.data && (
+              <FamilyList
+                members={family.data}
+                activeId={profile?.id}
+                today={new Date()}
+                onSelect={setActiveProfileId}
+              />
+            )}
+            {recent.length > 0 && (
+              <RecentReports reports={recent} className={latest ? "max-lg:hidden" : undefined} />
+            )}
+            {latest && (
+              <MoreList
+                yearReview={
+                  profile &&
+                  yearReview.data && (
+                    <YearReviewRow review={yearReview.data} profileId={profile.id} />
+                  )
                 }
-              }
-              ask={
-                me.data?.assistant.enabled
-                  ? {
-                      suggestions: askSuggestions(data, retests),
-                      onAsk: (q) => openAsk({ q, report: latest.id }),
-                    }
-                  : undefined
-              }
-            />
-          )}
-        </div>
+                recent={
+                  data.recent[0] && {
+                    count: data.recent.length,
+                    latestDate: data.recent[0].date,
+                  }
+                }
+                ask={
+                  me.data?.assistant.enabled
+                    ? {
+                        suggestions: askSuggestions(data, retests),
+                        onAsk: (q) => openAsk({ q, report: latest.id }),
+                      }
+                    : undefined
+                }
+              />
+            )}
+          </div>
+        )}
       </div>
     </>
   );

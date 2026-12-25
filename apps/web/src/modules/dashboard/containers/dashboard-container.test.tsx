@@ -9,6 +9,7 @@ import {
   fakeNetwork,
   memberProfile,
   me,
+  problem,
   renderApp,
   resetApp,
   selfProfile,
@@ -362,16 +363,55 @@ const yearReview = {
   measuredOnce: [],
 };
 
-function overviewNetwork(home: object) {
+function overviewNetwork(
+  home: object,
+  episodes: () => object = () => ({ episodes: [], proposal: null }),
+) {
   return fakeNetwork({
     "GET /me": () => me,
     "GET /profiles": () => [selfProfile],
     "GET /dashboard": () => home,
     "GET /dashboard/family": () => [],
+    [`GET /profiles/${selfProfile.id}/episodes`]: episodes,
     [`GET /profiles/${selfProfile.id}/year-review`]: () => yearReview,
     [`GET /profiles/${selfProfile.id}/questions`]: () => [],
   });
 }
+
+test("Home shows the latest report while Your family waits for episodes", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const episode = {
+    id: "00000000-0000-4000-8000-0000000000e1",
+    name: "Follow-up visits",
+    startedOn: "2026-08-04",
+    endedOn: null,
+    reportIds: [reportId],
+  };
+  overviewNetwork(overview, async () => {
+    await pending;
+    return { episodes: [episode], proposal: null };
+  });
+  await renderApp("/");
+
+  expect(await screen.findByTestId("latest-report-link")).toBeTruthy();
+  const family = { name: messages.en.dashboard.family.title };
+  expect(screen.queryByRole("region", family)).toBeNull();
+
+  release();
+  expect(await screen.findByRole("region", { name: episode.name })).toBeTruthy();
+  expect(await screen.findByRole("region", family)).toBeTruthy();
+});
+
+test("Home shows Your family when the episodes request fails", async () => {
+  overviewNetwork(overview, () => problem(500));
+  await renderApp("/");
+
+  const family = await screen.findByRole("region", { name: messages.en.dashboard.family.title });
+  expect(family).toBeTruthy();
+});
 
 const olderReport = {
   ...overview.recent[0],
