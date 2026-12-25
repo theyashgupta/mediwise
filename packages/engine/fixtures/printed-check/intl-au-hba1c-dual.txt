@@ -1,0 +1,23 @@
+Wattle Creek Pathology
+ Patient:          EXAMPLE, Sam               DOB:           03/11/1972            Sex:        M
+ Requested by:     Riverbend Medical Centre   Collected:     14/03/2025 08:05      Reported:   15/03/2025
+
+ Biochemistry
+ Test                                                Result               Units                             Reference Interval
+ HbA1c                                               6.6 H                %                                 < 6.0
+ HbA1c                                               49 H                 mmol/mol                          < 42
+ Glucose (fasting)                                   6.4 H                mmol/L                            3.0 - 6.0
+ Urea                                                6.2                  mmol/L                            2.5 - 8.0
+ Creatinine                                          81                   umol/L                            60 - 110
+ eGFR (CKD-EPI 2021)                                 >90                  mL/min/1.73m2                     > 60
+ Uric acid                                           0.38                 mmol/L                            0.20 - 0.42
+ Calcium                                             2.38                 mmol/L                            2.10 - 2.60
+ Cholesterol                                         5.1                  mmol/L                            < 5.5
+ HDL cholesterol                                     1.1                  mmol/L                            > 1.0
+ LDL cholesterol                                     3.2                  mmol/L                            < 3.5
+ Triglycerides                                       1.9 H                mmol/L                            < 1.5
+ Haemoglobin                                         152                  g/L                               130 - 180
+ Ferritin                                            210                  ug/L                              30 - 500
+
+HbA1c is reported in both NGSP (%) and IFCC (mmol/mol) units. eGFR uses the CKD-EPI 2021 equation.
+

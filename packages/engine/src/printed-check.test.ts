@@ -1,0 +1,427 @@
+import { expect, test } from "vitest";
+import { checkPrinted, preparePrintedCheck, type PrintedRow } from "./printed-check.js";
+
+type Marker = {
+  name: string;
+  value: string | number;
+  unit: string | null;
+  range: string | null;
+  page?: number;
+};
+type Truth = { markers: Marker[]; collectedAt: string | null; reportedAt: string | null };
+const samples = [
+  "intl-au-hba1c-dual",
+  "intl-de-decimal-comma",
+  "intl-us-quest-style",
+  "sample-2024",
+  "sample-2025",
+];
+declare global {
+  interface ImportMeta {
+    glob(
+      pattern: string[],
+      options: { eager: true; query: "?raw"; import: "default" },
+    ): Record<string, string>;
+  }
+}
+const files = import.meta.glob(
+  [
+    "../fixtures/printed-check/*.txt",
+    "../../../apps/api/fixtures/printed/*.json",
+    "../../../docs/research/medgemma-2-results/**/medgemma-*-{text,image}-*.json",
+  ],
+  { eager: true, query: "?raw", import: "default" },
+);
+
+function pagesFor(sample: string) {
+  return sample === "intl-uk-nhs-app-style"
+    ? []
+    : files[`../fixtures/printed-check/${sample}.txt`]!.split("\f").slice(0, -1);
+}
+function tuple(m: Marker, page: number): PrintedRow {
+  return [m.name, m.value, m.unit, m.range, page];
+}
+const reports = samples.map((sample) => {
+  const pages = pagesFor(sample);
+  const truth: Truth = JSON.parse(files[`../../../apps/api/fixtures/printed/${sample}.json`]!);
+  const rows = truth.markers.map((m, i) =>
+    tuple(m, pages.length === 1 || i < 39 ? 1 : i < 81 ? 2 : 3),
+  );
+  return {
+    sample,
+    pages,
+    rows,
+    collectedAt: truth.collectedAt,
+    reportedAt: truth.reportedAt,
+    dateAmbiguous: true,
+  };
+});
+
+test("all 264 printed results and dates pass with no missed lines", () => {
+  expect(reports.flatMap((r) => r.rows)).toHaveLength(264);
+  for (const report of reports) {
+    expect
+      .soft(checkPrinted(report.pages, report), report.sample)
+      .toEqual({ rejectedRows: [], rejectedDates: [], misses: [], labNameRemoved: false });
+  }
+});
+
+type Mismatch = {
+  field: string;
+  model?: {
+    rawName: string;
+    value: string | number;
+    pageIndex: number;
+    unit?: string;
+    referenceText?: string;
+  };
+};
+type Run = {
+  rows: {
+    sample: string;
+    requests: { raw: string }[];
+    mismatches: Mismatch[];
+    validFinal: boolean;
+  }[];
+};
+function answer(raw: string) {
+  const data: { panels?: { rows: (PrintedRow | Marker)[] }[]; error?: unknown } = JSON.parse(
+    raw.replace(/^```(?:json)?|```\s*$/g, ""),
+  );
+  if (data.error) return [];
+  return data.panels!.flatMap((p) =>
+    p.rows.map((row) => ("name" in row ? tuple(row, row.page!) : row)),
+  );
+}
+function sameModel(row: PrintedRow, m: Mismatch) {
+  const model = m.model;
+  if (!model || model.rawName !== row[0].trim() || model.pageIndex !== Math.max(0, row[4] - 1))
+    return false;
+  const value = String(row[1])
+    .replace(",", ".")
+    .replace(/\s*[HL*↑↓]$/, "");
+  return (
+    (String(model.value) === String(row[1]) || Number(model.value) === Number(value)) &&
+    (model.unit ?? "") === (row[2]?.trim() ?? "") &&
+    (model.referenceText ?? "") === (row[3]?.trim() ?? "")
+  );
+}
+const aliasReason = "The scorer accepts an eGFR alias that differs from the printed name.";
+const pageReason = "The image answer cites page 1 for a result on page 2 or 3.";
+const repeatedPageErrors = [
+  39, 40, 41, 42, 44, 45, 46, 48, 49, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,
+  67, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87, 88, 89, 90, 91, 92,
+  93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 107, 108,
+];
+const replayExceptions = [
+  { id: "26b-image-schema-off/intl-us-quest-style", indices: [4], reason: aliasReason },
+  { id: "26b-text-schema-off/intl-us-quest-style", indices: [4], reason: aliasReason },
+  { id: "26b-text-schema-off/sample-2024", indices: [47, 48], reason: aliasReason },
+  { id: "26b-text-schema-off/sample-2025", indices: [47, 48], reason: aliasReason },
+  {
+    id: "e4b-image-schema-off/intl-de-decimal-comma",
+    indices: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    reason: "The previous result occupies the page field.",
+  },
+  {
+    id: "26b-image-schema-off/sample-2024",
+    indices: [
+      41, 43, 44, 45, 46, 47, 48, 50, 51, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 65, 66, 67,
+      68, 70, 73, 74, 76, 77, 78, 79, 81, 82, 83, 85, 86, 87, 89, 90, 93, 94, 95, 96, 98, 99, 101,
+    ],
+    reason: pageReason,
+  },
+  { id: "e4b-image-schema-off/sample-2025", indices: [39], reason: pageReason },
+  {
+    id: "e4b-image-schema-off-header/sample-2024",
+    indices: [
+      39, 40, 42, 44, 45, 46, 48, 49, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,
+      67, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89, 90, 91,
+      92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 106, 107,
+    ],
+    reason: pageReason,
+  },
+  {
+    id: "e4b-image-schema-off-header/sample-2025",
+    indices: [
+      39, 40, 41, 42, 44, 45, 46, 48, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,
+      67, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87, 88, 89, 90, 91,
+      92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108,
+    ],
+    reason: pageReason,
+  },
+  ...[1, 2, 3].map((n) => ({
+    id: `e4b-image-schema-off-temp0-${n}/sample-2024`,
+    indices: repeatedPageErrors,
+    reason: pageReason,
+  })),
+];
+
+test("stored MedGemma text and image answers reject every invented and wrong value", () => {
+  const root = "../../../docs/research/medgemma-2-results/";
+  const exceptions: Record<string, number[]> = {};
+  let total = 0,
+    bad = 0;
+  for (const [path, content] of Object.entries(files)) {
+    if (!path.startsWith(root)) continue;
+    const name = path.split("/").at(-1)!;
+    const run: Run = JSON.parse(content);
+    for (const { sample, requests, mismatches, validFinal } of run.rows) {
+      const pages = pagesFor(sample);
+      for (const { raw } of requests) {
+        const rows = answer(raw);
+        total += rows.length;
+        const { rejectedRows } = checkPrinted(pages, { rows });
+        const failures = new Map(rejectedRows.map((r) => [r.index, r.rule]));
+        if (!pages.length) expect(rejectedRows).toHaveLength(rows.length);
+        if (!validFinal && rows.length) {
+          const truth = reports.find((r) => r.sample === sample)!;
+          rows.forEach((row, i) => expect(failures.has(i)).toBe(!trueRow(row, truth.rows)));
+        }
+        const mismatched = new Set<number>();
+        for (const m of mismatches.filter((m) =>
+          ["invented", "value", "unit", "range"].includes(m.field),
+        )) {
+          const i = rows.findIndex((row) => sameModel(row, m));
+          expect.soft(i, JSON.stringify(m)).toBeGreaterThanOrEqual(0);
+          mismatched.add(i);
+          if (["value", "invented"].includes(m.field)) {
+            bad++;
+            expect.soft(failures.has(i), JSON.stringify(m)).toBe(true);
+          }
+        }
+        if (validFinal && pages.length)
+          for (const [i, rule] of failures) {
+            if (mismatched.has(i)) continue;
+            expect(rule).toBe("L1");
+            const run = name
+              .replace(/^medgemma-medgemma2_/, "")
+              .replace("-q4_K_M", "")
+              .replace(".json", "");
+            const id = run + "/" + sample;
+            (exceptions[id] ??= []).push(i);
+          }
+      }
+    }
+  }
+  expect({ total, bad }).toEqual({ total: 3548, bad: 155 });
+  expect(exceptions).toEqual(
+    Object.fromEntries(replayExceptions.map(({ id, indices }) => [id, indices])),
+  );
+});
+
+function* mutations(rows: PrintedRow[], index: number, swap: number): Generator<PrintedRow> {
+  const [name, value, unit, range, page] = rows[index]!;
+  const next = rows[(index + 1) % rows.length]!;
+  const replace = (v: PrintedRow[1]): PrintedRow => [name, v, unit, range, page];
+  const raw = String(value);
+  for (const [i, d] of [...raw].entries()) {
+    if (!/\d/.test(d)) continue;
+    for (const step of [-1, 1]) {
+      yield replace(raw.slice(0, i) + ((Number(d) + step + 10) % 10) + raw.slice(i + 1));
+    }
+  }
+  if (/^\d+([.,]\d+)?$/.test(raw)) {
+    const n = Number(raw.replace(",", "."));
+    yield replace(n * 10);
+    yield replace(n / 10);
+  }
+  for (const other of rows) yield replace(other[1]);
+  for (const n of range?.match(/\d+(?:[.,]\d+)?/g) ?? []) yield replace(n);
+  yield ["Unprinted " + name, value, unit, range, page];
+  yield [name, value, rows[swap]![2], range, page];
+  yield [name, value, "zz/L", range, page];
+  yield [next[0], value, unit, range, page];
+  yield [name, value, next[2], range, page];
+  yield [name, value, unit, next[3], page];
+  if (range)
+    yield [name, value, unit, range.replace(/\d/, (d) => String((Number(d) + 1) % 10)), page];
+  yield [name, value, unit, range, page + 1];
+}
+
+/** Omitted fields make no assertion under L3 and L4. */
+function trueRow([name, value, unit, range, page]: PrintedRow, rows: PrintedRow[]) {
+  const canonical = (v: string | number) => {
+    const raw = String(v).replace(",", ".").toLowerCase();
+    return /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+  };
+  return rows.some(
+    ([n, v, u, r, p]) =>
+      name === n &&
+      page === p &&
+      canonical(v) === canonical(value) &&
+      (unit === null || unit.toLowerCase() === u?.toLowerCase()) &&
+      (range === null || range.replace(/\s/g, "") === r?.replace(/\s/g, "")),
+  );
+}
+
+test("every single-row mutation fails in its full report", () => {
+  let seed = 251,
+    count = 0;
+  const passed: PrintedRow[] = [];
+  for (const { rows, pages } of reports) {
+    const check = preparePrintedCheck(pages);
+    for (let i = 0; i < rows.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      for (const row of mutations(rows, i, seed % rows.length)) {
+        if (trueRow(row, rows)) continue;
+        count++;
+        const result = check({ rows: rows.with(i, row) });
+        if (!result.rejectedRows.some((r) => r.index === i)) passed.push(row);
+      }
+    }
+  }
+  expect({ count, passed }).toEqual({ count: 27861, passed: [] });
+}, 60000);
+
+function rule(
+  text: string,
+  value: string | number,
+  unit: string | null = null,
+  range: string | null = null,
+  name = "Urea",
+) {
+  return checkPrinted([text], { rows: [[name, value, unit, range, 1]] }).rejectedRows[0]?.rule;
+}
+
+test("L1 matches a complete name including its wrapped prefix", () => {
+  for (const name of ["HDL Cholesterol", "Cholesterol/HDL ratio", "HDL\nCholesterol"]) {
+    expect(rule(name + "  6", 6, null, null, "Cholesterol")).toBe("L1");
+  }
+  expect(rule("Urea Nitrogen  6", 6)).toBe("L1");
+  expect(rule("HDL\nCholesterol   6", 6, null, null, "ｈｄｌ-cholesterol")).toBeUndefined();
+  expect(rule("Urea  6", 6, null, null, "Urea Nitrogen")).toBe("L1");
+});
+
+test("L2 compares whole values, preserves inequalities and ignores flags", () => {
+  for (const flag of ["H", "L", "*", "↑", "↓"])
+    expect(rule("Urea  5" + flag + "  mg/L", 5)).toBeUndefined();
+  for (const value of ["15", "5.2", "<5", "> 5", "≤5", "5.\n2", "5\n.2"]) {
+    expect(rule("Urea  " + value, 5)).toBe("L2");
+  }
+  expect(rule("Urea >  90", 90)).toBeDefined();
+  expect(rule("Urea  5  mg/L  3-7  6", 5)).toBe("L5");
+  expect(rule("Urea  5  mg/L  3-7  6", 5, "mg/L")).toBeUndefined();
+  expect(rule("Urea  > 90", 90)).toBe("L2");
+  expect(rule("Urea  > 90", "> 90")).toBeUndefined();
+  expect(rule("Urea  Non Reactive", "NON reactive")).toBeUndefined();
+  expect(rule("Urea  Non Reactive", "Reactive")).toBe("L2");
+  expect(rule("Urea  Non\n    Reactive", "Non Reactive")).toBe("L2");
+});
+
+test("L3 requires a whole unit and treats micro signs alike", () => {
+  for (const u of ["ug/L", "µg/l", "μG/L", null]) expect(rule("Urea 5 µg/L", 5, u)).toBeUndefined();
+  for (const u of ["g/L", "µg", "mg/L", "L"]) expect(rule("Urea 5 µg/L", 5, u)).toBe("L3");
+});
+
+test("L4 keeps the comparator and order and follows only range continuations", () => {
+  const text = "Urea  5  mg/L\n  Male: 3 - 8\n  Female: 2 - 7\nIron  6  mg/L  < 9";
+  for (const range of ["3-8", "2 to 7", null]) expect(rule(text, 5, "mg/L", range)).toBeUndefined();
+  for (const range of ["8-3", "3-7", "<9"]) expect(rule(text, 5, null, range)).toBe("L4");
+  expect(rule("Urea  5  mg/L  3 -\n     8", 5, "mg/L", "3-8")).toBeUndefined();
+  expect(rule("Urea 5 mg/L >= 3", 5, null, "> 3")).toBe("L4");
+  expect(rule("Urea 5 mg/L > OR = 3", 5, null, "≥3")).toBeUndefined();
+});
+
+test("L5 assigns a token once and disambiguates multiple results by adjacent unit", () => {
+  const row: PrintedRow = ["Urea", 5, "mg/L", null, 1];
+  const rows = [row, row];
+  expect(checkPrinted(["Urea 5 mg/L"], { rows }).rejectedRows).toEqual([
+    { index: 1, rule: "L5", reason: "text_mismatch" },
+  ]);
+  expect(checkPrinted(["Urea 5 mg/L\nUrea 5 mg/L"], { rows }).rejectedRows).toEqual([]);
+  expect(rule("Urea 4 5 mg/L", 4, "mg/L")).toBe("L5");
+  expect(rule("Urea 4 5 mg/L", 5)).toBe("L5");
+  expect(rule("Urea 4 5 mg/L", 5, "mg/L")).toBeUndefined();
+  expect(rule("Urea 4 mg/L 5", 4)).toBe("L5");
+  expect(rule("Urea 4 mg/L 5", 4, "mg/L")).toBeUndefined();
+});
+
+test("L6 dates require their own labels on pages one or two and ambiguity disclosure", () => {
+  const page = "Collected: 03/04/2025  Reported: 2025-04-14";
+  const read = { rows: [], collectedAt: "2025-04-03", reportedAt: "2025-04-14" };
+  expect(checkPrinted(["", page], read).rejectedDates).toEqual([
+    { field: "collectedAt", reason: "text_mismatch", rule: "L6" },
+  ]);
+  expect(checkPrinted([page], { ...read, dateAmbiguous: true }).rejectedDates).toEqual([]);
+  expect(checkPrinted(["", "", page], read).rejectedDates).toHaveLength(2);
+  expect(
+    checkPrinted(["DOB: 03/04/2025\nCollected: 2025-04-14"], { ...read, dateAmbiguous: true })
+      .rejectedDates,
+  ).toHaveLength(2);
+  expect(
+    checkPrinted(["Reported: 2025-02-30"], { rows: [], reportedAt: "2025-02-30" }).rejectedDates,
+  ).toHaveLength(1);
+});
+
+test("L7 removes a missing lab name without rejecting rows", () => {
+  const read = { rows: [], labName: "Example Lab" };
+  expect(checkPrinted(["Example Labs", "Example Lab"], read)).toEqual({
+    labNameRemoved: true,
+    rejectedDates: [],
+    rejectedRows: [],
+    misses: [],
+  });
+  expect(checkPrinted(["EXAMPLE  LAB"], read).labNameRemoved).toBe(false);
+});
+
+test("R2 reports the page and line of each uncovered catalog alias with a number", () => {
+  const text = "Urea 5\nUrea 5\nUnknown 9\nUrea\nHDL Cholesterol  6";
+  expect(checkPrinted([text], { rows: [["Urea", 5, null, null, 1]] }).misses).toEqual(
+    [2, 5].map((line) => ({ page: 1, line, rule: "R2", reason: "low_coverage" })),
+  );
+});
+
+test("decimal commas and grouping distinguish ambiguous three-digit fractions", () => {
+  for (const [raw, n] of [
+    ["1,2", 1.2],
+    ["0,125", 0.125],
+    ["1,50,000", 150000],
+    ["1,234,567", 1234567],
+    ["1.200", 1.2],
+  ] as const) {
+    expect(rule("Urea " + raw, n)).toBeUndefined();
+  }
+  for (const n of [1200, 1.2]) {
+    expect(rule("Urea 1,200", n)).toBe("L2");
+    expect(rule("Iron 2,5\nUrea 1.200", n)).toBe("L2");
+  }
+  expect(rule("Urea 1,200", "1,200")).toBeUndefined();
+});
+
+test("multipliers and superscript exponents cannot supply or silently rescale the result", () => {
+  for (const unit of ["x 10^3", "x10^3/uL", "10^9/L", "×10³/µL", "10⁹/L", "x 1000/µL"]) {
+    const text = "Urea 1.2 " + unit;
+    for (const n of [3, 9, 10, 1000, 1200]) expect(rule(text, n)).toBe("L2");
+    expect(rule(text, 1.2)).toBeUndefined();
+    expect(rule(text, 1.2, unit)).toBeUndefined();
+    expect(rule(text, 1.2, "/µL")).toBe("L3");
+  }
+  expect(rule("Urea  10 ^ 3 /µL", 10)).toBe("L2");
+});
+
+test("range bounds, dates, ages, method numbers and unit digits never back a value", () => {
+  for (const [line, n] of [
+    ["Urea 4.0 - 6.0", 4],
+    ["Urea 5 mg/L 4-6", 6],
+    ["Urea 5 mg/L 4-6", 4],
+    ["Urea 03/04/2025", 3],
+    ["Urea 25 years", 25],
+    ["Urea 5 mg/L Age 25 years", 25],
+    ["Urea 5 age 25 years", 25],
+    ["Urea 5 mg/L CKD-EPI 2021 mg/L", 2021],
+    ["Urea 5 1.73 m2", 1.73],
+    ["Urea  1.73m2", 1.73],
+    ["Urea  1.73 m²", 1.73],
+    ["Urea 5 mL/min/1.73m2", 2],
+    ["Urea  CKD-EPI 2021", 2021],
+    ["Urea 5 mg/L 3-8 7", 7],
+  ] as const) {
+    expect(rule(line, n), line).toBeDefined();
+  }
+});
+
+test("Devanagari digits and mixed Hindi pages cannot back a read", () => {
+  expect(rule("Urea ५", 5)).toBeDefined();
+  expect(rule("जाँच\nUrea 5", 5)).toBeDefined();
+});

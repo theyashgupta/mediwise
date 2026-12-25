@@ -1,0 +1,34 @@
+Bluepine Clinical Laboratories
+                                                                                                                             Report Status: Final
+ Patient Information                             Specimen Information                               Client Information
+ SAMPLE, JANE                                    Specimen: BP004417X                                Maple Street Family Practice
+ DOB: 04/19/1979 AGE: 45                         Requisition: 7730041                               Ordering Physician: EXAMPLE, ALEX MD
+ Gender: F                                       Collected: 03/04/2025 / 08:15 EST
+ Fasting: Y                                      Received: 03/04/2025 / 11:02 EST
+ Patient ID: BP-000731                           Reported: 03/06/2025 / 06:40 EST
+
+
+ Test Name                                                   Result             Reference Range/Comments
+ GLUCOSE                                                     115 H              65-99 mg/dL
+ HEMOGLOBIN A1c                                              5.9 H              <5.7 % of total Hgb
+ UREA NITROGEN (BUN)                                         18                 7-25 mg/dL
+ CREATININE                                                  0.92               0.50-0.99 mg/dL
+ EGFR                                                        82                 > OR = 60 mL/min/1.73m2
+ SODIUM                                                      140                135-146 mmol/L
+ POTASSIUM                                                   4.1                3.5-5.3 mmol/L
+ CHOLESTEROL, TOTAL                                          212 H              <200 mg/dL
+ HDL CHOLESTEROL                                             44 L               > OR = 50 mg/dL
+ TRIGLYCERIDES                                               160 H              <150 mg/dL
+ LDL-CHOLESTEROL                                             136 H              <100 mg/dL (calc)
+ ALT                                                         22                 6-29 U/L
+ AST                                                         19                 10-35 U/L
+ TSH                                                         2.10               0.40-4.50 mIU/L
+ VITAMIN D, 25-OH, TOTAL                                     24 L               30-100 ng/mL
+ FERRITIN                                                    38                 16-232 ng/mL
+
+EGFR: this eGFR is calculated with the CKD-EPI 2021 equation (race-free). See Note 1.
+
+Note 1: An eGFR of 60 or more with no kidney damage is not chronic kidney disease.
+
+                                                                                                             Specimen: BP004417X PAGE 1 OF 1
+

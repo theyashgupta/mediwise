@@ -1,0 +1,172 @@
+Sunrise Diagnostics
+12 Lake Road, Springfield. NABL accredited laboratory.
+
+Laboratory Investigation Report
+
+ Patient Name : Mr. Arjun Mehta                                       Lab ID : SD24030917
+ Age/Gender : 30 Y /M                                                 Collection Date : 09/Mar/2024 09:40AM
+ Ref Doctor : Self                                                    Report Status : Final
+
+
+Vitamins
+ Test                                                    Result               Unit               Bio Ref Interval
+ 25 Hydroxy, Vitamin D                                   11.8                 ng/mL              30 - 100
+ Folate Serum                                            4.9                  ng/mL
+ Vitamin B12                                             401.9                pg/mL
+
+Liver
+ Test                                                                   Result           Unit               Bio Ref Interval
+ A.G. ratio                                                             1.7              ratio              0.8 - 2.0
+ Albumin                                                                5                g/dL               3.5 - 5.2
+ Alkaline Phosphatase                                                   66               U/L                40 - 129
+ AST/ALT Ratio                                                          0.98             ratio              <1
+ Bilirubin (Direct)                                                     0.279            mg/dL              < 0.2
+ Bilirubin (Indirect)                                                   0.68             mg/dL              0.0 - 0.8
+ Bilirubin (Total)                                                      0.893            mg/dL
+ GGTP (Gamma GT), Serum                                                 19               U/L                1 - 60
+ Globulin                                                               3                g/dL               2.0 - 3.5
+ SGOT- Aspartate Transaminase (AST)                                     24.1             U/L                0 - 40
+ SGPT- Alanine Transaminase (ALT)                                       21.7             U/L                0 - 40
+ Total Protein                                                          7.76             g/dL               6.4 - 8.2
+
+Blood count
+ Test                                     Result                                                      Unit              Bio Ref Interval
+ Absolute Basophil Count                  0.02                                                        10^3/µL           20 - 100
+ Absolute Eosinophil Count                0.14                                                        10^3/µL           20 - 500
+ Absolute Lymphocyte Count                2.05                                                        10^3/µL           1000 - 3000
+ Absolute Monocyte Count                  0.33                                                        10^3/µL           200 - 1200
+ Absolute Neutrophil Count                3.32                                                        10^3/µL           2000 - 7000
+ Basophils                                0.4                                                         %                 0-2
+ Eosinophils                              2.6                                                         %                 2-6
+ Haemoglobin                              15                                                          g/dL              13 - 17
+ Lymphocytes                              34.5                                                        %                 20 - 40
+ MCH                                      29.5                                                        pg                27 - 32
+ MCHC                                     33.5                                                        g/dL              31.5 - 34.5
+ MCV                                      95.4                                                        fL                81 - 99
+ Monocytes                                5.4                                                         %                 2 - 10
+ MPV                                      13.1                                                        fL                7 - 12
+ Neutrophils                              57.8                                                        %                 40 - 80
+ Packed Cell, Volume                      51.5                                                        %                 40 - 50
+ Peripheral Smear DLC                     No abnormal cell seen.
+ Peripheral Smear Hemoparasite            No hemoparasite seen on thin smear examined.
+ Peripheral Smear Platelets               Adequate on smear.
+ Peripheral Smear RBC                     Normocytic / Normochromic
+ Peripheral Smear WBC                     TLC-Normal
+ Platelet Count                           195                                                         x 1000/µL         150 - 400
+ RBC Count                                5.72                                                        mill/µL           4.5 - 5.5
+ RDW                                      12                                                          %                 11 - 16
+ Total Leucocyte Count (TLC)             5.76                                                                    10^3/µL           4000 -10000
+
+Kidney
+ Test                                                 Result               Unit                                    Bio Ref Interval
+ Albumin, Urine                                       246                  mg/L                                    < 1.9
+ Albumin/Creatinine Ratio                             22.8                 mg/g Creatinine                         < 30
+ Blood Urea Nitrogen                                  7                    mg/dL                                   7 - 21
+ Blood Urea Nitrogen                                  7.51                 mg/dl
+ Bun/Creatinine Ratio                                 8.5                  ratio
+ Creatinine                                           0.85                 mg/dL                                   0.7 - 1.2
+ Creatinine, Urine                                    99.1                 mg/dL
+ eGFR by CKD EPI 2021                                 115.43
+ eGFR by MDRD                                         111.7                mL/min/1.73m²                           > 90
+ Urea                                                 18.6                 mg/dL                                   19.3 - 42.6
+
+Other
+ Test                                           Result                                     Unit                    Bio Ref Interval
+ Anti Hbs Titre                                 <2.0                                       mIU/mL
+ Creatine Kinase (CPK)                          83                                         U/L                     0 - 190
+ HBsAg                                          Non Reactive
+ HCV, IgG                                       NON REACTIVE
+ LDH                                            200                                        U/L                     135 - 250
+
+Cholesterol and lipids
+ Test                                                              Result              Unit                     Bio Ref Interval
+ Apo B/ Apo A1 Ratio                                               0.69                ratio
+ Apolipoprotein (A)                                                133                 mg/dL
+ Apolipoprotein (B)                                                85                  mg/dL                    101 - 215
+ Cholesterol                                                       170.7               mg/dL                    0 - 200
+ HDL Cholesterol                                                   42                  mg/dL                    > 60
+ LDL Cholesterol                                                   136                 mg/dL                    0 - 100
+ Non-HDL Cholesterol                                               151.9               mg/dL                    < 130
+ Total Cholesterol/HDL Ratio                                       4.5                 ratio                    3.3 - 4.4
+ Triglyceride                                                      71.5                mg/dL                    0 - 150
+ VLDL Cholesterol                                                  14.5                mg/dL                    0 - 40
+
+Blood sugar
+ Test                                                                                Result             Unit                 Bio Ref Interval
+ Average Glucose Value For the Last 3 Months                                         100.96             mg/dL
+ Average Glucose Value For the Last 3 Months IFCC                                    6.13               mmol/L
+ Glucose (Fasting)                                                                   76.2               mg/dL                60 - 100
+ Glycosylated Haemoglobin(Hb A1c)                                                    5.1                %                    0 - 5.7
+ Glycosylated Haemoglobin(Hb A1c) IFCC                                               36.15              mmol/mol             < 39.0
+
+Urine
+ Test                                                     Result                                 Unit              Bio Ref Interval
+ Bacteria                                                 ABSENT
+ Bilirubin                                                ABSENT                                                   <1.2
+ Blood                                                    ABSENT                                                   7 - 21
+ Cast                                                     ABSENT
+ Colour                                                   PALE YELLOW
+ Crystals                                                 ABSENT
+ Glucose.                                                 ABSENT                                 mg/dl
+ Ketones                                                  ABSENT
+ Nitrite                                                  NEGATIVE
+ PH                                                       6                                      pH                4.5 - 8.0
+ Protein                                                  ABSENT
+ Red Blood Cells (RBC)                                           ABSENT
+ Specific Gravity                                                1.02                                      ratio             1.005 - 1.03
+ Squamous Epithelial Cells                                       1-2                                                         1-2
+ Urobilinogen                                                    NORMAL
+ White Blood Cells                                               1-2                                                         1-2
+
+Electrolytes
+ Test                                          Result                       Unit                           Bio Ref Interval
+ Bicarbonate                                   27                           mmol/L                         22 - 29
+ Chloride                                      98                           mmol/L                         100 - 105
+ Potassium                                     5.9                          mmol/L                         3.8 - 5.2
+ Sodium                                        134                          mmol/L                         135 - 148
+
+Inflammation
+ Test                                                                               Result                Unit               Bio Ref Interval
+ C-Reactive Protein, High Sensitive                                                 1.16                  mg/L               < 5.0
+ CRP                                                                                1.1                   mg/L               <5.0
+ ESR (Modified Westergren)                                                          3                     mm/hr              0 - 20
+ Rheumatoid Factor                                                                  < 10.0                IU/mL              0 - 14
+
+Bone and minerals
+ Test                                                                               Result                Unit               Bio Ref Interval
+ Calcium (Total)                                                                    9.03                  mg/dL              8.6 - 10.2
+ Intact, Parathyroid Hormone (PTH)                                                  46.44                 pg/mL              14-65
+ Phosphorus(inorg)                                                                  3.61                  mg/dL              2.5 - 4.5
+
+Hormones
+ Test                                                        Result                       Unit                     Bio Ref Interval
+ Cortisol (Random)                                           12.9                         µg/dL
+
+Iron
+ Test                                                                     Result                  Unit                   Bio Ref Interval
+ Ferritin                                                                 88.38                   ng/mL                  17 - 430
+ Iron                                                                     162.1                   µg/dL                  49 - 181
+ Total Iron Binding Capacity                                              366.4                   µg/dL                  265 - 497
+ Transferrin Saturation                                                   40.96                   %                      30 - 50
+ UIBC                                                                     228.2                   µg/dL                  125 - 345
+
+Thyroid
+ Test                                                                       Result                Unit                     Bio Ref Interval
+ Free Thyroxine (FT4)                                                       1.39                  ng/dL                    0.93 - 1.7
+ Free Triiodothyronine (FT3)                                                3.74                  pg/mL                    2.0 - 4.4
+ Thyroid Stimulating Hormone                                                5.2                   µIU/mL                   0.27 - 4.2
+
+Other tests
+ Test                                     Result                          Unit                        Bio Ref Interval
+ HDL/LDL                                  0.32                            Ratio                       0.3 - 0.4
+
+Heart
+ Test                                                                      Result                 Unit                   Bio Ref Interval
+ Homocysteine, Quantitative                                                24.2                   µmol/L                 0-15
+
+Uric acid
+ Test                                   Result                          Unit                          Bio Ref Interval
+ Uric Acid                              4.6                             mg/dL                         3.4 - 7.0
+
+Sample report for MediWise demos and tests. The person is made up and every value is changed from a real report.
+
