@@ -69,7 +69,10 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
             </th>
             <th
               scope="col"
-              className={cn(headCell, "w-[30%] rounded-tr-xl lg:w-[21%] lg:rounded-none")}
+              className={cn(
+                headCell,
+                "w-[30%] rounded-tr-xl max-[22.5rem]:pl-2 lg:w-[21%] lg:rounded-none",
+              )}
             >
               {t.trends.columns.b} <span className="font-normal">· {labelB}</span>
             </th>
@@ -118,7 +121,7 @@ export function CompareGroups({ groups, labelA, labelB }: CompareGroupsProps) {
                     precision={row.precision}
                   />
                 </td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3 max-[22.5rem]:pl-2">
                   <Side
                     value={row.valueB}
                     status={row.statusB}

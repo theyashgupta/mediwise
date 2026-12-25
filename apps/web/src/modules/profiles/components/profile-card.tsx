@@ -38,15 +38,15 @@ export function ProfileCard({
       className="flex h-full flex-col gap-4 rounded-xl border bg-card px-4 py-4"
       data-testid="profile-card"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <span
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-medium text-primary uppercase"
           aria-hidden
         >
           {initial(profile.name)}
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate font-medium">{profile.name}</h2>
+        <div className="min-w-0 flex-1 basis-32">
+          <h2 className="font-medium sm:truncate">{profile.name}</h2>
           <p className="text-sm text-muted-foreground">{details.join(" · ")}</p>
           {profile.dateOfBirthApproximate && (
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
@@ -55,7 +55,7 @@ export function ProfileCard({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div className="ml-auto flex shrink-0 gap-1">
           {profile.reportCount >= 2 && (
             <Button variant="ghost" className="size-11 px-0 md:size-10" asChild>
               <Link
