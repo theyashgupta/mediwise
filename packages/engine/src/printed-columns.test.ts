@@ -173,19 +173,9 @@ const cases: [string, string, boolean][] = [
     line("Urea", "28", "mg/dL", "17 - 43"),
     true,
   ]),
-  ...[
-    "Observed Values",
-    "Result(s)",
-    "Value(s)",
-    "Your Value",
-    "Test Result",
-    "Test Value",
-    "Obtained Value",
-  ].map((label): [string, string, boolean] => [
-    line("Parameter", label, "Unit"),
-    measurement,
-    true,
-  ]),
+  ...["Observed Values", "Result(s)", "Value(s)", "Your Value", "Test Result", "Test Value"].map(
+    (label): [string, string, boolean] => [line("Parameter", label, "Unit"), measurement, true],
+  ),
   ...["Unit(s)", "UOM"].map((label): [string, string, boolean] => [
     line("Parameter", "Value", label),
     measurement,
@@ -220,15 +210,18 @@ const cases: [string, string, boolean][] = [
     false,
   ]),
   ...[
-    "Reaction    Acidic",
-    "Volume    Adequate",
-    "Sample Type    Serum",
     "Urobilinogen    Normal    Normal",
     "Test Method : ECLIA",
     "Sample Status : Final",
     "Result verified on repeat",
   ].map((field): [string, string, boolean] => [standard + "\n" + field, measurement, true]),
-  [line("Test", "Result", "Unit", "Remarks"), line("Urea", "28", "mg/dL", "Checked"), true],
+  ...["Reaction    Acidic", "Volume    Adequate", "Sample Type    Serum"].map(
+    (field): [string, string, boolean] => [standard + "\n" + field, measurement, false],
+  ),
+  [line("Parameter", "Obtained Value", "Unit"), measurement, false],
+  [line("Test", "Result", "Reference Range", "Remarks"), measurement, false],
+  [line("Test", "Obtained Value", "Reference Range"), measurement, false],
+  [line("Test", "Result", "Unit", "Remarks"), line("Urea", "28", "mg/dL", "Checked"), false],
   [priorHeader + "    Bio. Ref. Int.", priorOnly, false],
   [priorHeader + "    Reference Int.", priorOnly, false],
   [
@@ -257,6 +250,15 @@ test.each(cases)("header %s and data %s support the claim = %s", (header, data, 
   expect(
     checkPrinted(pages, { rows: [] }).misses.some((m) => m.line === pages[0]!.split("\n").length),
   ).toBe(true);
+});
+
+test("a standalone Present reading cannot become new evidence", () => {
+  expect(tableHeader("Ketones  Present")).toBeUndefined();
+  expect(tableHeader("Glucose  180  mg/dL  Ref 70-110")).toBeUndefined();
+  const rows: PrintedRow[] = [["Ketones", "Present", null, null, 1]];
+  const result = checkPrinted(["Ketones  Present"], { rows });
+  expect(result.rejectedRows).toHaveLength(1);
+  expect(result.misses.map((m) => m.line)).toEqual([1]);
 });
 
 test("R2 keeps all numeric rows beneath an unreadable two-line header", () => {

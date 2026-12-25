@@ -17,6 +17,14 @@ test("conflicting date conventions cannot resolve ambiguous dates", () => {
   }
 });
 
+test.each(["Springfield, IL 62704", "DOB 12/25/80", "Reported\n12/25/2024", "Lot A-12-25-2024"])(
+  "secondary clue %s cannot establish date order",
+  (clue) => {
+    const read = { rows: [], collectedAt: "2024-03-04" };
+    expect(checkPrinted([clue + "\nDrawn: 03/04/2024"], read).rejectedDates).toHaveLength(1);
+  },
+);
+
 test("a wide gap in a letterhead does not make a brand alone the lab name", () => {
   const pages = ["Meadow    Diagnostics"];
   expect(checkPrinted(pages, { rows: [], labName: "Diagnostics" }).labNameRemoved).toBe(true);

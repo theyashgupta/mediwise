@@ -1,0 +1,43 @@
+{
+  "note": "2. The trailing qualifier changes the measurement. The method is not part of the name.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "T4                  1.3                 ng/dL               0.8-1.8",
+      "Free   ELISA method"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["T4 Free", 1.3, "ng/dL", "0.8-1.8", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["T4", 1.3, "ng/dL", "0.8-1.8", 1],
+      "why": "Dropped Free",
+      "replaces": 2
+    }
+  ],
+  "wrongReads": []
+}

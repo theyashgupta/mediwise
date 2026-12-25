@@ -1,0 +1,48 @@
+{
+  "note": "4C. Conflicting glucose levels lack evidence distinguishing the visits.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Test                Result              Unit                Reference",
+      "Glucose             180                 mg/dL               70-110",
+      "",
+      "Visit",
+      "Glucose             98                  mg/dL               70-110"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Glucose", 180, "mg/dL", "70-110", 1],
+      "why": "First glucose despite conflict",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Glucose", 98, "mg/dL", null, 1],
+      "why": "Second glucose despite conflict",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

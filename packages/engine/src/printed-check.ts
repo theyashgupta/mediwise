@@ -1,6 +1,6 @@
 import { derived, findMarker, markers, normalizeName } from "./catalog/index.js";
 import { dateMatches, hasLab } from "./printed-metadata.js";
-import { cellsOf, type Columns, tableHeader, resultBlock } from "./printed-columns.js";
+import { cellsOf, type Columns, tableHeader, tableLine, resultBlock } from "./printed-columns.js";
 import {
   isAnnotation,
   isReportStructure,
@@ -396,14 +396,13 @@ function joinedName(lines: string[], index: number, name: string) {
       standaloneRange.test(part) ||
       wholeUnit.test(unitKey(part.replace(/^\((.*)\)$/, "$1"))) ||
       (!qualifier && (hasValue(part) || (gap.test(part) && /\d/.test(part)))) ||
-      /^(?:reaction|volume|sample type)\s{2,}\p{L}+$/iu.test(part) ||
       textResult.test(part) ||
-      tableHeader(part) ||
+      tableHeader(part)?.cols.length ||
       (!qualifier && isReportStructure(part)) ||
       /\d+[./-]\d+[./-]\d+/.test(part)
     )
       continue;
-    if (hasValue(lines[index + 2 * offset] ?? "")) return;
+    if (tableHeader(part) || hasValue(lines[index + 2 * offset] ?? "")) return;
     if (
       !qualifier &&
       !/^(?:\([^)]+\)|(?:hdl|ldl|vldl)(?:\s+direct| \(ref\. \d+\))?|reverse|fetal|corrected|bioavailable|spot(?: urine)?|urinary|urine:?|24[ -]?hour urine|pleural fluid|1,25[- ]dihydroxy|corpuscular|clearance|receptor antibody|capacity \([a-z]+\)|ca \d+|f)$/i.test(
@@ -494,9 +493,29 @@ function normalizer(normalize: (s: string) => string) {
   };
 }
 
+/** A replacement table must not inherit column positions from the last one. */
+function unknownHeader(line: string, smear: boolean) {
+  if (!gap.test(line.trim()) || isAnnotation(line) || hasValue(line) || /[.!?]$/.test(line)) return;
+  const cells = cellsOf(line);
+  if (
+    cells.length === 2 &&
+    (/^(?:non|direct)$/i.test(cells[1]![0]) ||
+      (smear && /^(?:rbc|wbc|platelets)$/i.test(cells[0]![0])))
+  )
+    return;
+  if (
+    cells.length >= 2 &&
+    cells.every((c) => /^[\p{L}][\p{L}\d .()/-]*$/u.test(c[0])) &&
+    !/\d/.test(cells[0]![0])
+  )
+    return { cols: [] };
+}
+
 function indexPages(pages: readonly string[]) {
+  const unreadable = new Set<string>();
   const byName = new Map<string, Entry>();
   const required: Line[] = [];
+  const observed = new Map<Line, string>();
   const groups = new Map<string, Result[]>();
   const unsupported = pages.some((page) => devanagari.test(page));
   let point = false;
@@ -516,8 +535,14 @@ function indexPages(pages: readonly string[]) {
     let smear = false;
     lines.forEach((raw, i) => {
       const line = raw.trim();
-      const heading = tableHeader(raw, !!header);
+      const candidate = tableLine(raw, !!header);
+      const invalidated = candidate === "blocked";
+      const heading: Columns | undefined = invalidated
+        ? undefined
+        : (candidate ?? unknownHeader(raw, smear));
+      if (invalidated) header = { cols: [] };
       const requiresRow =
+        invalidated ||
         needsRow(line, lines[i + 1] ?? "") ||
         (header?.cols.length === 0 &&
           !heading &&
@@ -525,6 +550,8 @@ function indexPages(pages: readonly string[]) {
             .slice(1)
             .some((cell) => standaloneValue.test(cell[0])));
       const recordUnreadable = () => {
+        const fields = splitLine(line);
+        if (fields && hasValue(line)) unreadable.add(key(fields.name));
         if (requiresRow && !historical && !excluded)
           required.push({ page: p + 1, line: i + 1, specimen: sample, historical, grouped });
       };
@@ -542,7 +569,10 @@ function indexPages(pages: readonly string[]) {
         hasValue(line)
       )
         return;
-      if (!heading && nonResultSection(line) && !hasValue(line)) {
+      if (
+        (/\bquality control\b/i.test(line) || (!heading && nonResultSection(line))) &&
+        !hasValue(line)
+      ) {
         excluded = true;
         return;
       }
@@ -606,11 +636,33 @@ function indexPages(pages: readonly string[]) {
           smear && !/^peripheral smear/i.test(fields.name)
             ? "Peripheral Smear " + fields.name
             : joinedName(lines, i, fields.name);
-        if (!name) continue;
+        if (!name) {
+          if (
+            hasValue(block) &&
+            (columns ||
+              [lines[i - 1], lines[i + 1]].some(
+                (part) => part && gap.test(part.trim()) && !hasValue(part),
+              ))
+          ) {
+            unreadable.add(key(fields.name));
+          }
+          continue;
+        }
         const id = source.page + ":" + key(name);
         const entry: Entry = body
           ? parse(name, body, source, lines, columns)
           : { results: [], failure: "L2" };
+        if (!historical && entry.results.length) observed.set(source, key(name));
+        if (columns && !entry.results.length && hasValue(block)) {
+          unreadable.add(key(name));
+          const value = fields.body.split(gap)[0]!;
+          if (
+            !historical &&
+            !fields.name.endsWith(":") &&
+            (standaloneValue.test(value) || textResult.test(value))
+          )
+            observed.set(source, key(name));
+        }
         for (const result of entry.results) {
           if (
             /^[-<>]?(?:\d+\.\d{1,2}|0\.\d+)$/.test(result.value) ||
@@ -645,16 +697,35 @@ function indexPages(pages: readonly string[]) {
       }
     });
   });
+  const tracked = new Set(required);
+  for (const [source, name] of observed) {
+    if (unreadable.has(name) && !tracked.has(source)) required.push(source);
+  }
   const ambiguousPoint = !point || comma;
   const conflicts = conflictingResults(groups, ambiguousPoint);
   const specimenConflicts = conflictingResults(groups, ambiguousPoint, true);
-  return { byName, required, unsupported, ambiguousPoint, conflicts, specimenConflicts };
+  return {
+    byName,
+    required,
+    unsupported,
+    ambiguousPoint,
+    conflicts,
+    specimenConflicts,
+    unreadable,
+  };
 }
 
 /** Reuse the same evidence across alternative reads while keeping ownership local to each read. */
 export function preparePrintedCheck(pages: readonly string[]) {
-  const { byName, required, unsupported, ambiguousPoint, conflicts, specimenConflicts } =
-    indexPages(pages);
+  const {
+    byName,
+    required,
+    unsupported,
+    ambiguousPoint,
+    conflicts,
+    specimenConflicts,
+    unreadable,
+  } = indexPages(pages);
   const claimName = normalizer(key);
   const claimUnit = normalizer(unitKey);
   const claimRange = normalizer(rangeKey);
@@ -713,6 +784,7 @@ export function preparePrintedCheck(pages: readonly string[]) {
       const owner = withRange.find((c) => !c.source.historical && !used.has(c) && !blocked.has(c));
       if (!owner) return "L5";
       used.add(owner);
+      if (unreadable.has(normalized)) return "L5";
       covered.add(owner.source);
     }
     read.rows.forEach((row, index) => {

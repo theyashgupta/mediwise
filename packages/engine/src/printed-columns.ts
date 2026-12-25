@@ -1,12 +1,11 @@
 const labels = {
   result:
-    /^(?:result|ergebnis|current(?: result)?|today|observed(?: value)?|present visit|patient(?: value)?|finding|reading|(?:your |obtained )?value|test (?:value|result))$/i,
+    /^(?:result|ergebnis|current(?: result)?|today|observed(?: value)?|present visit|patient(?: value)?|finding|reading|(?:your )?value|test (?:value|result))$/i,
   previous:
     /^(?:(?:previous|prior|past|baseline|last|earlier|history|historical|old|former)(?: (?:(?:test |observed )?value|result|visit|reading))?|vorwert(?: \d+[./-]\d+[./-]\d+)?)$/i,
   reference:
     /^(?:(?:bio(?:logical)? )?ref(?:erence)?(?: (?:int|interval|range|value)(?:\/comments)?)?|range|referenzbereich|normal (?:value|limit|range)|usual limit|expected (?:value|range)|desirable)$/i,
   unit: /^(?:unit|einheit|uom)$/i,
-  remarks: /^remark$/i,
   method: /^(?:method(?:ology)?|technique)$/i,
   flag: /^(?:flag|indicator|mark)$/i,
   time: /^(?:time|collected|collection(?: time)?|sample time)$/i,
@@ -14,12 +13,20 @@ const labels = {
 };
 type Role = keyof typeof labels | "absolute" | "name";
 type Column = { role: Role; start: number; end: number };
-export type Columns = { cols: Column[]; compact?: boolean; right?: Columns };
+export type Columns = {
+  cols: Column[];
+  compact?: boolean;
+  right?: Columns;
+};
 const roles = Object.keys(labels) as (keyof typeof labels)[];
 export const cellsOf = (line: string) => [...line.matchAll(/\S+(?: \S+)*/g)];
 
 /** A cell must overlap one label, or fit entirely on one side of the gap between labels. */
-function columnIndex(cols: readonly { start: number; end: number }[], start: number, end: number) {
+export function columnIndex(
+  cols: readonly { start: number; end: number }[],
+  start: number,
+  end: number,
+) {
   const overlaps = cols.flatMap((c, i) => (start < c.end && end > c.start ? [i] : []));
   if (overlaps.length) return overlaps.length === 1 ? overlaps[0]! : -1;
   if (!cols.length || end <= cols[0]!.start || start >= cols[cols.length - 1]!.end) return -1;
@@ -75,6 +82,12 @@ function columns(cells: RegExpMatchArray[]): Columns {
 }
 
 export function tableHeader(line: string, underHeader = false): Columns | undefined {
+  const candidate = tableLine(line, underHeader);
+  return candidate === "blocked" ? undefined : candidate;
+}
+
+/** Readings mistaken for headings in older reports can only veto a claim. */
+export function tableLine(line: string, underHeader = false): Columns | "blocked" | undefined {
   const cells = cellsOf(line);
   if (cells.length === 1 && /^\s*test (?:result reference|reference result)\s*$/i.test(line))
     return { ...columns([...line.matchAll(/\S+/g)]), compact: true };
@@ -84,6 +97,13 @@ export function tableHeader(line: string, underHeader = false): Columns | undefi
     return;
   }
   const first = cells[0]![0];
+  const secondCell = cells[1]![0];
+  if (
+    secondCell.toLowerCase() === "present" &&
+    !/^(?:test(?: name)?|parameter|investigation|analyte)$/i.test(first)
+  )
+    return "blocked";
+  if (cells.slice(2).some((cell) => cell[0].toLowerCase() === "present")) return { cols: [] };
   const roleWord =
     /\b(?:results?|values?|units?|reference|ref|ranges?|previous|current|observed|prior|control|target|goal|remarks?|visit|uom|flag|method|baseline|reading|collected|collection|time)\b/i;
   const continuation =
@@ -91,17 +111,18 @@ export function tableHeader(line: string, underHeader = false): Columns | undefi
     /^(?:visit|present|results?|values?|previous|control|units?|reference|range)\b/i.test(first);
   if (
     !continuation &&
+    !/^(?:test(?: name)?|parameter|investigation|analyte)$/i.test(first) &&
     !cells
       .slice(1)
-      .some(
-        (c) =>
-          roleOf(c[0]) ||
-          roleWord.test(c[0]) ||
-          /^present$/i.test(c[0]) ||
-          /^\d\d?[./-]\d\d?[./-]\d{4}$/.test(c[0]),
-      )
+      .some((c) => roleOf(c[0]) || roleWord.test(c[0]) || /^\d\d?[./-]\d\d?[./-]\d{4}$/.test(c[0]))
   )
     return;
+  if (
+    !first.endsWith(":") &&
+    /^[<>≤≥]?\d/.test(secondCell) &&
+    !/^\d\d?[./-]\d\d?[./-]\d{4}$/.test(secondCell)
+  )
+    return "blocked";
   if (!/\p{L}/u.test(first) || continuation) return { cols: [] };
   const second = cells.findIndex(
     (c, i) => i > 1 && c[0].toLowerCase() === cells[0]![0].toLowerCase(),

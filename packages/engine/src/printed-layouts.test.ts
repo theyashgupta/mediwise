@@ -193,14 +193,14 @@ test("the printed check accepts the recorded rows and report fields for each lay
       trueReadsAccepted: 0,
     },
     "column-order": {
-      trueRows: 95,
-      trueAccepted: 95,
-      permitted: 160,
-      wrong: 56,
+      trueRows: 109,
+      trueAccepted: 105,
+      permitted: 174,
+      wrong: 63,
       wrongAccepted: 0,
-      rejectedProven: 44,
-      rejectedBlind: 12,
-      noR2: 13,
+      rejectedProven: 42,
+      rejectedBlind: 21,
+      noR2: 17,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
@@ -217,16 +217,16 @@ test("the printed check accepts the recorded rows and report fields for each lay
       trueReadsAccepted: 15,
     },
     dates: {
-      trueRows: 97,
-      trueAccepted: 89,
-      permitted: 88,
-      wrong: 64,
+      trueRows: 107,
+      trueAccepted: 99,
+      permitted: 98,
+      wrong: 69,
       wrongAccepted: 0,
       rejectedProven: 0,
       rejectedBlind: 0,
       noR2: 9,
-      trueReads: 57,
-      trueReadsAccepted: 46,
+      trueReads: 58,
+      trueReadsAccepted: 47,
     },
     decimals: {
       trueRows: 28,
@@ -241,50 +241,86 @@ test("the printed check accepts the recorded rows and report fields for each lay
       trueReadsAccepted: 12,
     },
     history: {
-      trueRows: 106,
-      trueAccepted: 83,
-      permitted: 89,
-      wrong: 76,
+      trueRows: 116,
+      trueAccepted: 93,
+      permitted: 99,
+      wrong: 86,
       wrongAccepted: 0,
       rejectedProven: 22,
-      rejectedBlind: 54,
+      rejectedBlind: 64,
       noR2: 42,
       trueReads: 18,
       trueReadsAccepted: 18,
     },
     "text-results": {
-      trueRows: 28,
-      trueAccepted: 28,
-      permitted: 22,
-      wrong: 24,
+      trueRows: 30,
+      trueAccepted: 30,
+      permitted: 24,
+      wrong: 26,
       wrongAccepted: 0,
       rejectedProven: 24,
-      rejectedBlind: 0,
+      rejectedBlind: 2,
       noR2: 22,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
     headings: {
       trueRows: 68,
-      trueAccepted: 66,
-      permitted: 63,
+      trueAccepted: 60,
+      permitted: 57,
       wrong: 31,
       wrongAccepted: 0,
       rejectedProven: 30,
       rejectedBlind: 1,
-      noR2: 12,
+      noR2: 18,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
     flags: {
       trueRows: 27,
-      trueAccepted: 27,
-      permitted: 74,
+      trueAccepted: 25,
+      permitted: 71,
       wrong: 17,
       wrongAccepted: 0,
       rejectedProven: 17,
       rejectedBlind: 0,
-      noR2: 1,
+      noR2: 3,
+      trueReads: 12,
+      trueReadsAccepted: 12,
+    },
+    "same-marker": {
+      trueRows: 52,
+      trueAccepted: 49,
+      permitted: 54,
+      wrong: 50,
+      wrongAccepted: 0,
+      rejectedProven: 45,
+      rejectedBlind: 5,
+      noR2: 10,
+      trueReads: 15,
+      trueReadsAccepted: 15,
+    },
+    "split-names": {
+      trueRows: 66,
+      trueAccepted: 52,
+      permitted: 54,
+      wrong: 58,
+      wrongAccepted: 0,
+      rejectedProven: 38,
+      rejectedBlind: 20,
+      noR2: 18,
+      trueReads: 15,
+      trueReadsAccepted: 15,
+    },
+    "reference-tables": {
+      trueRows: 24,
+      trueAccepted: 24,
+      permitted: 37,
+      wrong: 18,
+      wrongAccepted: 0,
+      rejectedProven: 0,
+      rejectedBlind: 18,
+      noR2: 4,
       trueReads: 12,
       trueReadsAccepted: 12,
     },
@@ -312,42 +348,6 @@ test("the printed check accepts the recorded rows and report fields for each lay
       trueReads: 12,
       trueReadsAccepted: 12,
     },
-    "reference-tables": {
-      trueRows: 20,
-      trueAccepted: 20,
-      permitted: 33,
-      wrong: 16,
-      wrongAccepted: 0,
-      rejectedProven: 0,
-      rejectedBlind: 16,
-      noR2: 4,
-      trueReads: 12,
-      trueReadsAccepted: 12,
-    },
-    "split-names": {
-      trueRows: 54,
-      trueAccepted: 44,
-      permitted: 46,
-      wrong: 54,
-      wrongAccepted: 0,
-      rejectedProven: 38,
-      rejectedBlind: 16,
-      noR2: 14,
-      trueReads: 15,
-      trueReadsAccepted: 15,
-    },
-    "same-marker": {
-      trueRows: 45,
-      trueAccepted: 43,
-      permitted: 48,
-      wrong: 47,
-      wrongAccepted: 0,
-      rejectedProven: 45,
-      rejectedBlind: 2,
-      noR2: 9,
-      trueReads: 15,
-      trueReadsAccepted: 15,
-    },
     units: {
       trueRows: 30,
       trueAccepted: 30,
@@ -362,6 +362,16 @@ test("the printed check accepts the recorded rows and report fields for each lay
     },
   });
   expect(rejectedTrue).toEqual([
+    "final-t1-obtained-value [0] Urea",
+    "final-t1-obtained-value [1] Sodium",
+    "final-t1-remarks [0] Urea",
+    "final-t1-remarks [1] Sodium",
+    "final-t4-reaction [0] Urea",
+    "final-t4-reaction [1] Sodium",
+    "final-t4-sample-type [0] Urea",
+    "final-t4-sample-type [1] Sodium",
+    "final-t4-volume [0] Urea",
+    "final-t4-volume [1] Sodium",
     "final-w1-dated [0] MCV",
     "final-w1-dated [1] MCH",
     "final-w2-stacked [0] PT",
@@ -369,6 +379,13 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "final-w3-collections [0] Haemoglobin",
     "final-w5-count [1] Specific Gravity",
     "final-w5-count [2] Creatinine",
+    "flags-overprint [26] Glucose Fasting",
+    "flags-overprint [27] Calcium",
+    "guard-1-urine [2] Creatinine",
+    "guard-2-direct [2] Bilirubin Direct",
+    "guard-2-free [2] T4 Free",
+    "guard-2-hdl [2] Cholesterol HDL",
+    "guard-2-ionized [2] Calcium Ionized",
     "headings-method [7] Glucose",
     "headings-method [13] Glucose",
     "history-stacked [16] Urea",
@@ -486,7 +503,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "review-n8-review / collectedAt",
     "review-n8-variant / collectedAt",
   ]);
-  expect({ total: layouts.length, accepted: reports }).toEqual({ total: 206, accepted: 129 });
+  expect({ total: layouts.length, accepted: reports }).toEqual({ total: 233, accepted: 122 });
 });
 
 test("both side-by-side enzyme results have independent printed evidence", () => {
@@ -562,5 +579,34 @@ test("single row mutations reproduce the printed layout baseline", () => {
       }
     }
   }
-  expect({ mutants, accepted }).toEqual({ mutants: 26602, accepted: 0 });
+  expect({ mutants, accepted }).toEqual({ mutants: 27770, accepted: 0 });
 }, 60000);
+
+test.each(layouts.filter(({ file }) => file.startsWith("guard-")))(
+  "$file keeps contradictory evidence even when a line cannot back a claim",
+  ({ file, layout, check, truth }) => {
+    for (const item of layout.wrongRows) {
+      expect(rejected(check([item], {}), 0), item.why).toBe(true);
+      const index = item.replaces ?? layout.rows.length;
+      const changed =
+        item.replaces === null ? [...layout.rows, item] : layout.rows.with(index, item);
+      expect(rejected(check(changed), index), item.why).toBe(true);
+    }
+    for (const item of layout.wrongReads) {
+      const change: Metadata = {
+        [item.target]: item[item.target],
+        dateAmbiguous: item.dateAmbiguous,
+      };
+      expect(rejects(check([], change), item.target), item.why).toBe(true);
+      expect(rejects(check(layout.rows, { ...truth, ...change }), item.target), item.why).toBe(
+        true,
+      );
+    }
+    if (file.startsWith("guard-4")) {
+      const misses = check(layout.rows).misses.map((m) => m.line);
+      const lines = layout.pages[0]!;
+      expect(misses).toContain(lines.length);
+      expect(misses).toContain(lines.findIndex((l) => /^(?:Glucose|Ketones)\s/.test(l)) + 1);
+    }
+  },
+);
