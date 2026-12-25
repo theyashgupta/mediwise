@@ -1,6 +1,6 @@
 # MedGemma integration plan (MEDI-238)
 
-Status: design only. No product code. Written 2026-12-25 on `origin/main` `22a5737a`.
+Status: design, except phase P2. The printed-line check is in `packages/engine` and no product code calls it (see 8.2.1). Written 2026-12-25 on `origin/main` `22a5737a`.
 
 Three inputs govern this plan. When they differ, the later one wins:
 
@@ -242,6 +242,25 @@ Pure TypeScript in `packages/engine/src/printed-check.ts`, beside `printed-names
 
 The model returns the measured 5-tuple `[name, value, unit, range, page]` and cites no line. The check finds the one line that passes L1 and L2.
 
+#### 8.2.1 What the built check does beyond this plan
+
+The built check is stricter than the table above. It rejects a line that it cannot read in full.
+
+| Change | Rule in the code |
+| --- | --- |
+| Two values on one line | Each value needs its own unit |
+| Two different values for one name and unit | The check rejects both, unless the lines are adjacent |
+| A value such as `<5` | It has more conditions than a plain value |
+| Panel names | A new optional input `panels`, one for each row. The check compares the specimen only (blood, urine, 24 hour urine, CSF, other fluid). **P5 must always send it** |
+| Columns | A column header says which cell is the result. A previous, control, goal or reference cell is never the result |
+| Sections | History, goal, control and reference-table sections hold no results |
+| A header that the check does not understand | The rows of that table fail. The lines still need a row (R2) |
+| Scale units | A read with no unit fails when the printed unit is a scale word, such as lakhs or 10^3 |
+| Flags | A flag that the read keeps must be the printed flag |
+| Names | A qualifier on the next line is part of the name, such as `1,25-Dihydroxy` or `Free` |
+| Dates | Day first needs proof on the page. A two-digit-year number date backs nothing |
+| Lab name | The lab name is at the top of page 1, else the check removes it |
+
 ### 8.3 The abuse case
 
 A user sends invented rows to get a free report. The API rejects every row that is not on its printed line in the uploaded PDF (`text_mismatch`). The user can still make a fake PDF, but a Claude read of the same fake PDF gives the same values. The free tier costs us no Claude, so the abuse gains nothing beyond the 5 reads a day that every user has. The 3 absorbed fallbacks a month cap the Claude cost of failed reads on purpose.
@@ -467,6 +486,56 @@ These tests need no model run:
 3. **Replay:** `eval/medgemma-replay.test.ts` reads the stored E4B and 26B answers in `docs/research/medgemma-2-results/` and checks every row of the PDF reports against its text layer. Every row that the scorer marked invented or wrong must fail. Every exact row must pass, except a unit that differs only in letter case.
 4. **Chain:** one test per failure condition of section 7.3, each with a fake reader.
 
+5. **Layout fixtures:** `printed-layouts.test.ts` reads the made-up pages in `packages/engine/fixtures/printed-layouts/`. No wrong row, date or lab name on these pages passes. The test records the true rows that pass, by layout class.
+
+### 12.1 Measured acceptance (2026-12-26)
+
+All numbers come from made-up pages. They are not real reports.
+
+**Before:** the check on `main` against the first 68 pages (commit `0102f22c`). **After:** the branch against 233 pages (commit `f6f49735`). The two sets differ. Compare the classes with care.
+
+| Layout class | True rows accepted, before | Wrong cases accepted, before | True rows accepted, after | Wrong cases accepted, after |
+| --- | --- | --- | --- | --- |
+| Plain rows | 524 of 619 | none tested | 588 of 619 | none tested |
+| Column order | 4 of 29 | 0 of 28 | 105 of 109 | 0 of 63 |
+| Comparison values | 25 of 26 | 4 of 27 | 26 of 26 | 0 of 27 |
+| Dates | 0 of 40 | 11 of 32 | 99 of 107 | 0 of 69 |
+| Decimal marks | 9 of 21 | 1 of 20 | 26 of 28 | 0 of 26 |
+| Flags | 22 of 27 | 16 of 17 | 25 of 27 | 0 of 17 |
+| Headings | 0 of 27 | 21 of 23 | 60 of 68 | 0 of 31 |
+| History columns | 8 of 28 | 4 of 31 | 93 of 116 | 0 of 86 |
+| Mixed script | 0 of 20 | 0 of 20 | 0 of 20 | 0 of 20 |
+| Ranges | 5 of 21 | 6 of 29 | 21 of 21 | 0 of 29 |
+| Reference tables | 20 of 20 | 15 of 16 | 24 of 24 | 0 of 18 |
+| Same marker twice | 9 of 35 | 8 of 38 | 49 of 52 | 0 of 50 |
+| Split names | 23 of 37 | 9 of 36 | 52 of 66 | 0 of 58 |
+| Text results | 0 of 22 | 0 of 22 | 30 of 30 | 0 of 26 |
+| Units | 28 of 30 | 17 of 24 | 30 of 30 | 0 of 24 |
+| **Total** | **677 of 1,002** | **112 of 363** | **1,228 of 1,343** | **0 of 544** |
+
+One rejected row sends the whole report to Claude. So the report count is the number that matters:
+
+- **Before:** 6 of 68 pages passed whole. On a later set of 206 pages, `main` passed 67 pages, 901 of 1,284 true rows and 154 of 511 wrong cases.
+- **After:** 122 of 233 pages pass whole. Many of these pages were written to be hard or to hold a wrong case.
+- The five golden sample reports pass: 264 of 264 rows. The 3 bars of section 12 hold.
+
+**Classes that fall back to Claude:** all mixed Hindi and English pages. Also, on some layouts: two-line column headers, a Remarks column, a date under its column heading, a two-digit year, a flag two spaces or more from its value, a name over two lines under a flush heading, and rows after an unknown title below an interpretation section.
+
+**Known wrong rows that still pass.** Do not connect the check before these are closed:
+
+- A heading line with the word Interpretation, Status or Test can switch off the exclusion of a reference table.
+- A quality-control heading inside a table does not clear the column header.
+- A Remarks or Obtained Value line between rows no longer blocks the rows after it.
+- A 24 hour urine row can pass as a blood row.
+- A "Last visit" line can fail to mark earlier results as history.
+- Two cases can lose the evidence that a second value exists: two tests side by side, and a wrapped name.
+- A row under a title such as `Level 1 Control` can pass as a patient result.
+- A qualifier with a method on the next line, such as `1,25-Dihydroxy  Method RIA`, can drop from the name.
+- A page with no column header passes one sex or risk range alone. A protected test requires this.
+- A test that the page prints only in a history section with an unknown title passes as current.
+
+**The 60 percent bar** (text reports accepted on the first try) still stands as the gate. It is not measured. The known number is 122 of 233 made-up pages, which is 52 percent, and it does not estimate real reports. My guess is that real reports can miss the bar, because the fallback layouts above are common. Measure it on real samples in P3, before P5 connects the check.
+
 Bars before the free tier opens to users:
 
 | Bar | Value |
@@ -542,7 +611,8 @@ Recommended pick first. These picks do not wait for approval. Yash can redirect 
 - **The alias miss rate** is not measured. A high rate makes free-tier reports show many names as "not in the list".
 - **The made-up text set is saturated.** All models scored 264 of 264. Real reports can be harder. Section 12 holds the real-sample bar.
 - **The check proves copying, not reading.** A value that the lab printed wrong passes. That is the same as a Claude read today.
-- **The check can reject true rows** on unusual layouts. P3 measures this on Claude reads first.
+- **The check can reject true rows** on common layouts too, not only on unusual ones. P3 measures this on Claude reads first.
+- **The check is not airtight.** Each review with new pages found new wrong rows that passed. The layout fixtures do not prove the result on pages that nobody wrote yet. Section 12.1 lists the known gaps.
 - **The narrative, findings and assistant stay on Claude.** The MEDI-215 E4B narrative passed the strict check 4 of 8 times in English and 3 of 8 in Hindi.
 - **A free-tier report cannot be read again** after a prompt change, because the API deletes the PDF.
 - **The phone text differs from `pdftotext`.** pdf.js builds lines in another way. That changes what the model sees, so it can raise the fallback rate. The P6 eval row measures it.
