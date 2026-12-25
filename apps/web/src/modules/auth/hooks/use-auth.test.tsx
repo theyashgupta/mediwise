@@ -1,13 +1,19 @@
 /** @vitest-environment jsdom */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { messages } from "@/config/messages";
 import { queryClient } from "@/config/query-client";
 import { supabase } from "@/lib/supabase";
 import { fakeNetwork, resetApp } from "@/test/render-app";
-import { useForgotPasswordLink, useGoogleSignIn, useSendResetLink, useSignUp } from "./use-auth";
+import {
+  useForgotPasswordLink,
+  useGoogleSignIn,
+  useSendResetLink,
+  useSignOut,
+  useSignUp,
+} from "./use-auth";
 
 function Providers({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
@@ -116,4 +122,39 @@ test("only native login with a bridge overrides the forgot password link", () =>
   vi.stubEnv("MODE", "production");
   rerender();
   expect(result.current).toBeUndefined();
+});
+
+test("sign-out clears the local session while the browser is offline", async () => {
+  fakeNetwork({
+    "POST /auth/v1/token": () => ({
+      access_token: "sample-access",
+      refresh_token: "sample-refresh",
+      token_type: "bearer",
+      expires_in: 3600,
+      user: { id: "sample-user", email, user_metadata: { locale: "en" } },
+    }),
+    "POST /auth/v1/logout": () => new Response(null, { status: 204 }),
+  });
+  await supabase.auth.signInWithPassword({ email, password: "example-password" });
+  const key = "sb-localhost-auth-token";
+  expect(localStorage.getItem(key)).not.toBeNull();
+  const { result } = renderHook(useSignOut, { wrapper: Providers });
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  let pending: Promise<unknown> | undefined;
+  try {
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event("offline"));
+    pending = result.current.mutateAsync();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(localStorage.getItem(key)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    online.mockRestore();
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      await pending;
+    });
+  }
 });

@@ -156,5 +156,8 @@ export function useUpdatePassword() {
  * The router listens for `SIGNED_OUT`, clears the query cache and opens `/login`.
  */
 export function useSignOut() {
-  return useMutation({ mutationFn: () => unwrap(supabase.auth.signOut({ scope: "local" })) });
+  return useMutation({
+    networkMode: "always",
+    mutationFn: () => supabase.auth.signOutThisDevice(),
+  });
 }

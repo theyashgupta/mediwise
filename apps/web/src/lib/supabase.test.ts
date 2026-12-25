@@ -60,6 +60,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const client of clients.splice(0)) await client.dispose();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   history.replaceState(null, "", "/");
   localStorage.clear();
   requests.length = 0;
@@ -209,4 +211,111 @@ test("tabs share refresh and local sign-out on the session channel", async ({ on
   expect(stored()).toBeNull();
   expect(stored(verifierKey)).toBeNull();
   await vi.waitFor(() => expect(listener).toHaveBeenCalledWith("SIGNED_OUT", null));
+});
+
+async function prepareSignOut() {
+  vi.useFakeTimers();
+  const auth = await loadClient();
+  await auth.initialize();
+  const listener = vi.fn();
+  auth.onAuthStateChange(listener);
+  await vi.advanceTimersByTimeAsync(0);
+  listener.mockClear();
+  return { auth, listener };
+}
+
+function sessionKeys() {
+  return Object.keys(localStorage).filter((name) => name.startsWith(key));
+}
+
+test.each([
+  { seconds: 3600, reply: 204 },
+  { seconds: 3600, reply: 401 },
+  { seconds: 3600, reply: 403 },
+  { seconds: 3600, reply: 500 },
+  { seconds: 3600, reply: 503 },
+  { seconds: 3600, reply: "throws" },
+  { seconds: 3600, reply: "stalled" },
+  { seconds: -10, reply: 200 },
+  { seconds: -10, reply: 400 },
+  { seconds: -10, reply: 401 },
+  { seconds: -10, reply: 500 },
+  { seconds: -10, reply: 503 },
+  { seconds: -10, reply: "throws" },
+  { seconds: 80, reply: "throws" },
+  { seconds: -10, reply: "offline" },
+  { seconds: null, reply: "missing session" },
+  { seconds: null, reply: "invalid JSON" },
+])(
+  "device sign-out clears storage immediately ($seconds seconds left, $reply)",
+  async ({ seconds, reply }) => {
+    const { auth, listener } = await prepareSignOut();
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(reply !== "offline");
+    const keysAtRequest: string[][] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      keysAtRequest.push(sessionKeys());
+      if (reply === "stalled") return new Promise<Response>(() => undefined);
+      if (typeof reply === "string") throw new TypeError("Failed to fetch");
+      return new Response(null, { status: reply });
+    });
+
+    if (seconds !== null) {
+      const current = { ...session, expires_at: Math.floor(Date.now() / 1000) + seconds };
+      localStorage.setItem(key, JSON.stringify(current));
+      expect(stored("sb-abcdefghij-auth-token")).toStrictEqual(current);
+    } else if (reply === "invalid JSON") {
+      localStorage.setItem(key, "{");
+    }
+    localStorage.setItem(verifierKey, JSON.stringify("pending"));
+    localStorage.setItem(key + "-user", JSON.stringify({ user: session.user }));
+
+    const finished = vi.fn();
+    const pending = auth.signOutThisDevice().then(finished);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sessionKeys()).toEqual([]);
+    expect(listener).toHaveBeenCalledExactlyOnceWith("SIGNED_OUT", null);
+    expect(finished).toHaveBeenCalledOnce();
+    await pending;
+
+    if (seconds === null) {
+      expect(requests).toHaveLength(0);
+      return;
+    }
+    expect(keysAtRequest).toEqual([[]]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.method).toBe("POST");
+    expect(requests[0]?.url).toBe(host + "/auth/v1/logout?scope=local");
+    expect(requests[0]?.headers.get("Authorization")).toBe("Bearer sample-access");
+  },
+);
+
+test.each([503, "throws"])(
+  "plain local sign-out preserves the expired session on refresh failure (%s)",
+  async (reply) => {
+    const { auth, listener } = await prepareSignOut();
+    const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 10 };
+    localStorage.setItem(key, JSON.stringify(expired));
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      if (reply === "throws") throw new TypeError("Failed to fetch");
+      return Response.json({ message: "Unavailable" }, { status: 503 });
+    });
+
+    const pending = auth.signOut({ scope: "local" });
+    await vi.advanceTimersByTimeAsync(26_000);
+    await pending;
+    expect(requests[0]?.url).toBe(host + "/auth/v1/token?grant_type=refresh_token");
+    expect(stored("sb-abcdefghij-auth-token")).toStrictEqual(expired);
+    expect(listener).not.toHaveBeenCalledWith("SIGNED_OUT", null);
+  },
+);
+
+test("signing out other sessions keeps this browser signed in", async () => {
+  const auth = await loadClient();
+  await auth.signInWithPassword(credentials);
+  expect(stored()).toStrictEqual(session);
+  expect((await auth.signOut({ scope: "others" })).error).toBeNull();
+  expect(requests.at(-1)?.url).toBe(host + "/auth/v1/logout?scope=others");
+  expect(stored()).toStrictEqual(session);
 });
