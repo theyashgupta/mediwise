@@ -65,20 +65,62 @@ describe("runPatterns", () => {
 
 describe("runLinks", () => {
   function ultrasoundLinks(impression: string) {
-    const output = runEngine({ profile, values: [value("alt", 30, "U/L")] });
+    const output = runEngine({
+      profile,
+      values: [value("alt", 30, "U/L"), value("creatinine", 1, "mg/dL")],
+    });
     return runLinks(output, [{ id: "scan-1", kind: "ultrasound", impression }]);
   }
 
-  test.each(["Liver free of fatty infiltration", "Fatty infiltration: nil", "No fatty change"])(
-    'an ultrasound that says "%s" produces no link with measured ALT',
+  test.each([
+    "Liver free of fatty infiltration",
+    "Fatty infiltration: nil",
+    "No fatty change",
+    "Fatty infiltration: absent",
+    "Fatty liver: nil",
+    "Fatty infiltration: none",
+    "Fatty liver: not seen",
+    "Fatty liver not detected",
+    "No hepatomegaly, fatty infiltration or focal lesion",
+    "No hydronephrosis, renal calculus or mass",
+    "Liver free of focal lesion, fatty infiltration or calculus",
+    "No hepatomegaly and fatty infiltration",
+    "Renal calculus and hydronephrosis not seen",
+    "Fatty liver and ascites: nil",
+    "Fatty infiltration, focal lesion: nil",
+    "Fatty liver, not seen",
+    "Fatty liver; not seen",
+    "Fatty liver, previously noted, is no longer seen",
+    "Fatty liver:\nNil",
+    "Fatty liver.\nNil",
+    "Fatty liver; not seen on this scan",
+    "No focal lesion, grade 1 fatty liver",
+  ])('an ultrasound that says "%s" produces no link', (impression) => {
+    expect(ultrasoundLinks(impression)).toEqual([]);
+  });
+
+  test.each([
+    "Grade 1 fatty liver",
+    "Grade 1 fatty liver, gall bladder free of calculi",
+    "Grade 1 fatty liver; ascites: nil",
+    "Grade 1 fatty liver, no focal lesion",
+    "Grade 1 fatty liver, ascites: nil",
+    "Ascites: nil, grade 1 fatty liver",
+    "Gall bladder absent, grade 1 fatty liver",
+    "No focal lesion; grade 1 fatty liver",
+    "Grade 1 fatty liver.\nAscites:\nNil",
+    "Grade 1 fatty liver.\nCBD 4 mm, not dilated.",
+    "Grade 1 fatty liver.\nNo focal lesion.\nNot significant lymphadenopathy.",
+  ])('an ultrasound that says "%s" produces only the fatty liver link', (impression) => {
+    expect(ultrasoundLinks(impression)).toMatchObject([{ key: "fatty_liver_on_scan" }]);
+  });
+
+  test.each(["Right renal calculus 5 mm, left kidney free of calculi"])(
+    'an ultrasound that says "%s" produces only the kidney stone link',
     (impression) => {
-      expect(ultrasoundLinks(impression)).toEqual([]);
+      expect(ultrasoundLinks(impression)).toMatchObject([{ key: "kidney_stone_on_scan" }]);
     },
   );
-
-  test('an ultrasound that says "Grade 1 fatty liver" links fatty liver to measured ALT', () => {
-    expect(ultrasoundLinks("Grade 1 fatty liver")).toMatchObject([{ key: "fatty_liver_on_scan" }]);
-  });
 });
 
 describe("doctor questions", () => {

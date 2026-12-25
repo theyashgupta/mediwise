@@ -12,7 +12,7 @@ import type {
   PatternStudy,
 } from "../types.js";
 import { links, patterns } from "./catalog.js";
-import { negation } from "./negation.js";
+import { linkOnlyNegation, negation } from "./negation.js";
 
 const maxDoctorQuestions = 8;
 const entries = new Map<string, Marker>([...markers, ...derived].map((e) => [e.key, e]));
@@ -72,18 +72,55 @@ function matchCondition(
   }
 }
 
+const bareVerdict =
+  /^(?:(?:is|are|was|were|has|now)\s+)?(?:(?:not|no\s+longer)\b|(?:nil|none|absent)$)/i;
+const trailingVerdict = /\b(?:nil|none|absent|not\s+(?:seen|detected|noted))$/i;
+const gradeOrSize = /\bgrade\b|\d\s*(?:mm|cm)\b/i;
+
+function hasPositiveFinding(impression: string, says: RegExp) {
+  let nextStartsWithVerdict = false;
+  for (const sentence of impression.split(/\n|;|\.(?=\s|$)/).reverse()) {
+    if (!sentence.trim()) continue;
+    const clauses = sentence.split(",").map((clause) => clause.trim());
+    const verdictIndex = clauses.findIndex((clause) => bareVerdict.test(clause));
+    const negated = nextStartsWithVerdict || verdictIndex !== -1;
+    nextStartsWithVerdict = verdictIndex === 0;
+    if (negated) continue;
+
+    const firstNegation = clauses.findIndex((clause) =>
+      negation.test(clause.replace(/\bnil$/i, "")),
+    );
+    let laterVerdict = false;
+    for (let index = clauses.length - 1; index >= 0; index--) {
+      const clause = clauses[index]!;
+      if (
+        says.test(clause) &&
+        !negation.test(clause) &&
+        !linkOnlyNegation.test(clause) &&
+        (firstNegation === -1 || index < firstNegation) &&
+        (!laterVerdict || gradeOrSize.test(clause))
+      ) {
+        return true;
+      }
+      if (trailingVerdict.test(clause)) laterVerdict = true;
+    }
+  }
+  return false;
+}
+
 /**
- * Finds the studies whose printed impression says what a link pattern looks for.
+ * Finds studies whose impression reports a finding that matches the link pattern.
  *
  * @remarks
- * Each impression line is checked alone, and a line with a negation word never counts, so "No renal calculus" is no match.
+ * Newlines, semicolons and periods before whitespace or end of text split sentences, and commas split clauses.
+ * A bare verdict negates its sentence.
+ * Only a verdict in the first clause also negates the immediately preceding non-empty sentence.
  */
 function studiesSaying(study: NonNullable<Pattern["study"]>, studies: PatternStudy[]) {
   const says = new RegExp(study.says, "i");
   return studies.filter(
     ({ kind, impression }) =>
-      study.kinds.includes(kind) &&
-      (impression ?? "").split(/\n|\.\s/).some((line) => says.test(line) && !negation.test(line)),
+      study.kinds.includes(kind) && hasPositiveFinding(impression ?? "", says),
   );
 }
 
