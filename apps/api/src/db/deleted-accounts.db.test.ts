@@ -3,6 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 import { expect, onTestFinished, test, vi } from "vitest";
+import { env } from "../config/env.js";
+import { parkIfOverBudget } from "../jobs/budget.js";
 import { handleProcessReport } from "../jobs/process-report.job.js";
 import * as storage from "../lib/storage.js";
 import { insertClearedQuestion, insertQuestion } from "../modules/assistant/assistant.repo.js";
@@ -724,6 +726,32 @@ test("Deleting a profile refunds an abandoned processing report exactly once.", 
   expect(await refundCount(reportId)).toBe(1);
 
   await refundReportCredit(reportId);
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
+test("Parking a running job after profile deletion refunds the report credit exactly once.", async () => {
+  const { userId, profileId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "processing" }).where(eq(reports.id, reportId));
+  const [job] = await db
+    .insert(jobs)
+    .values({ userId, kind: "process_report", payload: { userId, reportId }, status: "running" })
+    .returning();
+
+  await deleteProfile(userId, profileId);
+  expect(await findBalance(userId)).toBe(0);
+  await db.insert(jobs).values({
+    userId,
+    kind: "process_report",
+    payload: { userId, reportId: randomUUID() },
+    status: "done",
+    inputTokens: 0,
+    outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000,
+  });
+
+  expect(await parkIfOverBudget(job!)).toBe(true);
   expect(await findBalance(userId)).toBe(1);
   expect(await refundCount(reportId)).toBe(1);
 });
