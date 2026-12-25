@@ -332,7 +332,6 @@ test("A9 repo comparison counts cannot drift", () => {
   const legacy: Record<string, string> = {
     "modules/admin/admin.repo.ts#1": "Checks for an optional user filter.",
     "modules/assistant/assistant.repo.ts#2": "Matches study rows and checks row existence.",
-    "modules/episodes/episodes.repo.ts#1": "Checks whether a report left its episode.",
     "modules/findings/findings.repo.ts#1": "Matches measurements to studies.",
     "modules/links/links.repo.ts#2": "Identifies the other linked report.",
     "modules/reports/reports.repo.ts#2":

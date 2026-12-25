@@ -104,14 +104,16 @@ export async function deleteEpisode(userId: string, id: string) {
 export async function setReportEpisode(userId: string, reportId: string, episodeId: string | null) {
   const [report] = await repo.listOwnedReports(userId, [reportId]);
   if (!report) throw new AppError(404, "We could not find this report");
+  const leftEpisode = (previousId: string | null | undefined): previousId is string =>
+    !!previousId && previousId !== episodeId;
   if (episodeId === null) {
-    await repo.setReportEpisode(userId, reportId, null);
+    await repo.setReportEpisode(userId, reportId, null, leftEpisode);
     return { episodeId };
   }
   const episode = await repo.findOwnedEpisode(userId, episodeId);
   if (!episode) throw notFound();
   await ownedDoneReports(userId, episode.profileId, [reportId]);
-  await repo.setReportEpisode(userId, reportId, { id: episodeId, date: report.date });
+  await repo.setReportEpisode(userId, reportId, { id: episodeId, date: report.date }, leftEpisode);
   return { episodeId };
 }
 

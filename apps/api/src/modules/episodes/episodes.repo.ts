@@ -146,6 +146,7 @@ export async function setReportEpisode(
   ownerUserId: string,
   reportId: string,
   episode: { id: string; date: string } | null,
+  leftEpisode: (previousId: string | null | undefined) => previousId is string,
 ) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
@@ -158,7 +159,7 @@ export async function setReportEpisode(
       .set({ episodeId: episode?.id ?? null })
       .where(eq(reports.id, reportId));
     const left = before?.episodeId;
-    if (left && left !== episode?.id) {
+    if (leftEpisode(left)) {
       const oldest = sql`coalesce((select min(${visitDate}::date) from ${reports} where ${reports.episodeId} = ${left}), ${episodes.startedOn})`;
       await tx
         .update(episodes)
