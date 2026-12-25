@@ -3,12 +3,14 @@ name: Android debug APK
 on:
   pull_request:
     paths:
+      - ".github/workflows/android.yml"
       - "apps/mobile/**"
       - "apps/web/**"
       - "packages/**"
   push:
     branches: [main]
     paths:
+      - ".github/workflows/android.yml"
       - "apps/mobile/**"
       - "apps/web/**"
       - "packages/**"
@@ -47,6 +49,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run sync --filter @mediwise/mobile
         env:
@@ -57,7 +60,18 @@ jobs:
           VITE_PAYMENTS_ENABLED: "false"
           VITE_LANDING_URL: https://mediwise.theyashgupta.me
           CMS_URL: ${{ vars.CMS_URL }}
-      - run: pnpm --filter @mediwise/mobile android:debug
+      - name: Build the debug APK
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/android-build.log"
+          if pnpm --filter @mediwise/mobile android:debug 2>&1 | tee "$log"; then
+            exit 0
+          else
+            status=$?
+          fi
+          grep -Eq 'Could not (GET|HEAD)\b' "$log" || exit "$status"
+          sleep 60
+          pnpm --filter @mediwise/mobile android:debug
       - uses: actions/upload-artifact@v7
         with:
           name: app-debug

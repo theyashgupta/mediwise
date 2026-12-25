@@ -3,6 +3,7 @@ name: iOS simulator
 on:
   pull_request:
     paths:
+      - ".github/workflows/ios.yml"
       - "apps/mobile/**"
       - "apps/web/**"
       - "packages/**"
@@ -52,10 +53,10 @@ jobs:
           xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App \
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
+      - name: Check Java 21 for Maestro
+        run: |
+          "${JAVA_HOME_21_arm64:?Missing JAVA_HOME_21_arm64}/bin/java" -version
+          echo "JAVA_HOME=$JAVA_HOME_21_arm64" >> "$GITHUB_ENV"
       - run: brew install mobile-dev-inc/tap/maestro
       - name: Check the sign-in page
         env:
