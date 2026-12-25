@@ -1,4 +1,4 @@
-import type { Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/auth-js";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({

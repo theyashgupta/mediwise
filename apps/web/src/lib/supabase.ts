@@ -1,5 +1,9 @@
-import { createClient } from "@supabase/supabase-js";
+import { AuthClient } from "@supabase/auth-js";
 import { env } from "@/config/env";
+
+const url = env.supabaseUrl.trim();
+const baseUrl = new URL(url.endsWith("/") ? url : url + "/");
+const anonKey = env.supabaseAnonKey;
 
 /**
  * The browser Supabase client.
@@ -7,6 +11,11 @@ import { env } from "@/config/env";
  * @remarks
  * PKCE sends a `?code=` back, and the client swaps it for a session on page load, so Google, email confirm and reset links need no exchange code of their own.
  */
-export const supabase = createClient(env.supabaseUrl, env.supabaseAnonKey, {
-  auth: { flowType: "pkce" },
-});
+export const supabase = {
+  auth: new AuthClient({
+    url: new URL("auth/v1", baseUrl).href,
+    storageKey: `sb-${baseUrl.hostname.split(".")[0]}-auth-token`,
+    headers: { Authorization: `Bearer ${anonKey}`, apikey: anonKey },
+    flowType: "pkce",
+  }),
+};
