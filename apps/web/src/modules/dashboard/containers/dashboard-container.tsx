@@ -1,11 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { FileText, Upload } from "lucide-react";
+import { FileText } from "lucide-react";
 import { EmptyState } from "@/common/components/empty-state";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
 import { useT } from "@/common/hooks/use-locale";
 import { downloadFile } from "@/common/utils/download";
-import { Button } from "@/common/components/controls/button";
 import { cn } from "@/lib/utils";
 import { useOpenAsk } from "@/modules/assistant";
 import { EpisodeCardContainer } from "@/modules/episodes";
@@ -15,20 +13,17 @@ import { ReportFailed, useRetryReport } from "@/modules/reports";
 import { useYearReview, YearReviewRow } from "@/modules/year-review";
 import { AttentionList } from "../components/attention-list";
 import { DashboardHeader } from "../components/dashboard-header";
-import { DoctorList } from "../components/doctor-list";
+import { DashboardSteps } from "../components/dashboard-steps";
 import { FamilyList } from "../components/family-list";
 import { InstallBanner } from "../components/install-banner";
 import { InstallHintSheet } from "../components/install-hint-sheet";
 import { LatestReportCard } from "../components/latest-report-card";
 import { MoreList } from "../components/more-list";
 import { NewSinceStrip } from "../components/new-since-strip";
-import { NextSteps } from "../components/next-steps";
-import { PatternTrendList } from "../components/pattern-trend-list";
 import { ProcessingCard } from "../components/processing-card";
 import { ProfilePrompt } from "../components/profile-prompt";
 import { RecentReports } from "../components/recent-reports";
-import { RetestList } from "../components/retest-list";
-import { SuggestionRow } from "../components/suggestion-row";
+import { UploadButton } from "../components/upload-button";
 import { askSuggestions } from "../config/ask-suggestions";
 import { buildRetestCalendarFile } from "../config/calendar-file";
 import { mergeRetests } from "../config/merge-retests";
@@ -37,29 +32,7 @@ import { useDismissedForSession } from "../hooks/use-dismissed-for-session";
 import { useFamily } from "../hooks/use-family";
 import { useMediaQuery } from "@/common/hooks/use-media-query";
 import { useInstallOffer } from "@/common/hooks/use-install-prompt";
-import type { RetestDate, Suggestion } from "../types";
-
-function UploadButton() {
-  const t = useT();
-  return (
-    <Button asChild>
-      <Link to="/reports/upload">
-        <Upload aria-hidden />
-        {t.dashboard.upload}
-      </Link>
-    </Button>
-  );
-}
-
-function SuggestionList({ suggestions }: { suggestions: Suggestion[] }) {
-  return (
-    <ul className="divide-y">
-      {suggestions.map((suggestion) => (
-        <SuggestionRow key={suggestion.rank} suggestion={suggestion} />
-      ))}
-    </ul>
-  );
-}
+import type { RetestDate } from "../types";
 
 export function DashboardContainer() {
   const t = useT();
@@ -83,8 +56,6 @@ export function DashboardContainer() {
   const incomplete = profile && (!profile.dateOfBirth || !profile.sex);
 
   const suggestions = data?.suggestions ?? [];
-  const ofKind = (...kinds: Suggestion["kind"][]) =>
-    suggestions.filter(({ kind }) => kinds.includes(kind));
   const retests = data ? mergeRetests(data.retests, suggestions, new Date()) : [];
   const addToCalendar = (marker: RetestDate) => {
     if (!profile) return;
@@ -94,9 +65,6 @@ export function DashboardContainer() {
       `retest-${marker.markerKey}-${marker.dueOn}.ics`,
     );
   };
-  const doctor = ofKind("doctor_now", "doctor_soon");
-  const habits = ofKind("habit");
-  const questions = ofKind("supplement_ask");
   const recent = data?.recent.filter(({ id }) => id !== latest?.id) ?? [];
 
   return (
@@ -149,56 +117,12 @@ export function DashboardContainer() {
           </div>
         )}
         {latest && (
-          <NextSteps
+          <DashboardSteps
             vertical={large}
-            tabs={[
-              {
-                value: "doctor",
-                label: text.doctor.title,
-                count: doctor.length,
-                source: text.doctor.source,
-                note: text.suggestion.disclaimer,
-                body: <DoctorList suggestions={doctor} />,
-              },
-              {
-                value: "patterns",
-                label: text.patterns.title,
-                count: data.patterns.length,
-                source: text.patterns.source,
-                note: text.suggestion.disclaimer,
-                body: <PatternTrendList patterns={data.patterns} />,
-              },
-              {
-                value: "habits",
-                label: text.habits.habits,
-                count: habits.length,
-                source: text.habits.source,
-                note: text.suggestion.disclaimer,
-                body: <SuggestionList suggestions={habits} />,
-              },
-              {
-                value: "questions",
-                label: text.habits.questions,
-                count: questions.length,
-                source: text.habits.source,
-                note: text.suggestion.disclaimer,
-                body: <SuggestionList suggestions={questions} />,
-              },
-              {
-                value: "retests",
-                label: text.retest.title,
-                count: retests.length,
-                source: text.retest.source,
-                note: text.retest.askDoctor,
-                body: (
-                  <RetestList
-                    retests={retests}
-                    today={new Date()}
-                    onAddToCalendar={addToCalendar}
-                  />
-                ),
-              },
-            ]}
+            patterns={data.patterns}
+            suggestions={suggestions}
+            retests={retests}
+            onAddToCalendar={addToCalendar}
           />
         )}
         {latest && <EpisodeCardContainer profileId={profile?.id} />}

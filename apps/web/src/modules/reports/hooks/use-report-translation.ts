@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { translateReport } from "../api";
+import type { ReportDetail } from "../types";
 
 /**
  * Asks the API once for the translation of a report that has none in the active locale, then reloads the report.
@@ -11,7 +12,7 @@ import { translateReport } from "../api";
  */
 export function useReportTranslation(
   reportId: string,
-  translation: "done" | "failed" | "missing" | null | undefined,
+  translation: ReportDetail["translation"] | undefined,
 ) {
   const queryClient = useQueryClient();
   const asked = useRef<string | null>(null);

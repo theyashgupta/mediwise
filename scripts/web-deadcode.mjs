@@ -6,14 +6,19 @@ import ts from "typescript";
 
 const legacy = {
   "app/service-worker.ts#watchForUpdate":
-    "The service worker registration passes this callback to then.",
+    "Update tests import the callback that registration uses locally.",
   "common/hooks/use-install-prompt.ts#installOffer":
-    "The install prompt computes its current offer.",
-  "common/hooks/use-install-prompt.ts#isIos": "The install prompt checks the platform.",
-  "config/site-files.ts#webManifest": "The site files include the generated manifest.",
-  "modules/markers/config/marker.ts#nameInSentence": "Marker descriptions adjust capitalization.",
-  "modules/reports/config/export.ts#birthDateTerm": "The profile export labels approximate dates.",
-  "modules/reports/hooks/use-selected-files.ts#fileErrors": "The selection hook validates files.",
+    "Tests import the offer rules that the install hook calls locally.",
+  "common/hooks/use-install-prompt.ts#isIos":
+    "Tests import the platform check used locally to choose the install hint.",
+  "config/site-files.ts#webManifest":
+    "Tests import the manifest builder used locally to generate site files.",
+  "modules/markers/config/marker.ts#nameInSentence":
+    "Tests import the capitalization rule used locally for marker descriptions.",
+  "modules/reports/config/export.ts#birthDateTerm":
+    "Tests import the date label helper used locally to build the profile export.",
+  "modules/reports/hooks/use-selected-files.ts#fileErrors":
+    "Tests import the validator used locally by the file selection hook.",
 };
 
 function findings({ files, issues }) {

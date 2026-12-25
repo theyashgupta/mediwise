@@ -527,60 +527,49 @@ test("use the shadcn CLI and then update the UI file hashes", () => {
 const legacy: Record<string, Record<string, string>> = {
   WA1: {},
   WA2: {
-    "app/router-lang-param.test.tsx#1": "Exercises the router bootstrap with a language parameter.",
-    "architecture.test.ts#1": "Checks the entire web source tree.",
-    "config/headers.test.ts#1": "Checks CSP in public/_headers.",
-    "config/messages/counts.test.ts#1": "Checks counts across message catalogs.",
-    "config/messages/messages.test.ts#1": "Checks catalog coverage across source files.",
-    "routes/auth/-callback.test.ts#1": "TanStack excludes the test with a leading dash.",
+    "app/router-lang-param.test.tsx#1":
+      "The language test needs its own module load with the URL set before router imports.",
+    "architecture.test.ts#1":
+      "The gate scans the whole source tree and has no single production counterpart.",
+    "config/headers.test.ts#1":
+      "The CSP test targets the static public/_headers file, which has no TypeScript counterpart.",
+    "config/messages/counts.test.ts#1":
+      "The count checks span both catalogs, so neither locale owns the test.",
+    "config/messages/messages.test.ts#1":
+      "Coverage depends on all message catalogs and their callers across the app.",
+    "routes/auth/-callback.test.ts#1":
+      "The leading dash keeps TanStack from registering the test as a route.",
   },
-  WA3: {
-    "modules/reports/containers/report-container.tsx#12":
-      "The report renders its toolbar and folds.",
-    "modules/reports/containers/upload-report-container.tsx#10":
-      "The upload form includes layout markup.",
-  },
-  WA4: {
-    "modules/dashboard/containers/dashboard-container.tsx#256":
-      "Dashboard components still live in the container.",
-    "modules/reports/containers/report-container.tsx#456":
-      "The report combines controls and fold rendering.",
-    "modules/settings/containers/settings-container.tsx#309":
-      "Settings renders multiple sections inline.",
-  },
-  WA6: {
-    "common/hooks/use-install-prompt.ts#no-empty": "Counting visits tolerates blocked storage.",
-    "common/hooks/use-install-prompt.ts#no-empty#2":
-      "Saving the install choice tolerates blocked storage.",
-    "common/hooks/use-locale.ts#no-empty":
-      "A blocked storage write must not prevent a language change.",
-    "common/hooks/use-theme.ts#no-empty": "The theme applies even when storage is unavailable.",
-    "modules/dashboard/hooks/use-dismissed-for-session.ts#no-empty":
-      "Dismissal still works when session storage is blocked.",
-    "modules/profiles/hooks/use-active-profile.ts#no-empty":
-      "The active profile can change without storage.",
-    "modules/reports/hooks/use-open-sections.ts#no-empty":
-      "Section state survives a failed write in memory.",
-  },
+  WA3: {},
+  WA4: {},
+  WA6: {},
   WA7: {
     "routes/_app/admin.tsx#7":
       "TanStack requires inline arrays to split the loader and both components together.",
   },
   WA9: {
-    "modules/auth/containers/signup-container.test.tsx#1": "Builds a JSON signup fixture.",
-    "modules/me/containers/consent-gate-container.test.tsx#2": "Builds JSON consent fixtures.",
-    "modules/payments/containers/buy-credits-container.test.tsx#3": "Builds JSON order fixtures.",
-    "routes/auth/-callback.test.ts#1": "Builds a JSON callback fixture.",
+    "modules/auth/containers/signup-container.test.tsx#1":
+      "The signup mock needs Response.json to return a 201 consent response.",
+    "modules/me/containers/consent-gate-container.test.tsx#2":
+      "Consent mocks need Response.json to simulate successful writes with status 201.",
+    "modules/payments/containers/buy-credits-container.test.tsx#3":
+      "The checkout tests use Response.json to simulate order responses without a payment server.",
+    "routes/auth/-callback.test.ts#1":
+      "The callback test uses Response.json to simulate the server reply during sign-in.",
     "common/utils/problem-error.ts#1":
-      "Validates the error body against the shared problem schema.",
+      "Error responses need schema validation before callers can trust their bodies.",
     "modules/auth/hooks/use-auth.ts#2":
-      "Reads and casts the Supabase JSON settings for Google sign-in.",
-    "test/render-app.tsx#2": "Builds JSON responses for the test server.",
+      "Supabase settings come from an external endpoint outside the typed Hono client.",
+    "test/render-app.tsx#2":
+      "The mock server needs Response.json to turn fixture data into fetch responses.",
   },
-  WL5: { "app/router.test.tsx#1": "Verifies a public visit has no Supabase session." },
+  WL5: {
+    "app/router.test.tsx#1":
+      "The router test needs direct session access to verify a public visit leaves the user signed out.",
+  },
   tags: {
     "modules/reports/config/paginate.ts#1":
-      "Pagination is marked public for the print entry point.",
+      "Knip misses the print view’s destructured dynamic import inside Promise.all.",
   },
 };
 test.each(Object.keys(current.hits))("%s has no new or stale entries", (rule) => {

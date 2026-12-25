@@ -1,10 +1,11 @@
 import { Download } from "lucide-react";
 import { useT } from "@/common/hooks/use-locale";
+import type { ExportFiles } from "../types";
 import { SettingActionRow } from "./setting-row";
 
 type DataActionsProps = {
   downloading: boolean;
-  files: { name: string; url: string }[];
+  files: ExportFiles;
   error?: string;
   onDownload: () => void;
   csv?: { caption: string; downloading: boolean; error?: string; onDownload: () => void };

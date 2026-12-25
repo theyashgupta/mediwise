@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { defaultLocale, intlTag, isLocale, type Locale, messages } from "@/config/messages";
 import { queryClient } from "@/config/query-client";
 import { supabase } from "@/lib/supabase";
+import { tryStorage } from "@/common/utils/try-storage";
 
 const storageKey = "locale";
 const listeners = new Set<() => void>();
@@ -38,10 +39,7 @@ export function getLocale() {
 function applyLocale(locale: Locale) {
   if (current !== undefined && current !== locale) void queryClient.invalidateQueries();
   current = locale;
-  try {
-    localStorage.setItem(storageKey, locale);
-    // eslint-disable-next-line no-empty
-  } catch {}
+  tryStorage(() => localStorage.setItem(storageKey, locale), undefined);
   document.documentElement.lang = locale;
   listeners.forEach((listener) => listener());
 }

@@ -1,9 +1,7 @@
 import { api, request, send } from "@/lib/api";
+import type { QuestionInput } from "./types";
 
-export async function askQuestion(
-  profileId: string,
-  json: { question: string; reportId?: string },
-) {
+export async function askQuestion(profileId: string, json: QuestionInput) {
   return request(api.profiles[":id"].questions.$post({ param: { id: profileId }, json }));
 }
 

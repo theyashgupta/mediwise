@@ -1,7 +1,7 @@
 import { getT } from "@/common/hooks/use-locale";
 import { api, request, send } from "@/lib/api";
 import type { CreateReportInput, ReportNoteInput, ReportTitleInput } from "@mediwise/shared";
-import type { LinkKind } from "./types";
+import type { LinkInput, UpdateLinkInput } from "./types";
 
 export async function createReport(input: CreateReportInput) {
   return request(api.reports.$post({ json: input }));
@@ -45,8 +45,8 @@ export async function linkReports({
   kind,
 }: {
   reportId: string;
-  otherId: string;
-  kind: LinkKind;
+  otherId: LinkInput["reportId"];
+  kind: LinkInput["kind"];
 }) {
   return request(
     api.reports[":id"].links.$post({
@@ -60,10 +60,9 @@ export async function updateLink({
   reportId,
   linkId,
   state,
-}: {
+}: UpdateLinkInput & {
   reportId: string;
   linkId: string;
-  state: "confirmed" | "dismissed";
 }) {
   return request(
     api.reports[":id"].links[":linkId"].$patch({

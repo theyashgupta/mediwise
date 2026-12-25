@@ -1,16 +1,15 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Camera, CircleAlert, LoaderCircle } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Camera, CircleAlert } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/common/hooks/use-locale";
 import { PageHeader } from "@/common/components/page-header";
 import { ProblemError } from "@/common/utils/problem-error";
-import { Button } from "@/common/components/controls/button";
-import { creditsLeftLabel } from "@/modules/credits";
 import { useSession } from "@/modules/auth";
 import { ConsentGateContainer, useMe, useRefreshConsents } from "@/modules/me";
 import { ProfileSwitcherContainer, useActiveProfile } from "@/modules/profiles";
 import { DropZone } from "../components/drop-zone";
 import { FilePreviewList } from "../components/file-preview-list";
+import { UploadActions } from "../components/upload-actions";
 import { sharedFilesLine } from "../config/shared-files";
 import { usePhotoFlags } from "../hooks/use-photo-flags";
 import { useSelectedFiles } from "../hooks/use-selected-files";
@@ -108,33 +107,15 @@ export function UploadReportContainer() {
                 ))}
               </ul>
             )}
-            <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-2 text-sm">
-              <span className="text-muted-foreground">{t.reports.upload.reportFor}</span>
-              <span className="ml-auto">
-                <ProfileSwitcherContainer />
-              </span>
-            </div>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-              <Button
-                size="lg"
-                data-testid="upload-submit"
-                onClick={submit}
-                disabled={
-                  !profile || selected.files.length === 0 || selected.errors.length > 0 || uploading
-                }
-              >
-                {uploading && <LoaderCircle className="animate-spin" aria-hidden />}
-                {uploading ? t.reports.upload.uploading : t.reports.upload.submit}
-              </Button>
-              {me.data && (
-                <Link
-                  to="/credits"
-                  className="inline-flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:underline md:min-h-0"
-                >
-                  {creditsLeftLabel(me.data.credits)}
-                </Link>
-              )}
-            </div>
+            <UploadActions
+              switcher={<ProfileSwitcherContainer />}
+              credits={me.data?.credits}
+              uploading={uploading}
+              disabled={
+                !profile || selected.files.length === 0 || selected.errors.length > 0 || uploading
+              }
+              onSubmit={submit}
+            />
           </div>
         </ConsentGateContainer>
       </div>

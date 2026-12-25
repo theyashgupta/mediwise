@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { tryStorage } from "@/common/utils/try-storage";
 
 /**
  * Remembers in session storage that the user dismissed a prompt, until the tab closes.
@@ -8,18 +9,11 @@ import { useState } from "react";
  */
 export function useDismissedForSession(key: string) {
   const [dismissed, setDismissed] = useState(() => {
-    try {
-      return sessionStorage.getItem(key) === "1";
-    } catch {
-      return false;
-    }
+    return tryStorage(() => sessionStorage.getItem(key) === "1", false);
   });
   function dismiss() {
     setDismissed(true);
-    try {
-      sessionStorage.setItem(key, "1");
-      // eslint-disable-next-line no-empty
-    } catch {}
+    tryStorage(() => sessionStorage.setItem(key, "1"), undefined);
   }
   return [dismissed, dismiss] as const;
 }

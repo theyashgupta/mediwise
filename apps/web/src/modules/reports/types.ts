@@ -1,4 +1,4 @@
-import type { InferResponseType } from "hono/client";
+import type { InferRequestType, InferResponseType } from "hono/client";
 import type { api } from "@/lib/api";
 
 export type ReportSummary = InferResponseType<typeof api.reports.$get, 200>["items"][number];
@@ -37,3 +37,9 @@ export type ExportReport = Omit<SharedReport["report"], "studies"> & {
 };
 
 export type ExportDetail = [term: string, detail: string | null | undefined];
+
+export type LinkInput = InferRequestType<(typeof api.reports)[":id"]["links"]["$post"]>["json"];
+
+export type UpdateLinkInput = InferRequestType<
+  (typeof api.reports)[":id"]["links"][":linkId"]["$patch"]
+>["json"];
