@@ -1,6 +1,61 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "./deleted-accounts.js";
-import { assistantQuestions, creditsLedger, profiles, reports } from "./schema.js";
+import {
+  assistantQuestions,
+  creditsLedger,
+  profiles,
+  reportFiles,
+  reportMarkers,
+  reports,
+} from "./schema.js";
+import type { Cipher } from "./user-keys.js";
+
+export const reportColumns = {
+  id: reports.id,
+  profileId: reports.profileId,
+  status: reports.status,
+  error: reports.error,
+  labName: reports.labName,
+  title: reports.title,
+  titleEdited: reports.titleEdited,
+  collectedAt: reports.collectedAt,
+  reportedAt: reports.reportedAt,
+  dateAmbiguous: reports.dateAmbiguous,
+  score: reports.score,
+  tier: reports.tier,
+  coverage: reports.coverage,
+  verdict: reports.verdict,
+  note: reports.note,
+  markerCount: sql<number>`(select (count(distinct ${reportMarkers}.${sql.identifier("marker_key")}) + count(*) filter (where ${reportMarkers}.${sql.identifier("marker_key")} is null))::int from ${reportMarkers} where ${reportMarkers}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")})`,
+  createdAt: reports.createdAt,
+};
+
+export const openReport =
+  (cipher: Cipher) =>
+  <
+    T extends {
+      title: string | null;
+      note?: string | null;
+      error?: string | null;
+      fileNames?: string[];
+    },
+  >(
+    row: T,
+  ) => ({
+    ...row,
+    title: cipher.decrypt(row.title),
+    ...(row.note !== undefined && { note: cipher.decrypt(row.note) }),
+    ...(row.error !== undefined && { error: cipher.decrypt(row.error) }),
+    ...(row.fileNames && { fileNames: row.fileNames.map(cipher.decrypt) }),
+  });
+
+export const markerLabName = sql<
+  string | null
+>`case when ${reportMarkers.reportFileId} is null then ${reports.labName} else ${reportFiles.labName} end`;
+
+export const reportFileNames = sql<
+  string[]
+>`coalesce((select array_agg(${reportFiles}.${sql.identifier("name")} order by ${reportFiles}.${sql.identifier("page_index")}) from ${reportFiles} where ${reportFiles}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")} and ${reportFiles}.${sql.identifier("name")} is not null and ${reportFiles}.${sql.identifier("skip_reason")} is null), '{}')`;
 
 export const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
 

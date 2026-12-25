@@ -65,12 +65,7 @@ function repoExports(files: Map<string, string>) {
 }
 
 test("A2 module indexes keep repo values private", () => {
-  const legacy: Record<string, string> = {
-    "reports#markerLabName": "Selects the lab for a marker across report files.",
-    "reports#openReport": "Decrypts shared report rows.",
-    "reports#reportColumns": "Shares the report column selection.",
-    "reports#reportFileNames": "Loads filenames for report output.",
-  };
+  const legacy: Record<string, string> = {};
   expect(current.A2).toEqual(Object.keys(legacy).sort());
   const index = `
     export * from "./a.repo.js";
@@ -273,9 +268,7 @@ const pinned = {
     "eval/review-assistant.ts": "Closes the pool after review.",
     "jobs/worker.ts": "Claims jobs in a transaction.",
   },
-  repo: {
-    "modules/reports/index.ts": "Exports report selection and decryption helpers.",
-  },
+  repo: {},
   sdk: {
     "eval/eval-assistant.ts": "Counts tokens for assistant evaluation.",
     "lib/anthropic.ts": "Creates the Anthropic client.",
@@ -342,7 +335,8 @@ test("A9 repo comparison counts cannot drift", () => {
     "modules/episodes/episodes.repo.ts#1": "Checks whether a report left its episode.",
     "modules/findings/findings.repo.ts#1": "Matches measurements to studies.",
     "modules/links/links.repo.ts#2": "Identifies the other linked report.",
-    "modules/reports/reports.repo.ts#7": "Checks optional fields, study IDs and job states.",
+    "modules/reports/reports.repo.ts#2":
+      "Checks for an optional title and groups measurements by study ID.",
     "modules/storage-deletions/storage-deletions.repo.ts#1": "Checks for a path cursor.",
   };
   expect(counts("comparisons")).toEqual(Object.keys(legacy).sort());
@@ -368,7 +362,7 @@ test("A9b module repo and route decisions cannot drift", () => {
     "modules/payments/payments.repo.ts#2": "Detects duplicate purchase and refund inserts.",
     "modules/payments/payments.routes.ts#1": "Checks the payments flag.",
     "modules/profiles/profiles.repo.ts#3": "Checks profile changes and picks the marker lab.",
-    "modules/reports/reports.repo.ts#31": "Guards keys and batches, selects lab and title.",
+    "modules/reports/reports.repo.ts#30": "Guards keys and batches and selects the title.",
     "modules/shares/shares.repo.ts#1": "Requires a row from the share insert.",
     "modules/spend/spend.routes.ts#1": "Restricts spend to the configured admin.",
     "modules/trends/trends.repo.ts#2": "Applies optional marker filters.",

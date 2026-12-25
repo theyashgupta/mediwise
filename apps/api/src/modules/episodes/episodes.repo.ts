@@ -1,10 +1,9 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
-import { visitDate } from "../../db/fragments.js";
+import { reportColumns, visitDate } from "../../db/fragments.js";
 import { type CachedSentences, episodes, profiles, reports } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForEpisode, cipherForProfile } from "../../db/user-keys.js";
-import { reportColumns } from "../reports/index.js";
 
 const openEpisode =
   (cipher: Cipher) =>

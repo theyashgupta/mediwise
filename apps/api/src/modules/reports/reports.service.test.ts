@@ -1,5 +1,6 @@
+import { reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
-import { deleteReport, listReports } from "./reports.service.js";
+import { deleteReport, isUnfinished, listReports } from "./reports.service.js";
 
 const edge = vi.hoisted(() => {
   const queued = new Set<string>();
@@ -41,3 +42,7 @@ test.each(["report", "stale draft"])(
     expect(objects.size).toBe(0);
   },
 );
+
+test("only queued, paused and failed reports qualify for a refund check on deletion", () => {
+  expect(reportStatuses.filter(isUnfinished)).toEqual(["queued", "paused", "failed"]);
+});

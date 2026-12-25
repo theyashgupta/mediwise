@@ -29,13 +29,15 @@ import {
   insertSelfProfileIfMissing,
 } from "../modules/profiles/profiles.repo.js";
 import {
-  deleteDraftsCreatedBefore,
-  deleteReport,
   insertDraftReport,
   queueDraftReport,
   requeueFailedReport,
   saveReportResult,
 } from "../modules/reports/reports.repo.js";
+import {
+  deleteDraftsCreatedBefore,
+  deleteReportById as deleteReport,
+} from "../modules/reports/reports.service.js";
 import { processReport } from "../modules/reports/process-report.service.js";
 import { deleteOldDrafts } from "../modules/retention/retention.repo.js";
 import { db } from "./client.js";
