@@ -20,6 +20,7 @@ import {
   findCreditUsage,
   markerLabName,
   openReport,
+  prepareReportStatus,
   refundHeldCredits,
   reportColumns,
   reportFileNames,
@@ -373,17 +374,41 @@ export async function fillDateOfBirth(
     .where(and(eq(profiles.id, profileId), isNull(profiles.dateOfBirth)));
 }
 
+export async function findReportStatus(id: string) {
+  const [row] = await db.select({ status: reports.status }).from(reports).where(eq(reports.id, id));
+  return row?.status;
+}
+
 export async function updateReportStatus(
   id: string,
   status: "processing" | "paused" | "failed",
   error: string | null = null,
+  skip: (current: ReportStatus) => boolean = () => false,
+  refund: (next: ReportStatus) => boolean = () => false,
 ) {
-  const cipher = await cipherForReport(id);
-  if (!cipher) return;
-  await db
-    .update(reports)
-    .set({ status, error: cipher.encrypt(error) })
+  const [owner] = await db
+    .select({ userId: profiles.ownerUserId })
+    .from(reports)
+    .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(eq(reports.id, id));
+  if (!owner) return "missing";
+  const change = await prepareReportStatus(cipherFor(owner.userId), id, status, error);
+  const result = await db.transaction(async (tx) => {
+    await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return "missing" as const;
+    const [row] = await tx
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, id))
+      .for("no key update");
+    if (!row) return "missing" as const;
+    if (skip(row.status)) return "skipped" as const;
+    if (refund(status)) await refundHeldCredits(tx, owner.userId, [id]);
+    await change.write(tx);
+    return "updated" as const;
+  });
+  change.rethrowAfterCommit();
+  return result;
 }
 
 type ReportResult = Omit<
@@ -404,7 +429,8 @@ export async function saveReportResult(
   }[] = [],
   findingRows: (typeof findings.$inferInsert)[] = [],
   fileLabs: { id: string; labName: string | null }[] = [],
-): Promise<boolean> {
+  skip: (current: ReportStatus) => boolean = () => false,
+): Promise<boolean | "skipped"> {
   const cipher = await cipherForReport(id);
   if (!cipher) return false;
   const { title: plainTitle, doctorQuestions, narrative, ...rest } = report;
@@ -424,11 +450,12 @@ export async function saveReportResult(
     await lockUserCredits(tx, owner.userId);
     if (await isAccountDeleted(owner.userId, tx)) return false;
     const [locked] = await tx
-      .select({ id: reports.id })
+      .select({ status: reports.status })
       .from(reports)
       .where(eq(reports.id, id))
       .for("no key update");
     if (!locked) return false;
+    if (skip(locked.status)) return "skipped" as const;
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)

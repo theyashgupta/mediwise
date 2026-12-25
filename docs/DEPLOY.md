@@ -738,7 +738,11 @@ Content:
 
 The worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. Only the worker log shows these warnings. The worker sends no email.
 
+The scheduled Keep-alive workflow checks `GET /health/reads` twice a day. GitHub emails the maintainer if the run fails. An abandoned read or a database error gives a 503 response. The API caches the result for five minutes per process. The response contains no report IDs or counts. Render still checks `/health`.
+
 ### Return a held credit
+
+If the API reads check fails, check the worker log. If you see no abandoned reads, check the database connection. Allow 15 minutes for the next worker check.
 
 Look in the worker log for `alert kind=abandoned reports=<count> ids=...`. The newest read job failed, but the report is still queued, processing or paused. The report may still hold a credit. The log shows only the first 10 report IDs.
 
@@ -758,7 +762,7 @@ curl -i -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$API_URL/admin/reports/
 
 A 204 response means the API marked the report as failed. The API returns the credit only if the report still holds it. A second release or a newer retry gives a 404 response.
 
-Repeat steps 8 and 9 for each remaining ID in the log. After you release the first 10 reports, the next check shows up to 10 more IDs.
+Repeat steps 8 and 9 for each remaining ID in the log. The next worker check shows up to 10 more IDs. Wait five minutes after the last release. Check `GET /health/reads` again for a 200 response.
 
 ## Payments (Cashfree)
 

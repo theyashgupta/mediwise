@@ -5,7 +5,11 @@ import sharp from "sharp";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../config/env.js";
 import { parkIfOverBudget } from "../jobs/budget.js";
-import { handleProcessReport } from "../jobs/process-report.job.js";
+import {
+  failProcessReport,
+  handleProcessReport,
+  pauseProcessReport,
+} from "../jobs/process-report.job.js";
 import * as storage from "../lib/storage.js";
 import { insertClearedQuestion, insertQuestion } from "../modules/assistant/assistant.repo.js";
 import { insertConsents } from "../modules/consents/consents.repo.js";
@@ -436,7 +440,8 @@ test("A report save does not deadlock with account deletion.", async () => {
     { id: film, reportId, storagePath: film, mime: "image/jpeg", size: 1, pageIndex: 1 },
   ]);
 
-  let pending: Promise<PromiseSettledResult<boolean>[]> | undefined;
+  type Saved = Awaited<ReturnType<typeof saveReportResult>>;
+  let pending: Promise<PromiseSettledResult<Saved>[]> | undefined;
   const deletion = db.transaction(async (tx) => {
     await lockUserCredits(tx, userId);
     await tx.select().from(reportFiles).where(eq(reportFiles.id, film)).for("update");
@@ -1022,3 +1027,67 @@ test.each(["detector", "user"] as const)(
     expect(rows).toMatchObject([{ ...link, createdBy }]);
   },
 );
+
+test.each(["run", "fail", "pause"])(
+  "a competing save protects a finished report from a late %s",
+  async (action) => {
+    const { userId, reportId, payload, download } = await film();
+    await cipherFor(userId);
+    await debitReportCredit(reportId);
+    let pending: Promise<void> | undefined;
+    await db.transaction(async (tx) => {
+      await lockUserCredits(tx, userId);
+      await tx.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+      pending =
+        action === "run"
+          ? handleProcessReport(payload, reportUsage())
+          : action === "fail"
+            ? failProcessReport(payload, new Error("Stopped"))
+            : pauseProcessReport(payload);
+      await blockedPid(tx);
+    });
+    await pending;
+    expect(download).not.toHaveBeenCalled();
+    const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+    expect(report?.status).toBe("done");
+    expect(await findBalance(userId)).toBe(0);
+    expect(await refundCount(reportId)).toBe(0);
+  },
+);
+
+test("a rerun skips a finished report even without an upload debit", async () => {
+  const { userId, reportId, payload, download } = await film();
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  await handleProcessReport(payload, reportUsage());
+  expect(download).not.toHaveBeenCalled();
+  expect(await findBalance(userId)).toBe(1);
+});
+
+test("parking after deletion starts its unfinished scan restores the credit before resume", async () => {
+  const { userId, profileId, reportId, job } = await runningReportAtBudgetCap();
+  await cipherFor(userId);
+  const draft = randomUUID();
+  await db.insert(reports).values({ id: draft, profileId, sourceKind: "pdf", status: "draft" });
+  let deleting: Promise<void> | undefined;
+  let parking: Promise<boolean> | undefined;
+  await db.transaction(async (tx) => {
+    await tx.select().from(reports).where(eq(reports.id, draft)).for("update");
+    deleting = deleteProfile(userId, profileId);
+    const pid = await blockedPid(tx);
+    let finished = false;
+    parking = parkIfOverBudget(job).finally(() => {
+      finished = true;
+    });
+    await vi.waitFor(async () => {
+      const waiting = await tx.execute(sql`
+        select pid from pg_locks where not granted and locktype = 'advisory'
+        and ${pid}::int = any(pg_blocking_pids(pid))
+      `);
+      expect(finished || waiting.length > 0).toBe(true);
+    });
+  });
+  await deleting;
+  expect(await parking).toBe(true);
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});

@@ -1,9 +1,48 @@
 import { healthResponseSchema } from "@mediwise/shared";
-import { expect, test } from "vitest";
+import { Hono } from "hono";
+import { expect, test, vi } from "vitest";
+import { handleError } from "../../common/problem.js";
 import { healthRoutes } from "./health.routes.js";
 
 test("GET /health returns ok with the current time", async () => {
   const res = await healthRoutes.request("/");
   expect(res.status).toBe(200);
   expect(healthResponseSchema.parse(await res.json()).status).toBe("ok");
+});
+
+const list = vi.hoisted(() => vi.fn<() => Promise<string[]>>());
+vi.mock("../admin/admin.repo.js", () => ({ listAbandonedReportIds: list }));
+
+test("read health shares a five-minute answer and hides abandoned reads and database errors", async () => {
+  vi.useFakeTimers();
+  try {
+    const app = new Hono().route("/health", healthRoutes).onError(handleError);
+    const read = () => app.request("/health/reads");
+    list
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(["private-id"])
+      .mockRejectedValueOnce(new Error("private error"));
+    for (const res of await Promise.all([read(), read()])) {
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: "ok" });
+    }
+    vi.advanceTimersByTime(299_999);
+    expect((await read()).status).toBe(200);
+    vi.advanceTimersByTime(1);
+    for (const elapsed of [0, 299_999, 1]) {
+      vi.advanceTimersByTime(elapsed);
+      const res = await read();
+      expect(res.status).toBe(503);
+      expect(res.headers.get("content-type")).toContain("application/problem+json");
+      expect(await res.json()).toEqual({
+        type: "about:blank",
+        title: "Report reads need attention",
+        status: 503,
+      });
+    }
+    expect(list).toHaveBeenCalledTimes(3);
+    expect((await app.request("/health")).status).toBe(200);
+  } finally {
+    vi.useRealTimers();
+  }
 });

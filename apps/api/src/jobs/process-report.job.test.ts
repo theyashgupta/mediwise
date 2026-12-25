@@ -108,6 +108,7 @@ const edge = vi.hoisted(() => ({
   queued: [] as string[],
   removed: [] as string[],
   deleted: false,
+  status: "queued",
   credits: { balance: 1, held: 0 },
   dateOfBirth: "1986-05-20" as string | null,
   filledBirths: [] as unknown[][],
@@ -150,7 +151,13 @@ vi.mock("../middleware/logger.js", () => ({
 }));
 vi.mock("../db/deleted-accounts.js", () => ({ isAccountDeleted: async () => false }));
 vi.mock("../modules/credits/credits.repo.js", () => ({
-  debitReportCredit: async () => {
+  debitReportCredit: async (
+    _id: string,
+    _held: unknown,
+    _balance: unknown,
+    skip: (status: string) => boolean,
+  ) => {
+    if (skip(edge.status)) return "skipped";
     if (edge.deleted) return "deleted";
     if (edge.credits.held < 0) return true;
     if (edge.credits.balance < 1) return false;
@@ -183,7 +190,21 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
     if (row && file.skipReason) edge.queued.push(row.storagePath);
     return !!row;
   },
-  updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
+  updateReportStatus: (
+    id: string,
+    status: string,
+    error: string | null,
+    skip: (status: string) => boolean,
+    refund?: (next: string) => boolean,
+  ) => {
+    if (skip(edge.status)) return Promise.resolve("skipped");
+    edge.statuses.push(error ? [id, status, error] : [id, status]);
+    if (refund?.(status) && edge.credits.held < 0) {
+      edge.credits.balance++;
+      edge.credits.held++;
+    }
+    return Promise.resolve("updated");
+  },
   saveReportResult: async (...args: unknown[]) => {
     edge.saved.push(args);
     return true;
@@ -305,6 +326,7 @@ beforeEach(() => {
   edge.deleteDuringUpload = false;
   edge.queued.length = 0;
   edge.deleted = false;
+  edge.status = "queued";
   edge.credits = { balance: 1, held: 0 };
   edge.dateOfBirth = "1986-05-20";
   edge.filledBirths.length = 0;
@@ -1373,4 +1395,16 @@ test("a later ultrasound of the same region with no alert line settles the mass 
   expect(report.narrative.sections[0]?.sentences.map(({ text }) => text)).toEqual([
     "Most markers are optimal.",
   ]);
+});
+
+test("a finished read keeps its debit and result through a rerun, failure and pause", async () => {
+  edge.status = "done";
+  edge.credits = { balance: 0, held: -1 };
+  await read();
+  await failProcessReport({ reportId }, new Error("Worker stopped"));
+  await pauseProcessReport({ reportId });
+  expect(edge.credits).toEqual({ balance: 0, held: -1 });
+  expect(edge.statuses).toEqual([]);
+  expect(edge.saved).toEqual([]);
+  expect(edge.create).not.toHaveBeenCalled();
 });

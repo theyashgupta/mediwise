@@ -71,6 +71,37 @@ export const isSelfOf = (ownerUserId: string) =>
 
 export const balance = sql<number>`coalesce(sum(${creditsLedger.delta}), 0)::int`;
 
+export async function prepareReportStatus(
+  key: Promise<Cipher>,
+  id: string,
+  status: "processing" | "paused" | "failed",
+  message: string | null,
+) {
+  const encrypt = await key.then(
+    (cipher) => () => cipher.encrypt(message),
+    (cause: unknown) => () => {
+      throw cause;
+    },
+  );
+  let failure: { cause: unknown } | undefined;
+  return {
+    async write(tx: Tx) {
+      try {
+        const error = encrypt();
+        await tx.transaction(async (savepoint) => {
+          await savepoint.update(reports).set({ status, error }).where(eq(reports.id, id));
+        });
+      } catch (cause) {
+        failure = { cause };
+      }
+    },
+    rethrowAfterCommit() {
+      if (!failure) return;
+      throw failure.cause;
+    },
+  };
+}
+
 export async function refundHeldCredits(tx: Tx, ownerUserId: string, unfinished: string[]) {
   if (unfinished.length === 0) return;
   await lockActiveAccount(tx, ownerUserId);

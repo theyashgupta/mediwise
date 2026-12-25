@@ -4,7 +4,11 @@ import { type ReportUsage, reportUsage, usageTotals } from "../modules/extractio
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
 import { claimJob, type Job, updateJob } from "./jobs.repo.js";
-import { failProcessReport, handleProcessReport } from "./process-report.job.js";
+import {
+  failProcessReport,
+  finishedProcessReport,
+  handleProcessReport,
+} from "./process-report.job.js";
 
 type Handler = {
   run: (payload: unknown, usage: ReportUsage) => Promise<void>;
@@ -76,7 +80,22 @@ async function tick() {
     await logAlerts();
     await sweepIfDue();
     const job = await claimJob();
-    if (job && (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job)))) {
+    if (!job) return;
+    if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      await updateJob(
+        job.id,
+        {
+          status: "done",
+          error: null,
+          usage: job.usage,
+          inputTokens: job.inputTokens,
+          outputTokens: job.outputTokens,
+        },
+        false,
+      );
+      return;
+    }
+    if (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job))) {
       await runJob(job);
     }
   } catch (error) {
