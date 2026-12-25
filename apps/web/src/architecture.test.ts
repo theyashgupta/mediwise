@@ -600,6 +600,50 @@ test.each(Object.keys(current.hits))("%s has no new or stale entries", (rule) =>
   expect(current.hits[rule]!.slice().sort()).toEqual(Object.keys(legacy[rule]!).sort());
 });
 
+function deadcodeKeys(source: string) {
+  const tree = parse("web-deadcode.mjs", source);
+  const list = tree.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations)
+    .find((declaration) => declaration.name.getText() === "legacy")?.initializer;
+  if (!list || !ts.isObjectLiteralExpression(list))
+    throw new Error("Expected the web dead-code legacy list");
+  return list.properties.map((property) => {
+    if (!ts.isPropertyAssignment(property) || !ts.isStringLiteral(property.name))
+      throw new Error("Expected literal web dead-code keys");
+    return property.name.text;
+  });
+}
+
+function checkPilot(lists: typeof legacy, script: string) {
+  const keys = [
+    ...Object.values(lists).flatMap((list) => Object.keys(list)),
+    ...deadcodeKeys(script),
+  ];
+  const hits = keys.filter((key) =>
+    /(^|\/)(modules\/year-review(\/|#|$)|routes\/.*\byear-review\.tsx?(#|$))/.test(key),
+  );
+  expect(hits, "Remove year-review violations before using it as the module to copy.").toEqual([]);
+}
+
+test("the module to copy is in no legacy list", () => {
+  checkPilot(legacy, read("../../../scripts/web-deadcode.mjs"));
+  const empty = "const legacy = {};";
+  const entry = { "modules/year-review/api.ts#1": "Copied response." };
+  for (const rule of Object.keys(legacy))
+    expect(() => checkPilot({ [rule]: entry }, empty)).toThrow("year-review");
+  expect(() =>
+    checkPilot({ WA7: { "routes/_app/year-review.tsx#1": "Inline guard." } }, empty),
+  ).toThrow("year-review");
+  expect(() =>
+    checkPilot(
+      {},
+      'const legacy = {"modules/year-review/api.ts#getYearReview":"Only used in tests."};',
+    ),
+  ).toThrow("year-review");
+  checkPilot({ WA1: { "modules/year-review-extra/api.ts#1": "Different module." } }, empty);
+});
+
 const fixture = (file: string, code: string) => scan([file], () => code).hits;
 test("module files and their tests follow the layer names", () => {
   for (const file of [

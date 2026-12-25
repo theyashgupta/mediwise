@@ -1,4 +1,3 @@
-import { problemError } from "@/common/utils/problem-error";
 import { api, request } from "@/lib/api";
 
 /**
@@ -10,8 +9,7 @@ import { api, request } from "@/lib/api";
 export async function getYearReview(profileId: string) {
   const res = await api.profiles[":id"]["year-review"].$get({ param: { id: profileId } });
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }
 
 /** Asks the API to write the intro of a year in review, the only year in review call that can reach Claude. */

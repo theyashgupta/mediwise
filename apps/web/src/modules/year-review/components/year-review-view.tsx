@@ -8,20 +8,13 @@ import { Button } from "@/common/components/controls/button";
 import { cn } from "@/lib/utils";
 import { MarkerValue } from "@/modules/reports";
 import { formatReviewDate } from "../config/year-review";
-import type { Reading, YearReview } from "../types";
+import type { MarkerInfo, Reading, YearReview } from "../types";
 
 type YearReviewViewProps = {
   review: YearReview;
   writingIntro: boolean;
   introError: boolean;
   onWriteIntro: () => void;
-};
-
-type MarkerInfo = {
-  markerKey: string;
-  name: string;
-  unit: string | null;
-  precision: number;
 };
 
 const directionStyles = {
@@ -68,7 +61,7 @@ function ChangeList({
   items,
   status = true,
 }: {
-  items: (MarkerInfo & { from: Reading; to: Reading; direction?: "improved" | "worsened" })[];
+  items: YearReview["moved" | "stillAtRisk"];
   status?: boolean;
 }) {
   const t = useT();
@@ -85,7 +78,7 @@ function ChangeList({
             <ArrowRight className="size-4 text-muted-foreground" aria-label={t.yearReview.to} />
             <ReadingCell marker={item} reading={item.to} status={status} />
           </span>
-          {item.direction && (
+          {"direction" in item && item.direction && (
             <span
               className={cn(
                 "justify-self-start rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
