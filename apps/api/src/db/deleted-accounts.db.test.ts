@@ -18,6 +18,7 @@ import {
   debitReportCredit,
   refundReport as refundReportCredit,
 } from "../modules/credits/credits.service.js";
+import { insertEpisode } from "../modules/episodes/episodes.repo.js";
 import { deleteEpisode, setReportEpisode } from "../modules/episodes/episodes.service.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { insertDetectedLinks, upsertUserLink } from "../modules/links/links.repo.js";
@@ -328,6 +329,77 @@ test("A report save and profile deletion both finish without deadlocking.", asyn
   expect(results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
 });
 
+/** Model a delete visiting the last heap row first while the competing scan visits it last. */
+async function raceReportLocks(
+  reportIds: string[],
+  remove: () => Promise<unknown>,
+  compete: () => Promise<unknown>,
+) {
+  let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
+  const transaction = db.transaction.bind(db);
+  const spy = vi.spyOn(db, "transaction").mockImplementationOnce((callback, config) =>
+    transaction(async (tx) => {
+      const deleteRows = tx.delete.bind(tx);
+      tx.delete = (table) => {
+        const query = deleteRows(table);
+        const execute = query.execute;
+        query.execute = async (...args) => {
+          if (!pending) {
+            await tx
+              .select({ id: reports.id })
+              .from(reports)
+              .where(inArray(reports.id, reportIds))
+              .orderBy(sql`ctid desc`)
+              .limit(1)
+              .for("update");
+            pending = Promise.allSettled([compete()]);
+            await blockedPid(tx);
+          }
+          return execute(...args);
+        };
+        return query;
+      };
+      return callback(tx);
+    }, config),
+  );
+  try {
+    const results = await Promise.allSettled([remove()]);
+    results.push(...((await pending) ?? []));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+    }
+    expect(results).toHaveLength(2);
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test("Sweeping old drafts and deleting one owner's drafts across two profiles finish without deadlocking.", async () => {
+  const { userId, reportId } = await fixture();
+  const profileId = randomUUID();
+  await db.insert(profiles).values({
+    id: profileId,
+    ownerUserId: userId,
+    relation: "partner",
+    name: "Test",
+    ancestry: "unknown",
+  });
+  const createdAt = new Date("1900-01-01T00:00:00Z");
+  const cutoff = new Date(createdAt.getTime() + 1);
+  const otherId = randomUUID();
+  await db.update(reports).set({ status: "draft", createdAt }).where(eq(reports.id, reportId));
+  await db
+    .insert(reports)
+    .values({ id: otherId, profileId, sourceKind: "pdf", status: "draft", createdAt });
+  const ids = [reportId, otherId];
+  await raceReportLocks(
+    ids,
+    () => deleteDraftsCreatedBefore(userId, cutoff),
+    () => deleteOldDrafts(cutoff),
+  );
+  expect(await db.$count(reports, inArray(reports.id, ids))).toBe(0);
+});
+
 test.each(["retention sweep", "owner draft deletion"])(
   "Account deletion finishes without deadlocking with %s.",
   async (kind) => {
@@ -607,6 +679,33 @@ test("A debit waiting for report deletion takes no credit after the deletion com
   expect(results[1]).toMatchObject({ value: "deleted" });
 });
 
+test.each(["paused", "processing"] as const)(
+  "Deleting a profile refunds a %s report before its job resumes.",
+  async (status) => {
+    const { userId, profileId, reportId } = await fixture();
+    await insertGrant(userId, 1, "Test");
+    expect(await debitReportCredit(reportId)).toBe(true);
+    await db.update(reports).set({ status }).where(eq(reports.id, reportId));
+    const payload = { userId, reportId };
+    await db.insert(jobs).values({
+      userId,
+      kind: "process_report",
+      payload,
+      status: status === "paused" ? "paused_budget" : "queued",
+      attempts: 1,
+      runAfter: new Date(Date.now() + 60_000),
+    });
+
+    await deleteProfile(userId, profileId);
+    expect(await findBalance(userId)).toBe(1);
+    expect(await refundCount(reportId)).toBe(1);
+
+    await handleProcessReport(payload, reportUsage());
+    expect(await findBalance(userId)).toBe(1);
+    expect(await refundCount(reportId)).toBe(1);
+  },
+);
+
 test("A job refunds a previous debit when profile deletion removed the report before retry.", async () => {
   const { userId, profileId, reportId } = await fixture();
   await insertGrant(userId, 1, "Test");
@@ -747,6 +846,26 @@ test("Profile and episode deletion finish without deadlocking over a grouped rep
     { status: "fulfilled" },
     { status: "fulfilled" },
   ]);
+});
+
+test("Creating an episode from two reports and deleting their old episode finish without deadlocking.", async () => {
+  const { userId, profileId, reportId, episodeId } = await groupedReport();
+  const otherId = randomUUID();
+  await db
+    .insert(reports)
+    .values({ id: otherId, profileId, sourceKind: "pdf", status: "done", episodeId });
+  const ids = [reportId, otherId];
+  await raceReportLocks(
+    ids,
+    () => deleteEpisode(userId, episodeId),
+    () => insertEpisode({ profileId, name: "New", note: null, startedOn: "2025-01-01" }, ids),
+  );
+  const remaining = await db
+    .select({ id: episodes.id })
+    .from(episodes)
+    .where(eq(episodes.profileId, profileId));
+  expect(remaining).toHaveLength(1);
+  expect(await db.$count(reports, eq(reports.episodeId, remaining[0]!.id))).toBe(2);
 });
 
 test("Ungrouping a report and deleting its episode finish without deadlocking.", async () => {
