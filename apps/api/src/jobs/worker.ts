@@ -65,6 +65,7 @@ async function runJob(job: Job) {
       }
     }
     if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      log.warn(`${line} report=done error=${detail}`);
       return finish();
     }
     await updateJob(job.id, { status, error: message, ...tokens() }, !final);

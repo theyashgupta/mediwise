@@ -96,6 +96,8 @@ test("a failed job update on attempt three preserves the completed read and job"
   const { id, userId, reportId, download } = await filmJob(2);
   const update = vi.spyOn(jobsRepo, "updateJob").mockRejectedValueOnce(new Error("Write failed"));
   onTestFinished(() => update.mockRestore());
+  const warnings = vi.spyOn(log, "warn");
+  onTestFinished(() => warnings.mockRestore());
 
   await startWorker().stop();
 
@@ -104,6 +106,9 @@ test("a failed job update on attempt three preserves the completed read and job"
   expect(download).toHaveBeenCalledTimes(1);
   expect(report?.status).toBe("done");
   expect(job).toMatchObject({ attempts: 3, status: "done", error: null, inputTokens: 12 });
+  expect(warnings).toHaveBeenCalledWith(
+    `worker job=${id} kind=process_report attempt=3 report=done error=Write failed`,
+  );
   expect(await findBalance(userId)).toBe(0);
 });
 

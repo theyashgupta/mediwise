@@ -455,7 +455,7 @@ test("A report save does not deadlock with account deletion.", async () => {
     pending = Promise.allSettled([
       saveReportResult(
         reportId,
-        {},
+        { birth: { dateOfBirth: "1990-04-12", approximate: true } },
         [],
         [],
         [],
