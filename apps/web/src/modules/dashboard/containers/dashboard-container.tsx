@@ -49,7 +49,8 @@ export function DashboardContainer() {
   const large = useMediaQuery("(width >= 64rem)");
   const data = dashboard.data;
   const latest = data?.latest;
-  const waitingForEpisodes = latest && episodes.isLoading && episodes.failureCount === 0;
+  const waitingForEpisodes =
+    latest && episodes.isLoading && !episodes.isFetched && episodes.failureCount === 0;
   const isEmpty = data?.recent.length === 0;
   const lastFailed = data?.recent[0]?.status === "failed" ? data.recent[0] : undefined;
   const [birthPromptDismissed, dismissBirthPrompt] = useDismissedForSession(

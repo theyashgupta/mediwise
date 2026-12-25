@@ -413,6 +413,67 @@ test("Home shows Your family when the episodes request fails", async () => {
   expect(family).toBeTruthy();
 });
 
+function heldEpisodes() {
+  let start!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const respond = async () => {
+    start();
+    await pending;
+    return { episodes: [], proposal: null };
+  };
+  return { started, release, respond };
+}
+
+test("Your family stays on Home during a refetch after episodes failed", async () => {
+  const held = heldEpisodes();
+  let refetching = false;
+  overviewNetwork(overview, () => (refetching ? held.respond() : problem(500)));
+  await renderApp("/");
+  const family = { name: messages.en.dashboard.family.title };
+  const row = await screen.findByRole("region", family);
+
+  refetching = true;
+  const refetch = queryClient.refetchQueries({ queryKey: ["episodes"] });
+  try {
+    await act(async () => {
+      await held.started;
+      await new Promise<number>((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    });
+    expect(screen.queryByRole("region", family)).toBe(row);
+  } finally {
+    held.release();
+    await act(() => refetch);
+  }
+});
+
+test("Home shows Your family while the episodes request retries", async () => {
+  const defaults = queryClient.getDefaultOptions();
+  const held = heldEpisodes();
+  let attempts = 0;
+  overviewNetwork(overview, () => (++attempts === 1 ? problem(500) : held.respond()));
+  queryClient.setDefaultOptions({
+    ...defaults,
+    queries: { ...defaults.queries, retry: 1, retryDelay: 1 },
+  });
+  try {
+    await renderApp("/");
+    await held.started;
+    const family = await screen.findByRole("region", { name: messages.en.dashboard.family.title });
+    expect(family).toBeTruthy();
+  } finally {
+    held.release();
+    queryClient.setDefaultOptions(defaults);
+  }
+});
+
 const olderReport = {
   ...overview.recent[0],
   id: olderReportId,
