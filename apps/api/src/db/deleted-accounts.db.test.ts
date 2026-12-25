@@ -267,7 +267,7 @@ async function blockedPid(tx: Tx, blocker = sql`pg_backend_pid()`, lock?: "advis
 }
 
 async function raceAfterWrite(
-  target: typeof reports | typeof reportFiles,
+  target: typeof reports | typeof reportFiles | typeof profiles,
   first: () => Promise<unknown>,
   second: () => Promise<unknown>,
   lock?: "advisory",
@@ -730,7 +730,7 @@ test("Deleting a profile refunds an abandoned processing report exactly once.", 
   expect(await refundCount(reportId)).toBe(1);
 });
 
-test("Parking a running job after profile deletion refunds the report credit exactly once.", async () => {
+async function runningReportAtBudgetCap() {
   const { userId, profileId, reportId } = await fixture();
   await insertGrant(userId, 1, "Test");
   expect(await debitReportCredit(reportId)).toBe(true);
@@ -740,8 +740,6 @@ test("Parking a running job after profile deletion refunds the report credit exa
     .values({ userId, kind: "process_report", payload: { userId, reportId }, status: "running" })
     .returning();
 
-  await deleteProfile(userId, profileId);
-  expect(await findBalance(userId)).toBe(0);
   await db.insert(jobs).values({
     userId,
     kind: "process_report",
@@ -751,7 +749,28 @@ test("Parking a running job after profile deletion refunds the report credit exa
     outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000,
   });
 
-  expect(await parkIfOverBudget(job!)).toBe(true);
+  return { userId, profileId, reportId, job: job! };
+}
+
+test("Parking a running job after profile deletion refunds the report credit exactly once.", async () => {
+  const { userId, profileId, reportId, job } = await runningReportAtBudgetCap();
+  await deleteProfile(userId, profileId);
+  expect(await findBalance(userId)).toBe(0);
+  expect(await parkIfOverBudget(job)).toBe(true);
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
+test("Parking a running job during profile deletion refunds the report credit exactly once.", async () => {
+  const { userId, profileId, reportId, job } = await runningReportAtBudgetCap();
+  await cipherFor(userId);
+  const results = await raceAfterWrite(
+    profiles,
+    () => deleteProfile(userId, profileId),
+    () => parkIfOverBudget(job),
+  );
+
+  expect(results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled", value: true }]);
   expect(await findBalance(userId)).toBe(1);
   expect(await refundCount(reportId)).toBe(1);
 });
