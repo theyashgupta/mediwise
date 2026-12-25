@@ -352,11 +352,13 @@ test("an unscored static part does not fail a key and keeps the tested part", ()
 test("the session result and key source come from the stream", () => {
   const stdout = [
     '{"type":"system","subtype":"init","apiKeySource":"ANTHROPIC_API_KEY"}',
-    '{"type":"result","total_cost_usd":0.2,"is_error":false}',
+    '{"type":"result","subtype":"success","total_cost_usd":0.2,"is_error":false}',
   ].join("\n");
   expect(sessionResult({ status: 0, stdout })).toEqual({ cost: 0.2, ok: true });
   expect(keySource(stdout)).toBe("ANTHROPIC_API_KEY");
   expect(keySource('{"type":"result"}')).toBeUndefined();
+  const capped = stdout.replace('"success"', '"error_max_budget_usd"');
+  expect(sessionResult({ status: 0, stdout: capped })).toEqual({ cost: 0.2, ok: false });
 });
 
 test("a web run shares one budget, carries earlier spend and applies the web bars", () => {

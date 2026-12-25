@@ -196,9 +196,10 @@ function session(cwd, task, allowance) {
 
 export function sessionResult(child) {
   if (child.error) throw child.error;
-  const { total_cost_usd: cost, is_error } = JSON.parse(child.stdout.trim().split("\n").at(-1));
+  const result = JSON.parse(child.stdout.trim().split("\n").at(-1));
+  const { total_cost_usd: cost, is_error, subtype } = result;
   if (!Number.isFinite(cost) || cost < 0) throw new Error("Unknown session cost. Stopping.");
-  return { cost, ok: child.status === 0 && !is_error };
+  return { cost, ok: child.status === 0 && !is_error && subtype === "success" };
 }
 
 export function keySource(stdout) {
@@ -281,7 +282,8 @@ function attempt(commit, id, n, allowance, replay) {
     removeEvalFiles(cwd);
     git("add", "-A");
     /** A commit keeps the removed eval files out of the git status that the session sees. */
-    git("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty", "-m", "chore: base");
+    const unsigned = ["-c", "commit.gpgsign=false"];
+    git(...unsigned, "commit", "-q", "--no-verify", "--allow-empty", "-m", "chore: base");
     const tree = git("write-tree");
     const { passes, fetch, prepare } = runner(cwd);
     prepare();
@@ -294,7 +296,8 @@ function attempt(commit, id, n, allowance, replay) {
       writeFileSync(join(out, `${id}-${n}.jsonl`), child.stdout ?? "");
     }
     git("add", "-A");
-    writeFileSync(join(out, `${id}-${n}.diff`), git("diff", "--cached", tree) + "\n");
+    /** Git writes the file itself, because a trimmed diff is not a valid patch. */
+    git("diff", "--cached", `--output=${join(out, `${id}-${n}.diff`)}`, tree);
     const result = child ? sessionResult(child) : { cost: 0, ok: true };
     if (child) {
       console.log("session:", { id, n, cost: result.cost, ok: result.ok, out });
