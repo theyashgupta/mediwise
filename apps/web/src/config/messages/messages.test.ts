@@ -43,7 +43,6 @@ test("every Hindi string except a printed name contains Devanagari", () => {
 
 const src = join(import.meta.dirname, "../..");
 const skipped = [
-  "components/ui/",
   "config/messages/",
   "modules/admin/",
   "modules/kitchen-sink/",
@@ -88,10 +87,10 @@ function literalText(node: ts.Node) {
  * Finds user-facing text written in a source file instead of the message files.
  *
  * @remarks
- * It checks JSX text, copy attributes, copy properties such as `label`, and toast calls. Class names and keys never match these.
+ * It checks JSX text, copy attributes, copy properties such as `label`, toast calls and error constructors.
  */
-function hardCoded(path: string) {
-  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+function hardCoded(path: string, source: string) {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const found: string[] = [];
   const report = (node: ts.Node, text: string) => {
     const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
@@ -118,15 +117,74 @@ function hardCoded(path: string) {
     ) {
       check(node, node.arguments[0]);
     }
+    if (ts.isNewExpression(node) && node.expression.getText().endsWith("Error")) {
+      const message = node.arguments?.[0];
+      if (message && isCopy(literalText(message) ?? "")) {
+        report(node, message.getText());
+      }
+    }
     ts.forEachChild(node, visit);
   };
   visit(file);
   return found;
 }
 
+const pinned = {
+  'components/ui/chart.tsx:33 "useChart must be used within a <ChartContainer />"':
+    "Chart context assertion for developers.",
+  "components/ui/dialog.tsx:79 Close": "DialogContent disables the generated close button.",
+  "components/ui/dialog.tsx:118 Close": "No caller enables the optional DialogFooter close button.",
+  'components/ui/form.tsx:53 "useFormField should be used within <FormField>"':
+    "Form field context assertion for developers.",
+  "components/ui/sheet.tsx:78 Close": "SheetContent disables the generated close button.",
+  'lib/supabase.ts:7 "supabaseKey is required."':
+    "Startup configuration check before the app renders.",
+  'modules/assistant/config/ask-search.ts:6 "Invalid ask search"':
+    "The router passes an object to the ask search validator.",
+  'modules/auth/config/login-search.ts:3 "Invalid login search"':
+    "The router passes an object to the login search validator.",
+  "modules/me/api.ts:18 `HTTP ${res.status}`":
+    "Account views read data or show a translated load error.",
+  "modules/payments/api.ts:11 `HTTP ${res.status}`":
+    "Purchase status reads order data and never renders query errors.",
+  "modules/payments/api.ts:17 `HTTP ${res.status}`": "The packs view shows payments.buy.loadError.",
+  'modules/payments/api.ts:37 "Cashfree checkout did not load"':
+    "A missing Cashfree client shows payments.buy.checkoutError.",
+  'modules/payments/api.ts:38 "Cashfree checkout did not load"':
+    "A script load failure shows payments.buy.checkoutError.",
+  'modules/reports/hooks/use-photo-flags.ts:19 "No canvas"':
+    "Photo checks return only flag data and discard errors.",
+  "test/render-app.tsx:111 `Failed to fetch ${method} ${url.pathname}`":
+    "Test helper for missing mock requests.",
+};
+
 test("no user-facing text in apps/web/src sits outside the message files", () => {
   const files = sourceFiles(src).filter(
     (path) => !skipped.some((skip) => relative(src, path).startsWith(skip)),
   );
-  expect(files.flatMap(hardCoded)).toEqual([]);
+  const found = files.flatMap((path) => hardCoded(path, readFileSync(path, "utf8")));
+  expect(found.sort()).toEqual(Object.keys(pinned).sort());
+});
+
+test("the tab and deletion instructions name the same screen", () => {
+  expect(messages.en.shell.tabs.profiles).toBe("Profiles");
+  expect(messages.hi.shell.tabs.profiles).toBe("प्रोफ़ाइल");
+  expect(messages.en.payments.deletion.remove).toMatch(/^Open Profiles\./);
+  expect(messages.hi.payments.deletion.remove).toMatch(/^प्रोफ़ाइल खोलें।/);
+});
+
+test("the scan reports UI text and error messages but ignores unrelated constructors", () => {
+  const path = "components/ui/sample.tsx";
+  expect(
+    hardCoded(
+      join(src, path),
+      [
+        "<span>Close</span>;",
+        'new Error("Failed");',
+        "new ProblemError(`HTTP ${status}`);",
+        'new URL("https://example.com");',
+        'new Set("letters");',
+      ].join("\n"),
+    ),
+  ).toEqual([`${path}:1 Close`, `${path}:2 "Failed"`, path + ":3 `HTTP ${status}`"]);
 });

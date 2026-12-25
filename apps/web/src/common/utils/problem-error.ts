@@ -1,3 +1,4 @@
+import { getT } from "@/common/hooks/use-locale";
 import { z } from "zod";
 
 const problemSchema = z.object({ title: z.string(), detail: z.string().optional() });
@@ -21,13 +22,9 @@ export class ProblemError extends Error {
 export async function problemError(res: { status: number; json(): Promise<unknown> }) {
   const parsed = problemSchema.safeParse(await res.json().catch(() => undefined));
   if (res.status >= 500 && (res.status === 500 || !parsed.success)) {
-    return new ProblemError(
-      "We could not complete this request. Try again in a few minutes.",
-      res.status,
-    );
+    return new ProblemError(getT().common.requestFailed, res.status);
   }
-  if (!parsed.success)
-    return new ProblemError(`Something went wrong (HTTP ${res.status})`, res.status);
+  if (!parsed.success) return new ProblemError(getT().common.httpError(res.status), res.status);
   return new ProblemError(
     [parsed.data.title, parsed.data.detail].filter(Boolean).join(". "),
     res.status,

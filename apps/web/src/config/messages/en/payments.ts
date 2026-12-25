@@ -20,7 +20,7 @@ export const payments = {
       "MediWise deletes your profiles, reports, uploaded files and sign-in. If a file removal fails, MediWise tries again. You cannot undo this.",
     family: "Remove one family profile",
     remove:
-      "Open Family on your phone or Profiles on a larger screen. Select the trash icon next to the family member’s name. Select Remove. MediWise deletes that profile, its reports and their files. It also deletes the assistant questions and answers about that profile. You keep your account.",
+      "Open Profiles. Select the trash icon next to the family member’s name. Select Remove. MediWise deletes that profile, its reports and their files. It also deletes the assistant questions and answers about that profile. You keep your account.",
     unreadTitle: "Reports that MediWise cannot read",
     unread:
       "If MediWise cannot read a report and it has no results, MediWise deletes it. This happens at least 30 days after the last try.",

@@ -1,12 +1,7 @@
+import { SheetContent } from "@/common/components/controls/overlay-content";
 import type { ProfileInput } from "@mediwise/shared";
 import { useT } from "@/common/hooks/use-locale";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Profile } from "../types";
 import { ProfileForm } from "./profile-form";
 

@@ -14,7 +14,7 @@ export const shell: Messages["shell"] = {
     reports: "रिपोर्ट",
     upload: "अपलोड",
     trends: "ट्रेंड",
-    profiles: "परिवार",
+    profiles: "प्रोफ़ाइल",
   },
   pages: {
     ask: "पूछें",

@@ -11,7 +11,7 @@ export const shell = {
     reports: "Reports",
     upload: "Upload",
     trends: "Trends",
-    profiles: "Family",
+    profiles: "Profiles",
   },
   pages: {
     ask: "Ask",
