@@ -85,8 +85,7 @@ function blockedLocale(arg) {
   if (!arg) return false;
   if (["TSAsExpression", "TSNonNullExpression", "ChainExpression"].includes(arg.type))
     return blockedLocale(arg.expression);
-  if (arg.type === "LogicalExpression")
-    return blockedLocale(arg.left) || blockedLocale(arg.right);
+  if (arg.type === "LogicalExpression") return blockedLocale(arg.left) || blockedLocale(arg.right);
   if (arg.type === "MemberExpression" && arg.computed && member(arg.object) === "languages")
     return blockedLocale(arg.object);
   return (
@@ -118,8 +117,9 @@ const formatting = {
           context.report({ node, message: "Use a locale-aware date formatter." });
         return;
       }
-      if (blockedLocale(node.arguments[0]))
+      if (blockedLocale(node.arguments[0])) {
         context.report({ node, message: "Use the app locale." });
+      }
     }
     return {
       Literal: checkColour,

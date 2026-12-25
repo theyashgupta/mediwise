@@ -277,6 +277,12 @@ function hookTypes(tree: ts.SourceFile) {
           method(node.expression),
         ) && node.typeArguments?.some(written)
       );
+    if (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) {
+      if (!node.name || !/^(queryFn|mutationFn)$/.test(node.name.getText())) return false;
+      if (node.type) return true;
+      const value = ts.isVariableDeclaration(node) ? node.initializer : undefined;
+      return !!value && ts.isFunctionLike(value) && !!value.type;
+    }
     if (!ts.isFunctionLike(node) || !node.type) return false;
     const owner = ts.isPropertyAssignment(node.parent) ? node.parent : node;
     if (!ts.isPropertyAssignment(owner) && !ts.isMethodDeclaration(owner)) return false;
@@ -1318,7 +1324,7 @@ test("body reads include references and destructuring but exclude request fields
   expect(check("res.json();res.text()")).toHaveLength(2);
 });
 
-test("hooks infer query data and callback results", () => {
+test("hooks infer query data or use imported types", () => {
   const hook = (code: string) => fixture("modules/a/hooks/use-a.ts", code).WA9;
   for (const code of ["type A={}", "interface A {}"])
     expect(fixture("modules/a/api.ts", code).WA9).toHaveLength(1);
@@ -1326,19 +1332,56 @@ test("hooks infer query data and callback results", () => {
     "queryClient.setQueryData<{id:string}>(key,x)",
     "interface A{};client.getQueryData<A[]>(key)",
     "type A={};queryClient.getQueriesData<A>()",
-    "useQuery({queryFn:():A=>x})",
-    "useMutation({mutationFn():A{return x}})",
-    "useQuery({select:function():A{return x}})",
-    "useQuery({select(x):A{return x}})",
   ])
     expect(hook(code)).toHaveLength(1);
-  expect(hook("const select=(id:string):void=>save(id)")).toEqual([]);
-  expect(hook("function queryFn():A{return x}")).toEqual([]);
-  expect(
-    hook(
-      'import type {A} from "../types"; queryClient.setQueryData<A[]>(key,x); useQuery({select:x=>x})',
-    ),
-  ).toEqual([]);
+  const imported = 'import type {A} from "../types"; queryClient.setQueryData<A[]>(key,x)';
+  expect(hook(imported)).toEqual([]);
+});
+
+test.each<[string, boolean]>([
+  ["const queryFn=():A=>x", true],
+  ["const mutationFn=():A=>x", true],
+  ["const select=(id:string):void=>save(id)", false],
+  ["const queryFn=function():A{return x}", true],
+  ["const mutationFn=function():A{return x}", true],
+  ["const select=function():A{return x}", false],
+  ["const queryFn:()=>A=()=>x", true],
+  ["const mutationFn:()=>A=()=>x", true],
+  ["const select:()=>A=()=>x", false],
+  ["function queryFn():A{return x}", true],
+  ["function mutationFn():A{return x}", true],
+  ["function select():A{return x}", false],
+  ["useQuery({queryFn:():A=>x})", true],
+  ["useMutation({mutationFn:():A=>x})", true],
+  ["useQuery({select:():A=>x})", true],
+  ["useQuery({queryFn:function():A{return x}})", true],
+  ["useMutation({mutationFn:function():A{return x}})", true],
+  ["useQuery({select:function():A{return x}})", true],
+  ["useQuery({queryFn():A{return x}})", true],
+  ["useMutation({mutationFn():A{return x}})", true],
+  ["useQuery({select(x):A{return x}})", true],
+  ["const queryFn=()=>x", false],
+  ["const mutationFn=(id:string)=>save(id)", false],
+  ["const select=x=>x", false],
+  ["const queryFn=function(){return x}", false],
+  ["const mutationFn=function(){return x}", false],
+  ["const select=function(){return x}", false],
+  ["function queryFn(){return x}", false],
+  ["function mutationFn(){return x}", false],
+  ["function select(x){return x}", false],
+  ["useQuery({queryFn:()=>x})", false],
+  ["useMutation({mutationFn:()=>x})", false],
+  ["useQuery({select:x=>x})", false],
+  ["useQuery({queryFn:function(){return x}})", false],
+  ["useMutation({mutationFn:function(){return x}})", false],
+  ["useQuery({select:function(x){return x}})", false],
+  ["useQuery({queryFn(){return x}})", false],
+  ["useMutation({mutationFn(){return x}})", false],
+  ["useQuery({select(x){return x}})", false],
+  ["useQuery({other():A{return x}})", false],
+])("WA9 checks callback return types in %s", (code, rejected) => {
+  const file = "modules/a/hooks/use-a.ts";
+  expect(fixture(file, code).WA9).toEqual(rejected ? [file + "#1"] : []);
 });
 
 const direct = 'export {guard} from "./api"; export {useSession} from "./hooks/use-session"';

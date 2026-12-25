@@ -104,7 +104,10 @@ A hook manages feature state or cached data.
 - Gates: `WA1`, `WA9`, `no-restricted-imports` and `web/data-layer`.
 
   `WA9` rejects inline object types and local types in query data calls.
-  It checks return annotations on object properties and methods named `queryFn`, `mutationFn` or `select`.
+  It checks object properties and methods named `queryFn`, `mutationFn` or `select`.
+  It rejects explicit return types on these callbacks.
+  It also rejects annotations on standalone variables and functions named `queryFn` or `mutationFn`.
+  Standalone `select` variables and functions can specify a return type.
 
 ## Module API (`api.ts`)
 
