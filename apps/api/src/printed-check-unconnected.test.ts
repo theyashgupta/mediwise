@@ -17,7 +17,8 @@ function* sources(directory: string): Generator<string> {
 
 function mentionsCheck(path: string, source: string) {
   if (path === "apps/api/src/printed-check-unconnected.test.ts") return false;
-  if (/^packages\/engine\/src\/(?:printed-[^/]+\.ts|.+\.test\.ts)$/.test(path)) return false;
+  if (path === "packages/engine/src/printed-check.ts") return false;
+  if (/^packages\/engine\/src\/.+\.test\.ts$/.test(path)) return false;
   if (path === "packages/engine/src/index.ts") {
     source = source.replace(/^export \* from "\.\/printed-check\.js";$/m, "");
   }
@@ -26,6 +27,10 @@ function mentionsCheck(path: string, source: string) {
 
 test("the scanner catches a call outside the engine", () => {
   expect(mentionsCheck("apps/api/src/example.ts", "checkPrinted(pages, read);")).toBe(true);
+});
+
+test("the scanner catches a call in printed-names", () => {
+  expect(mentionsCheck("packages/engine/src/printed-names.ts", "checkPrinted()")).toBe(true);
 });
 
 test("the printed check stays unconnected", () => {

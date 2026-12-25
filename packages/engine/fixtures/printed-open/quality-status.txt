@@ -1,3 +1,6 @@
+Test            Result          Unit
+Urea            28              mg/dL
 Test            Quality control
 Biochemistry
+Level 1 Control
 Glucose         126             mg/dL

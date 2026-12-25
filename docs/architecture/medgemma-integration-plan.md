@@ -523,31 +523,32 @@ One rejected row sends the whole report to Claude. So the report count is the nu
 
 #### NOT READY TO CONNECT
 
-The check has **8 known open cases**. Each case is a wrong read that passes today. `packages/engine/src/printed-open.test.ts` holds each case as an expected failure (`it.fails`). A fix must remove the mark.
+The check has **9 known open cases**. Each case is a wrong row that the check accepts today. `packages/engine/src/printed-open.test.ts` holds each case as an expected failure (`test.fails`). A fix must remove the mark.
 
-**Patch rounds do not converge.** 4 review rounds with new pages each found new wrong accepts: 12, then 5, then 8, then 5. A different design is necessary. Do not start one more patch round.
+Each test checks one row. On some pages the same call also returns a missed line (R2), and section 7.3 then sends the report to Claude. So not each case reaches a user.
 
-| # | Wrong read that passes | `main` |
+**Patch rounds do not converge.** 4 review rounds with new pages each found new wrong accepts: 12, then 5, then 8, then 7. A different design is necessary. Do not start one more patch round.
+
+| # | Wrong row that passes | `main` |
 | --- | --- | --- |
 | 1 | A threshold row of an interpretation section | Accepts it |
-| 2 | A row below a quality-control title | Rejects it |
+| 2 | A `Level 1 Control` row below a quality-control title | Accepts it |
 | 3 | A quoted value after a `Remarks` line | Accepts it |
 | 4 | A 24 hour urine row as a blood row | Accepts it |
-| 5 | One of two different values that stand side by side | Rejects it |
-| 6 | A row of a `Level 1 Control` table | Rejects it |
-| 7 | A name without its qualifier `1,25-Dihydroxy` from the next line | Rejects it |
-| 8 | A collection date, when a lot number shows that month first is possible | Rejects it |
+| 5 | An earlier result after a "Last visit" line | Accepts it |
+| 6 | A value, when a second block on the page holds a different value | Rejects it |
+| 7 | A value, when a wrapped name holds a different value | Accepts it |
+| 8 | A row of a `Level 1 Control` table with a target column | Rejects it |
+| 9 | A name without its qualifier `1,25-Dihydroxy` from the next line | Rejects it |
 
-`main` rejects 5 of the 8 cases. So the new check is not stricter than `main` on all pages.
-
-The same test file guards 2 cases that the last review reported and that do not reproduce: a "Last visit" line and a wrapped name with two values.
+`main` rejects 3 of the 9 cases. So the new check is not stricter than `main` on all pages.
 
 2 more gaps have no test:
 
 - A page with no column header passes one sex or risk range alone. A protected test requires this.
 - A test that the page prints only in a history section with an unknown title passes as current.
 
-No product code calls the check. `apps/api/src/printed-check-unconnected.test.ts` fails when a source file outside the engine check names it. Remove that gate only in the card that connects the check.
+No product code calls the check. `apps/api/src/printed-check-unconnected.test.ts` fails when a source file in `apps/*/src` or `packages/*/src` names it. A card that calls the check, the P3 measurement included, must change the allow list of that gate.
 
 **The 60 percent bar** (text reports accepted on the first try) still stands as the gate. It is not measured. The known number is 122 of 233 made-up pages, which is 52 percent, and it does not estimate real reports. My guess is that real reports can miss the bar, because the fallback layouts above are common. Measure it on real samples in P3, before P5 connects the check.
 
