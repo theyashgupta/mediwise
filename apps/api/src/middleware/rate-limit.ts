@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { TextLocale } from "@mediwise/engine";
 import type { Context, Next } from "hono";
 import { requestLocale } from "../common/locale.js";
@@ -26,7 +27,7 @@ export function hourlyLimit<C extends Context>({ perHour, method, key, detail }:
       if (newest !== undefined && newest > cutoff) break;
       seenAt.delete(storedId);
     }
-    const id = key(c);
+    const id = createHash("sha256").update(key(c)).digest("hex");
     const recent = (seenAt.get(id) ?? []).filter((at) => at > cutoff);
     const oldest = recent[0];
     if (oldest !== undefined && recent.length >= perHour) {
@@ -41,7 +42,7 @@ export function hourlyLimit<C extends Context>({ perHour, method, key, detail }:
     }
     await next();
   };
-  return Object.assign(limit, { keyCount: () => seenAt.size });
+  return Object.assign(limit, { keys: () => [...seenAt.keys()] });
 }
 
 /** Render appends to spoofable forwarded headers, so throttling only slows scraping and secrecy relies on 256-bit tokens. */

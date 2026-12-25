@@ -21,21 +21,21 @@ function createLimiter() {
     detail: { en: "Try again later.", hi: "बाद में फिर से कोशिश करें।" },
   });
   const app = new Hono().use(limit).get("*", (c) => c.body(null, 204));
-  return { request: (key: string) => app.request(`/${key}`), keyCount: limit.keyCount };
+  return { request: (key: string) => app.request(`/${key}`), keys: limit.keys };
 }
 
-test("A request for another key removes a key idle for exactly one hour.", async () => {
-  const { request, keyCount } = createLimiter();
+test("a request for another key removes a key idle for exactly one hour", async () => {
+  const { request, keys } = createLimiter();
   expect((await request("idle")).status).toBe(204);
   expect((await request("idle")).status).toBe(204);
-  expect(keyCount()).toBe(1);
+  expect(keys().length).toBe(1);
 
   vi.setSystemTime(hourMs);
   expect((await request("other")).status).toBe(204);
-  expect(keyCount()).toBe(1);
+  expect(keys().length).toBe(1);
 });
 
-test("A key keeps its fresh request when its older request expires.", async () => {
+test("a key keeps its fresh request when its older request expires", async () => {
   const { request } = createLimiter();
   expect((await request("mixed")).status).toBe(204);
   vi.setSystemTime(hourMs / 2);
@@ -49,7 +49,7 @@ test("A key keeps its fresh request when its older request expires.", async () =
   expect(res.headers.get("Retry-After")).toBe("1800");
 });
 
-test("A limited key keeps its retry deadline as other keys expire.", async () => {
+test("a limited key keeps its retry deadline as other keys expire", async () => {
   const { request } = createLimiter();
   await request("first");
   vi.setSystemTime(1000);
@@ -71,23 +71,44 @@ test("A limited key keeps its retry deadline as other keys expire.", async () =>
   expect(second.headers.get("Retry-After")).toBe("9");
 });
 
-test("The 10,001st key displaces the key idle longest and leaves 10,000 keys.", async () => {
-  const { request, keyCount } = createLimiter();
+test("the 10,001st key displaces the key idle longest and leaves 10,000 keys", async () => {
+  const { request, keys } = createLimiter();
   await request("recent");
   vi.setSystemTime(1000);
   await request("idle");
   await request("idle");
   vi.setSystemTime(2000);
   for (let i = 0; i < 9998; i++) await request(`key-${i}`);
-  expect(keyCount()).toBe(10_000);
+  expect(keys().length).toBe(10_000);
 
   vi.setSystemTime(3000);
   expect((await request("recent")).status).toBe(204);
   expect((await request("idle")).status).toBe(429);
   expect((await request("new")).status).toBe(204);
-  expect(keyCount()).toBe(10_000);
+  expect(keys().length).toBe(10_000);
   expect((await request("recent")).status).toBe(429);
   expect((await request("idle")).status).toBe(204);
   expect((await request("idle")).status).toBe(204);
   expect((await request("idle")).status).toBe(429);
+});
+
+test("a key over 10,000 characters takes at most 64 characters to store", async () => {
+  const { request, keys } = createLimiter();
+  expect((await request("x".repeat(10_001))).status).toBe(204);
+  const stored = keys();
+  expect(stored.length).toBe(1);
+  expect(stored[0]?.length).toBeLessThanOrEqual(64);
+});
+
+test("long keys that differ only in the last character have separate counts", async () => {
+  const { request } = createLimiter();
+  const prefix = "x".repeat(10_000);
+  const first = `${prefix}a`;
+  const second = `${prefix}b`;
+  expect((await request(first)).status).toBe(204);
+  expect((await request(first)).status).toBe(204);
+  expect((await request(first)).status).toBe(429);
+  expect((await request(second)).status).toBe(204);
+  expect((await request(second)).status).toBe(204);
+  expect((await request(second)).status).toBe(429);
 });

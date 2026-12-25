@@ -663,7 +663,7 @@ Run these from `apps/api` with the target environment loaded.
 - `POST /reports`: 10 per hour per user. The 11th answers 429 with `Retry-After`.
 - `GET /share/:token`: 60 per hour per IP. The IP is the first address in `X-Forwarded-For`. A client can set that header, so this limit slows scraping only. The 256-bit token keeps a link secret.
 - `DELETE /me` and `GET /me/export`: 5 per hour per user, each.
-- Each rate limit counts in the memory of one API process. A restart resets the counts. With more than one instance, each instance counts on its own, so the real limit is the number of instances times the limit. Move the counts to Postgres before you add a second instance.
+- Each rate limit counts in the memory of one API process. Each limit keeps at most 10,000 keys and drops the longest idle key first. A restart resets the counts. With more than one instance, each instance counts on its own, so the real limit is the number of instances times the limit. Move the counts to Postgres before you add a second instance.
 - CORS allows the origins in `CORS_ORIGINS` only.
 
 ## Security headers
