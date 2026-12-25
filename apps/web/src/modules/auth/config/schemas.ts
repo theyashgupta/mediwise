@@ -16,10 +16,6 @@ export const signUpSchema = z.object({
   health_data: consentBox,
 });
 export const emailSchema = z.object({ email });
-export const loginSearchSchema = z.object({
-  next: z.string().optional(),
-  error: z.string().optional(),
-});
 
 export const newPasswordSchema = z
   .object({ password: newPassword, confirm: z.string() })

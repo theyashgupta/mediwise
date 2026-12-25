@@ -1,3 +1,4 @@
+import { waitForAccountLocale } from "@/common/hooks/use-locale";
 import { supabase } from "@/lib/supabase";
 import { redirect, type ParsedLocation } from "@tanstack/react-router";
 import { readCallback } from "./config/callback";
@@ -13,6 +14,7 @@ export async function requireSession({ location }: { location: ParsedLocation })
   if (!data.session && navigator.onLine !== false) {
     throw redirect({ to: "/login", search: location.href === "/" ? {} : { next: location.href } });
   }
+  if (data.session) await waitForAccountLocale();
 }
 
 /** Route guard: sends a signed-in user from a sign-in page to `/`. */

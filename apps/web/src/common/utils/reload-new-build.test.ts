@@ -31,3 +31,24 @@ test("a browser that blocks session storage gets no reload, so it cannot loop", 
   expect(reload).not.toHaveBeenCalled();
   vi.restoreAllMocks();
 });
+
+test.each([undefined, { controller: null }])(
+  "offline without a controlling worker, the page keeps its reload for later (%j)",
+  (serviceWorker) => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    vi.stubGlobal("navigator", { onLine: false, serviceWorker });
+    reloadForNewBuild();
+    expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("mediwise-reload")).toBeNull();
+  },
+);
+
+test("offline with a controlling worker, a build can still reload once", () => {
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+  vi.stubGlobal("navigator", { onLine: false, serviceWorker: { controller: {} } });
+  reloadForNewBuild();
+  reloadForNewBuild();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
