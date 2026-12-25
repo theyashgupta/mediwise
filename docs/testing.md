@@ -192,6 +192,8 @@ The `e2e` job in `.github/workflows/check.yml` runs at the same time as the `che
 - When the job fails, it uploads the Playwright report and the traces as the `playwright-report` artifact.
 - The web deploy workflow calls `check.yml`, so a deploy waits for the `check`, `e2e` and `perf` jobs.
 - The `perf` job runs in parallel with the `e2e` job. See [Performance budgets](#performance-budgets).
+- On a pull request, the `perf` job runs only when the change touches `apps/web`, `apps/api`, `apps/e2e`, `packages`, the lockfile or `check.yml`.
+- The iOS simulator workflow runs on `main` and by hand, not on pull requests.
 
 ## Bundle size
 

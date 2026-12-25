@@ -2,8 +2,14 @@ name: check
 
 on:
   # A branch gets its run from pull_request, so a push starts a run only on main.
+  # The web deploy workflow calls this workflow for a main push that touches these paths.
   push:
     branches: [main]
+    paths-ignore:
+      - apps/web/**
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-web.yml
   pull_request:
   # The deploy workflows call this one, so a deploy runs only after the unit and e2e jobs pass.
   workflow_call:
@@ -84,8 +90,29 @@ jobs:
             apps/e2e/test-results
           retention-days: 14
 
+  # The perf job runs on a pull request only when the change can move a Lighthouse number.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -z "$BASE" ]] || ! git diff --quiet "$BASE"...HEAD -- apps/web apps/api apps/e2e packages pnpm-lock.yaml .github/workflows/check.yml; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Lighthouse budgets and INP on production builds. A separate job lets these checks run alongside e2e.
   perf:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

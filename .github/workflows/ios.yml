@@ -1,7 +1,9 @@
 name: iOS simulator
 
+# Not on pull requests: the job takes 18 min and failed in 10 of 19 runs, so it runs on main and by hand.
 on:
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - "apps/mobile/**"
       - "apps/web/**"
