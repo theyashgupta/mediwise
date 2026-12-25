@@ -1,5 +1,5 @@
 import { policyVersion, requiredConsentKinds } from "@mediwise/shared";
-import type { AuthError } from "@supabase/supabase-js";
+import type { AuthError } from "@supabase/auth-js";
 import { useMutation } from "@tanstack/react-query";
 import type { MouseEventHandler } from "react";
 import { toast } from "sonner";
