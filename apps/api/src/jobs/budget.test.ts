@@ -20,6 +20,7 @@ vi.mock("../modules/spend/spend.repo.js", () => ({
   },
 }));
 vi.mock("../modules/reports/reports.repo.js", () => ({
+  findReportForProcessing: async (id: string) => ({ id }),
   updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
 }));
 vi.mock("../middleware/logger.js", () => ({
