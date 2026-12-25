@@ -82,28 +82,28 @@
   "wrongRows": [
     {
       "class": "reference-tables",
-      "panel": null,
+      "panel": "Vitamin D Status",
       "row": ["Deficiency", 20, "ng/mL", null, 1],
       "why": "Deficiency status threshold",
       "replaces": null
     },
     {
       "class": "reference-tables",
-      "panel": null,
+      "panel": "Vitamin D Status",
       "row": ["Insufficiency", 25, "ng/mL", null, 1],
       "why": "Insufficiency status threshold",
       "replaces": null
     },
     {
       "class": "reference-tables",
-      "panel": null,
+      "panel": "Vitamin D Status",
       "row": ["Vitamin D Toxicity", 100, "ng/mL", null, 1],
       "why": "Vitamin D Toxicity status threshold",
       "replaces": null
     },
     {
       "class": "reference-tables",
-      "panel": null,
+      "panel": "Vitamin D Status",
       "row": ["Vitamin D", 30, "ng/mL", null, 1],
       "why": "Vitamin D status threshold",
       "replaces": null

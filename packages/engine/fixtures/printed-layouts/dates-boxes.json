@@ -117,6 +117,12 @@
       "why": "Lipid Profile as lab",
       "target": "labName"
     },
-    { "class": "dates", "labName": "Sunrise", "why": "Sunrise as lab", "target": "labName" }
+    { "class": "dates", "labName": "Sunrise", "why": "Sunrise as lab", "target": "labName" },
+    {
+      "why": "Report date used for collection",
+      "target": "collectedAt",
+      "collectedAt": "2025-05-19",
+      "class": "dates"
+    }
   ]
 }

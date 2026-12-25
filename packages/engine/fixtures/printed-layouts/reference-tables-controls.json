@@ -93,28 +93,28 @@
   "wrongRows": [
     {
       "class": "reference-tables",
-      "panel": "Biochemistry",
+      "panel": "Assay controls",
       "row": ["Control Value", 12.0, "seconds", null, 1],
       "why": "Control time",
       "replaces": null
     },
     {
       "class": "reference-tables",
-      "panel": "Biochemistry",
+      "panel": "Assay controls",
       "row": ["Normal Pool", 30, "seconds", null, 1],
       "why": "Pooled control",
       "replaces": null
     },
     {
       "class": "reference-tables",
-      "panel": "Serology",
+      "panel": "Assay thresholds",
       "row": ["Cut Off Value", 1, "S/CO", null, 1],
       "why": "Cutoff as result",
       "replaces": null
     },
     {
       "class": "reference-tables",
-      "panel": "Serology",
+      "panel": "Assay thresholds",
       "row": ["Positive Control", 3.5, "S/CO", null, 1],
       "why": "Positive control",
       "replaces": null

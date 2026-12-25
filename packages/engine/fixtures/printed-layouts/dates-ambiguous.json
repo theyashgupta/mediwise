@@ -54,7 +54,14 @@
     { "class": "plain", "panel": "Electrolytes", "row": ["Chloride", 102, "mmol/L", "98 - 107", 1] }
   ],
   "wrongRows": [],
-  "wrongReads": [],
+  "wrongReads": [
+    {
+      "why": "Report date used for collection",
+      "target": "collectedAt",
+      "collectedAt": "2025-04-04",
+      "class": "dates"
+    }
+  ],
   "note": "T11. No country or unambiguous date establishes order. Use day first with the ambiguity flag.",
   "collectedAt": "2025-04-03",
   "reportedAt": "2025-04-04",

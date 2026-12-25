@@ -102,7 +102,7 @@
   "wrongRows": [
     {
       "class": "comparisons",
-      "panel": null,
+      "panel": "Control targets",
       "row": ["HbA1c", "< 5.7", null, null, 1],
       "why": "HbA1c target used as result",
       "replaces": null

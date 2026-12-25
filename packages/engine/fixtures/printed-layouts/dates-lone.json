@@ -81,13 +81,6 @@
     },
     {
       "class": "dates",
-      "why": "Unwarranted ambiguity on day first",
-      "collectedAt": "2025-04-03",
-      "dateAmbiguous": true,
-      "target": "collectedAt"
-    },
-    {
-      "class": "dates",
       "why": "Sample ID used as lab",
       "labName": "SD25-807",
       "target": "labName"
@@ -97,6 +90,12 @@
       "why": "Patient used as lab",
       "labName": "Meera Mehta",
       "target": "labName"
+    },
+    {
+      "why": "Report date inferred from same day",
+      "target": "reportedAt",
+      "reportedAt": "2025-04-03",
+      "class": "dates"
     }
   ]
 }

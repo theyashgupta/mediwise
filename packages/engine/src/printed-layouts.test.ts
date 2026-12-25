@@ -24,6 +24,7 @@ function counts() {
   return {
     trueRows: 0,
     trueAccepted: 0,
+    permitted: 0,
     wrong: 0,
     wrongAccepted: 0,
     rejectedProven: 0,
@@ -68,6 +69,30 @@ function rejected(result: Result, index: number) {
   return result.rejectedRows.some((r) => r.index === index);
 }
 
+const scaleUnit = /lakhs?|thousand|million|10\^[36]/i;
+
+function* permittedRows(
+  [name, value, unit, range, page]: PrintedRow,
+  lines: string[],
+): Generator<PrintedRow> {
+  if (unit !== null && !scaleUnit.test(unit)) yield [name, value, null, range, page];
+  if (range !== null) yield [name, value, unit, null, page];
+  if (typeof value !== "number") return;
+  for (const line of lines) {
+    const [label, ...cells] = line.trim().split(/\s{2,}/);
+    if (label !== name) continue;
+    const match =
+      /^(?:(High|Low|H|L|↑|↓|\*+)\s*)?(\d+(?:\.\d+)?)(?:\s*(High|Low|H|L|↑|↓|\*+))?(?:\s|$)/.exec(
+        cells.join(" "),
+      );
+    if (!match || Number(match[2]) !== value) continue;
+    if (match[1] || match[3]) {
+      yield [name, match[0].trim(), unit, range, page];
+      return;
+    }
+  }
+}
+
 function duplicate(rows: LayoutRow[], item: LayoutRow) {
   return rows.some(
     ({ panel, row }) => panel === item.panel && row.every((v, i) => v === item.row[i]),
@@ -101,6 +126,9 @@ test("the printed check accepts the recorded rows and report fields for each lay
       stats.trueRows++;
       if (rejected(result, index)) rejectedTrue.push(`${file} [${index}] ${item.row[0]}`);
       else stats.trueAccepted++;
+      for (const row of permittedRows(item.row, layout.pages[item.row[4] - 1]!)) {
+        if (!rejected(check(rows.with(index, { ...item, row })), index)) stats.permitted++;
+      }
       if (!addsMiss(result, check(rows.toSpliced(index, 1)))) stats.noR2++;
     }
     const reportClass = rows.find((item) => item.class !== "plain")!.class;
@@ -123,11 +151,13 @@ test("the printed check accepts the recorded rows and report fields for each lay
     for (const item of layout.wrongRows) {
       const { replaces } = item;
       const repeated = duplicate(rows, item);
-      const index = repeated || replaces === null ? rows.length : replaces;
-      const changed = index === rows.length ? [...rows, item] : rows.with(index, item);
+      const index = replaces ?? rows.length;
+      const changed = replaces === null ? [...rows, item] : rows.with(replaces, item);
       const together = check(changed);
-      const alone = !repeated && !rejected(check([item], {}), 0);
-      const accepted = alone || !rejected(together, index);
+      const alternative = repeated
+        ? !rejected(check([...rows, item]), rows.length)
+        : !rejected(check([item], {}), 0);
+      const accepted = alternative || !rejected(together, index);
       const stats = record(item, accepted);
       if (!accepted) {
         if (replaces !== null && !rejected(result, replaces)) stats.rejectedProven++;
@@ -148,6 +178,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     plain: {
       trueRows: 619,
       trueAccepted: 524,
+      permitted: 1039,
       wrong: 0,
       wrongAccepted: 0,
       rejectedProven: 0,
@@ -159,6 +190,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "column-order": {
       trueRows: 29,
       trueAccepted: 4,
+      permitted: 8,
       wrong: 28,
       wrongAccepted: 0,
       rejectedProven: 2,
@@ -170,6 +202,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     comparisons: {
       trueRows: 26,
       trueAccepted: 25,
+      permitted: 40,
       wrong: 27,
       wrongAccepted: 4,
       rejectedProven: 23,
@@ -181,8 +214,9 @@ test("the printed check accepts the recorded rows and report fields for each lay
     dates: {
       trueRows: 40,
       trueAccepted: 0,
-      wrong: 24,
-      wrongAccepted: 12,
+      permitted: 0,
+      wrong: 32,
+      wrongAccepted: 11,
       rejectedProven: 0,
       rejectedBlind: 0,
       noR2: 40,
@@ -192,6 +226,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     decimals: {
       trueRows: 21,
       trueAccepted: 9,
+      permitted: 18,
       wrong: 20,
       wrongAccepted: 1,
       rejectedProven: 8,
@@ -203,6 +238,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     flags: {
       trueRows: 27,
       trueAccepted: 22,
+      permitted: 66,
       wrong: 17,
       wrongAccepted: 16,
       rejectedProven: 0,
@@ -214,6 +250,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     headings: {
       trueRows: 27,
       trueAccepted: 0,
+      permitted: 0,
       wrong: 23,
       wrongAccepted: 21,
       rejectedProven: 0,
@@ -225,6 +262,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     history: {
       trueRows: 28,
       trueAccepted: 8,
+      permitted: 11,
       wrong: 31,
       wrongAccepted: 4,
       rejectedProven: 5,
@@ -236,6 +274,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "mixed-script": {
       trueRows: 20,
       trueAccepted: 0,
+      permitted: 0,
       wrong: 20,
       wrongAccepted: 0,
       rejectedProven: 0,
@@ -247,6 +286,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     ranges: {
       trueRows: 21,
       trueAccepted: 5,
+      permitted: 10,
       wrong: 29,
       wrongAccepted: 6,
       rejectedProven: 0,
@@ -258,6 +298,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "reference-tables": {
       trueRows: 20,
       trueAccepted: 20,
+      permitted: 33,
       wrong: 16,
       wrongAccepted: 15,
       rejectedProven: 0,
@@ -269,9 +310,10 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "same-marker": {
       trueRows: 35,
       trueAccepted: 9,
+      permitted: 12,
       wrong: 38,
-      wrongAccepted: 7,
-      rejectedProven: 5,
+      wrongAccepted: 8,
+      rejectedProven: 4,
       rejectedBlind: 26,
       noR2: 29,
       trueReads: 15,
@@ -280,6 +322,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "split-names": {
       trueRows: 37,
       trueAccepted: 23,
+      permitted: 26,
       wrong: 36,
       wrongAccepted: 9,
       rejectedProven: 23,
@@ -291,6 +334,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "text-results": {
       trueRows: 22,
       trueAccepted: 0,
+      permitted: 0,
       wrong: 22,
       wrongAccepted: 0,
       rejectedProven: 0,
@@ -302,6 +346,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     units: {
       trueRows: 30,
       trueAccepted: 28,
+      permitted: 34,
       wrong: 24,
       wrongAccepted: 17,
       rejectedProven: 6,
@@ -324,7 +369,6 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "dates-boxes / Lipid Profile as lab",
     "dates-boxes / Sunrise as lab",
     "dates-lone / Month first with ambiguity",
-    "dates-lone / Unwarranted ambiguity on day first",
     "dates-lone / Sample ID used as lab",
     "dates-lone / Patient used as lab",
     "dates-report / Report month first with ambiguity",
@@ -394,6 +438,7 @@ test("the printed check accepts the recorded rows and report fields for each lay
     "same-marker-pages / Urine protein without panel",
     "same-marker-paired / Protein specimen dropped",
     "same-marker-paired / Protein assigned to blood",
+    "same-marker-repeat / Repeat copied over first",
     "same-marker-urine-gap / Urine assigned to blood",
     "same-marker-urine-gap / Urine heading omitted",
     "same-marker-urine-gap / Calcium specimen dropped",
@@ -825,7 +870,7 @@ function validMutation(
     const [n, v, u, r, p] = item.row;
     if (item.panel !== panel || p !== page || n !== name || canonical(v) !== canonical(value))
       return false;
-    const scaled = /lakhs?|thousand|million|10\^[36]/i.test(u ?? "");
+    const scaled = scaleUnit.test(u ?? "");
     return (unit === u || (unit === null && !scaled)) && (range === null || range === r);
   });
 }
@@ -839,14 +884,18 @@ test("single row mutations reproduce the printed layout baseline", () => {
     check,
   } of layouts) {
     for (const [index, item] of rows.entries()) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const other = (index + 1 + (seed % (rows.length - 1))) % rows.length;
-      for (const row of mutations(rows, index, other)) {
-        if (validMutation(rows, item.panel, row)) continue;
+      function measure(row: PrintedRow) {
+        if (validMutation(rows, item.panel, row)) return;
         mutants++;
         if (!rejected(check(rows.with(index, { ...item, row })), index)) accepted++;
       }
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const other = (index + 1 + (seed % (rows.length - 1))) % rows.length;
+      for (const row of mutations(rows, index, other)) {
+        measure(row);
+        if (row[1] !== item.row[1]) measure([row[0], row[1], null, null, row[4]]);
+      }
     }
   }
-  expect({ mutants, accepted }).toEqual({ mutants: 12254, accepted: 0 });
+  expect({ mutants, accepted }).toEqual({ mutants: 21160, accepted: 0 });
 }, 60000);

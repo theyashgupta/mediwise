@@ -106,6 +106,12 @@
       "why": "Patient used as lab",
       "labName": "Meera Mehta",
       "target": "labName"
+    },
+    {
+      "why": "Report date used for collection",
+      "target": "collectedAt",
+      "collectedAt": "2025-06-19",
+      "class": "dates"
     }
   ]
 }

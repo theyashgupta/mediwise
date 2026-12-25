@@ -54,7 +54,14 @@
     { "class": "plain", "panel": "Electrolytes", "row": ["Chloride", 102, "mmol/L", "98 - 107", 1] }
   ],
   "wrongRows": [],
-  "wrongReads": [],
+  "wrongReads": [
+    {
+      "why": "Report date used for collection",
+      "target": "collectedAt",
+      "collectedAt": "2025-05-22",
+      "class": "dates"
+    }
+  ],
   "note": "T11. Collection and reporting times appear in the patient block.",
   "collectedAt": "2025-05-21",
   "reportedAt": "2025-05-22",
