@@ -74,11 +74,26 @@ function checkClient(context, file, node) {
 }
 
 const colour =
-  /(?<!&)#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})(?![\w-])|\b(?:rgba?|hsla?|hwb|(?:ok)?l(?:ab|ch))\s*\(|\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b/i;
+  /(?<!&)#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})(?![\w-])|\b(?:rgba?|hsla?|hwb|(?:ok)?l(?:ab|ch))\(|\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b/i;
 
 function member(node) {
   if (node?.type !== "MemberExpression") return;
   return node.computed ? node.property.value : node.property.name;
+}
+
+function blockedLocale(arg) {
+  if (!arg) return false;
+  if (["TSAsExpression", "TSNonNullExpression", "ChainExpression"].includes(arg.type))
+    return blockedLocale(arg.expression);
+  if (arg.type === "LogicalExpression")
+    return blockedLocale(arg.left) || blockedLocale(arg.right);
+  if (arg.type === "MemberExpression" && arg.computed && member(arg.object) === "languages")
+    return blockedLocale(arg.object);
+  return (
+    ["Literal", "TemplateLiteral", "ArrayExpression"].includes(arg.type) ||
+    (["language", "languages"].includes(member(arg)) &&
+      (arg.object.name === "navigator" || member(arg.object) === "navigator"))
+  );
 }
 
 const formatting = {
@@ -103,14 +118,7 @@ const formatting = {
           context.report({ node, message: "Use a locale-aware date formatter." });
         return;
       }
-      let arg = node.arguments[0];
-      while (arg?.type === "TSAsExpression" || arg?.type === "TSNonNullExpression")
-        arg = arg.expression;
-      if (
-        ["Literal", "TemplateLiteral", "ArrayExpression"].includes(arg?.type) ||
-        (["language", "languages"].includes(member(arg)) &&
-          (arg.object.name === "navigator" || member(arg.object) === "navigator"))
-      )
+      if (blockedLocale(node.arguments[0]))
         context.report({ node, message: "Use the app locale." });
     }
     return {

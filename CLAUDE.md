@@ -54,7 +54,7 @@ The architecture checks below run in `apps/web/src/architecture.test.ts`.
 | `pnpm lint`                       | ESLint checks layer imports, wrapped controls and imports of `render` in container tests.                              |
 | `pnpm lint`                       | ESLint checks missing, literal and browser locales, Intl aliases and date methods.                                     |
 | `pnpm lint`                       | ESLint checks JSX styles, hex colours, colour functions and numbered Tailwind palettes in web code.                    |
-| `web/data-layer`                  | ESLint restricts hook and API imports by layer. It checks client imports, re-exports and direct calls.                 |
+| `web/data-layer`                  | ESLint checks direct API imports, hook imports by path or name, and client package imports and uses.                   |
 | `local/comments-jsdoc-only`       | ESLint checks comment syntax and placement.                                                                            |
 | `sourceEntries`                   | The test checks file and folder names directly under `apps/web/src/`.                                                  |
 | `WA1`, `WA2`                      | The test checks module paths. Each test has a matching source file beside it.                                          |
@@ -62,9 +62,9 @@ The architecture checks below run in `apps/web/src/architecture.test.ts`.
 | `WA6`, `tags`, `WL5`              | The test counts ESLint directives by rule, Knip tags and router test imports of Supabase.                              |
 | `WA7`, route snapshots            | Routes use imported options. Snapshots check full paths, route IDs and option bindings.                                |
 | `uiHashes` snapshot               | The test compares each file in `components/ui/` with its recorded hash.                                                |
-| `WA9`                             | The test checks API declarations, response types, query data types and callback returns.                               |
-| `json`                            | The test counts `json` and `text` member access, destructuring and `JSON` in module APIs.                              |
-| `apiExports`                      | The test blocks cross-module re-exports and API imports through other indexes in containers and their tests.           |
+| `WA9`                             | The test checks API types, query data types and return annotations on query and mutation options.                      |
+| `json`                            | The test counts body reads and JSON references in module APIs. It permits `JSON.stringify`.                            |
+| `apiExports`                      | The test checks index statements and re-exports. It blocks API imports via indexes in containers and components.       |
 | Library and package pins          | The test checks library exports and packages that production code imports by value.                                    |
 | Network APIs                      | ESLint restricts browser network APIs by layer. See the web module rules for exceptions.                               |
 | `pnpm test:gates`                 | Both `check` and `test` run the web and API merge-base tests outside Turbo.                                            |

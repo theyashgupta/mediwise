@@ -21,10 +21,12 @@ See `architecture.test.ts` for the numbered checks and snapshots.
   Files in `app/` and `layouts/` import a module only through its `index.ts`.
 - ESLint checks locale arguments in formatting calls and case conversions.
   Use the app locale. Avoid literal locales, locale arrays and browser language properties.
+  ESLint also checks indexed browser languages and locale fallbacks.
   Call `Intl` members directly. Do not use `toDateString` or `toTimeString`.
   The checks permit `new Intl.Collator()` and `new Intl.Segmenter(undefined)`.
 - ESLint checks JSX `style` attributes in TSX.
   In TS and TSX, it checks strings and templates for hex colours, colour functions and numbered Tailwind palettes.
+  The colour function check requires `(` immediately after the name.
   TS permits `#FBFAF7` and `#181715` for the manifest and theme.
   The Google button can use its four logo colours.
   The locale and style checks exclude `components/ui/`.
@@ -63,7 +65,8 @@ A container connects hooks to components.
   Do not import `render` from `@testing-library/react` in these tests.
 - Copy: `modules/year-review/containers/year-review-container.tsx`.
 - Gates: `WA1`, `WA2`, `WA3`, `WA4`, `web/data-layer` and `no-restricted-imports`.
-  `apiExports` blocks API values from another module index in containers and their tests.
+  `apiExports` blocks API values from any module index in containers and their tests.
+  This includes the container's own module.
   It checks named imports, aliases, namespace imports and literal dynamic imports.
   `WA3` permits at most eight JSX elements with lowercase tag names per container file.
   It counts each opening or self-closing tag once.
@@ -86,6 +89,8 @@ A component renders props as JSX.
   Use named imports from module indexes.
 - Copy: `modules/year-review/components/year-review-view.tsx`.
 - Gates: `WA1`, `no-restricted-imports`, `web/data-layer`, `no-restricted-globals` and `no-restricted-syntax`.
+  `apiExports` blocks API values from any module index in module components and their tests.
+  This includes the component's own module.
 
 ## Hooks
 
@@ -99,7 +104,7 @@ A hook manages feature state or cached data.
 - Gates: `WA1`, `WA9`, `no-restricted-imports` and `web/data-layer`.
 
   `WA9` rejects inline object types and local types in query data calls.
-  It checks return annotations on `queryFn`, `mutationFn` and `select`.
+  It checks return annotations on object properties and methods named `queryFn`, `mutationFn` or `select`.
 
 ## Module API (`api.ts`)
 
@@ -117,7 +122,7 @@ This file contains the API calls for one feature.
 
   `WA9` rejects type aliases and interfaces in module API files.
   The `json` check counts access to `json` and `text` members, destructuring and the `JSON` identifier.
-  It permits destructuring in parameters with a type annotation.
+  It permits `JSON.stringify` and destructuring in parameters with a type annotation.
   Three legacy functions throw an HTTP status error before they read JSON.
   They keep that error because `request()` would parse the problem body.
 
@@ -156,6 +161,7 @@ This file defines the public interface of one module.
 - Copy: `modules/year-review/index.ts`.
 - Gates: `WA1`, `apiExports`, `import/no-restricted-paths` and `pnpm deadcode`.
 
+  The index can contain only imports, re-exports and export lists.
   Only the index can re-export values from the module API.
   No module file can re-export a value from another module.
   The check includes exported variables that refer to imported values or their members.
@@ -220,6 +226,7 @@ The shadcn CLI generates these components.
 - A helper that reads the response body.
 - A wrapper in `config/`, `hooks/` or an existing library export.
 - Named CSS colours, CSS files, black and white classes, and colours split across expressions.
+- ESLint can mistake a number such as `#1234` in text for a hex colour.
 - `localeCompare` and the value of a locale variable.
 - `fetch` in hooks and network calls through indirect references.
 - Handwritten copies of response fields in `types.ts` or `config/`.

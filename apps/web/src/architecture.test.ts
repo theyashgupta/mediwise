@@ -220,7 +220,14 @@ function method(expression: ts.Expression) {
 }
 
 function bodyRead(node: ts.Node) {
-  if (ts.isIdentifier(node)) return node.text === "JSON";
+  if (ts.isIdentifier(node) && node.text === "JSON") {
+    const parent = node.parent;
+    return !(
+      (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
+      parent.expression === node &&
+      method(parent) === "stringify"
+    );
+  }
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
     return ["json", "text"].includes(method(node));
   if (ts.isBindingElement(node) && !node.dotDotDotToken && ts.isObjectBindingPattern(node.parent)) {
@@ -271,12 +278,10 @@ function hookTypes(tree: ts.SourceFile) {
         ) && node.typeArguments?.some(written)
       );
     if (!ts.isFunctionLike(node) || !node.type) return false;
-    const owner =
-      ts.isPropertyAssignment(node.parent) || ts.isVariableDeclaration(node.parent)
-        ? node.parent
-        : node;
+    const owner = ts.isPropertyAssignment(node.parent) ? node.parent : node;
+    if (!ts.isPropertyAssignment(owner) && !ts.isMethodDeclaration(owner)) return false;
     return (
-      owner.name &&
+      ts.isObjectLiteralExpression(owner.parent) &&
       /^(queryFn|mutationFn|select)$/.test(owner.name.getText().replace(/^["']|["']$/g, ""))
     );
   };
@@ -414,7 +419,8 @@ function moduleReferences(tree: ts.SourceFile, dynamic: string[]) {
   const exports: string[] = [];
   const fromApi: string[] = [];
   const ownModule = tree.fileName.split("/").slice(0, 2).join("/");
-  let crossModule = 0;
+  const index = /^modules\/[^/]+\/index\.ts$/.test(tree.fileName);
+  let violations = 0;
   function record(name: string, source?: string) {
     exports.push(name);
     if (!source) return;
@@ -425,7 +431,7 @@ function moduleReferences(tree: ts.SourceFile, dynamic: string[]) {
       target !== ownModule &&
       !target.startsWith(ownModule + "/")
     )
-      crossModule++;
+      violations++;
   }
   function importedSource(value?: ts.Expression) {
     while (
@@ -479,6 +485,7 @@ function moduleReferences(tree: ts.SourceFile, dynamic: string[]) {
     }
   }
   for (const item of tree.statements) {
+    const before = violations;
     if (ts.isExportDeclaration(item)) {
       const source =
         item.moduleSpecifier && ts.isStringLiteral(item.moduleSpecifier)
@@ -513,8 +520,15 @@ function moduleReferences(tree: ts.SourceFile, dynamic: string[]) {
           variable(decl.name, importedSource(decl.initializer));
       else if ("name" in item && item.name) record((item.name as ts.Node).getText());
     }
+    if (
+      index &&
+      violations === before &&
+      !ts.isImportDeclaration(item) &&
+      !ts.isExportDeclaration(item)
+    )
+      violations++;
   }
-  return { references, exports: exports.sort(), fromApi, crossModule };
+  return { references, exports: exports.sort(), fromApi, violations };
 }
 
 function scan(paths: string[], source: (file: string) => string) {
@@ -535,7 +549,7 @@ function scan(paths: string[], source: (file: string) => string) {
   const lib: Record<string, string[]> = {};
   const indexes = new Map<string, string[]>();
   const apiNames = new Map<string, string[]>();
-  const containers = new Map<string, Reference[]>();
+  const consumers = new Map<string, Reference[]>();
   const routes: Record<string, string[]> = {};
   for (const file of paths) {
     const add = (rule: string, count = 1) => hits[rule]!.push(file + "#" + count);
@@ -567,12 +581,12 @@ function scan(paths: string[], source: (file: string) => string) {
     }
     if (file.startsWith("modules/")) {
       const module = file.split("/").slice(0, 2).join("/");
-      let count = info.crossModule;
+      let count = info.violations;
       if (file === module + "/index.ts") indexes.set(module, info.fromApi);
       else if (file === module + "/api.ts") apiNames.set(module, info.exports);
       else count += info.fromApi.length;
       if (count) add("apiExports", count);
-      if (file.includes("/containers/")) containers.set(file, info.references);
+      if (/\/(containers|components)\//.test(file)) consumers.set(file, info.references);
     }
     const occurrences = new Map<string, number>();
     for (const rule of disables) {
@@ -603,11 +617,11 @@ function scan(paths: string[], source: (file: string) => string) {
       if (!info.thin) add("WA7", info.violations);
     }
   }
-  for (const [file, refs] of containers) {
+  for (const [file, refs] of consumers) {
     for (const { source, names } of refs) {
       const target = resolveSource(file, source);
       const exposed = indexes.get(target);
-      if (!exposed?.length || file.startsWith(target + "/")) continue;
+      if (!exposed?.length) continue;
       if (
         names.some(
           (name) =>
@@ -1293,8 +1307,11 @@ test("body reads include references and destructuring but exclude request fields
     "promise.then(({json})=>json())",
     "({text}=res)",
     "JSON.parse(body)",
+    'JSON["parse"](body)',
+    "const parser=JSON",
   ])
     expect(check(code)).toHaveLength(1);
+  expect(check("JSON.stringify(input)")).toEqual([]);
   expect(check('send({param,json}); const x: Input["json"]=json')).toEqual([]);
   expect(check("function save({profileId, json}: Input){send({profileId,json})}")).toEqual([]);
   expect(check("const save=({text:body}: Input)=>send(body)")).toEqual([]);
@@ -1312,8 +1329,11 @@ test("hooks infer query data and callback results", () => {
     "useQuery({queryFn:():A=>x})",
     "useMutation({mutationFn():A{return x}})",
     "useQuery({select:function():A{return x}})",
+    "useQuery({select(x):A{return x}})",
   ])
     expect(hook(code)).toHaveLength(1);
+  expect(hook("const select=(id:string):void=>save(id)")).toEqual([]);
+  expect(hook("function queryFn():A{return x}")).toEqual([]);
   expect(
     hook(
       'import type {A} from "../types"; queryClient.setQueryData<A[]>(key,x); useQuery({select:x=>x})',
@@ -1321,63 +1341,97 @@ test("hooks infer query data and callback results", () => {
   ).toEqual([]);
 });
 
-test("containers cannot import API values through another module index", () => {
-  function check(index: string, code: string, file = "modules/b/containers/b-container.tsx") {
-    const sources: Record<string, string> = {
-      [file]: code,
-      "modules/auth/index.ts": index,
-      "modules/auth/api.ts": "export function guard(){}",
-    };
-    return scan(Object.keys(sources), (path) => sources[path]!).hits.apiExports;
-  }
-  const direct = 'export {guard} from "./api"; export {useSession} from "./hooks/use-session"';
-  for (const code of [
-    'import {guard} from "@/modules/auth"',
-    'import {guard as check} from "../../auth/index.ts"',
-    'import * as auth from "@/modules/auth"',
-    "await import(`@/modules/auth`)",
-  ]) {
-    expect(check(direct, code)).toHaveLength(1);
-    expect(
-      check('export * from "./api"', code, "modules/b/containers/b-container.test.tsx"),
-    ).toHaveLength(1);
-  }
-  for (const index of [
-    'export {guard as check} from "./api"',
-    'import {guard as g} from "./api"; export {g as check}',
-    'import {guard} from "./api"; export const check=guard',
-    'import * as api from "./api"; export const check=api.guard',
-    'import {guard} from "./api"; const check=guard; export {check}',
-  ])
-    expect(check(index, 'import {check} from "@/modules/auth"')).toHaveLength(1);
-  expect(check(direct, 'import {useSession} from "@/modules/auth"')).toEqual([]);
-  expect(check(direct, guard, "routes/_app.tsx")).toEqual([]);
-  expect(check(direct, 'export {guard} from "../api"', "modules/auth/config/x.ts")).toHaveLength(1);
-  expect(check(direct, 'export type {A} from "../api"', "modules/auth/types.ts")).toEqual([]);
-});
+const direct = 'export {guard} from "./api"; export {useSession} from "./hooks/use-session"';
+const star = 'export * from "./api"';
+const container = "modules/b/containers/b-container.tsx";
+const containerTest = "modules/b/containers/b-container.test.tsx";
+const component = "modules/b/components/card.tsx";
+const componentTest = "modules/b/components/card.test.tsx";
+const ownContainer = "modules/auth/containers/login-container.tsx";
+const ownComponent = "modules/auth/components/view.tsx";
+const otherIndex = "modules/b/index.ts";
+const otherHook = "modules/b/hooks/use-data.ts";
+const authHook = "modules/auth/hooks/use-data.ts";
+const named = 'import {guard} from "@/modules/auth"';
+const renamed = 'import {guard as check} from "../../auth/index.ts"';
+const namespace = 'import * as auth from "@/modules/auth"';
+const dynamic = "await import(`@/modules/auth`)";
+const alias = 'import {check} from "@/modules/auth"';
+const ownIndex = 'import {guard} from "../index"';
+const sibling = 'import {Card} from "../components/card"';
+const forward = 'export {guard} from "@/modules/auth"';
+const forwardAll = 'export * from "@/modules/auth"';
+const forwardAlias = 'import {guard as g} from "@/modules/auth"; export {g as check}';
+const forwardMember = 'import * as auth from "@/modules/auth"; export const check=auth.guard';
+const forwardType = 'export type {A} from "@/modules/auth"';
 
-test("modules can import values from another module but cannot re-export them", () => {
-  const hook = "modules/b/hooks/use-data.ts";
-  const index = "modules/b/index.ts";
-  for (const file of [hook, index]) {
-    for (const code of [
-      'export {guard} from "@/modules/auth"',
-      'export * from "@/modules/auth"',
-      'import {guard as g} from "@/modules/auth"; export {g as check}',
-      'import * as auth from "@/modules/auth"; export const check=auth.guard',
-    ])
-      expect(fixture(file, code).apiExports).toEqual([file + "#1"]);
-    expect(fixture(file, 'import {guard} from "@/modules/auth"').apiExports).toEqual([]);
-    expect(fixture(file, 'export type {A} from "@/modules/auth"').apiExports).toEqual([]);
-  }
-  expect(fixture(index, 'export {guard} from "../auth/index.ts"').apiExports).toHaveLength(1);
-  for (const code of [
-    'import {getMe} from "../api"; export const load=getMe',
-    'import * as api from "../api"; export const load=api["getMe"]',
-  ])
-    expect(fixture(hook, code).apiExports).toHaveLength(1);
-  const call = 'import {getMe} from "../api"; export const me=getMe()';
-  expect(fixture(hook, call).apiExports).toEqual([]);
+type ApiExportCase = [string, string, string, "pass" | "consumer" | "index" | "both"];
+test.each<ApiExportCase>([
+  [direct, container, named, "consumer"],
+  [direct, container, renamed, "consumer"],
+  [direct, container, namespace, "consumer"],
+  [direct, container, dynamic, "consumer"],
+  [star, containerTest, named, "consumer"],
+  [star, containerTest, renamed, "consumer"],
+  [star, containerTest, namespace, "consumer"],
+  [star, containerTest, dynamic, "consumer"],
+  [direct, component, named, "consumer"],
+  [direct, componentTest, renamed, "consumer"],
+  [star, component, namespace, "consumer"],
+  [star, componentTest, dynamic, "consumer"],
+  [direct, ownContainer, named, "consumer"],
+  [direct, ownContainer, ownIndex, "consumer"],
+  [direct, ownComponent, named, "consumer"],
+  [direct, ownComponent, ownIndex, "consumer"],
+  [direct, "modules/auth/components/view.test.tsx", ownIndex, "consumer"],
+  [direct, "modules/auth/containers/login-container.test.tsx", named, "consumer"],
+  [direct, ownContainer, sibling, "pass"],
+  [direct, ownComponent, sibling, "pass"],
+  ['export {guard as check} from "./api"', container, alias, "consumer"],
+  ['import {guard as g} from "./api"; export {g as check}', container, alias, "consumer"],
+  ['import {guard as g} from "./api"; export {g as check}', component, alias, "consumer"],
+  ['import {guard} from "./api"; export const check=guard', container, alias, "both"],
+  ['import * as api from "./api"; export const check=api.guard', container, alias, "both"],
+  ['import {guard} from "./api"; const check=guard; export {check}', container, alias, "both"],
+  ['import {guard} from "./api"; export const api={guard}', container, "", "index"],
+  ['import {guard} from "./api"; export const load=()=>guard()', container, "", "index"],
+  ["const local=1", component, "", "index"],
+  ["export function load(){}", component, "", "index"],
+  ["export default {}", component, "", "index"],
+  ["run()", component, "", "index"],
+  ['import {guard} from "./api"; export {guard}', otherHook, named, "pass"],
+  [direct, container, 'import {useSession} from "@/modules/auth"', "pass"],
+  [direct, component, 'import type {guard} from "@/modules/auth"', "pass"],
+  ['export {guard as requireSession} from "./api"', "routes/_app.tsx", guard, "pass"],
+  [direct, "modules/auth/config/x.ts", 'export {guard} from "../api"', "consumer"],
+  [direct, "modules/auth/types.ts", 'export type {A} from "../api"', "pass"],
+  [direct, otherHook, forward, "consumer"],
+  [direct, otherHook, forwardAll, "consumer"],
+  [direct, otherHook, forwardAlias, "consumer"],
+  [direct, otherHook, forwardMember, "consumer"],
+  [direct, otherHook, named, "pass"],
+  [direct, otherHook, forwardType, "pass"],
+  [direct, otherIndex, forward, "consumer"],
+  [direct, otherIndex, forwardAll, "consumer"],
+  [direct, otherIndex, forwardAlias, "consumer"],
+  [direct, otherIndex, forwardMember, "consumer"],
+  [direct, otherIndex, named, "pass"],
+  [direct, otherIndex, forwardType, "pass"],
+  [direct, otherIndex, 'export {guard} from "../auth/index.ts"', "consumer"],
+  [direct, authHook, 'import {getMe} from "../api"; export const load=getMe', "consumer"],
+  [direct, authHook, 'import * as api from "../api"; export const load=api["getMe"]', "consumer"],
+  [direct, authHook, 'import {getMe} from "../api"; export const me=getMe()', "pass"],
+])("apiExports checks %s with %s using %s", (index, file, code, expected) => {
+  const sources: Record<string, string> = {
+    [file]: code,
+    "modules/auth/index.ts": index,
+    "modules/auth/api.ts": "export function guard(){}; export function getMe(){}",
+  };
+  const hits = scan(Object.keys(sources), (path) => sources[path]!).hits.apiExports!;
+  const entries: string[] = [];
+  if (expected === "index" || expected === "both") entries.push("modules/auth/index.ts#1");
+  if (expected === "consumer" || expected === "both") entries.push(file + "#1");
+  expect(hits.sort()).toEqual(entries.sort());
 });
 
 test("the library exposes only the approved files and names", () => {
