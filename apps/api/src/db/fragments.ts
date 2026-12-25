@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Tx } from "./deleted-accounts.js";
+import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import {
   assistantQuestions,
   creditsLedger,
@@ -70,6 +70,27 @@ export const isSelfOf = (ownerUserId: string) =>
   and(eq(profiles.ownerUserId, ownerUserId), eq(profiles.isSelf, true));
 
 export const balance = sql<number>`coalesce(sum(${creditsLedger.delta}), 0)::int`;
+
+export async function refundHeldCredits(tx: Tx, ownerUserId: string, unfinished: string[]) {
+  if (unfinished.length === 0) return;
+  await lockActiveAccount(tx, ownerUserId);
+  const charged = await tx
+    .select({ reportId: creditsLedger.reportId })
+    .from(creditsLedger)
+    .where(and(eq(creditsLedger.userId, ownerUserId), inArray(creditsLedger.reportId, unfinished)))
+    .groupBy(creditsLedger.reportId)
+    .having(sql`sum(${creditsLedger.delta}) < 0`);
+  if (charged.length > 0) {
+    await tx.insert(creditsLedger).values(
+      charged.map(({ reportId }) => ({
+        userId: ownerUserId,
+        reportId,
+        delta: 1,
+        reason: "refund" as const,
+      })),
+    );
+  }
+}
 
 /** Drafts, queued and paused reports claim balance until the job debits at startup. */
 export async function findCreditUsage(userId: string, tx: Pick<Tx, "select">) {

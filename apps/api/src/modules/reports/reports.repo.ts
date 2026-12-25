@@ -20,11 +20,11 @@ import {
   findCreditUsage,
   markerLabName,
   openReport,
+  refundHeldCredits,
   reportColumns,
   reportFileNames,
 } from "../../db/fragments.js";
 import {
-  creditsLedger,
   findings,
   followUps,
   type ReportTranslations,
@@ -305,6 +305,7 @@ export async function listFollowUps(reportId: string) {
 export async function findReportForProcessing(id: string) {
   const [report] = await db
     .select({
+      status: reports.status,
       id: reports.id,
       profileId: reports.profileId,
       ownerUserId: profiles.ownerUserId,
@@ -572,26 +573,7 @@ async function deleteOwnedReports(
       .where(match)
       .returning({ id: reports.id, status: reports.status });
     const unfinished = deleted.filter(({ status }) => isUnfinished(status)).map(({ id }) => id);
-    if (unfinished.length > 0) {
-      const charged = await tx
-        .select({ reportId: creditsLedger.reportId })
-        .from(creditsLedger)
-        .where(
-          and(eq(creditsLedger.userId, ownerUserId), inArray(creditsLedger.reportId, unfinished)),
-        )
-        .groupBy(creditsLedger.reportId)
-        .having(sql`sum(${creditsLedger.delta}) < 0`);
-      if (charged.length > 0) {
-        await tx.insert(creditsLedger).values(
-          charged.map(({ reportId }) => ({
-            userId: ownerUserId,
-            reportId,
-            delta: 1,
-            reason: "refund" as const,
-          })),
-        );
-      }
-    }
+    await refundHeldCredits(tx, ownerUserId, unfinished);
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
     return { deletedCount: ids.length };

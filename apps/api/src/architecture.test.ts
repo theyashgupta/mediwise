@@ -9,8 +9,6 @@ const insertExemptions: Record<string, string> = {
     "The spend cap needs this text-free usage record even after deletion.",
   "modules/assistant/assistant.repo.ts#upsertReview":
     "Each question has at most one review containing only a verdict.",
-  "modules/episodes/episodes.repo.ts#insertEpisode":
-    "Profile deletion cascades to episodes. Two concurrent creates give the same result as two sequential creates.",
   "modules/me/me.repo.ts#deleteAllByOwner":
     "Account deletion itself holds the lock through lockUserCredits.",
   "modules/payments/payments.repo.ts#recordPurchase":
@@ -26,10 +24,6 @@ const insertExemptions: Record<string, string> = {
 const writeExemptions: Record<string, string> = {
   "db/claim-dev-data.ts#claimDevData": "An admin script moves development data.",
   "modules/reports/reports.repo.ts#updateReportFile": "The update touches only one file row.",
-  "modules/retention/retention.repo.ts#deleteOldDrafts":
-    "One statement sweeps all owners and cascades from reports to files.",
-  "modules/retention/retention.repo.ts#deleteEmptyFailures":
-    "One statement sweeps all owners and cascades from reports to files.",
 };
 
 /**

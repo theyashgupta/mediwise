@@ -706,6 +706,28 @@ test.each(["paused", "processing"] as const)(
   },
 );
 
+test("Deleting a profile refunds an abandoned processing report exactly once.", async () => {
+  const { userId, profileId, reportId } = await fixture();
+  await insertGrant(userId, 1, "Test");
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "processing" }).where(eq(reports.id, reportId));
+  await db.insert(jobs).values({
+    userId,
+    kind: "process_report",
+    payload: { userId, reportId },
+    status: "failed",
+    attempts: 3,
+  });
+
+  await deleteProfile(userId, profileId);
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+
+  await refundReportCredit(reportId);
+  expect(await findBalance(userId)).toBe(1);
+  expect(await refundCount(reportId)).toBe(1);
+});
+
 test("A job refunds a previous debit when profile deletion removed the report before retry.", async () => {
   const { userId, profileId, reportId } = await fixture();
   await insertGrant(userId, 1, "Test");
@@ -722,6 +744,11 @@ test("Rereading a completed report never refunds its debit when deletion interru
   expect(await debitReportCredit(reportId)).toBe(true);
   await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
   download.mockImplementationOnce(async () => {
+    const [report] = await db
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, reportId));
+    expect(report?.status).toBe("done");
     await deleteProfile(userId, profileId);
     return image;
   });

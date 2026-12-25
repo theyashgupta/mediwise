@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
-import { doneReportsOf } from "../../db/fragments.js";
+import { doneReportsOf, refundHeldCredits } from "../../db/fragments.js";
 import {
   assistantQuestions,
   clearedQuestion,
@@ -143,11 +143,24 @@ export async function updateProfile(
 export async function deleteProfile(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
-    const deleted = await tx
-      .delete(profiles)
-      .where(and(eq(profiles.id, id), eq(profiles.ownerUserId, ownerUserId)))
-      .returning({ id: profiles.id });
-    if (deleted.length === 0) return;
+    const owned = and(eq(profiles.id, id), eq(profiles.ownerUserId, ownerUserId));
+    const [profile] = await tx
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(owned)
+      .for("update");
+    if (!profile) return;
+    const unfinished = await tx
+      .select({ id: reports.id })
+      .from(reports)
+      .where(and(eq(reports.profileId, id), ne(reports.status, "done")))
+      .for("update");
+    await tx.delete(profiles).where(owned);
+    await refundHeldCredits(
+      tx,
+      ownerUserId,
+      unfinished.map((report) => report.id),
+    );
     await tx
       .update(assistantQuestions)
       .set(clearedQuestion)

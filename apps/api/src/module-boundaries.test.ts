@@ -351,7 +351,7 @@ test("A9b module repo and route decisions cannot drift", () => {
     "modules/payments/payments.repo.ts#2": "Detects duplicate purchase and refund inserts.",
     "modules/payments/payments.routes.ts#1": "Checks the payments flag.",
     "modules/profiles/profiles.repo.ts#3": "Checks profile changes and picks the marker lab.",
-    "modules/reports/reports.repo.ts#30": "Guards keys and batches and selects the title.",
+    "modules/reports/reports.repo.ts#27": "Guards keys and batches and selects the title.",
     "modules/shares/shares.repo.ts#1": "Requires a row from the share insert.",
     "modules/trends/trends.repo.ts#2": "Applies optional marker filters.",
     "modules/year-review/year-review.repo.ts#1": "Skips decryption without a cipher.",

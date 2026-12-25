@@ -498,7 +498,7 @@ export async function processReport(reportId: string, usage: ReportUsage, reclas
 async function readReportFiles(report: StoredReport, usage: ReportUsage, reclassify: boolean) {
   const reportId = report.id;
   const step = stepLogger(reportId);
-  await repo.updateReportStatus(reportId, "processing");
+  if (report.status !== "done") await repo.updateReportStatus(reportId, "processing");
   step("processing");
 
   const { lab, labFiles, studyFiles, films } = await sortFiles(report, usage.classify, reclassify);

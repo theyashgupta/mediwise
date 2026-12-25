@@ -1,4 +1,18 @@
-import { and, eq, exists, gte, inArray, isNotNull, lt, not, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  not,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import { lockUserCredits } from "../../db/deleted-accounts.js";
 import { db } from "../../db/client.js";
 import {
   assistantQuestions,
@@ -67,15 +81,35 @@ export async function deleteDeletionLogRows(before: Date) {
   return rows.length;
 }
 
+async function deleteReportsByOwner(predicate: SQL) {
+  const owners = await db
+    .selectDistinct({ owner: profiles.ownerUserId })
+    .from(reports)
+    .innerJoin(profiles, eq(profiles.id, reports.profileId))
+    .where(predicate);
+  let count = 0;
+  for (const { owner } of owners) {
+    count += await db.transaction(async (tx) => {
+      await lockUserCredits(tx, owner);
+      const owned = tx
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(eq(profiles.ownerUserId, owner));
+      const deleted = await tx
+        .delete(reports)
+        .where(and(inArray(reports.profileId, owned), predicate));
+      return deleted.count;
+    });
+  }
+  return count;
+}
+
 export async function deleteOldDrafts(before: Date) {
-  const deleted = await db
-    .delete(reports)
-    .where(and(eq(reports.status, "draft"), lt(reports.createdAt, before)));
-  return deleted.count;
+  return deleteReportsByOwner(and(eq(reports.status, "draft"), lt(reports.createdAt, before))!);
 }
 
 export async function deleteEmptyFailures(before: Date) {
-  const deleted = await db.delete(reports).where(
+  return deleteReportsByOwner(
     and(
       eq(reports.status, "failed"),
       lt(reports.createdAt, before),
@@ -99,7 +133,6 @@ export async function deleteEmptyFailures(before: Date) {
       notExists(
         db.select({ id: studies.id }).from(studies).where(eq(studies.reportId, reports.id)),
       ),
-    ),
+    )!,
   );
-  return deleted.count;
 }
