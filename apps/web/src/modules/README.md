@@ -1,5 +1,7 @@
-# modules
+# Web modules
 
-Use one folder per feature. Copy `year-review/` to start a module.
-Put all API calls in `api.ts`. Use `hooks/`, `containers/`, `components/`, `config/` and `types.ts` as needed.
-Other code imports a module only through its `index.ts`.
+Use one folder per feature.
+Copy the pattern from [year-review](year-review/).
+
+See the [web module rules](../../../../.claude/rules/web-modules.md) for each layer and its gates.
+Use the [frontend skill](../../../../.claude/skills/frontend-standard/SKILL.md) to add a module.

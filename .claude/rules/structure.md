@@ -4,36 +4,39 @@ One folder structure per app. ESLint enforces the import rules, so `pnpm lint` f
 
 ## Why this structure
 
-- Web follows bulletproof-react: feature folders, one-way imports (shared to modules to routes), enforced with `import/no-restricted-paths` zones. We add a `containers/` split so components stay pure, and TanStack file routes stay thin.
-- Divergence: bulletproof-react no longer recommends barrel files. We keep one `index.ts` per module as its public API. Keep it narrow: export only what another module or a route needs.
+- The web app groups files by feature. Containers connect hooks to components. Routes select containers.
+- Each web module exposes one public interface through `index.ts`. ESLint checks imports with `import/no-restricted-paths`.
 - API follows the best practices of Hono. Each module has one `Hono` instance, mounted with `app.route()`. Write each handler inline after the path. A controller function loses type inference. Chain the routes, so that `AppType` carries each route to `hc`.
 
 ## Web: `apps/web/src`
 
-```
-main.tsx            render only.
-app/                router.ts, providers.tsx
-routes/             TanStack file routes. A route file only imports a container and renders it.
-modules/<feature>/
-  components/       presentational. Props in, JSX out. No data fetching.
-  containers/       wire hooks to components. Routes render containers.
-  hooks/            TanStack Query hooks and local hooks for this feature.
-  api.ts            typed calls through the Hono client for this feature.
-  config/           constants, labels, enums for this feature.
-  types.ts
-  index.ts          the only file other modules may import from.
-common/
-  components/       reusable components that are not shadcn (EmptyState, PageHeader, StatusBadge).
-  hooks/
-  utils/
-components/ui/      shadcn generated. Edit only through the shadcn CLI.
-layouts/            AppShell, AuthLayout.
-config/             env, route path constants, query client.
-lib/                api client, supabase auth client.
-styles/             globals.css with the Tailwind tokens.
-```
+Copy the pattern from `modules/year-review/`.
+Use the [web module rules](web-modules.md) for each layer and its gates.
 
-Put all API calls for a module in its `api.ts`. Create a module subfolder only when it has a file. `modules/year-review` is the reference for the web.
+```
+main.tsx            React entry point
+app/                router, providers and service worker registration
+routes/             TanStack file routes
+modules/<feature>/
+  components/       feature views and controls
+  containers/       connections between hooks and components
+  hooks/            TanStack Query hooks and local hooks
+  api.ts            API calls for this feature
+  config/           feature constants, formatters and validators
+  types.ts          types for this feature
+  index.ts          public interface
+common/
+  components/       shared components and control wrappers
+  hooks/            shared hooks
+  platform/         platform support
+  utils/            shared utilities
+components/ui/      shadcn CLI output
+layouts/            AppShell, AuthLayout and navigation
+config/             environment, query client, message catalogs and site configuration
+lib/                Hono client, Supabase client and library functions
+styles/             globals.css with Tailwind tokens
+test/               test setup and rendering helpers
+```
 
 ## API: `apps/api/src`
 
@@ -156,10 +159,12 @@ Do not invent a new file kind, folder or layer. Stop and tell the maintainer wha
 
 Web (`apps/web/eslint.config.js`):
 
-- A module imports from its own folder, `common`, `components/ui`, `lib`, `config`, and another module's `index.ts` only.
-- A module never imports `routes`, `layouts` or `app`.
-- `routes/` imports only `modules/*/index.ts` and `layouts`. Packages such as `@tanstack/react-router` are allowed.
-- `common`, `components`, `lib` and `config` never import `modules`, `routes`, `layouts` or `app`.
+- Within `src/`, a module imports from its own folder, `common/`, `components/ui/`, `lib/`, `config/` or another module's `index.ts` only.
+- A module never imports from `routes/`, `layouts/` or `app/`.
+- Within `src/`, routes import only module indexes and layouts.
+- Routes can import packages such as `@tanstack/react-router`.
+- `common/`, `components/`, `lib/` and `config/` never import from `modules/`, `routes/`, `layouts/` or `app/`.
+- See the [web module rules](web-modules.md) for additional restrictions on each layer.
 
 API (`apps/api/eslint.config.js`):
 
