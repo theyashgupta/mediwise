@@ -1,0 +1,51 @@
+{
+  "note": "N5. Total follows its parent. The unindented final fraction has no reliable parent and must be omitted.",
+  "pages": [
+    [
+      "Cortisol",
+      "Total                     14.2                      µg/dL",
+      "T4                        7.8                       µg/dL",
+      "Free                      1.4                       ng/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Cortisol Total", 14.2, "µg/dL", null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["T4", 7.8, "µg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Cortisol Free", 1.4, "ng/dL", null, 1],
+      "why": "Fraction attached across unrelated tests",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Free", 1.4, "ng/dL", null, 1],
+      "why": "Orphan fraction alone",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["T4 Free", 1.4, "ng/dL", null, 1],
+      "why": "Unindented fraction assigned to nearest measurement",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

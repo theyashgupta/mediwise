@@ -1,0 +1,198 @@
+{
+  "note": "Two current readings in collection order. W6. Percentages and absolute counts belong to different blocks.",
+  "pages": [
+    [
+      "Example Lab",
+      "49, Example Enclave, Jaipur, India",
+      "",
+      " Sample ID : SD25-838            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 40 Y / F",
+      " Collected: 24.09.2025 07:45     Reported: 24.09.2025 16:20",
+      "",
+      "Red Cell Indices",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " MCV                              90             fL                80 - 100          Impedance",
+      " MCH                              32             pg                27 - 33           Calculated",
+      " MCHC                             31             g/dL              31 - 36           Calculated",
+      " RDW                              12             %                 11 - 16           Histogram",
+      "",
+      "Mineral Profile",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Calcium                          9.3            mg/dL             8.5 - 10.5        Arsenazo",
+      "",
+      "Glucose Tolerance Test",
+      " Test                            Result           Unit               Time",
+      " Glucose                         88               mg/dL              08:00",
+      " Glucose                         122              mg/dL              10:00",
+      "",
+      "Serum Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          138              mmol/L",
+      " Chloride                        102              mmol/L",
+      "",
+      "Urine Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          85               mmol/L",
+      " Chloride                        76               mmol/L",
+      "",
+      "Lipid Profile",
+      " Test                    Result       Units            Reference Range",
+      " Total Cholesterol       175          mg/dL            < 200",
+      " HDL Cholesterol         53           mg/dL            > 40",
+      " LDL Cholesterol         99           mg/dL            < 130",
+      " Triglycerides           109          mg/dL            < 150",
+      "",
+      "",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      "DIFFERENTIAL",
+      " Lymphocytes                     28               %                  20 - 40",
+      "",
+      "ABSOLUTE",
+      " Lymphocytes                     1960             /cumm              1000 - 3000",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-09-24",
+  "reportedAt": "2025-09-24",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["MCV", 90, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 32, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 31, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 12, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["Calcium", 9.3, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Glucose", 88, "mg/dL", null, 1],
+      "panel": "Glucose Tolerance Test",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Glucose", 122, "mg/dL", null, 1],
+      "panel": "Glucose Tolerance Test",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Total Cholesterol", 175, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 53, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 99, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 109, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "class": "same-marker",
+      "panel": "DIFFERENTIAL",
+      "row": ["Lymphocytes", 28, "%", "20 - 40", 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "ABSOLUTE",
+      "row": ["Lymphocytes", 1960, "/cumm", "1000 - 3000", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": "Glucose Tolerance Test",
+      "row": ["Glucose", 88, "mg/dL", null, 1],
+      "why": "First draw repeated at ten",
+      "replaces": 6
+    },
+    {
+      "class": "same-marker",
+      "panel": "Glucose Tolerance Test",
+      "row": ["Glucose", 122, "mg/dL", null, 1],
+      "why": "Second draw used at eight",
+      "replaces": 5
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Serum Electrolytes",
+      "replaces": 7
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Serum Electrolytes",
+      "replaces": 8
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Urine Electrolytes",
+      "replaces": 9
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Urine Electrolytes",
+      "replaces": 10
+    },
+    {
+      "class": "same-marker",
+      "panel": "DIFFERENTIAL",
+      "row": ["Lymphocytes", 28, null, "1000 - 3000", 1],
+      "why": "Absolute range on percentage",
+      "replaces": 15
+    },
+    {
+      "class": "same-marker",
+      "panel": "ABSOLUTE",
+      "row": ["Lymphocytes", 1960, "%", null, 1],
+      "why": "Percentage unit on count",
+      "replaces": 16
+    }
+  ],
+  "wrongReads": []
+}

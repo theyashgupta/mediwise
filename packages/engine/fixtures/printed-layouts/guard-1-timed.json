@@ -1,0 +1,38 @@
+{
+  "note": "1. A specimen or qualifier is present beside the result. The unqualified blood reading is unsupported.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Volume              Timed",
+      "Creatinine          98                  mg/dL               70-110"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Creatinine", 98, "mg/dL", "70-110", 1],
+      "why": "Volume omitted",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

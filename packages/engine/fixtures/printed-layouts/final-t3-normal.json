@@ -1,0 +1,28 @@
+{
+  "note": "T3. Normal is both a result and a reference.",
+  "pages": [
+    [
+      "Test                Result              Reference",
+      "Urobilinogen        Normal              Normal",
+      "Protein             Negative            Negative"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Urobilinogen", "Normal", null, "Normal", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Protein", "Negative", null, "Negative", 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

@@ -1,0 +1,117 @@
+{
+  "note": "The last column repeats the collection time for each result. The sentence describes an archived report.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "16, Example Enclave, Delhi, India",
+      "",
+      " Sample ID : SD25-805            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 31 Y / F",
+      " Drawn on: 18/06/2025 08:00     Issued on: 19/06/2025 16:00",
+      "",
+      "Vitamin Profile",
+      " Test                    Result       Units            Reference Range",
+      " Vitamin B12             413          pg/mL            200 - 900",
+      " Folate                  11           ng/mL            4 - 20",
+      " 25 Hydroxy Vitamin D    38           ng/mL            30 - 100",
+      "",
+      "Lipid Profile",
+      " Test                    Result       Units            Reference Range",
+      " Total Cholesterol       172          mg/dL            < 200",
+      " HDL Cholesterol         50           mg/dL            > 40",
+      "",
+      "Renal Panel",
+      " Test                            Result           Unit               Collected",
+      " Urea                            25               mg/dL              18-Jun-2025 08:00",
+      " Creatinine                      0.8              mg/dL              18-Jun-2025 08:00",
+      " Sodium                          139              mmol/L             18-Jun-2025 08:00",
+      " Potassium                       4.2              mmol/L             18-Jun-2025 08:00",
+      " Chloride                        101              mmol/L             18-Jun-2025 08:00",
+      "",
+      "Case trail:  Reported on 14/02/2024 for the previous visit.",
+      "",
+      "Iron Studies",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Iron                             93             µg/dL             50 - 170          Ferrozine",
+      " TIBC                             319            µg/dL             250 - 450         Ferrozine",
+      " Transferrin                      255            mg/dL             200 - 360         Turbidimetry",
+      " Ferritin                         69             ng/mL             15 - 150          CLIA",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-06-18",
+  "reportedAt": "2025-06-19",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Vitamin B12", 413, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 11, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 38, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 172, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 50, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    { "row": ["Urea", 25, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Creatinine", 0.8, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Sodium", 139, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Potassium", 4.2, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Chloride", 101, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Iron", 93, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 319, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 255, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 69, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "why": "Old date in sentence",
+      "reportedAt": "2024-02-14",
+      "target": "reportedAt"
+    },
+    {
+      "class": "dates",
+      "why": "Sample ID used as lab",
+      "labName": "SD25-805",
+      "target": "labName"
+    },
+    {
+      "class": "dates",
+      "why": "Patient used as lab",
+      "labName": "Meera Mehta",
+      "target": "labName"
+    },
+    {
+      "why": "Report date used for collection",
+      "target": "collectedAt",
+      "collectedAt": "2025-06-19",
+      "class": "dates"
+    }
+  ]
+}

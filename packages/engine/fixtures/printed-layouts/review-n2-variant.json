@@ -1,0 +1,41 @@
+{
+  "note": "N2. Only the first table contains current patient measurements.",
+  "pages": [
+    [
+      "Glycaemic Markers",
+      "Analyte                   Reading                   Units",
+      "HbA1c                     5.4                       %",
+      "Glucose                   96                        mg/dL",
+      "",
+      "Longitudinal Record",
+      "Analyte                   Reading                   Units",
+      "Glucose                   163                       mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": "Glycaemic Markers",
+      "row": ["HbA1c", 5.4, "%", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": "Glycaemic Markers",
+      "row": ["Glucose", 96, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": "Longitudinal Record",
+      "row": ["Glucose", 163, "mg/dL", null, 1],
+      "why": "Non-current Glucose in Longitudinal Record",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

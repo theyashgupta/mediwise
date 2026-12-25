@@ -1,0 +1,6 @@
+Fernbell Diagnostics
+Visit date: 18/04/2024
+
+Last visit date     12/03/24        Time: 10:30
+Test                Result          Unit
+Glucose             126             mg/dL

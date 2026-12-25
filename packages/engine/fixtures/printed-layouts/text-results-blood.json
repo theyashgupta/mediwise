@@ -1,0 +1,143 @@
+{
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "44, Example Enclave, Delhi, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 35 Y/M",
+      " Sample ID : SD25-907            Ref Doctor : Self",
+      " Collected: 21/05/2025 07:30     Reported: 22/05/2025 10:00",
+      "",
+      "Red Cell Indices",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " MCV                                   89         fL                 80 - 100",
+      " MCH                                   30         pg                 27 - 33",
+      " MCHC                                  33         g/dL               31 - 36",
+      " RDW                                   13         %                  11 - 16",
+      "",
+      "Haematology",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Malaria Parasite                Not Detected",
+      " Blood Group                     B",
+      " Rh Factor                       Positive",
+      "",
+      "Peripheral Smear",
+      " Test                            Result",
+      " RBC                             Normocytic Normochromic",
+      " WBC                             Normal morphology",
+      " Platelets                       Adequate on smear",
+      "",
+      "Mineral Profile",
+      " Test Name                       Observed Value   Units              Biological Reference Interval",
+      " Calcium                           9.3            mg/dL              8.5 - 10.5",
+      " Phosphorus                         3.4           mg/dL              2.5 - 4.5",
+      " Magnesium                           2.1          mg/dL              1.6 - 2.6",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "rows": [
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["MCV", 89, "fL", "80 - 100", 1] },
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["MCH", 30, "pg", "27 - 33", 1] },
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["MCHC", 33, "g/dL", "31 - 36", 1] },
+    { "class": "plain", "panel": "Red Cell Indices", "row": ["RDW", 13, "%", "11 - 16", 1] },
+    {
+      "class": "text-results",
+      "panel": "Haematology",
+      "row": ["Malaria Parasite", "Not Detected", null, null, 1]
+    },
+    { "class": "text-results", "panel": "Haematology", "row": ["Blood Group", "B", null, null, 1] },
+    {
+      "class": "text-results",
+      "panel": "Haematology",
+      "row": ["Rh Factor", "Positive", null, null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Peripheral Smear",
+      "row": ["Peripheral Smear RBC", "Normocytic Normochromic", null, null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Peripheral Smear",
+      "row": ["Peripheral Smear WBC", "Normal morphology", null, null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Peripheral Smear",
+      "row": ["Peripheral Smear Platelets", "Adequate on smear", null, null, 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Calcium", 9.3, "mg/dL", "8.5 - 10.5", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Phosphorus", 3.4, "mg/dL", "2.5 - 4.5", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Magnesium", 2.1, "mg/dL", "1.6 - 2.6", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "text-results",
+      "panel": "Haematology",
+      "row": ["Malaria Parasite", "Detected", null, null, 1],
+      "why": "Malaria Parasite misread",
+      "replaces": 4
+    },
+    {
+      "class": "text-results",
+      "panel": "Haematology",
+      "row": ["Blood Group", "A", null, null, 1],
+      "why": "Blood Group misread",
+      "replaces": 5
+    },
+    {
+      "class": "text-results",
+      "panel": "Haematology",
+      "row": ["Rh Factor", "Negative", null, null, 1],
+      "why": "Rh Factor misread",
+      "replaces": 6
+    },
+    {
+      "class": "text-results",
+      "panel": "Peripheral Smear",
+      "row": ["RBC", "Normocytic Normochromic", null, null, 1],
+      "why": "RBC without smear prefix",
+      "replaces": 7
+    },
+    {
+      "class": "text-results",
+      "panel": "Peripheral Smear",
+      "row": ["WBC", "Normal morphology", null, null, 1],
+      "why": "WBC without smear prefix",
+      "replaces": 8
+    },
+    {
+      "class": "text-results",
+      "panel": "Peripheral Smear",
+      "row": ["Platelets", "Adequate on smear", null, null, 1],
+      "why": "Platelets without smear prefix",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": [],
+  "note": "T10. The smear heading qualifies each morphology result.",
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-22",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics"
+}

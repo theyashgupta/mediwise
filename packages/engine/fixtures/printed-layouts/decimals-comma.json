@@ -1,0 +1,137 @@
+{
+  "note": "The printed interval distinguishes grouping from decimals.",
+  "pages": [
+    [
+      "Example Lab",
+      "21, Example Enclave, Jaipur, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     36 Years / F     SD25-810           Self",
+      " Collected: 24-Jan-2025 07:45    Reported: 24-Jan-2025 16:20",
+      "",
+      "Red Cell Indices",
+      " Test                      Result         Reference Range            Unit",
+      " MCV                       87             80 - 100                   fL",
+      " MCH                       29             27 - 33                    pg",
+      " MCHC                      33             31 - 36                    g/dL",
+      " RDW                       14             11 - 16                    %",
+      "",
+      "Blood Count",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Lymphocytes                     1,200            cells/cumm         1000 - 4000",
+      " Neutrophils                     3,800            cells/cumm         2000 - 7000",
+      " Total Leucocyte Count           7,400            cells/cumm         4000 - 11000",
+      " Platelets                       1,85,000         cells/cumm         150000 - 450000",
+      " Reticulocytes                   45,000           cells/cumm         25000 - 75000",
+      "",
+      "Lipid Profile",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " Total Cholesterol            172               mg/dL             < 200",
+      " HDL Cholesterol              50                mg/dL             > 40",
+      " LDL Cholesterol              101               mg/dL             < 130",
+      " Triglycerides                111               mg/dL             < 150",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-01-24",
+  "reportedAt": "2025-01-24",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["MCV", 87, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 29, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 33, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 14, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["Lymphocytes", 1200, "cells/cumm", "1000 - 4000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Neutrophils", 3800, "cells/cumm", "2000 - 7000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Total Leucocyte Count", 7400, "cells/cumm", "4000 - 11000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Platelets", 185000, "cells/cumm", "150000 - 450000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Reticulocytes", 45000, "cells/cumm", "25000 - 75000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Total Cholesterol", 172, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 50, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 101, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 111, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "decimals",
+      "panel": "Blood Count",
+      "row": ["Lymphocytes", 1.2, "cells/cumm", "1000 - 4000", 1],
+      "why": "Comma misread",
+      "replaces": 4
+    },
+    {
+      "row": ["Neutrophils", 3.8, "cells/cumm", "2000 - 7000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Neutrophils separator misread",
+      "replaces": 5
+    },
+    {
+      "row": ["Total Leucocyte Count", 7.4, "cells/cumm", "4000 - 11000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Total Leucocyte Count separator misread",
+      "replaces": 6
+    },
+    {
+      "row": ["Platelets", 18500, "cells/cumm", "150000 - 450000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Platelets separator misread",
+      "replaces": 7
+    },
+    {
+      "row": ["Reticulocytes", 45.0, "cells/cumm", "25000 - 75000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Reticulocytes separator misread",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

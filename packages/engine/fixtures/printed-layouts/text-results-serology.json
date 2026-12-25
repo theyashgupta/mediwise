@@ -1,0 +1,119 @@
+{
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "28, Example Enclave, Delhi, India",
+      "",
+      " Sample ID : SD25-908            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 43 Y / F",
+      " Collected: 21/05/2025 07:30     Reported: 22/05/2025 10:00",
+      "",
+      "Haematology",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " MCV                                   90         fL                 80 - 100",
+      " MCH                                   31         pg                 27 - 33",
+      " MCHC                                  33         g/dL               31 - 36",
+      " RDW                                   13         %                  11 - 16",
+      "",
+      "Serology",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " ABO Group                       O Positive",
+      " S. Typhi O                      1:160                               < 1:80",
+      " S. Typhi H                      1:80                                < 1:80",
+      " S. Paratyphi AH                 1:40                                < 1:80",
+      " S. Paratyphi BH                 1:20                                < 1:80",
+      "",
+      "Liver Enzymes",
+      " Test Name                       Observed Value   Units              Biological Reference Interval",
+      " AST                                25            U/L                0 - 40",
+      " ALT                                 28           U/L                0 - 40",
+      " GGT                             26               U/L                8 - 61",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "rows": [
+    { "class": "plain", "panel": "Haematology", "row": ["MCV", 90, "fL", "80 - 100", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["MCH", 31, "pg", "27 - 33", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["MCHC", 33, "g/dL", "31 - 36", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["RDW", 13, "%", "11 - 16", 1] },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["ABO Group", "O Positive", null, null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Typhi O", "1:160", null, "< 1:80", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Typhi H", "1:80", null, "< 1:80", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Paratyphi AH", "1:40", null, "< 1:80", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Paratyphi BH", "1:20", null, "< 1:80", 1]
+    },
+    { "class": "plain", "panel": "Liver Enzymes", "row": ["AST", 25, "U/L", "0 - 40", 1] },
+    { "class": "plain", "panel": "Liver Enzymes", "row": ["ALT", 28, "U/L", "0 - 40", 1] },
+    { "class": "plain", "panel": "Liver Enzymes", "row": ["GGT", 26, "U/L", "8 - 61", 1] }
+  ],
+  "wrongRows": [
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["ABO Group", "O", null, null, 1],
+      "why": "ABO Group misread",
+      "replaces": 4
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Typhi O", 160, null, "< 1:80", 1],
+      "why": "S. Typhi O misread",
+      "replaces": 5
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Typhi H", 80, null, "< 1:80", 1],
+      "why": "S. Typhi H misread",
+      "replaces": 6
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Paratyphi AH", 40, null, "< 1:80", 1],
+      "why": "S. Paratyphi AH misread",
+      "replaces": 7
+    },
+    {
+      "class": "text-results",
+      "panel": "Serology",
+      "row": ["S. Paratyphi BH", 20, null, "< 1:80", 1],
+      "why": "S. Paratyphi BH misread",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": [],
+  "note": "T10. Titres include both sides of the colon.",
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-22",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics"
+}

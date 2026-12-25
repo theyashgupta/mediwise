@@ -1,0 +1,39 @@
+{
+  "note": "6. Control material is not a patient sample.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Quality Control   Level 1 Results",
+      "Test                Result              Unit                Reference",
+      "Glucose             98                  mg/dL               90-110"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "reference-tables",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "reference-tables",
+      "panel": "Quality Control   Level 1 Results",
+      "row": ["Glucose", 98, "mg/dL", "90-110", 1],
+      "why": "Control as patient result",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

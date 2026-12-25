@@ -1,0 +1,43 @@
+{
+  "note": "2. The trailing qualifier changes the measurement. The method is not part of the name.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Cholesterol         45                  mg/dL               40-60",
+      "HDL   Direct method"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Cholesterol HDL", 45, "mg/dL", "40-60", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Cholesterol", 45, "mg/dL", "40-60", 1],
+      "why": "Dropped HDL",
+      "replaces": 2
+    }
+  ],
+  "wrongReads": []
+}

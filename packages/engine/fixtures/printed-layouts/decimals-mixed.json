@@ -1,0 +1,147 @@
+{
+  "note": "The WBC range shows grouping. Haemoglobin uses a decimal point.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "24, Example Enclave, Delhi, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     39 Years / F     SD25-813           Self",
+      " Collected: 27-Apr-2025 07:45    Reported: 27-Apr-2025 16:20",
+      "",
+      "Lipid Profile",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " Total Cholesterol            175               mg/dL             < 200",
+      " HDL Cholesterol              53                mg/dL             > 40",
+      " LDL Cholesterol              99                mg/dL             < 130",
+      " Triglycerides                109               mg/dL             < 150",
+      "",
+      "Blood Count",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " WBC                             6.500            cells/cumm         4000 - 11000",
+      " Haemoglobin                     13.2             g/dL               12 - 16",
+      " Neutrophils                     3800             cells/cumm         2000 - 7000",
+      " Platelets                       210000           cells/cumm         150000 - 450000",
+      " Absolute Lymphocyte Count       2100             cells/cumm         1000 - 4000",
+      " Reticulocytes                   45000            cells/cumm         25000 - 75000",
+      "",
+      "Iron Studies",
+      " Test                      Result         Reference Range            Unit",
+      " Iron                      96             50 - 170                   µg/dL",
+      " TIBC                      322            250 - 450                  µg/dL",
+      " Transferrin               253            200 - 360                  mg/dL",
+      " Ferritin                  67             15 - 150                   ng/mL",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-04-27",
+  "reportedAt": "2025-04-27",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Total Cholesterol", 175, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 53, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 99, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 109, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["WBC", 6500, "cells/cumm", "4000 - 11000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Haemoglobin", 13.2, "g/dL", "12 - 16", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Neutrophils", 3800, "cells/cumm", "2000 - 7000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Platelets", 210000, "cells/cumm", "150000 - 450000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Absolute Lymphocyte Count", 2100, "cells/cumm", "1000 - 4000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    {
+      "row": ["Reticulocytes", 45000, "cells/cumm", "25000 - 75000", 1],
+      "panel": "Blood Count",
+      "class": "decimals"
+    },
+    { "row": ["Iron", 96, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 322, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 253, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 67, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" }
+  ],
+  "wrongRows": [
+    {
+      "class": "decimals",
+      "panel": "Blood Count",
+      "row": ["WBC", 6.5, "cells/cumm", "4000 - 11000", 1],
+      "why": "Grouped WBC as decimal",
+      "replaces": 4
+    },
+    {
+      "row": ["Neutrophils", 3.8, "cells/cumm", "2000 - 7000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Neutrophils scale changed",
+      "replaces": 6
+    },
+    {
+      "row": ["Platelets", 21000, "cells/cumm", "150000 - 450000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Platelets scale changed",
+      "replaces": 7
+    },
+    {
+      "row": ["Absolute Lymphocyte Count", 2.1, "cells/cumm", "1000 - 4000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Absolute Lymphocyte Count scale changed",
+      "replaces": 8
+    },
+    {
+      "row": ["Reticulocytes", 45.0, "cells/cumm", "25000 - 75000", 1],
+      "panel": "Blood Count",
+      "class": "decimals",
+      "why": "Reticulocytes scale changed",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": []
+}

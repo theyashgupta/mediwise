@@ -1,0 +1,28 @@
+{
+  "note": "T-d. Right-aligned column heading over left-aligned measurements.",
+  "pages": [
+    [
+      "Analyte                          Reading            Units",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

@@ -1,0 +1,38 @@
+{
+  "note": "N8. The printing date fixes the order of both short dates.",
+  "pages": [
+    [
+      "Collected : 03/04/25",
+      "Printed : 25/04/25",
+      "",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": "2025-04-03",
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Short year order reversed",
+      "collectedAt": "2025-03-04",
+      "dateAmbiguous": true
+    }
+  ]
+}

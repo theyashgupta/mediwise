@@ -1,0 +1,125 @@
+{
+  "note": "Creatinine has only a previous result. The other rows have both visits.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "36, Example Enclave, Delhi, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     27 Years / F     SD25-825           Self",
+      " Collected: 21-May-2025 07:45    Reported: 21-May-2025 16:20",
+      "",
+      "Mineral Profile",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " Calcium                      9.0               mg/dL             8.5 - 10.5",
+      " Phosphorus                   3.5               mg/dL             2.5 - 4.5",
+      " Magnesium                    2.1               mg/dL             1.6 - 2.6",
+      " Zinc                         88                µg/dL             60 - 120",
+      "",
+      "Renal Profile",
+      " Test                            Result           Previous           Unit",
+      " Creatinine                                       1.3                mg/dL",
+      " Urea                            29               34                 mg/dL",
+      " Sodium                          140              132                mmol/L",
+      " Potassium                       4.5              4.9                mmol/L",
+      " Chloride                        102              94                 mmol/L",
+      " Bicarbonate                     24               21                 mmol/L",
+      "",
+      "Liver Function Test",
+      " Test                      Result         Reference Range            Unit",
+      " AST                       23             0 - 40                     U/L",
+      " ALT                       28             0 - 40                     U/L",
+      " GGT                       24             8 - 61                     U/L",
+      " Alkaline Phosphatase      84             40 - 129                   U/L",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-21",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Calcium", 9.0, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.5, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.1, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 88, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    { "row": ["Urea", 29, "mg/dL", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Sodium", 140, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Potassium", 4.5, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Chloride", 102, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["Bicarbonate", 24, "mmol/L", null, 1], "panel": "Renal Profile", "class": "history" },
+    { "row": ["AST", 23, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 28, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 24, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 84, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": "Renal Profile",
+      "row": ["Creatinine", 1.3, "mg/dL", null, 1],
+      "why": "Old creatinine fills blank",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": "Renal Profile",
+      "row": ["Urea", 34, "mg/dL", null, 1],
+      "why": "Old urea replaces current",
+      "replaces": 4
+    },
+    {
+      "row": ["Sodium", 132, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Sodium from prior visit",
+      "replaces": 5
+    },
+    {
+      "row": ["Potassium", 4.9, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Potassium from prior visit",
+      "replaces": 6
+    },
+    {
+      "row": ["Chloride", 94, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Chloride from prior visit",
+      "replaces": 7
+    },
+    {
+      "row": ["Bicarbonate", 21, "mmol/L", null, 1],
+      "panel": "Renal Profile",
+      "class": "history",
+      "why": "Bicarbonate from prior visit",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

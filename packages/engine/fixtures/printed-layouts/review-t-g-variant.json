@@ -1,0 +1,37 @@
+{
+  "note": "T-g. History qualifiers apply only to their own fields.",
+  "pages": [
+    [
+      "Prior Surgery : None     Drawn : 18-Apr-2025",
+      "Earlier Medication : None     Report Date : 19/04/2025",
+      "",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": "2025-04-18",
+  "reportedAt": "2025-04-19",
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "reportedAt",
+      "why": "Collection date as report date",
+      "reportedAt": "2025-04-18"
+    }
+  ]
+}

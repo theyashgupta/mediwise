@@ -1,0 +1,32 @@
+{
+  "note": "N9. ABO type and Rh sign form one result.",
+  "pages": [
+    ["ABO Group    AB     Negative", "Calcium                   9.2                       mg/dL"]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["ABO Group", "AB Negative", null, null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["ABO Group", "AB", null, null, 1],
+      "why": "Rh sign dropped",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,44 @@
+{
+  "note": "N10. Two equations in a method note support only the bare name.",
+  "pages": [
+    [
+      "eGFR                58",
+      "Method: eGFR was formerly given by MDRD and is now by CKD-EPI 2021",
+      "",
+      "Urea                      28                        mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["eGFR", 58, null, null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["eGFR (MDRD)", 58, null, null, 1],
+      "why": "Equation inferred from prose MDRD",
+      "replaces": 0
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["eGFR (CKD-EPI 2021)", 58, null, null, 1],
+      "why": "Equation inferred from prose CKD-EPI 2021",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

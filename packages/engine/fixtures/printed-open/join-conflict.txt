@@ -1,0 +1,5 @@
+HDL Cholesterol     45              mg/dL
+
+HDL
+Cholesterol         60              mg/dL
+Volume              Adequate

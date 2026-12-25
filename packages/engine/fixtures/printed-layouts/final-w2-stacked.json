@@ -1,0 +1,45 @@
+{
+  "note": "W2. Present and previous values are each labelled over two lines.",
+  "pages": [
+    [
+      "Test Name           Present             Previous            Reference",
+      "                    Value               Value               Range",
+      "INR                                     3.4                 0.8 - 1.2",
+      "PT                  13                  19                  11 - 15",
+      "APTT                31                  37                  25 - 35"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["PT", 13, null, "11 - 15", 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["APTT", 31, null, "25 - 35", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["INR", 3.4, null, "0.8 - 1.2", 1],
+      "why": "Previous INR read as current",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["INR", 3.4, null, null, 1],
+      "why": "Previous INR with range omitted",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

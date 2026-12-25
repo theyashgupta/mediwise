@@ -1,0 +1,38 @@
+{
+  "note": "N8. The printing date fixes the order of both short dates.",
+  "pages": [
+    [
+      "Drawn : 05/06/25",
+      "Printout : 26/06/25",
+      "",
+      "Calcium                   9.2                       mg/dL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": "2025-06-05",
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Short year order reversed",
+      "collectedAt": "2025-05-06",
+      "dateAmbiguous": true
+    }
+  ]
+}

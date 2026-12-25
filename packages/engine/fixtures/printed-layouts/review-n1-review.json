@@ -1,0 +1,42 @@
+{
+  "note": "N1. Grouped cell counts. The unusually large white cell interval is printed as supplied in the review.",
+  "pages": [
+    [
+      "Platelet Count            95,000                    /cumm                     1,50,000 - 4,50,000",
+      "WBC                       9,500                     /cumm                     4,00,000 - 11,00,000"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["Platelet Count", 95000, "/cumm", "1,50,000 - 4,50,000", 1]
+    },
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["WBC", 9500, "/cumm", "4,00,000 - 11,00,000", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["Platelet Count", 95.0, "/cumm", "1,50,000 - 4,50,000", 1],
+      "why": "Thousands separator read as decimal for Platelet Count",
+      "replaces": 0
+    },
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["WBC", 9.5, "/cumm", "4,00,000 - 11,00,000", 1],
+      "why": "Thousands separator read as decimal for WBC",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

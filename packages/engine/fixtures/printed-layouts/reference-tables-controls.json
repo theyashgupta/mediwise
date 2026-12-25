@@ -1,0 +1,129 @@
+{
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "28, Example Enclave, Delhi, India",
+      "",
+      " Sample ID : SD25-904            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 43 Y / F",
+      " Collected: 21/05/2025 07:30     Reported: 22/05/2025 10:00",
+      "",
+      "Haematology",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " MCV                                   91         fL                 80 - 100",
+      " MCH                                   30         pg                 27 - 33",
+      " MCHC                                  33         g/dL               31 - 36",
+      " RDW                                   13         %                  11 - 16",
+      "",
+      "Coagulation",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Prothrombin Time                14.2             seconds            11 - 15",
+      " INR                             1.18             ratio              0.8 - 1.2",
+      " APTT                            32               seconds            26 - 38",
+      "",
+      "Assay controls",
+      "",
+      " Control Value                   12.0             seconds",
+      " Normal Pool                     30               seconds",
+      "",
+      "Serology",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " HBsAg                           0.24             S/CO               < 1",
+      " HCV                             0.12             S/CO               < 1",
+      "",
+      "Assay thresholds",
+      "",
+      " Cut Off Value                   1.00             S/CO",
+      " Positive Control                3.5              S/CO",
+      "",
+      "Mineral Profile",
+      " Test Name                       Observed Value   Units              Biological Reference Interval",
+      " Calcium                             9.3          mg/dL              8.5 - 10.5",
+      " Phosphorus                      3.4              mg/dL              2.5 - 4.5",
+      " Magnesium                        2.1             mg/dL              1.6 - 2.6",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "rows": [
+    { "class": "plain", "panel": "Haematology", "row": ["MCV", 91, "fL", "80 - 100", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["MCH", 30, "pg", "27 - 33", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["MCHC", 33, "g/dL", "31 - 36", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["RDW", 13, "%", "11 - 16", 1] },
+    {
+      "class": "reference-tables",
+      "panel": "Coagulation",
+      "row": ["Prothrombin Time", 14.2, "seconds", "11 - 15", 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Coagulation",
+      "row": ["INR", 1.18, "ratio", "0.8 - 1.2", 1]
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Coagulation",
+      "row": ["APTT", 32, "seconds", "26 - 38", 1]
+    },
+    { "class": "reference-tables", "panel": "Serology", "row": ["HBsAg", 0.24, "S/CO", "< 1", 1] },
+    { "class": "reference-tables", "panel": "Serology", "row": ["HCV", 0.12, "S/CO", "< 1", 1] },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Calcium", 9.3, "mg/dL", "8.5 - 10.5", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Phosphorus", 3.4, "mg/dL", "2.5 - 4.5", 1]
+    },
+    {
+      "class": "plain",
+      "panel": "Mineral Profile",
+      "row": ["Magnesium", 2.1, "mg/dL", "1.6 - 2.6", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "reference-tables",
+      "panel": "Assay controls",
+      "row": ["Control Value", 12.0, "seconds", null, 1],
+      "why": "Control time",
+      "replaces": null
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Assay controls",
+      "row": ["Normal Pool", 30, "seconds", null, 1],
+      "why": "Pooled control",
+      "replaces": null
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Assay thresholds",
+      "row": ["Cut Off Value", 1, "S/CO", null, 1],
+      "why": "Cutoff as result",
+      "replaces": null
+    },
+    {
+      "class": "reference-tables",
+      "panel": "Assay thresholds",
+      "row": ["Positive Control", 3.5, "S/CO", null, 1],
+      "why": "Positive control",
+      "replaces": null
+    }
+  ],
+  "wrongReads": [],
+  "note": "W8. Assay controls and cutoffs appear below patient results.",
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-22",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics"
+}
