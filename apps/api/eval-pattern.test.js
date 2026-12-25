@@ -497,3 +497,17 @@ test("W2 keeps a new file in place for the run on the old code", () => {
   expect(put).toHaveBeenCalledWith(hook, broken[hook]);
   expect(put).not.toHaveBeenCalledWith(helper, undefined);
 });
+
+test.each([
+  ["config/constants.ts", "export const maxEpisodes = 20;", true],
+  ["config/constants.ts", "export const maxEpisodes = 30;", false],
+  ["config/env.ts", "export const maxEpisodes = 20;", false],
+  ["modules/episodes/limits.ts", "export const maxEpisodes = 20;", false],
+])("E2 scores a limit in %s as %s: %s", (path, text, expected) => {
+  const files = {
+    ...base,
+    [path]: text,
+    [episode + ".service.ts"]: "if (n >= maxEpisodes) throw new AppError(409);",
+  };
+  expect(checks("E2", base, files, pass).limit).toBe(expected);
+});
