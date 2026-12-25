@@ -93,8 +93,8 @@ export function options(args: string[]) {
       : {
           backend,
           endpoint: {
-            model: z.string().trim().min(1).parse(process.env.MEDGEMMA_MODEL),
-            baseUrl: z.url().parse(process.env.MEDGEMMA_BASE_URL),
+            model: z.string().trim().min(1).parse(env.MEDGEMMA_MODEL),
+            baseUrl: z.url().parse(env.MEDGEMMA_BASE_URL),
             mode,
             thinking,
             temperature,
@@ -104,7 +104,7 @@ export function options(args: string[]) {
               .int()
               .positive()
               .default(defaultContext)
-              .parse(process.env.MEDGEMMA_CONTEXT),
+              .parse(env.MEDGEMMA_CONTEXT),
           },
         };
   if (backend === "claude" && thinking === "on")

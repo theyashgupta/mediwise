@@ -739,36 +739,58 @@ test("A job refunds a previous debit when profile deletion removed the report be
   expect(await refundCount(reportId)).toBe(1);
 });
 
-test.each(["no job", "a failed job followed by a done job"])(
-  "Rereading a completed report with %s never refunds its debit when deletion interrupts the download.",
-  async (history) => {
-    const { userId, profileId, reportId, payload, image, download } = await film();
-    await db.delete(jobs).where(eq(jobs.userId, userId));
-    if (history !== "no job") {
-      const job = { userId, kind: "process_report", payload };
-      await db.insert(jobs).values([
-        { ...job, status: "failed", createdAt: new Date(Date.now() - 60_000) },
-        { ...job, status: "done", createdAt: new Date() },
-      ]);
-    }
-    expect(await debitReportCredit(reportId)).toBe(true);
-    await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
-    download.mockImplementationOnce(async () => {
-      const [report] = await db
-        .select({ status: reports.status })
-        .from(reports)
-        .where(eq(reports.id, reportId));
-      expect(report?.status).toBe("processing");
-      await deleteProfile(userId, profileId);
-      return image;
-    });
+test("Rereading a completed report never refunds its debit when deletion interrupts the download.", async () => {
+  const { userId, profileId, reportId, image, download } = await film();
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  download.mockImplementationOnce(async () => {
+    await deleteProfile(userId, profileId);
+    return image;
+  });
 
-    expect(await processReport(reportId, reportUsage())).toBe(false);
-    expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
-    expect(await refundCount(reportId)).toBe(0);
-    expect(await findBalance(userId)).toBe(0);
-  },
-);
+  expect(await processReport(reportId, reportUsage())).toBe(false);
+  expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+  expect(await refundCount(reportId)).toBe(0);
+  expect(await findBalance(userId)).toBe(0);
+});
+
+test("A completed report keeps its debit when deletion interrupts a reread with no job.", async () => {
+  const read = await film();
+  await db.delete(jobs).where(eq(jobs.userId, read.userId));
+  await expectRereadWithoutRefund(read);
+});
+
+test("A done job supersedes a failed job when deletion interrupts a reread.", async () => {
+  const read = await film();
+  const { userId, payload } = read;
+  await db.delete(jobs).where(eq(jobs.userId, userId));
+  const job = { userId, kind: "process_report", payload };
+  await db.insert(jobs).values([
+    { ...job, status: "failed", createdAt: new Date(Date.now() - 60_000) },
+    { ...job, status: "done", createdAt: new Date() },
+  ]);
+  await expectRereadWithoutRefund(read);
+});
+
+async function expectRereadWithoutRefund(read: Awaited<ReturnType<typeof film>>) {
+  const { userId, profileId, reportId, image, download } = read;
+  expect(await debitReportCredit(reportId)).toBe(true);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  download.mockImplementationOnce(async () => {
+    const [report] = await db
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, reportId));
+    expect(report?.status).toBe("processing");
+    await deleteProfile(userId, profileId);
+    return image;
+  });
+
+  expect(await processReport(reportId, reportUsage())).toBe(false);
+  expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+  expect(await refundCount(reportId)).toBe(0);
+  expect(await findBalance(userId)).toBe(0);
+}
 
 async function film() {
   const { userId, profileId, reportId } = await fixture();

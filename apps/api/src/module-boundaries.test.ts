@@ -316,7 +316,8 @@ const pinned = {
   sdk: {
     "eval/eval-assistant.ts": "Counts tokens for assistant evaluation.",
     "lib/anthropic.ts": "Creates the Anthropic client.",
-    "modules/assistant/assistant.service.ts": "Checks APIError to record failure status.",
+    "modules/assistant/assistant.service.ts":
+      "Recording HTTP status requires the SDK error class at runtime.",
   },
 } satisfies Record<string, Record<string, string>>;
 test.each([
@@ -350,9 +351,7 @@ test("A4 only lib imports the Supabase client", () => {
 });
 
 test("A7 environment reads stay in config/env.ts", () => {
-  const legacy: Record<string, string> = {
-    "eval/eval-medgemma.ts#3": "Reads model, base URL and context for MedGemma.",
-  };
+  const legacy: Record<string, string> = {};
   expect(counts("environment")).toEqual(Object.keys(legacy));
   const code = 'import "node:process"; import "process"; process["env"]; process.env;';
   expect(inspect("example.ts", code).environment).toBe(4);
@@ -360,7 +359,8 @@ test("A7 environment reads stay in config/env.ts", () => {
 
 test("A8 source files do not disable ESLint", () => {
   const legacy: Record<string, string> = {
-    "eval/review.ts#no-control-regex": "Strips control characters from review text.",
+    "eval/review.ts#no-control-regex":
+      "Terminal safety requires matching control bytes that ESLint forbids.",
   };
   expect(current.A8).toEqual(Object.keys(legacy));
   expect(inspect("a.ts", "/* eslint-disable foo */").directives).toEqual(["a.ts#foo"]);
@@ -369,14 +369,20 @@ test("A8 source files do not disable ESLint", () => {
 
 test("A9 repo and fragment comparison counts cannot drift", () => {
   const legacy: Record<string, string> = {
-    "db/fragments.ts#2": "Checks for optional note and error fields before decryption.",
-    "modules/admin/admin.repo.ts#1": "Checks for an optional user filter.",
-    "modules/assistant/assistant.repo.ts#2": "Matches study rows and checks row existence.",
-    "modules/findings/findings.repo.ts#1": "Matches measurements to studies.",
-    "modules/links/links.repo.ts#2": "Identifies the other linked report.",
+    "db/fragments.ts#2":
+      "Partial selects omit encrypted fields, so only selected columns can be decrypted.",
+    "modules/admin/admin.repo.ts#1":
+      "An omitted user filter must leave the query unscoped by user.",
+    "modules/assistant/assistant.repo.ts#2":
+      "Separate queries need a study ID join and an existence query returns a boolean.",
+    "modules/findings/findings.repo.ts#1":
+      "Separate measurement rows need a study ID join to rebuild each visit.",
+    "modules/links/links.repo.ts#2":
+      "The requested report can occupy either side of the link, so the join needs the opposite ID.",
     "modules/reports/reports.repo.ts#2":
-      "Checks for an optional title and groups measurements by study ID.",
-    "modules/storage-deletions/storage-deletions.repo.ts#1": "Checks for a path cursor.",
+      "Partial updates must leave omitted titles alone and separate measurements need a study ID join.",
+    "modules/storage-deletions/storage-deletions.repo.ts#1":
+      "The first page has no lower bound on storage paths.",
   };
   expect(counts("comparisons")).toEqual(Object.keys(legacy).sort());
   for (const operator of ["===", "!==", "==", "!=", "<", ">", "<=", ">="])
@@ -388,21 +394,30 @@ test("A9 repo and fragment comparison counts cannot drift", () => {
 
 test("A9b repo, fragment and route decisions cannot drift", () => {
   const legacy: Record<string, string> = {
-    "db/fragments.ts#2": "Selects the marker lab and filters groups by net credit charge.",
-    "modules/admin/admin.repo.ts#1": "Converts the oldest queue timestamp when present.",
+    "db/fragments.ts#2":
+      "Open: Refunds require a net debit. Markers without a file need the report lab.",
+    "modules/admin/admin.repo.ts#1":
+      "An empty queue yields a null aggregate that must stay null through date conversion.",
     "modules/assistant/assistant.repo.ts#2":
-      "Checks stored data and cipher together and tests for a charge callback.",
-    "modules/assistant/assistant.routes.ts#1": "Checks the assistant flag.",
-    "modules/dashboard/dashboard.repo.ts#1": "Keeps rows with a marker key.",
+      "Decryption needs both inputs and only a supplied charge rule needs counts under lock.",
+    "modules/assistant/assistant.routes.ts#1":
+      "Per-route gating keeps sibling profile routes available when questions are disabled.",
+    "modules/dashboard/dashboard.repo.ts#1":
+      "Drizzle retains a nullable key type after the SQL null filter.",
     "modules/episodes/episodes.repo.ts#3":
-      "Checks for a cipher before decryption and tests for an episode.",
-    "modules/findings/findings.repo.ts#3": "Checks for a marker key, a visit and a cipher.",
-    "modules/links/links.repo.ts#1": "Requires both the linked report and a cipher.",
-    "modules/payments/payments.routes.ts#1": "Checks the payments flag.",
-    "modules/profiles/profiles.repo.ts#2": "Checks for an existing row and picks the marker lab.",
+      "Encrypted rows need a cipher and detaching a report leaves no target episode to update.",
+    "modules/findings/findings.repo.ts#3":
+      "Visits require keyed markers and surviving reports. Decryption requires a cipher.",
+    "modules/links/links.repo.ts#1":
+      "A readable link needs both the joined report and the key for its title.",
+    "modules/payments/payments.routes.ts#1":
+      "The webhook and order routes must return 404 before reading requests when payments are off.",
+    "modules/profiles/profiles.repo.ts#2":
+      "Existing self profiles can skip encryption. Markers without a file need the report lab.",
     "modules/reports/reports.repo.ts#5":
-      "Checks cipher, file hash, cursor and job usage and selects the title.",
-    "modules/trends/trends.repo.ts#2": "Applies optional marker filters.",
+      "Open: Edits override generated titles. Reads need a cipher, null hashes cannot match, first pages lack cursors and usage merges need a base record.",
+    "modules/trends/trends.repo.ts#2":
+      "Optional marker keys constrain both queries only for a single-marker lookup.",
   };
   expect(counts("decisions")).toEqual(Object.keys(legacy).sort());
 });

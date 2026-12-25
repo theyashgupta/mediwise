@@ -167,7 +167,7 @@ export async function deleteProfile(ownerUserId: string, id: string) {
                 and ${jobs.payload}->>'reportId' = ${reports.id}::text
               order by ${jobs.createdAt} desc, ${jobs.id} desc
               limit 1
-            ) in ('queued', 'running', 'paused_budget', 'failed')`,
+            ) in ('queued', 'paused_budget', 'failed')`,
           ),
         ),
       )
