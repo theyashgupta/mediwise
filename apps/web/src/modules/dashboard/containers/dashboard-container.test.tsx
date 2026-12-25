@@ -9,6 +9,7 @@ import {
   fakeNetwork,
   memberProfile,
   me,
+  problem,
   renderApp,
   resetApp,
   selfProfile,
@@ -362,16 +363,116 @@ const yearReview = {
   measuredOnce: [],
 };
 
-function overviewNetwork(home: object) {
+function overviewNetwork(
+  home: object,
+  episodes: () => object = () => ({ episodes: [], proposal: null }),
+) {
   return fakeNetwork({
     "GET /me": () => me,
     "GET /profiles": () => [selfProfile],
     "GET /dashboard": () => home,
     "GET /dashboard/family": () => [],
+    [`GET /profiles/${selfProfile.id}/episodes`]: episodes,
     [`GET /profiles/${selfProfile.id}/year-review`]: () => yearReview,
     [`GET /profiles/${selfProfile.id}/questions`]: () => [],
   });
 }
+
+test("Home shows the latest report while Your family waits for episodes", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const episode = {
+    id: "00000000-0000-4000-8000-0000000000e1",
+    name: "Follow-up visits",
+    startedOn: "2026-08-04",
+    endedOn: null,
+    reportIds: [reportId],
+  };
+  overviewNetwork(overview, async () => {
+    await pending;
+    return { episodes: [episode], proposal: null };
+  });
+  await renderApp("/");
+
+  expect(await screen.findByTestId("latest-report-link")).toBeTruthy();
+  const family = { name: messages.en.dashboard.family.title };
+  expect(screen.queryByRole("region", family)).toBeNull();
+
+  release();
+  expect(await screen.findByRole("region", { name: episode.name })).toBeTruthy();
+  expect(await screen.findByRole("region", family)).toBeTruthy();
+});
+
+test("Home shows Your family when the episodes request fails", async () => {
+  overviewNetwork(overview, () => problem(500));
+  await renderApp("/");
+
+  const family = await screen.findByRole("region", { name: messages.en.dashboard.family.title });
+  expect(family).toBeTruthy();
+});
+
+function heldEpisodes() {
+  let start!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const respond = async () => {
+    start();
+    await pending;
+    return { episodes: [], proposal: null };
+  };
+  return { started, release, respond };
+}
+
+test("Your family stays on Home during a refetch after episodes failed", async () => {
+  const held = heldEpisodes();
+  let refetching = false;
+  overviewNetwork(overview, () => (refetching ? held.respond() : problem(500)));
+  await renderApp("/");
+  const family = { name: messages.en.dashboard.family.title };
+  const row = await screen.findByRole("region", family);
+
+  refetching = true;
+  const refetch = queryClient.refetchQueries({ queryKey: ["episodes"] });
+  try {
+    await act(async () => {
+      await held.started;
+      await new Promise<number>((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    });
+    expect(screen.queryByRole("region", family)).toBe(row);
+  } finally {
+    held.release();
+    await act(() => refetch);
+  }
+});
+
+test("Home shows Your family while the episodes request retries", async () => {
+  const defaults = queryClient.getDefaultOptions();
+  const held = heldEpisodes();
+  let attempts = 0;
+  overviewNetwork(overview, () => (++attempts === 1 ? problem(500) : held.respond()));
+  queryClient.setDefaultOptions({
+    ...defaults,
+    queries: { ...defaults.queries, retry: 1, retryDelay: 1 },
+  });
+  try {
+    await renderApp("/");
+    await held.started;
+    const family = await screen.findByRole("region", { name: messages.en.dashboard.family.title });
+    expect(family).toBeTruthy();
+  } finally {
+    held.release();
+    queryClient.setDefaultOptions(defaults);
+  }
+});
 
 const olderReport = {
   ...overview.recent[0],
