@@ -1,17 +1,12 @@
 import { Hono } from "hono";
-import { problem } from "../../common/problem.js";
 import { idParamsSchema, validate } from "../../common/validate.js";
-import { env } from "../../config/env.js";
+import { requireAdmin } from "../../middleware/admin.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { creditsQuerySchema } from "./admin.schemas.js";
 import { getCreditHistory, listFailedReads, retryFailedReport } from "./admin.service.js";
 
 export const adminRoutes = new Hono<AuthEnv>()
-  .use(async (c, next) => {
-    if (!env.ADMIN_USER_ID || c.var.userId !== env.ADMIN_USER_ID)
-      return problem(c, 404, "Not Found");
-    await next();
-  })
+  .use(async (c, next) => requireAdmin(c) ?? next())
   .get("/credits", validate("query", creditsQuerySchema), async (c) =>
     c.json(await getCreditHistory(c.req.valid("query"))),
   )

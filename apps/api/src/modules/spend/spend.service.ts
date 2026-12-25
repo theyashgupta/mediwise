@@ -1,6 +1,6 @@
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
-import { claudeCostCents, stepCostCents } from "./claude-cost.js";
+import { claudeCostCents, stepCostCents } from "./spend.cost.js";
 import * as repo from "./spend.repo.js";
 
 const warnEveryMs = 60 * 60 * 1000;

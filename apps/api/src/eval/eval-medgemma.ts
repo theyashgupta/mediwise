@@ -16,7 +16,7 @@ import {
   type HindiUsage,
   type NarrativeUsage,
 } from "../modules/narrative/index.js";
-import { stepCostCents } from "../modules/spend/claude-cost.js";
+import { stepCostCents } from "../modules/spend/spend.cost.js";
 import {
   defaultContext,
   OverContext,

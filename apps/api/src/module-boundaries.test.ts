@@ -15,9 +15,7 @@ const invalidFiles = (files: string[]) =>
   files.filter((f) => f.startsWith("modules/") && !layout.test(f));
 
 test("A1 module files follow the module layout", () => {
-  const legacy: Record<string, string> = {
-    "modules/spend/claude-cost.ts": "Prices Claude usage by model for spend reports.",
-  };
+  const legacy: Record<string, string> = {};
   expect(current.A1).toEqual(Object.keys(legacy));
   const bad = ["modules/a/foo.ts", "modules/a/b.helper.ts", "modules/a/parts/a.repo.ts"];
   expect(invalidFiles([...bad, "modules/a/a.helper.ts", "modules/a/b.repo.ts"])).toEqual(bad);
@@ -342,7 +340,6 @@ test("A9 repo comparison counts cannot drift", () => {
 test("A9b module repo and route decisions cannot drift", () => {
   const legacy: Record<string, string> = {
     "modules/admin/admin.repo.ts#1": "Converts the oldest queue timestamp when present.",
-    "modules/admin/admin.routes.ts#1": "Restricts the route to the configured admin.",
     "modules/assistant/assistant.repo.ts#10": "Checks IDs, keys and charge callback.",
     "modules/assistant/assistant.routes.ts#1": "Checks the assistant flag.",
     "modules/credits/credits.repo.ts#6": "Checks deletion and missing rows.",
@@ -356,7 +353,6 @@ test("A9b module repo and route decisions cannot drift", () => {
     "modules/profiles/profiles.repo.ts#3": "Checks profile changes and picks the marker lab.",
     "modules/reports/reports.repo.ts#30": "Guards keys and batches and selects the title.",
     "modules/shares/shares.repo.ts#1": "Requires a row from the share insert.",
-    "modules/spend/spend.routes.ts#1": "Restricts spend to the configured admin.",
     "modules/trends/trends.repo.ts#2": "Applies optional marker filters.",
     "modules/year-review/year-review.repo.ts#1": "Skips decryption without a cipher.",
   };
