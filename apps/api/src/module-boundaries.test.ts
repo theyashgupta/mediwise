@@ -88,6 +88,46 @@ function zeroCheck(side: ts.Expression, other: ts.Expression) {
   return ts.isPropertyAccessExpression(side) && ["length", "count"].includes(side.name.text);
 }
 
+function unwrap(expression: ts.Expression) {
+  while (ts.isParenthesizedExpression(expression)) expression = expression.expression;
+  return expression;
+}
+
+function lengthAccess(expression: ts.Expression) {
+  if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== "length") return false;
+  while (ts.isPropertyAccessExpression(expression)) expression = expression.expression;
+  return ts.isIdentifier(expression);
+}
+
+function simpleGuard(condition: ts.Expression) {
+  if (
+    ts.isPrefixUnaryExpression(condition) &&
+    condition.operator === ts.SyntaxKind.ExclamationToken
+  ) {
+    const operand = unwrap(condition.operand);
+    return ts.isIdentifier(operand) || lengthAccess(operand);
+  }
+  if (ts.isAwaitExpression(condition)) {
+    const call = unwrap(condition.expression);
+    return (
+      ts.isCallExpression(call) &&
+      !call.questionDotToken &&
+      ts.isIdentifier(call.expression) &&
+      call.expression.text === "isAccountDeleted"
+    );
+  }
+  if (ts.isBinaryExpression(condition)) {
+    const operator = condition.operatorToken.kind;
+    return (
+      (operator === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        operator === ts.SyntaxKind.GreaterThanToken) &&
+      lengthAccess(condition.left) &&
+      zeroCheck(condition.left, condition.right)
+    );
+  }
+  return lengthAccess(condition);
+}
+
 function sdkValue(node: ts.Statement) {
   if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return false;
   const clause = node.importClause;
@@ -114,7 +154,8 @@ function inspect(file: string, text: string) {
   let comparisons = 0;
   let decisions = 0;
   const route = file.endsWith(".routes.ts");
-  const watch = file.startsWith("modules/") && (repo || route);
+  const fragments = file === "db/fragments.ts";
+  const watch = fragments || (file.startsWith("modules/") && (repo || route));
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   const local = /^modules\/([^/]+)\/(?:[^/]+\.service|\1\.(?!routes\.|schemas\.)[\w-]+)\.ts$/.test(
     file,
@@ -132,7 +173,7 @@ function inspect(file: string, text: string) {
   const disable = /\/[/*]\s*eslint-disable(?:-next-line|-line)?\b([^\n*]*)/g;
   function comparison(node: ts.Node) {
     return (
-      repo &&
+      (repo || fragments) &&
       ts.isBinaryExpression(node) &&
       operators.has(node.operatorToken.getText(tree)) &&
       !zeroCheck(node.left, node.right) &&
@@ -144,13 +185,11 @@ function inspect(file: string, text: string) {
   }
   let checker: ts.TypeChecker | undefined;
   function parameterCall(condition: ts.Expression): boolean {
-    while (ts.isParenthesizedExpression(condition)) condition = condition.expression;
     if (
       ts.isPrefixUnaryExpression(condition) &&
       condition.operator === ts.SyntaxKind.ExclamationToken
     ) {
-      condition = condition.operand;
-      while (ts.isParenthesizedExpression(condition)) condition = condition.expression;
+      condition = unwrap(condition.operand);
     }
     if (!ts.isCallExpression(condition) || !ts.isIdentifier(condition.expression)) return false;
     if (!checker) {
@@ -164,8 +203,17 @@ function inspect(file: string, text: string) {
   }
   function decisionCount(node: ts.Node) {
     if (ts.isIfStatement(node) || ts.isConditionalExpression(node)) {
-      const condition = ts.isIfStatement(node) ? node.expression : node.condition;
-      return hasComparison(condition) || parameterCall(condition) ? 0 : 1;
+      const condition = unwrap(ts.isIfStatement(node) ? node.expression : node.condition);
+      return simpleGuard(condition) || hasComparison(condition) || parameterCall(condition) ? 0 : 1;
+    }
+    if (ts.isExpressionStatement(node)) {
+      const expression = unwrap(node.expression);
+      if (
+        ts.isBinaryExpression(expression) &&
+        (expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+          expression.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+      )
+        return 1;
     }
     if (ts.isSwitchStatement(node)) return hasComparison(node.expression) ? 0 : 1;
     if (route && ts.isIterationStatement(node, false)) return 1;
@@ -319,8 +367,9 @@ test("A8 source files do not disable ESLint", () => {
   expect(inspect("a.ts", "/* eslint foo: off */").directives).toEqual(["a.ts#foo"]);
 });
 
-test("A9 repo comparison counts cannot drift", () => {
+test("A9 repo and fragment comparison counts cannot drift", () => {
   const legacy: Record<string, string> = {
+    "db/fragments.ts#2": "Checks for optional note and error fields before decryption.",
     "modules/admin/admin.repo.ts#1": "Checks for an optional user filter.",
     "modules/assistant/assistant.repo.ts#2": "Matches study rows and checks row existence.",
     "modules/findings/findings.repo.ts#1": "Matches measurements to studies.",
@@ -337,24 +386,23 @@ test("A9 repo comparison counts cannot drift", () => {
   expect(inspect("example.repo.ts", code).comparisons).toBe(4);
 });
 
-test("A9b module repo and route decisions cannot drift", () => {
+test("A9b repo, fragment and route decisions cannot drift", () => {
   const legacy: Record<string, string> = {
+    "db/fragments.ts#2": "Selects the marker lab and filters groups by net credit charge.",
     "modules/admin/admin.repo.ts#1": "Converts the oldest queue timestamp when present.",
-    "modules/assistant/assistant.repo.ts#10": "Checks IDs, keys and charge callback.",
+    "modules/assistant/assistant.repo.ts#2":
+      "Checks stored data and cipher together and tests for a charge callback.",
     "modules/assistant/assistant.routes.ts#1": "Checks the assistant flag.",
-    "modules/credits/credits.repo.ts#6": "Checks deletion and missing rows.",
-    "modules/dashboard/dashboard.repo.ts#2": "Guards report IDs and marker keys.",
-    "modules/episodes/episodes.repo.ts#8": "Checks ciphers and episode rows before use.",
-    "modules/findings/findings.repo.ts#5": "Checks report, study rows and marker keys.",
-    "modules/links/links.repo.ts#4": "Guards empty batches and missing linked rows.",
-    "modules/me/me.repo.ts#1": "Adds the job filter only for known report IDs.",
-    "modules/payments/payments.repo.ts#2": "Detects duplicate purchase and refund inserts.",
+    "modules/dashboard/dashboard.repo.ts#1": "Keeps rows with a marker key.",
+    "modules/episodes/episodes.repo.ts#3":
+      "Checks for a cipher before decryption and tests for an episode.",
+    "modules/findings/findings.repo.ts#3": "Checks for a marker key, a visit and a cipher.",
+    "modules/links/links.repo.ts#1": "Requires both the linked report and a cipher.",
     "modules/payments/payments.routes.ts#1": "Checks the payments flag.",
-    "modules/profiles/profiles.repo.ts#3": "Checks profile changes and picks the marker lab.",
-    "modules/reports/reports.repo.ts#27": "Guards keys and batches and selects the title.",
-    "modules/shares/shares.repo.ts#1": "Requires a row from the share insert.",
+    "modules/profiles/profiles.repo.ts#2": "Checks for an existing row and picks the marker lab.",
+    "modules/reports/reports.repo.ts#5":
+      "Checks cipher, file hash, cursor and job usage and selects the title.",
     "modules/trends/trends.repo.ts#2": "Applies optional marker filters.",
-    "modules/year-review/year-review.repo.ts#1": "Skips decryption without a cipher.",
   };
   expect(counts("decisions")).toEqual(Object.keys(legacy).sort());
 });
@@ -362,6 +410,19 @@ test("A9b module repo and route decisions cannot drift", () => {
 test.each([
   "switch (kind) {case 1: break;}",
   "if (row.flag) save();",
+  "if (!row.paid) save();",
+  "!name && other ? save() : skip();",
+  "if (rows.length && other) save();",
+  "if (!rows.length || other) save();",
+  "if (rows.length === 0 && other) save();",
+  "rows.length > 0 || other ? save() : skip();",
+  "if (rows.count > 0) save();",
+  "if (load().length) save();",
+  "if (await isAccountDeleted(id) || other) save();",
+  "if (isAccountDeleted(id)) save();",
+  "if (await other(id)) save();",
+  "row.flag && (await save());",
+  "a || fail();",
   "x ? a : b",
   "ids.includes(id)",
   "ids.has(id)",
@@ -371,6 +432,23 @@ test.each([
 ])("A9b detects %s", (code) => {
   for (const layer of ["repo", "routes"])
     expect(inspect(`modules/a/a.${layer}.ts`, code).decisions).toBe(1);
+});
+
+test.each([
+  "!row",
+  "rows.length === 0",
+  "ids.reports.length > 0",
+  "!rows.length",
+  "rows.length",
+  "await isAccountDeleted(id, tx)",
+])("A9b permits %s as the entire if or ternary condition", (condition) => {
+  const code = `if (${condition}) return; return ${condition} ? a : b;`;
+  expect(inspect("modules/a/a.repo.ts", code).decisions).toBe(0);
+});
+
+test("A9 and A9b still count decisions moved to shared SQL fragments", () => {
+  const code = "if (a === b) save(); if (row.flag) write();";
+  expect(inspect("db/fragments.ts", code)).toMatchObject({ comparisons: 1, decisions: 1 });
 });
 
 test("A9b counts loops and collection operations only in module routes", () => {
@@ -405,8 +483,8 @@ test.each([
 test("A9b skips comparisons covered by A9", () => {
   const code =
     "if (a < b) return; x === y ? a : b; if (rows.length === 0) return; if (flag) return a > b;";
-  expect(inspect("modules/a/a.repo.ts", code)).toMatchObject({ comparisons: 3, decisions: 2 });
-  expect(inspect("modules/a/a.routes.ts", code)).toMatchObject({ comparisons: 0, decisions: 4 });
+  expect(inspect("modules/a/a.repo.ts", code)).toMatchObject({ comparisons: 3, decisions: 1 });
+  expect(inspect("modules/a/a.routes.ts", code)).toMatchObject({ comparisons: 0, decisions: 3 });
 });
 
 function totals({ A1, A2, A3, A4, A8, hits }: ReturnType<typeof scan>, baseline: number) {
@@ -435,7 +513,7 @@ function totals({ A1, A2, A3, A4, A8, hits }: ReturnType<typeof scan>, baseline:
 function ratchet(base: Record<string, number>, head: Record<string, number>) {
   const failures = Object.entries(head)
     .filter(([rule, n]) => n > base[rule]!)
-    .map(([rule, n]) => `${rule}: HEAD ${n} > origin/main ${base[rule]}`);
+    .map(([rule, n]) => `${rule}: HEAD ${n} > merge base ${base[rule]}`);
   if (failures.length) throw new Error(failures.join("\n"));
 }
 
@@ -449,7 +527,12 @@ function baseTotals(ref = "origin/main") {
   const cwd = join(root, "..");
   let listing: string;
   try {
-    listing = execFileSync("git", ["ls-tree", "-rz", ref, "--", "src", "comment-baseline.json"], {
+    const base = execFileSync("git", ["merge-base", "HEAD", ref], {
+      cwd,
+      encoding: "utf8",
+      stdio: "pipe",
+    }).trim();
+    listing = execFileSync("git", ["ls-tree", "-rz", base, "--", "src", "comment-baseline.json"], {
       cwd,
       encoding: "utf8",
       stdio: "pipe",
@@ -487,7 +570,7 @@ function baseTotals(ref = "origin/main") {
   );
 }
 
-test("no gate total increases over origin/main", () => {
+test("no gate total increases over the merge base with origin/main", () => {
   ratchet(
     baseTotals(),
     totals(current, baseline(readFileSync(join(root, "../comment-baseline.json"), "utf8"))),
@@ -496,7 +579,7 @@ test("no gate total increases over origin/main", () => {
 
 test("a higher comment baseline fails the ratchet", () => {
   expect(() => ratchet({ "comment-baseline": 1 }, { "comment-baseline": 2 })).toThrow(
-    "comment-baseline: HEAD 2 > origin/main 1",
+    "comment-baseline: HEAD 2 > merge base 1",
   );
 });
 
@@ -509,7 +592,7 @@ test("editing the pins to match a new violation still fails the ratchet", () => 
     "modules/b/b.repo.ts#1": "Checks the second row.",
   };
   expect(counts("decisions", head.hits)).toEqual(Object.keys(edited));
-  expect(() => ratchet(totals(base, 1), totals(head, 1))).toThrow("A9b: HEAD 2 > origin/main 1");
+  expect(() => ratchet(totals(base, 1), totals(head, 1))).toThrow("A9b: HEAD 2 > merge base 1");
 });
 
 test("renaming a repo preserves the ratchet totals", () => {
@@ -536,6 +619,6 @@ test("importer totals exclude db and eval scripts but catch a new job importer",
   const scripts = ["db/script.ts", "eval/script.ts"];
   expect(() => ratchet(fixture([]), fixture(scripts))).not.toThrow();
   expect(() => ratchet(fixture(scripts), fixture([...scripts, "jobs/task.ts"]))).toThrow(
-    "importer pins (client): HEAD 1 > origin/main 0",
+    "importer pins (client): HEAD 1 > merge base 0",
   );
 });

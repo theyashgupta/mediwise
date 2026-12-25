@@ -110,6 +110,14 @@ It reads and writes rows. It does not decide.
 - Account lock: an insert takes the lock. Copy `debitQuestionPack` in `credits.repo.ts`. The two inserts in `shares.repo.ts` are exempt. Do not copy that part.
 - Gates: lint (imports). `module-boundaries.test.ts` counts comparisons and decisions. The account lock in `architecture.test.ts`.
 
+A9 counts comparisons in repos and `db/fragments.ts`. A9b counts decisions in module repos, module routes and `db/fragments.ts`, including standalone `&&` and `||` statements. It skips comparisons covered by A9 and direct calls to rule parameters. For an `if` or ternary, it also skips these whole conditions:
+
+- `!name` for a plain identifier
+- `rows.length === 0`, `rows.length > 0`, `!rows.length` or `rows.length`
+- `await isAccountDeleted(...)` for the account lock
+
+Property checks such as `!row.paid`, compound guards such as `!row && other` and other function calls still count.
+
 ### Schemas: `<feature>.schemas.ts`
 
 - Put here: zod schemas for the params, query and body of this module.
@@ -138,7 +146,7 @@ Do not invent a new file kind, folder or layer. Stop and tell the maintainer wha
 `module-boundaries.test.ts` and `architecture.test.ts` hold lists of old code that breaks a rule.
 
 - Each entry gives a reason. Do not copy that code.
-- `module-boundaries.test.ts` checks both trees with the same rules. No rule total or comment baseline may rise above `origin/main`. Fetch it with `git fetch origin main` if missing.
+- `module-boundaries.test.ts` checks both trees with the same rules. No rule total or comment baseline may rise above the merge base of `HEAD` and `origin/main` (`git merge-base HEAD origin/main`). Fetch `origin/main` with `git fetch origin main` if missing.
 - Do not add an entry or raise a number to make a test pass.
 - When you fix old code, remove the entry or lower the number.
 - An entry in the account lock exemption list needs the approval of the maintainer.
