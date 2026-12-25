@@ -8,6 +8,7 @@ import {
   fakeNetwork,
   me,
   memberProfile,
+  problem,
   renderApp,
   resetApp,
   selfProfile,
@@ -139,23 +140,18 @@ test.each([
   ["invalid", 204],
   ["deleted account", 403],
 ] as const)("a 401 clears the session and opens login for a token marked %s", async (_, status) => {
-  const tokens: string[] = [];
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    switch (new URL(request.url).pathname) {
-      case "/me":
-        tokens.push(request.headers.get("Authorization") ?? "");
-        return Response.json({ title: "Unauthorized" }, { status: 401 });
-      case "/auth/v1/logout":
-        return new Response(null, { status });
-      case "/profiles":
-        return Response.json([selfProfile]);
-      default:
-        return Response.json({}, { status: 404 });
-    }
+  fakeNetwork({
+    "GET /me": () => problem(401, "Unauthorized"),
+    "POST /auth/v1/logout": () => new Response(null, { status }),
+    "GET /profiles": () => [selfProfile],
   });
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
   await renderApp("/settings");
   await screen.findByTestId("auth-password");
+  const tokens = fetchSpy.mock.calls
+    .map(([input, init]) => new Request(input, init))
+    .filter((request) => new URL(request.url).pathname === "/me")
+    .map((request) => request.headers.get("Authorization"));
   expect(tokens).toContain("Bearer test-access-token");
   expect(localStorage.getItem("sb-localhost-auth-token")).toBeNull();
   expect(location.pathname).toBe("/login");
