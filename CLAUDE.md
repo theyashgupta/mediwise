@@ -69,7 +69,7 @@ The architecture checks below run in `apps/web/src/architecture.test.ts`.
 | `apiExports`                      | The test checks index statements and re-exports. It blocks API imports via indexes in containers and components.       |
 | Library and package pins          | The test checks library exports and packages that production code imports by value.                                    |
 | Network APIs                      | ESLint restricts browser network APIs by layer. See the web module rules for exceptions.                               |
-| `pnpm test:gates`                 | Both `check` and `test` run the web and API merge-base tests outside Turbo.                                            |
+| `pnpm test:gates`                 | Both `check` and `test` run the merge-base checks and the repository source scan outside Turbo.                        |
 | Legacy lists                      | The test rejects new or stale entries. The architecture and production Knip lists exclude `year-review` and its route. |
 | Merge base with `origin/main`     | No rule total or web comment baseline can increase.                                                                    |
 | `verifyKnip`                      | The test compares all of `knip.json` except `workspaces["apps/api"]`.                                                  |

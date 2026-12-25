@@ -253,7 +253,9 @@ Give one reason for each entry that remains.
 These checks reject new and stale entries.
 
 Use `git merge-base HEAD origin/main` for the comparison.
-`turbo run test` alone can replay old merge-base results. Use `pnpm test` or `pnpm check`.
+`turbo run test` alone can replay old results for the merge-base checks and the repository source scan.
+Use `pnpm test` or `pnpm check`. Both run `pnpm test:gates` outside Turbo.
+This runs both merge-base checks and `printed-check-unconnected.test.ts` against the current source.
 The architecture test applies the current rules to both trees.
 Do not increase any architecture rule total above the merge base.
 Apply the same limit to the production Knip total and the web comment baseline.

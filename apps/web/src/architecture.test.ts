@@ -1523,19 +1523,24 @@ test("production value imports use known packages", () => {
     expect([...current.packages, ...check(`export * from "${pkg}"`)]).not.toEqual(pins);
 });
 
-test("cached tests require both merge-base checks outside Turbo", () => {
+test("cached tests require the merge-base checks and the source scan outside Turbo", () => {
   const { scripts } = JSON.parse(read("../../../package.json"));
   const { tasks } = JSON.parse(read("../../../turbo.json"));
+  const web = "pnpm --filter @mediwise/web exec vitest run src/architecture.test.ts";
+  const api = "pnpm --filter @mediwise/api exec vitest run src/module-boundaries.test.ts";
+  const scans = readdirSync(join(root, "../../api/src"), { withFileTypes: true }).filter(
+    (entry) => entry.isFile() && entry.name.endsWith("-unconnected.test.ts"),
+  );
+  expect(scans).toHaveLength(1);
+  const sourceScan = `src/${scans[0]!.name}`;
   function verify(commands: Record<string, string>, tasks: Record<string, { cache?: boolean }>) {
     if (["web", "api"].every((app) => tasks["@mediwise/" + app + "#test"]?.cache === false)) return;
     for (const name of ["check", "test"])
       expect(commands[name]?.split(" && ")).toContain("pnpm test:gates");
-    expect(commands["test:gates"]?.split(" && ")).toEqual([
-      "pnpm --filter @mediwise/web exec vitest run src/architecture.test.ts",
-      "pnpm --filter @mediwise/api exec vitest run src/module-boundaries.test.ts",
-    ]);
+    expect(commands["test:gates"]?.split(" && ")).toEqual([web, `${api} ${sourceScan}`]);
   }
   verify(scripts, tasks);
+  expect(() => verify({ ...scripts, "test:gates": `${web} && ${api}` }, {})).toThrow();
   for (const name of ["check", "test", "test:gates"])
     expect(() => verify({ ...scripts, [name]: "turbo run test" }, {})).toThrow();
 });

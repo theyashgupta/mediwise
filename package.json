@@ -18,7 +18,7 @@
     "lint": "turbo run lint",
     "deadcode": "knip --workspace apps/api --workspace apps/web && node scripts/web-deadcode.mjs",
     "test": "pnpm test:gates && turbo run test",
-    "test:gates": "pnpm --filter @mediwise/web exec vitest run src/architecture.test.ts && pnpm --filter @mediwise/api exec vitest run src/module-boundaries.test.ts",
+    "test:gates": "pnpm --filter @mediwise/web exec vitest run src/architecture.test.ts && pnpm --filter @mediwise/api exec vitest run src/module-boundaries.test.ts src/printed-check-unconnected.test.ts",
     "coverage": "turbo run coverage --concurrency 2",
     "test:db": "pnpm --filter @mediwise/api test:db",
     "e2e": "pnpm --filter @mediwise/e2e e2e",
