@@ -6,6 +6,8 @@
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/workflows/android.yml",
+        "$TURBO_ROOT$/.github/workflows/ios.yml",
         "$TURBO_ROOT$/apps/web/public/sw.js",
         "$TURBO_ROOT$/apps/web/public/_headers"
       ]
