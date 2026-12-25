@@ -68,9 +68,6 @@ test("A2 module indexes keep repo values private", () => {
   const legacy: Record<string, string> = {
     "credits#findCreditUsage": "Shares ledger usage with other modules.",
     "credits#findQuestionCounts": "Supplies counts for assistant charges.",
-    "findings#findEarlierVisits": "Provides visit history for comparisons.",
-    "findings#findVisit": "Loads the current report as a visit.",
-    "findings#listFindings": "Reads stored findings for reports.",
     "reports#markerLabName": "Selects the lab for a marker across report files.",
     "reports#openReport": "Decrypts shared report rows.",
     "reports#reportColumns": "Shares the report column selection.",
@@ -280,7 +277,6 @@ const pinned = {
   },
   repo: {
     "modules/credits/index.ts": "Exports usage and question counts.",
-    "modules/findings/index.ts": "Exports visits and findings.",
     "modules/reports/index.ts": "Exports report selection and decryption helpers.",
   },
   sdk: {
