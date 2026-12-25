@@ -596,12 +596,9 @@ const legacy: Record<string, Record<string, string>> = {
       "The mock server needs Response.json to turn fixture data into fetch responses.",
   },
   json: {
-    "modules/me/api.ts#getMe#1":
-      "getMe must preserve its HTTP status error instead of parsing a problem body.",
-    "modules/payments/api.ts#getOrder#1":
-      "getOrder must preserve its HTTP status error instead of parsing a problem body.",
-    "modules/payments/api.ts#getPacks#1":
-      "getPacks must preserve its HTTP status error instead of parsing a problem body.",
+    "modules/me/api.ts#getMe#1": "request() would change the error that getMe throws.",
+    "modules/payments/api.ts#getOrder#1": "request() would change the error that getOrder throws.",
+    "modules/payments/api.ts#getPacks#1": "request() would change the error that getPacks throws.",
   },
   WL5: {
     "app/router.test.tsx#1":

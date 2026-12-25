@@ -22,15 +22,13 @@ const directionStyles = {
   worsened: "bg-risk-soft text-risk",
 };
 
-function ReadingCell({
-  marker,
-  reading,
-  status = true,
-}: {
+type ReadingCellProps = {
   marker: MarkerInfo;
   reading: Reading;
   status?: boolean;
-}) {
+};
+
+function ReadingCell({ marker, reading, status = true }: ReadingCellProps) {
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <MarkerValue
@@ -45,7 +43,9 @@ function ReadingCell({
   );
 }
 
-function MarkerName({ marker }: { marker: MarkerInfo }) {
+type MarkerNameProps = { marker: MarkerInfo };
+
+function MarkerName({ marker }: MarkerNameProps) {
   return (
     <Link
       to="/trends/$markerKey"
@@ -57,13 +57,12 @@ function MarkerName({ marker }: { marker: MarkerInfo }) {
   );
 }
 
-function ChangeList({
-  items,
-  status = true,
-}: {
+type ChangeListProps = {
   items: YearReview["moved" | "stillAtRisk"];
   status?: boolean;
-}) {
+};
+
+function ChangeList({ items, status = true }: ChangeListProps) {
   const t = useT();
   return (
     <ul className="divide-y rounded-xl border bg-card">
