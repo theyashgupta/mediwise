@@ -2,9 +2,9 @@
 
 1. **Pick: option E, a closed page grammar with a matching phone read.** The API accepts a phone read only when a fixed grammar knows every line of the report, and the phone rows equal the rows that the grammar reads.
 2. **Why:** the current check skips the lines that it does not know, so each new layout can add a wrong accept. Under E, a report with a line that the grammar does not know cannot be accepted. It goes to Claude.
-3. **Bound:** by construction, a wrong accept needs one of 4 named causes. 3 of them are finite lists that tests can cover. The 4th is text that no reader can tell apart from a true result, which the paid Claude read has too. Measured: not yet. Section 4 sets the bar.
+3. **Bound:** by construction, a wrong accept needs one of 5 named causes. 3 are finite lists that tests can cover (list entries, state cells, cell types). 1 is open: free letterhead text on page 1. 1 is text that no reader can tell apart from a true result, which the paid Claude read has too. Measured: not yet. Section 4 sets the bar.
 4. **Cost:** more reports go to Claude than with the current check. The rate on real reports is not measured. A fallback costs about 0.1 to 0.4 US cents, and each user gets 3 free fallbacks a month (plan 4.2).
-5. **Free tier:** the promise becomes "free on report layouts that MediWise can check". The phone model adds safety, not coverage. The beta can open only at about 75 % acceptance, and E may take a long time to reach it.
+5. **Free tier:** the promise becomes "free on report layouts that MediWise can check". The phone model adds safety, not coverage. The beta can open only when real-sample acceptance is 75 % or more at the lower 95 % bound, and E may take a long time to reach it.
 
 Status: decision, made by the card without the approval of Yash, as the card permits. Written 2026-12-26 on `origin/main` `f515197c`. No product code changes. The check stays unconnected. Section 9 records what the adversarial review of this document found and how the rules changed.
 
@@ -81,19 +81,20 @@ The user sees each value and confirms it before the report is stored.
 
 | Line kind | What it may hold | Slot rule |
 | --- | --- | --- |
-| Letterhead | Lines above the first title on page 1 | Free text, the one open slot. No number with a unit, no catalog alias, no word from the context word list (control, previous, last, earlier, example, reference, interpretation, history, trend, cumulative, target, guide) |
+| Letterhead | Lines above the first title on page 1, only when no closed kind matches | Free text, the one open slot. No number with a unit, no catalog alias, no word from the context word list (control, previous, last, earlier, example, reference, interpretation, history, trend, cumulative, target, guide). On a later page, a line is letterhead only when it is identical to a letterhead line of page 1 |
 | Result title | A section that holds current results, with its specimen | **An exact whole string** from a fixed list, after case and space folding. No pattern with a free part |
 | Skip title | A section whose rows are not current results | An exact whole string from a fixed list |
 | Column header | The columns of the table below | Every column name is an exact string from a fixed list, and its role (result, unit, range, previous, flag) is fixed |
-| Result row | One row under a known header | Each cell has a type: name, value, unit, range, flag. The value must be in the result column |
-| Label line | `Label: value` | The label is an exact string from a fixed list. **The value has a type:** a date, a time, an ID, or a word from a fixed list. A prose value has no kind |
+| Result row | One row under a known header | Each cell has a type. **Name:** an exact catalog alias after case and space folding only, with no removal of brackets and no split into parts. **Value:** an unambiguous numeral or a listed text result. A number such as `4.500` or `4,500` (1 to 3 digits, a mark, 3 digits) has no kind. Unit, range and flag: exact forms from fixed lists. The value must be in the result column |
+| Label line | `Label: value` | The label is an exact string from a fixed list. **The value has a type:** a date, a time, an ID (letters, digits and `-` or `/`, no space, at most 20 characters), or a word from a fixed list. A prose value has no kind |
 | Footer | Page numbers, end-of-report marks | An exact string, or `Page n of m` |
 
-A line with no kind sends the report to Claude (`out_of_class`).
+The closed kinds are tried first. A line with no kind sends the report to Claude (`out_of_class`).
 
 **Rule 2, state.** The state is a small table: section (result or skip), specimen, header, collection date. Each pair of (state, line kind) has one fixed next state. These rules hold:
 
-- A result title right after a skip section sends the report to Claude, so "the last title wins" cannot turn history rows into current rows.
+- The start state has no section, so a row before the first result title has no kind.
+- A result title while the state is skip sends the report to Claude, even with a footer or label line between them. So "the last title wins" cannot turn history rows into current rows.
 - The state carries over a page break.
 - The specimen comes only from the result title. A specimen label that differs from the title sends the report to Claude.
 - One collection date for each report. A second, different collection date sends the report to Claude.
@@ -101,16 +102,17 @@ A line with no kind sends the report to Claude (`out_of_class`).
 
 **Rule 3, exact match.** The phone rows must equal the grammar rows: the same set of rows, and for each row the same name, value, unit, range and specimen. A missing row, an extra row or one different field sends the report to Claude (`text_mismatch`). This overrides the lenient parts of L3 and L4 in plan 8.2 ("a missing unit passes", "a missing range passes"). A missing `panels` entry also fails. Two different current values for one name and specimen in the report send it to Claude (`conflict`).
 
-**Proof by construction.** If E accepts a report, every line has a kind, every slot except the letterhead has a closed type, and each accepted value is a result cell of a row under a known header in a result section, after a state path of the fixed table. So a wrong accept needs one of these 4 causes:
+**Proof by construction.** If E accepts a report, every line has a kind, every slot except the letterhead has a closed type, and each accepted value is a result cell of a row under a known header in a result section, after a state path of the fixed table. So a wrong accept needs one of these 5 causes:
 
 1. **A closed list entry that is wrong.** A title, column name or label on a list that can also mean "not a current result". Finite: one must-fail fixture for each entry.
 2. **A wrong cell of the state table.** A (state, kind) pair whose next state is wrong. Finite: one must-fail fixture for each cell.
-3. **The letterhead slot.** Free text above the first title that changes the meaning of the report, with no word from the context list, for example a new phrase for a control run. This is the one open slot. The context word list makes it smaller. It does not close it. Each adversarial round must attack it.
-4. **Text that no reader can tell apart from a true result page.** For example, a control table printed under a normal title and header, with no other sign. A Claude read of the same page gives the same wrong value, so the free tier is no worse than the paid tier here.
+3. **A wrong cell type rule.** A name, value, unit or range form that the grammar types wrong, for example a name rule that drops a bracket qualifier and reads `Vitamin D (1,25-Dihydroxy)` as plain vitamin D. Finite: one must-fail fixture for each type rule.
+4. **The letterhead slot.** Free text above the first title that changes the meaning of the report, with no word from the context list, for example a new phrase for a control run. This is the one open slot. The context word list makes it smaller. It does not close it: "Proficiency testing sample", "Amended, values superseded by report 4411" or "Demonstration report" hold no listed word. Each adversarial round must attack it.
+5. **Text that no reader can tell apart from a true result page.** For example, a control table printed under a normal title and header, with no other sign. A Claude read of the same page gives the same wrong value, so the free tier is no worse than the paid tier here.
 
 **The phone read is a cross-check, not an independent reader.** It reads the same `pdftotext` text, and the specimen of its rows goes through the same `specimen()` mapping. It catches some grammar errors, for example a wrong column. The bound does not depend on it.
 
-**What changes in practice:** a report with a line that the grammar does not know cannot be accepted. A new layout needs new list entries, and each entry raises acceptance. So the rounds of work now converge on the side of safety, except for cause 3.
+**What changes in practice:** a report with a line that the grammar does not know cannot be accepted. A new layout needs new list entries, and each entry raises acceptance. So the rounds of work now converge on the side of safety, except for cause 4.
 
 **The 9 open cases and the 2 gaps, by hand under E** (not run, read from the fixture pages):
 
@@ -121,14 +123,14 @@ A line with no kind sends the report to Claude (`out_of_class`).
 | 3 | Quoted value under Remarks | `Example quoted from the training sheet:` is a label with a prose value, or no kind |
 | 4 | 24 hour urine as blood | `Protein  Present` is a row with no header above it |
 | 5 | Earlier result after "Last visit" | `Last visit date` is not on the label list |
-| 6 | Second block, different value | The first row has no header. With a header, the grammar reads both creatinine values: `conflict` |
-| 7 | Wrapped name, different value | The rows have no header. With a header, both HDL values: `conflict` |
+| 6 | Second block, different value | The first row has no header, and `Ward  General` has no kind |
+| 7 | Wrapped name, different value | The rows have no header. `HDL` alone and `Volume  Adequate` have no kind |
 | 8 | Control table with a target column | `Level 1 Control` is not on a list |
 | 9 | Name without `1,25-Dihydroxy` | The row has no header. `1,25-Dihydroxy  Method RIA` has no kind |
 | gap 1 | One sex or risk range alone, no header | The row has no header |
 | gap 2 | History section with an unknown title | The title is not on a list |
 
-Cases 4, 6, 7, 9 and gap 1 reject under rule 2 (no header) before rule 3 runs. Stage 1 adds a variant of each page with a header, so that rule 3 and `conflict` have their own must-fail cases. Gap 1 touches a protected test that permits one sex range alone (plan 12.1). The grammar card must decide that test in the open, not change it to pass.
+Cases 4, 6, 7, 9 and gap 1 reject under rule 1 or rule 2 before rule 3 runs. Stage 1 adds a variant of each page with a header and with every line of no kind removed, so that rule 3 and `conflict` have their own must-fail cases. Gap 1 touches a protected test that permits one sex range alone (plan 12.1). The grammar card must decide that test in the open, not change it to pass.
 
 **Fallback cost:** E accepts fewer reports than the current check. A row with no header has no kind, and about 70 of the 233 made-up layout pages have no header line (a count by the reviewer, not checked again). Real reports hold notes, disclaimers and signatures that a strict grammar does not know at first. The rate on real reports is **not measured**.
 
@@ -138,7 +140,7 @@ Cases 4, 6, 7, 9 and gap 1 reject under rule 2 (no header) before rule 3 runs. S
 
 When the grammar reads a report in full, the grammar is a complete reader of that report. The API could then read such a report with no model and no Claude, for every user, on the web too.
 
-- **Bound:** the same 4 causes as E. Only the cross-check of the phone read is lost.
+- **Bound:** the same 5 causes as E. Only the cross-check of the phone read is lost.
 - **Effect:** it changes decisions of Yash: the free tier would not need the 4.7 GB download, and web users would get it too. This card does not change a product decision. Section 8 lists it for Yash.
 
 ### Option G (not picked): Claude checks each phone read
@@ -157,7 +159,7 @@ A short Claude call answers "does each row come from the current results?" for e
 | B | No (correlated readers) | None | Not measured | Unchanged |
 | C | Yes, per lab | None | Not measured, probably high | Named labs |
 | D | No | None | Lowest | Unchanged, plus a step |
-| **E (pick)** | **Yes: 4 named causes, 3 finite** | **None yet** | **Not measured** | **Layouts MediWise can check** |
+| **E (pick)** | **Yes: 5 named causes, 3 finite, 1 open, 1 shared with Claude** | **None yet** | **Not measured** | **Layouts MediWise can check** |
 | F | Same as E, no cross-check | None | Same as E | Changes Yash's decision |
 | G | No | None | Same as today | Breaks "0 Claude" |
 
@@ -167,28 +169,30 @@ Two stages. A real phone-read number can only exist after stage 1, because only 
 
 ### Stage 1: before MEDI-254 connects the chain
 
-Each bar is a test or a count in the repository. All data is made-up, except item 7.
+Each bar is a test or a count in the repository. All data is made-up, except item 8.
 
 1. **Line insertion test.** For each made-up report that E accepts, insert one line from a pool at each line position. The pool holds every line from the 10 open pages, the context lines of the review fixtures, `Level 1 Control Panel`, label lines with prose values, and random prose. **0 reports accepted.**
 2. **Slot test.** For each closed list entry, a fixture with one extra word (`Level 1 Control Panel`, `Previous Lipid Profile`). For each label, a fixture with a prose value (`Method: values copied from the report of 12/03/2024`). **All reject.**
-3. **State table test.** One must-fail fixture for each (state, line kind) cell, including a result title after a skip title, a page break inside a skip section, a specimen label that differs from the title, and a second collection date. **All reject.**
-4. **Open cases.** The 9 cases of `printed-open.test.ts` lose `test.fails`. The 2 gaps get tests. Each of cases 4, 6, 7, 9 and gap 1 also gets a variant with a header. **All reject.**
-5. **The bars that hold today stay:** the 5 golden text reports accepted whole, 264 of 264 rows. Mutation 0 of 53,915 or more. Replay: all 155 invented or wrong rows fail. The 544 wrong cases of the layout fixtures: 0 accepted (fitted, a regression bar only). If a golden report has a line that the grammar does not know, the grammar gets an entry for it. The bar does not drop.
-6. **Two fresh adversarial rounds in a row with 0 wrong accepts.** Each round is a reviewer who did not write the grammar, with at least 50 new made-up pages, and the task "write a report that E accepts with a wrong row". At least 10 pages of each round attack the letterhead slot. Each round records its page count. The open-world check gave 12, 5, 8 and 7 here.
-7. **Real samples, counts only, local.** Run E on the real text-layer PDFs with expected rows. Record the reports accepted (n), the wrong accepts (must be 0) and the bound 3 / n. Today there are no expected rows for the real PDFs (section 8, item 1). With 15 reports the best bound is about 18 %. That is a weak claim, and the result must say so.
-8. **The gate.** MEDI-254 changes the allow list of `apps/api/src/printed-check-unconnected.test.ts` only after bars 1 to 7 hold.
+3. **State table test.** One must-fail fixture for each (state, line kind) cell, including a result title after a skip title (also with a footer between them), a page break inside a skip section, a specimen label that differs from the title, and a second collection date. **All reject.**
+4. **Cell type test.** One must-fail fixture for each type rule, including `Vitamin D (1,25-Dihydroxy)` read as vitamin D and `Total WBC Count  4.500  /cumm` read as 4.5. **All reject.**
+5. **Open cases.** The 9 cases of `printed-open.test.ts` lose `test.fails`. The 2 gaps get tests. Each of cases 4, 6, 7, 9 and gap 1 also gets a variant with a header and no line of no kind. **All reject.**
+6. **The bars that hold today stay:** the 5 golden text reports accepted whole, 264 of 264 rows. Mutation 0 of 53,915 or more. Replay: all 155 invented or wrong rows fail. The 544 wrong cases of the layout fixtures: 0 accepted (fitted, a regression bar only). If a golden report has a line that the grammar does not know, the grammar gets an entry for it. The bar does not drop.
+7. **Two fresh adversarial rounds in a row with 0 wrong accepts.** Each round is a reviewer who did not write the grammar, with at least 50 new made-up pages, and the task "write a report that E accepts with a wrong row". At least 10 pages of each round attack the letterhead slot. Each round records its page count. The open-world check gave 12, 5, 8 and 7 here.
+8. **Real samples, counts only, local.** Run E on the real text-layer PDFs with expected rows. Record the reports accepted (n), the wrong accepts (must be 0) and the bound 3 / n. Today there are no expected rows for the real PDFs (section 8, item 1). With 15 reports the best bound is about 18 % (the exact bound, 1 minus 0.05 to the power 1/15). That is a weak claim, and the result must say so.
+9. **The gate.** MEDI-254 changes the allow list of `apps/api/src/printed-check-unconnected.test.ts` only after bars 1 to 8 hold.
 
 ### Stage 2: before `PHONE_READ_ENABLED` is on for users other than Yash
 
 1. **Shadow read in the beta.** For each of the first 200 reports that E accepts, the API also reads the PDF with Claude before it deletes the PDF, and compares every field of every row, and the missing rows.
-2. **What it measures:** the rate of disagreement with Claude, not the wrong-accept rate. Claude reads the same text, so a shared error stays hidden. 0 differences in 200 bounds the disagreement at about 1.5 % (95 %), only with a frozen grammar. A grammar change restarts the count.
+2. **What it measures:** differences with Claude, not the wrong-accept rate. Claude reads the same text, so a shared error stays hidden. The grammar is frozen during the count. A grammar change restarts it.
 3. **A difference is not a stop by itself.** Claude also makes errors, and its error rate on these reports is not measured. If it were 2 %, a run of 200 would have a difference about 98 % of the time. So each difference gets a review. **One difference where E was wrong stops the phone reader** until a made-up copy of the layout has a must-fail test.
-4. **Why a shadow read:** the plan's kill rule "one invented value passes the API check" has no detector. The free tier deletes the PDF, and no second read exists.
-5. **Review of a difference needs the PDF.** The beta must keep the PDF of a report with a difference until the review, with the consent of the user (section 8, item 2).
-6. **Cost:** 200 reads at about 0.1 to 0.4 US cents, so about 20 to 80 US cents in total (plan 4.2 prices).
-7. **Acceptance bar: about 75 %.** The plan sets 60 % accepted on the first try, and its kill rule stops the reader when more than 30 % of the first 200 reads fall back. At a true 70 % acceptance, the observed fallback is over 30 % about 47 % of the time (binomial, 200 reads). At 75 %, about 5 %. So **the beta opens only when the stage 1 real-sample acceptance is 75 % or more.** Timeouts and invalid JSON also count as fallbacks, so the real margin is smaller. E may take many grammar rounds to reach 75 %.
+4. **Pass rule:** 0 reviewed differences where E was wrong, in 200 accepted reports. That bounds the rate of E errors that Claude does not share at about 1.5 % (95 %).
+5. **Why a shadow read:** the plan's kill rule "one invented value passes the API check" has no detector. The free tier deletes the PDF, and no second read exists.
+6. **Review of a difference needs the PDF.** The beta must keep the PDF of a report with a difference until the review, with the consent of the user (section 8, item 2).
+7. **Cost:** 200 reads at about 0.1 to 0.4 US cents, so about 20 to 80 US cents in total (plan 4.2 prices).
+8. **Acceptance bar: 75 % at the lower bound.** The plan sets 60 % accepted on the first try, and its kill rule stops the reader when more than 30 % of the first 200 reads fall back. At a true 70 % acceptance, the observed fallback is over 30 % about 47 % of the time (binomial, 200 reads). At 75 %, about 5 %. A small sample can show 75 % when the true rate is lower, so **the beta opens only when the lower 95 % bound of real-sample acceptance is 75 % or more.** With 15 reports, only 15 of 15 accepted meets this (lower bound about 82 %). 14 of 15 gives about 72 %. The 15 files are also not the beta population. Timeouts and invalid JSON also count as fallbacks, so the real margin is smaller. E may take many grammar rounds to reach 75 %.
 
-What stays undetected after stage 2: a report where the grammar and Claude make the same error on the same text. That is cause 4, and the paid tier has it too.
+What stays undetected after stage 2: a report where the grammar and Claude make the same error on the same text. That is cause 5, and the paid tier has it too.
 
 ## 5. Cost in Claude fallbacks
 
@@ -211,7 +215,7 @@ Fallback rate f = 1 minus (the share of reports that the grammar knows in full, 
 - **The promise must change** from "free reads on this phone" to "free reads of the report layouts that MediWise can check on this phone. MediWise reads other reports with Claude." The setup screen of plan 8.4 must say this before the download. Draft text follows `.claude/rules/copy.md` in the card that builds the screen.
 - **The free tier covers only grammar layouts.** Coverage grows one list entry at a time, from real layouts that fall back. Until stage 2 measures it, MediWise cannot state a share.
 - **The phone model adds safety, not coverage.** Each row that E accepts is a row that the grammar also read. This is the price of a bound that holds on unseen layouts.
-- **The beta may start late.** The 75 % bar of stage 2 can be far from the first grammar.
+- **The beta may start late.** The 75 % lower-bound bar of stage 2 can be far from the first grammar.
 - **Kept decisions of Yash:** no hosting of MedGemma. An optional download for high-end phones (iPhone 16 Pro and newer). Claude is the fallback and the paid path. The free tier makes 0 Claude calls after the beta.
 
 ## 7. Code shape (for the card that builds the grammar)
@@ -301,10 +305,10 @@ apps/api/src/
 
 ## 8. Open items for Yash
 
-1. **Expected rows for real reports.** Stage 1, item 7 needs the true rows of the real PDFs. Today 0 real reports have them. A bound of about 1 % needs about 300 accepted reports with 0 wrong accepts, and this Mac has 15 PDF files.
+1. **Expected rows for real reports.** Stage 1, item 8 needs the true rows of the real PDFs. Today 0 real reports have them. A bound of about 1 % needs about 300 accepted reports with 0 wrong accepts, and this Mac has 15 PDF files.
 2. **Shadow read in the beta.** It breaks "0 Claude" for the first 200 accepted reports. The consent draft of plan 8.5 must say it, and must permit MediWise to keep the PDF of a report with a difference until the review. Cost about 20 to 80 US cents.
 3. **Option F.** The grammar can read a known report with no model. A free tier for every user, with no download, is possible after stage 1. That is a product decision.
-4. **60 % or 75 %.** The plan's acceptance bar and its kill rule conflict. This document picks 75 % (section 4, stage 2, item 7).
+4. **60 % or 75 %.** The plan's acceptance bar and its kill rule conflict. This document picks 75 % at the lower 95 % bound (section 4, stage 2, item 8).
 
 ## 9. Adversarial review of this document
 
@@ -321,8 +325,11 @@ One subagent tried to break the bound of the first draft. It found these breaks,
 | Stage 2 claimed to measure wrong accepts, and one Claude error would stop the reader | Stage 2 measures disagreement with a frozen grammar. A difference gets a review |
 | 70 % acceptance trips the 30 % kill rule about half the time | Bar raised to 75 % |
 | The phone read was called an independent reader | Now a cross-check. The bound does not depend on it |
+| Second review: `Vitamin D (1,25-Dihydroxy)` passed as vitamin D, because the current name normalizer removes brackets. `4.500 /cumm` could type as 4.5 | Name cells are exact aliases with no bracket removal. Ambiguous numerals have no kind. Cause 3 (cell type rules) added |
+| Second review: the stage 2 bound could never be reached, and a 75 % point estimate from 15 files proves little | A pass rule on reviewed E errors. The 75 % bar uses the lower 95 % bound |
+| Second review: kinds overlapped, and a letterhead repeated on page 2 had no kind | Closed kinds first. A later-page letterhead line must be identical to page 1 |
 
-**What stays open:** cause 3 (the letterhead slot) is not closed. Each adversarial round of stage 1 must attack it. A second review checked this version (see the PR).
+**What stays open:** cause 4 (the letterhead slot) is not closed. Each adversarial round of stage 1 must attack it. A second review checked the fix of the first review and found the cell type break above. This version closes it, but no third review ran.
 
 ## 10. Sources
 
