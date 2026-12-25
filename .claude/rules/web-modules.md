@@ -15,6 +15,16 @@ See [structure.md](structure.md#import-rules) for import rules.
 See `apps/web/eslint.config.js` for lint rules.
 See `architecture.test.ts` for the numbered checks and snapshots.
 
+- `architecture.test.ts` compares all names directly under `src/` with `sourceEntries`.
+- `web/data-layer` checks imports and exports with literal paths, including dynamic imports with literal paths.
+  In `modules/`, only test files can import from `test/`.
+  Files in `app/` and `layouts/` import a module only through its `index.ts`.
+- `no-restricted-syntax` checks for missing locale arguments in specific formatting calls.
+  It does not check which locale you select.
+  In `.tsx` files, it checks JSX `style` attributes and whole literals that match `^#[0-9a-fA-F]{3,8}$`.
+  It misses hex colours inside longer strings.
+  These checks exclude `components/ui/`.
+  The colour check permits four Google colours in `modules/auth/components/google-button.tsx`.
 - `WA1` checks module file names and locations.
 - `WA2` checks for a source file beside each test with the same base name.
 - `WA6` counts each ESLint rule in a disable directive.
@@ -42,10 +52,11 @@ A container connects hooks to components.
   Use `containers/<name>-container.tsx`.
   Select the loading, empty, error or data state for each list or detail view.
 - Do not put here: API calls, component definitions or large blocks of JSX.
+  Do not import `@tanstack/react-query` or a module API file in a container or its tests.
 - In container tests, use `renderApp` or `renderInApp` from `test/render-app.tsx`.
   Do not import `render` from `@testing-library/react` in these tests.
 - Copy: `modules/year-review/containers/year-review-container.tsx`.
-- Gates: `WA1`, `WA2`, `WA3`, `WA4` and `no-restricted-imports`.
+- Gates: `WA1`, `WA2`, `WA3`, `WA4`, `web/data-layer` and `no-restricted-imports`.
   `WA3` permits at most eight JSX elements with lowercase tag names per container file.
   It counts each opening or self-closing tag once.
   `WA4` permits at most 200 lines per container file.
@@ -61,6 +72,10 @@ A component renders props as JSX.
   Define each component at module scope.
   Define `<Name>Props` above the component.
 - Do not put here: data hooks, TanStack Query, `fetch`, Supabase or imports from a module API or `@/lib/api`.
+  Do not import from a module's `hooks/` folder.
+  Only `modules/reports/components/report-sections.tsx` can import `useOpenSections` and `useRevealHash` from their files in `modules/reports/hooks/`.
+  Do not import names that start with `use` from module indexes.
+  Use named imports from module indexes.
 - Copy: `modules/year-review/components/year-review-view.tsx`.
 - Gates: `WA1`, `no-restricted-imports`, `web/data-layer`, `no-restricted-globals` and `no-restricted-syntax`.
 
@@ -82,9 +97,16 @@ This file contains the API calls for one feature.
 - Put here: calls through the Hono client, request parameters and special cases for HTTP status codes.
   Import the `api` value from `@/lib/api` only in module API files or `lib/`.
 - Do not put here: JSX, hooks, cache updates, type assertions or explicit return types.
+  For JSON, return `request(res)` after any special status check.
+  Use `send()` when the caller needs no response body.
+  Do not call `.json()` directly.
   Let TypeScript infer each response.
 - Copy: `modules/year-review/api.ts`.
 - Gates: `WA1`, `WA9`, `no-restricted-imports` and `web/data-layer`.
+
+  The `json` check records direct `.json()` calls in module API files.
+  Three legacy functions throw an HTTP status error before they read JSON.
+  They keep that error because `request()` would parse the problem body.
 
 ## Module configuration (`config/`)
 
@@ -126,7 +148,9 @@ This file defines the public interface of one module.
 This folder contains code that multiple features can use.
 
 - Put here: shared components, hooks, utilities, platform code and wrappers for shadcn components.
-  Import `Button`, `Input`, `Select` and `Textarea` from `@/common/components/controls/` in feature code.
+  Import `Button`, `Input`, `Select` and `Textarea` from their files in `common/components/controls/` in feature code.
+  The import checks also cover relative paths to these four shadcn controls.
+  The wrappers in `common/components/controls/` can import the shadcn controls.
 - Do not put here: feature logic or imports from modules, routes, layouts or `app/`.
 - Copy: `common/components/controls/button.tsx`.
 - Gates: `import/no-restricted-paths`, `no-restricted-imports`, `web/data-layer` and `no-restricted-globals`.
@@ -142,8 +166,8 @@ This folder connects the app to libraries and services.
 - Do not put here: feature requests or imports from modules, routes, layouts or `app/`.
 - Copy: `lib/api.ts`.
 - Gates: `import/no-restricted-paths`, `no-restricted-imports` and `web/data-layer`.
-  The last two rules restrict client imports outside `lib/`.
-  Only `modules/auth/`, `app/router.ts` and `common/hooks/use-locale.ts` can import Supabase in production outside `lib/`.
+  Outside `lib/`, import only types from `@supabase/supabase-js`, `@supabase/auth-js` and `hono/client`.
+  Only `modules/auth/`, `app/router.ts` and `common/hooks/use-locale.ts` can import `@/lib/supabase` in production outside `lib/`.
   The component restrictions also apply to `modules/auth/components/`.
   `WL5` checks the existing import in `app/router.test.tsx`.
   `WA9` excludes `lib/`.

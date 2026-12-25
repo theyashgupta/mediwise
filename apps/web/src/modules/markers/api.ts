@@ -1,5 +1,4 @@
-import { problemError } from "@/common/utils/problem-error";
-import { api } from "@/lib/api";
+import { api, request } from "@/lib/api";
 
 /**
  * Loads one marker of a report.
@@ -12,6 +11,5 @@ export async function getMarker(reportId: string, markerKey: string) {
     param: { id: reportId, markerKey },
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }

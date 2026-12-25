@@ -1,4 +1,3 @@
-import { problemError } from "@/common/utils/problem-error";
 import { api, request } from "@/lib/api";
 import type { ComparisonQuery } from "./types";
 
@@ -11,8 +10,7 @@ import type { ComparisonQuery } from "./types";
 export async function getComparison(query: ComparisonQuery) {
   const res = await api.compare.$get({ query });
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }
 
 export async function getEarlierValues(reportId: string) {
@@ -28,8 +26,7 @@ export async function getEarlierValues(reportId: string) {
 export async function getTrend(profileId: string, markerKey: string) {
   const res = await api.trends[":markerKey"].$get({ param: { markerKey }, query: { profileId } });
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }
 
 export async function getTrends(profileId: string) {

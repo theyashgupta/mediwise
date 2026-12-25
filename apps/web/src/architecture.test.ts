@@ -52,6 +52,30 @@ test("the generated route list matches the expected full paths", () => {
 });
 
 const root = import.meta.dirname;
+const sourceEntries = [
+  "app",
+  "architecture.test.ts",
+  "common",
+  "components",
+  "config",
+  "layouts",
+  "lib",
+  "main.tsx",
+  "modules",
+  "routeTree.gen.ts",
+  "routes",
+  "styles",
+  "test",
+];
+
+test("the source root contains only the known entries", () => {
+  const check = (entries: string[]) => expect(entries.slice().sort()).toEqual(sourceEntries);
+  check(readdirSync(root));
+  const withFile = (path: string) => [...new Set([...sourceEntries, path.split("/")[1]!])];
+  expect(() => check(withFile("src/services/y.tsx"))).toThrow();
+  expect(() => check(withFile("src/lib/y.ts"))).not.toThrow();
+});
+
 const files = readdirSync(root, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"))
@@ -200,6 +224,7 @@ function inspect(tree: ts.SourceFile) {
   const api = /^modules\/[^/]+\/api\.ts$/.test(file);
   const imports = bindings(tree);
   const disables: string[] = [];
+  const json: string[] = [];
   const aliases = new Map<string, string>();
   for (const [name, path] of imports) {
     const original = path.split("#").at(-1)!;
@@ -264,12 +289,17 @@ function inspect(tree: ts.SourceFile) {
         )
           responses++;
         if (ts.isCallExpression(node)) {
-          if (
-            name === "json" &&
-            (!api || node.typeArguments?.length) &&
-            !ts.isIdentifier(node.expression)
-          )
-            responses++;
+          if (name === "json" && !ts.isIdentifier(node.expression)) {
+            if (!api || node.typeArguments?.length) responses++;
+            if (api) {
+              const fn = ts.findAncestor(node, ts.isFunctionDeclaration);
+              const body = fn?.body?.statements;
+              const guarded =
+                body?.at(-1) === node.parent &&
+                body.at(-2)?.getText() === "if (!res.ok) throw new Error(`HTTP ${res.status}`);";
+              json.push(guarded && fn?.name ? fn.name.text : "unchecked");
+            }
+          }
           const callback = node.arguments[0];
           if (
             name === "then" &&
@@ -284,7 +314,7 @@ function inspect(tree: ts.SourceFile) {
     for (const child of node.getChildren(tree)) visit(child);
   }
   visit(tree);
-  return { hosts, disables, tags, responses };
+  return { hosts, disables, tags, responses, json };
 }
 
 function scan(paths: string[], source: (file: string) => string) {
@@ -296,6 +326,7 @@ function scan(paths: string[], source: (file: string) => string) {
     WA6: [],
     WA7: [],
     WA9: [],
+    json: [],
     tags: [],
     WL5: [],
   };
@@ -313,7 +344,7 @@ function scan(paths: string[], source: (file: string) => string) {
       add("WA2");
     const text = source(file);
     const tree = parse(file, text);
-    const { hosts, disables, tags, responses } = inspect(tree);
+    const { hosts, disables, tags, responses, json } = inspect(tree);
     const occurrences = new Map<string, number>();
     for (const rule of disables) {
       const n = (occurrences.get(rule) ?? 0) + 1;
@@ -330,6 +361,7 @@ function scan(paths: string[], source: (file: string) => string) {
         )
           add("WL5");
     if (responses) add("WA9", responses);
+    for (const fn of json) hits.json!.push(file + "#" + fn + "#1");
     if (testFile) continue;
     if (file.includes("/containers/")) {
       if (hosts > 8) add("WA3", hosts);
@@ -563,6 +595,14 @@ const legacy: Record<string, Record<string, string>> = {
     "test/render-app.tsx#2":
       "The mock server needs Response.json to turn fixture data into fetch responses.",
   },
+  json: {
+    "modules/me/api.ts#getMe#1":
+      "getMe must preserve its HTTP status error instead of parsing a problem body.",
+    "modules/payments/api.ts#getOrder#1":
+      "getOrder must preserve its HTTP status error instead of parsing a problem body.",
+    "modules/payments/api.ts#getPacks#1":
+      "getPacks must preserve its HTTP status error instead of parsing a problem body.",
+  },
   WL5: {
     "app/router.test.tsx#1":
       "The router test needs direct session access to verify a public visit leaves the user signed out.",
@@ -734,6 +774,30 @@ test("UI pins detect edits, additions and deletions", () => {
   expect(uiHashes([], () => "a")).not.toEqual(hashes);
   expect(uiHashes([path, "components/ui/new.tsx"], () => "a")).not.toEqual(hashes);
 });
+test("module API functions must check the response through request", () => {
+  const file = "modules/me/api.ts";
+  const unchecked = "const res = await api.me.$get(); return res.json();";
+  const checked = "const res = await api.me.$get(); return request(res);";
+  const calls = (code: string) => fixture(file, code).json;
+  expect(calls(unchecked)).toHaveLength(1);
+  expect(calls(checked)).toEqual([]);
+  expect(calls('return res["json"]();')).toHaveLength(1);
+  expect(calls("return (res.json)();")).toHaveLength(1);
+  const guard = "if (!res.ok) throw new Error(`HTTP ${res.status}`);";
+  const guarded = (name: string) => `async function ${name}(){ ${guard} return res.json(); }`;
+  for (const [path, name] of [
+    ["me", "getMe"],
+    ["payments", "getOrder"],
+    ["payments", "getPacks"],
+  ] as const) {
+    const api = `modules/${path}/api.ts`;
+    const listed = Object.keys(legacy.json!);
+    expect(listed).toContain(fixture(api, guarded(name)).json![0]);
+    expect(listed).not.toContain(fixture(api, guarded(name + "Extra")).json![0]);
+    expect(listed).not.toContain(fixture(api, `async function ${name}(){ ${unchecked} }`).json![0]);
+  }
+});
+
 test("API responses remain inferred", () => {
   const api = "modules/a/api.ts";
   for (const code of [
@@ -891,42 +955,52 @@ test("the router session check cannot acquire a second Supabase import", () => {
 });
 
 const knipPins = {
-  web: {
-    entry: [
-      "src/main.tsx!",
-      "src/routes/**/*.tsx!",
-      "src/**/*.test.{ts,tsx}",
-      "src/test/setup.ts",
-      "scripts/*.ts!",
-      "vite.config.ts!",
-      "eslint.config.test.js",
-    ],
-    project: ["src/**/*.{ts,tsx}!", "scripts/*.ts!", "!src/**/*.test.{ts,tsx}!", "!src/test/**!"],
-    ignore: ["src/routeTree.gen.ts"],
-    ignoreDependencies: ["tailwindcss", "tw-animate-css", "shadcn", "@mediwise/design-tokens"],
-    vite: false,
-    vitest: false,
+  $schema: "https://unpkg.com/knip@5/schema.json",
+  workspaces: {
+    "apps/web": {
+      entry: [
+        "src/main.tsx!",
+        "src/routes/**/*.tsx!",
+        "src/**/*.test.{ts,tsx}",
+        "src/test/setup.ts",
+        "scripts/*.ts!",
+        "vite.config.ts!",
+        "eslint.config.test.js",
+      ],
+      project: ["src/**/*.{ts,tsx}!", "scripts/*.ts!", "!src/**/*.test.{ts,tsx}!", "!src/test/**!"],
+      ignore: ["src/routeTree.gen.ts"],
+      ignoreDependencies: ["tailwindcss", "tw-animate-css", "shadcn", "@mediwise/design-tokens"],
+      vite: false,
+      vitest: false,
+    },
   },
   ignoreIssues: { "apps/web/src/components/ui/**": ["exports", "types"] },
 };
-function verifyKnip(web: unknown, ignoreIssues: unknown) {
+function verifyKnip(config: { workspaces: Record<string, unknown>; [key: string]: unknown }) {
+  const workspaces = { ...config.workspaces };
+  delete workspaces["apps/api"];
   expect(
-    { web, ignoreIssues },
+    { ...config, workspaces },
     "Review web Knip coverage and update the pins only after verifying the production fixtures.",
   ).toEqual(knipPins);
 }
 test("web Knip coverage cannot shrink through config edits", () => {
-  const config = JSON.parse(read("../../../knip.json"));
-  verifyKnip(config.workspaces["apps/web"], config.ignoreIssues);
-  const { web, ignoreIssues } = knipPins;
+  verifyKnip(JSON.parse(read("../../../knip.json")));
+  const { workspaces, ignoreIssues } = knipPins;
+  const web = workspaces["apps/web"];
   for (const key of ["ignore", "entry", "project"] as const) {
-    expect(() =>
-      verifyKnip({ ...web, [key]: [...web[key], "!src/modules/**"] }, ignoreIssues),
-    ).toThrow();
+    const changed = { ...web, [key]: [...web[key], "!src/modules/**"] };
+    expect(() => verifyKnip({ ...knipPins, workspaces: { "apps/web": changed } })).toThrow();
   }
   expect(() =>
-    verifyKnip(web, { ...ignoreIssues, "apps/web/src/modules/**": ["exports"] }),
+    verifyKnip({
+      ...knipPins,
+      ignoreIssues: { ...ignoreIssues, "apps/web/src/modules/**": ["exports"] },
+    }),
   ).toThrow();
+  expect(() => verifyKnip({ ...knipPins, ignore: ["apps/web/src/**"] })).toThrow();
+  expect(() => verifyKnip({ ...knipPins, workspaces: { ...workspaces, extra: {} } })).toThrow();
+  verifyKnip({ ...knipPins, workspaces: { ...workspaces, "apps/api": { ignore: ["src/**"] } } });
 });
 
 test("the sweep reports missing images on either side and changed pixels", () => {

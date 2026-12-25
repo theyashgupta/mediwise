@@ -1,4 +1,3 @@
-import { problemError } from "@/common/utils/problem-error";
 import { api, request, send } from "@/lib/api";
 import type { CreateEpisodeInput, UpdateEpisodeInput, ReportEpisodeInput } from "./types";
 
@@ -15,8 +14,7 @@ export async function getEpisodes(profileId: string) {
 export async function getEpisode(id: string) {
   const res = await api.episodes[":id"].$get({ param: { id } });
   if (res.status === 404) return null;
-  if (!res.ok) throw await problemError(res);
-  return res.json();
+  return request(res);
 }
 
 export async function createEpisode({

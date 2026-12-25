@@ -38,6 +38,44 @@ const style = { selector: "JSXAttribute[name.name='style']", message: "Use Tailw
 const hex = { selector: "Literal[value=/^#[0-9a-fA-F]{3,8}$/]", message: "Use colour tokens." };
 
 const sourceRoot = resolve(import.meta.dirname, "src");
+const clientPackages = new Set(["@supabase/supabase-js", "@supabase/auth-js", "hono/client"]);
+const sectionHooks = new Map([
+  ["@/modules/reports/hooks/use-open-sections", "useOpenSections"],
+  ["@/modules/reports/hooks/use-reveal-hash", "useRevealHash"],
+]);
+
+function typeOnly(node) {
+  return (
+    node.importKind === "type" ||
+    node.exportKind === "type" ||
+    (node.specifiers?.length > 0 &&
+      node.specifiers.every((spec) => spec.importKind === "type" || spec.exportKind === "type"))
+  );
+}
+
+const moduleIndex = /^@\/modules\/[^/]+(?:\/index)?$/;
+
+function blockedHook(file, name, node) {
+  if (!name.startsWith("@/modules/")) return false;
+  if (/^@\/modules\/[^/]+\/hooks(?:\/|$)/.test(name)) {
+    const allowed = sectionHooks.get(name);
+    return !(
+      file === "modules/reports/components/report-sections.tsx" &&
+      allowed &&
+      node.type === "ImportDeclaration" &&
+      node.specifiers.length === 1 &&
+      node.specifiers[0].type === "ImportSpecifier" &&
+      node.specifiers[0].imported.name === allowed
+    );
+  }
+  if (!node.specifiers) return moduleIndex.test(name);
+  return node.specifiers.some((spec) => {
+    if (spec.type === "ImportNamespaceSpecifier") return moduleIndex.test(name);
+    const id = spec.imported ?? spec.local;
+    return (id.name ?? id.value).startsWith("use");
+  });
+}
+
 const dataLayer = {
   meta: {
     schema: [
@@ -45,6 +83,7 @@ const dataLayer = {
         type: "object",
         properties: {
           component: { type: "boolean" },
+          controls: { type: "boolean" },
           api: { type: "boolean" },
           supabase: { type: "boolean" },
         },
@@ -53,6 +92,9 @@ const dataLayer = {
   },
   create(context) {
     const blocked = context.options[0];
+    const file = relative(sourceRoot, context.filename).split(sep).join("/");
+    const container = /^modules\/[^/]+\/containers\//.test(file);
+    const productionModule = file.startsWith("modules/") && !/\.test\.tsx?$/.test(file);
     function check(node) {
       const dynamic = node.type === "ImportExpression";
       const source = node.source;
@@ -61,10 +103,11 @@ const dataLayer = {
           ? source.quasis[0].value.cooked
           : source?.value;
       if (typeof path !== "string") return;
-      const target = path.startsWith("@/")
-        ? resolve(sourceRoot, path.slice(2))
-        : path.startsWith(".")
-          ? resolve(dirname(context.filename), path)
+      const specifier = path.split(/[?#]/, 1)[0].replace(/^\/src\//, "@/");
+      const target = specifier.startsWith("@/")
+        ? resolve(sourceRoot, specifier.slice(2))
+        : specifier.startsWith(".")
+          ? resolve(dirname(context.filename), specifier)
           : null;
       const name = target
         ? "@/" +
@@ -72,7 +115,23 @@ const dataLayer = {
             .split(sep)
             .join("/")
             .replace(/\.[jt]sx?$/, "")
-        : path;
+        : specifier;
+      const moduleApi = /^@\/modules\/[^/]+\/api$/.test(name);
+      if (
+        (container && (moduleApi || name === "@tanstack/react-query" || path === "../api")) ||
+        (blocked.component && blockedHook(file, name, node)) ||
+        (!file.startsWith("lib/") && clientPackages.has(name) && !typeOnly(node)) ||
+        (productionModule && /^@\/test(?:\/|$)/.test(name)) ||
+        (/^(layouts|app)\//.test(file) &&
+          name.startsWith("@/modules/") &&
+          !moduleIndex.test(name)) ||
+        (blocked.controls &&
+          (dynamic || name !== path) &&
+          controls.some((control) => control.name === name))
+      ) {
+        context.report({ node, message: "This layer cannot import " + name + "." });
+        return;
+      }
       if (!dynamic && name === path && !(blocked.component && name.startsWith("@/modules/")))
         return;
       const usesApi =
@@ -87,9 +146,7 @@ const dataLayer = {
         );
       if (
         (blocked.component &&
-          (dataImports.includes(path) ||
-            dataImports.includes(name) ||
-            /^@\/modules\/[^/]+\/api$/.test(name))) ||
+          (dataImports.includes(path) || dataImports.includes(name) || moduleApi)) ||
         (blocked.supabase && name === supabase) ||
         (blocked.api &&
           name === apiValue.name &&
@@ -116,6 +173,7 @@ function imports(files, paths, includeControls = true) {
         "error",
         {
           component: paths === dataImports,
+          controls: includeControls,
           api: paths.includes(apiValue),
           supabase: paths.includes(supabase) || paths.some((path) => path.name === supabase),
         },

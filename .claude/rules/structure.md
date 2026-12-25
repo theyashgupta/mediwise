@@ -160,7 +160,9 @@ Do not invent a new file kind, folder or layer. Stop and tell the maintainer wha
 Web (`apps/web/eslint.config.js`):
 
 - Within `src/`, a module imports from its own folder, `common/`, `components/ui/`, `lib/`, `config/` or another module's `index.ts` only.
+- Module tests can also import from `test/`.
 - A module never imports from `routes/`, `layouts/` or `app/`.
+- Files in `layouts/` and `app/` import a module only through its `index.ts`.
 - Within `src/`, routes import only module indexes and layouts.
 - Routes can import packages such as `@tanstack/react-router`.
 - `common/`, `components/`, `lib/` and `config/` never import from `modules/`, `routes/`, `layouts/` or `app/`.
