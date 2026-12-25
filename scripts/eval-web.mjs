@@ -124,8 +124,6 @@ export function webChecks(id, base, files, io) {
     lint: web("lint"),
     typecheck: io.passes("typecheck"),
     format:
-      io.passes("exec prettier --check .") &&
-      io.passes("deadcode") &&
-      io.passes("comment:ratchet"),
+      io.passes("exec prettier --check .") && io.passes("deadcode") && io.passes("comment:ratchet"),
   };
 }
