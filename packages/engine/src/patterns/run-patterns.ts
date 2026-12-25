@@ -12,6 +12,7 @@ import type {
   PatternStudy,
 } from "../types.js";
 import { links, patterns } from "./catalog.js";
+import { negation } from "./negation.js";
 
 const maxDoctorQuestions = 8;
 const entries = new Map<string, Marker>([...markers, ...derived].map((e) => [e.key, e]));
@@ -70,8 +71,6 @@ function matchCondition(
     }
   }
 }
-
-const negation = /\b(no|not|without|negative for|absence of)\b/i;
 
 /**
  * Finds the studies whose printed impression says what a link pattern looks for.

@@ -4,7 +4,7 @@ import { derived, markers } from "../catalog/index.js";
 import { runEngine } from "../index.js";
 import type { EngineInput, EngineValue } from "../types.js";
 import { patterns } from "./catalog.js";
-import { buildDoctorQuestions } from "./run-patterns.js";
+import { buildDoctorQuestions, runLinks } from "./run-patterns.js";
 
 const profile = fixture.profile as EngineInput["profile"];
 const cases = fixture.patterns as Record<string, { matches: EngineValue[]; misses: EngineValue[] }>;
@@ -60,6 +60,24 @@ describe("runPatterns", () => {
   test("risk patterns come before watch patterns", () => {
     const values = [...cases.gout_risk!.matches, ...cases.b12_deficiency!.matches];
     expect(matchedKeys(values)).toEqual(["b12_deficiency", "gout_risk"]);
+  });
+});
+
+describe("runLinks", () => {
+  function ultrasoundLinks(impression: string) {
+    const output = runEngine({ profile, values: [value("alt", 30, "U/L")] });
+    return runLinks(output, [{ id: "scan-1", kind: "ultrasound", impression }]);
+  }
+
+  test.each(["Liver free of fatty infiltration", "Fatty infiltration: nil", "No fatty change"])(
+    'an ultrasound that says "%s" produces no link with measured ALT',
+    (impression) => {
+      expect(ultrasoundLinks(impression)).toEqual([]);
+    },
+  );
+
+  test('an ultrasound that says "Grade 1 fatty liver" links fatty liver to measured ALT', () => {
+    expect(ultrasoundLinks("Grade 1 fatty liver")).toMatchObject([{ key: "fatty_liver_on_scan" }]);
   });
 });
 
