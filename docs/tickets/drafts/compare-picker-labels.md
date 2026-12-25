@@ -15,4 +15,4 @@ Acceptance:
 
 - Two reports of one date from one lab show two different labels.
 - A test of the label function covers the case.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.

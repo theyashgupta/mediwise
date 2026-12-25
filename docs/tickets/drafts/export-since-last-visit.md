@@ -23,6 +23,6 @@ Acceptance:
 - A test passes for the previous-report rule: two reports on the same date, a third on an earlier date. The earlier one is the previous report.
 - The export of the demo report "Sunrise Diagnostics, 29 Mar 2025" shows the values from 9 Mar 2024. The export of the first report shows no column.
 - The printed page fits A4 portrait with the new column. Add light, dark and phone screenshots to `docs/design/pages` and update the Doctor export row in `docs/DESIGN.md`.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Read `docs/tickets/NOTES.md` before you start. It overrides this text and holds the env copy step.

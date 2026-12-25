@@ -16,4 +16,4 @@ Acceptance:
 
 - The dense fixture (`pnpm --filter @mediwise/api db:seed-history <email>`) shows the chosen report on Home at 390, 1440 and 1920 px.
 - An API route test covers a narrow latest report after a full panel.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.

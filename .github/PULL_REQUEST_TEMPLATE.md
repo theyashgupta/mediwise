@@ -6,7 +6,8 @@
 
 ## How I verified
 
-- [ ] `pnpm check` passes on my machine (typecheck, lint, test).
+- [ ] The tests of the packages that I changed pass (`pnpm --filter <package> test`).
+- [ ] The `check` job of this pull request passes. Static checks run only there.
 - [ ] I ran the change in the app (`pnpm dev`) and saw the expected result:
 
 <!-- For example: "uploaded sample-2025.pdf, the ultrasound study shows on the report page" -->

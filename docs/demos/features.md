@@ -126,7 +126,7 @@ Missing data. Each feature below says what it needs. In short:
    pnpm --filter @mediwise/web preview --port 5173 --strictPort
    ```
 
-With 8 GB of RAM, do not run `pnpm check` while the servers run. Uploads call Claude with the key in `apps/api/.env`: at most about 6 cents for one report, less for a photo. Never run `supabase stop`.
+With 8 GB of RAM, do not run the tests while the servers run. Uploads call Claude with the key in `apps/api/.env`: at most about 6 cents for one report, less for a photo. Never run `supabase stop`.
 
 ### Sign in off camera
 
