@@ -1,0 +1,39 @@
+{
+  "note": "T1. The entire label identifies a previous measurement.",
+  "pages": [
+    [
+      "Test                      Last Test Value           Unit",
+      "Calcium                   10.2                      mg/dL",
+      "",
+      "Test                      Result                    Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Calcium", 10.2, "mg/dL", null, 1],
+      "why": "Last Test Value as current",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

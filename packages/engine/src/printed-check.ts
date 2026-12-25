@@ -35,7 +35,7 @@ type Line = {
   line: number;
   specimen: string;
   historical: boolean;
-  time?: string;
+  collectionDate?: string;
   grouped: boolean;
 };
 type Result = {
@@ -98,6 +98,7 @@ const multiplier = String.raw`(?:10\^\d+|x1000)`;
 const denominator = String.raw`(?:[a-z]+(?:\.[a-z]+)*[23]?|\d+(?:\.\d+)?(?:st|nd|rd|th)? ?[a-z]+\d*)`;
 const quotient = String.raw`(?:[a-z]+|${multiplier})?(?:/${denominator})+(?: (?:[a-z]{2,3}|creatinine|\([a-z]{2,8}\)))??`;
 const unit = String.raw`(?:${quotient}|${multiplier}|(?:[a-z]+ ?)?%|ph|ratio|fl|pg|mmhg|bpm|kg|cm|mm|seconds?|secs?)`;
+const standaloneValue = new RegExp("^" + measured + "$");
 const resultStart = new RegExp(`^${measured}`);
 const textResult = new RegExp(`^${qualitative}$`, "i");
 const wholeUnit = new RegExp(`^${unit}$`, "i");
@@ -135,16 +136,17 @@ function printedNumber(
   range: string | undefined,
   grouped: boolean,
 ) {
-  if (grouped && /^\d{1,3},\d{3}$/.test(value)) return value.replace(",", "");
   if (!/^\d{1,3}[.,]\d{3}$/.test(value)) return value;
   if (
     unit &&
     /^(?:cells?)?\/(?:cumm|cu\.mm|mm3|ul)$/.test(unit) &&
     range &&
-    /^\d{3,}\s*[-–]\s*\d{4,}$/.test(range)
+    (/^\d{3,}\s*[-–]\s*\d{4,}$/.test(range) ||
+      (value.includes(",") &&
+        /^\d{1,3}(?:,\d{2,3})+,\d{3}\s*[-–]\s*\d{1,3}(?:,\d{2,3})+,\d{3}$/.test(range)))
   )
     return value.replace(/[.,]/, "");
-  if (value.includes(",") && range && /\d,\d{1,2}\b/.test(range))
+  if (!grouped && value.includes(",") && range && /\d,\d{1,2}\b/.test(range))
     return decimal(value.replace(",", ".")) ?? value;
   return value;
 }
@@ -394,6 +396,7 @@ function joinedName(lines: string[], index: number, name: string) {
       standaloneRange.test(part) ||
       wholeUnit.test(unitKey(part.replace(/^\((.*)\)$/, "$1"))) ||
       (!qualifier && (hasValue(part) || (gap.test(part) && /\d/.test(part)))) ||
+      /^(?:reaction|volume|sample type)\s{2,}\p{L}+$/iu.test(part) ||
       textResult.test(part) ||
       tableHeader(part) ||
       (!qualifier && isReportStructure(part)) ||
@@ -467,7 +470,9 @@ function conflictingResults(
         plain.some(
           (other) =>
             (!bySpecimen || other.source.specimen === result.source.specimen) &&
-            (other.source.page !== page || Math.abs(other.source.line - line) !== 1) &&
+            (other.source.page !== page ||
+              Math.abs(other.source.line - line) !== 1 ||
+              other.source.collectionDate !== result.source.collectionDate) &&
             canonical(other) !== canonical(result),
         )
       )
@@ -487,27 +492,6 @@ function normalizer(normalize: (s: string) => string) {
     if (values.size < 1024) values.set(s, result);
     return result;
   };
-}
-
-/** Unrecognized labels must not leave a prior table's result column active. */
-function unknownHeader(line: string, smear: boolean): Columns | undefined {
-  if (!gap.test(line.trim()) || isAnnotation(line) || hasValue(line) || /[.!?]\s*$/.test(line))
-    return;
-  const cells = cellsOf(line);
-  if (
-    cells.every((c) =>
-      /^(?:patient id|accession|collected|collection|received|reported|report date)$/i.test(c[0]),
-    )
-  )
-    return;
-  if (
-    cells.length === 2 &&
-    (/^(?:non|direct)$/i.test(cells[1]![0]) ||
-      (smear && /^(?:rbc|wbc|platelets)$/i.test(cells[0]![0])))
-  )
-    return;
-  if (cells.length >= 2 && cells.every((c) => /^[\p{L}][\p{L} .()/-]*$/u.test(c[0])))
-    return { cols: [] };
 }
 
 function indexPages(pages: readonly string[]) {
@@ -532,17 +516,22 @@ function indexPages(pages: readonly string[]) {
     let smear = false;
     lines.forEach((raw, i) => {
       const line = raw.trim();
-      if (
-        header &&
-        /^visit\s{2,}visit$/i.test(line) &&
-        header.cols.some((c) => c.role === "previous")
-      )
-        return;
-      const heading = tableHeader(raw) ?? unknownHeader(raw, smear);
-      if (!heading && isAnnotation(line) && !hasValue(line)) return;
-      if (!heading && isHistory(line)) {
+      const heading = tableHeader(raw, !!header);
+      const requiresRow =
+        needsRow(line, lines[i + 1] ?? "") ||
+        (header?.cols.length === 0 &&
+          !heading &&
+          cellsOf(line)
+            .slice(1)
+            .some((cell) => standaloneValue.test(cell[0])));
+      const recordUnreadable = () => {
+        if (requiresRow && !historical && !excluded)
+          required.push({ page: p + 1, line: i + 1, specimen: sample, historical, grouped });
+      };
+      if (!heading && isAnnotation(line) && !hasValue(line)) return recordUnreadable();
+      if (isHistory(line)) {
         historical = true;
-        header = undefined;
+        if (heading) header = heading;
         return;
       }
       if (
@@ -572,17 +561,17 @@ function indexPages(pages: readonly string[]) {
           isMethod(line) &&
           !(hasValue(line) && /^(?:calculated|enzymatic|kinetic) [a-z]/i.test(line)))
       )
-        return;
+        return recordUnreadable();
       if (heading) {
         header = heading;
-        return;
+        if (!requiresRow) return;
       }
       const boundary = header?.right?.cols[0]?.start;
       if (
         boundary !== undefined &&
         cellsOf(raw).some((c) => c.index < boundary && c.index + c[0].length > boundary)
       )
-        return;
+        return recordUnreadable();
       const parts =
         boundary === undefined
           ? header
@@ -608,9 +597,9 @@ function indexPages(pages: readonly string[]) {
           specimen: sample,
           historical,
           grouped,
-          time: mapped?.time,
+          collectionDate: mapped?.time?.match(/^\d{1,2}[./-]\S+/)?.[0],
         };
-        if (!historical && (!fields || body) && needsRow(block, lines[i + 1] ?? ""))
+        if (!historical && (parts.length === 1 ? requiresRow : needsRow(block, lines[i + 1] ?? "")))
           required.push(source);
         if (!fields || fields.bareInteger || unsupported) continue;
         const name =
@@ -629,10 +618,13 @@ function indexPages(pages: readonly string[]) {
             result.ranges.some((r) => /(?:^|[^\d.])0\.\d/.test(r))
           )
             point = true;
-          const group = key(name) + "|" + (result.units[0] ?? "");
-          const prior = groups.get(group) ?? [];
-          prior.push(result);
-          groups.set(group, prior);
+          const keys = [key(name) + "|" + (result.units[0] ?? "")];
+          if (source.collectionDate) keys.push(key(name));
+          for (const group of keys) {
+            const prior = groups.get(group) ?? [];
+            prior.push(result);
+            groups.set(group, prior);
+          }
         }
         if (/^eGFR$/i.test(name)) {
           const note = (lines[i + 1]?.trim() || lines[i + 2]?.trim()) ?? "";
@@ -717,16 +709,8 @@ export function preparePrintedCheck(pages: readonly string[]) {
             (panel === undefined || specimen(read.panels![i]!) === specimen(panel)),
         ).length === candidates.length;
       if (ordered && !withRange.includes(candidates[count - 1]!)) return "L5";
-      const timed =
-        ordered &&
-        candidates.every(
-          (c) => c.source.time && !c.source.historical && !comparator.test(c.value),
-        ) &&
-        new Set(candidates.map((c) => c.source.time)).size === candidates.length;
       const blocked = read.panels ? specimenConflicts : conflicts;
-      const owner = withRange.find(
-        (c) => !c.source.historical && !used.has(c) && (!blocked.has(c) || timed),
-      );
+      const owner = withRange.find((c) => !c.source.historical && !used.has(c) && !blocked.has(c));
       if (!owner) return "L5";
       used.add(owner);
       covered.add(owner.source);
@@ -735,15 +719,21 @@ export function preparePrintedCheck(pages: readonly string[]) {
       const rule = check(row, index);
       if (rule) rejectedRows.push({ index, reason: "text_mismatch", rule });
     });
+    const unambiguous = (field: DateField, date: string) =>
+      cached(field + date + false, () => dateMatches(pages, field, date, false));
+    const disclosed = !!(
+      read.dateAmbiguous &&
+      read.collectedAt &&
+      read.reportedAt &&
+      (unambiguous("collectedAt", read.collectedAt) || unambiguous("reportedAt", read.reportedAt))
+    );
     for (const field of ["collectedAt", "reportedAt"] as const) {
       const date = read[field];
       if (
         date != null &&
         (unsupported ||
           (read.collectedAt && read.reportedAt && read.reportedAt < read.collectedAt) ||
-          !cached(field + date + !!read.dateAmbiguous, () =>
-            dateMatches(pages, field, date, !!read.dateAmbiguous),
-          ))
+          !cached(field + date + disclosed, () => dateMatches(pages, field, date, disclosed)))
       )
         rejectedDates.push({ field, reason: "text_mismatch", rule: "L6" });
     }

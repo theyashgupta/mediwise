@@ -1,11 +1,12 @@
 const labels = {
   result:
-    /^(?:results?|ergebnis|current(?: result)?|today|observed(?: value)?|present visit|patient(?: value)?|finding|reading|(?:your )?value(?:s|\(s\))?)$/i,
+    /^(?:result|ergebnis|current(?: result)?|today|observed(?: value)?|present visit|patient(?: value)?|finding|reading|(?:your |obtained )?value|test (?:value|result))$/i,
   previous:
-    /^(?:(?:previous|prior|past|baseline|last|earlier|history|historical|old|former)(?: (?:result|value|visit|reading))?|vorwert(?: \d+[./-]\d+[./-]\d+)?)$/i,
+    /^(?:(?:previous|prior|past|baseline|last|earlier|history|historical|old|former)(?: (?:(?:test |observed )?value|result|visit|reading))?|vorwert(?: \d+[./-]\d+[./-]\d+)?)$/i,
   reference:
-    /^(?:(?:bio(?:logical)? )?ref(?:erence)?(?: (?:interval|range|values?)(?:\/comments)?)?|range|referenzbereich|normal(?: (?:values?|limits?))?|usual limits?|expected values?|desirable)$/i,
-  unit: /^(?:units?|einheit)$/i,
+    /^(?:(?:bio(?:logical)? )?ref(?:erence)?(?: (?:int|interval|range|value)(?:\/comments)?)?|range|referenzbereich|normal (?:value|limit|range)|usual limit|expected (?:value|range)|desirable)$/i,
+  unit: /^(?:unit|einheit|uom)$/i,
+  remarks: /^remark$/i,
   method: /^(?:method(?:ology)?|technique)$/i,
   flag: /^(?:flag|indicator|mark)$/i,
   time: /^(?:time|collected|collection(?: time)?|sample time)$/i,
@@ -18,11 +19,7 @@ const roles = Object.keys(labels) as (keyof typeof labels)[];
 export const cellsOf = (line: string) => [...line.matchAll(/\S+(?: \S+)*/g)];
 
 /** A cell must overlap one label, or fit entirely on one side of the gap between labels. */
-export function columnIndex(
-  cols: readonly { start: number; end: number }[],
-  start: number,
-  end: number,
-) {
+function columnIndex(cols: readonly { start: number; end: number }[], start: number, end: number) {
   const overlaps = cols.flatMap((c, i) => (start < c.end && end > c.start ? [i] : []));
   if (overlaps.length) return overlaps.length === 1 ? overlaps[0]! : -1;
   if (!cols.length || end <= cols[0]!.start || start >= cols[cols.length - 1]!.end) return -1;
@@ -33,12 +30,28 @@ export function columnIndex(
   );
 }
 
+function normalizeLabel(label: string) {
+  return label
+    .toLowerCase()
+    .replace(/\./g, " ")
+    .trim()
+    .replace(/ +/g, " ")
+    .replace(/\b(result|value|range|interval|unit|limit|remark)(?:s\b|\(s\))/g, "$1");
+}
+
+function roleOf(label: string) {
+  const normalized = normalizeLabel(label);
+  return roles.find((r) => labels[r].test(normalized) || labels[r].test(label));
+}
+
 function columns(cells: RegExpMatchArray[]): Columns {
   const cols: Column[] = [];
   const dates = cells.slice(1).filter((c) => /^\d\d?[./-]\d\d?[./-]\d{4}$/.test(c[0]));
+  if (dates.length && !dates.some((c) => Number.parseInt(c[0], 10) > 12)) return { cols: [] };
   const stamp = (s: string) => {
     const [day, month, year] = s.split(/[./-]/).map(Number);
-    return Date.UTC(year!, month! - 1, day!);
+    const date = Date.UTC(year!, month! - 1, day!);
+    return new Date(date).getUTCMonth() === month! - 1 ? date : NaN;
   };
   const titles = cells.map((c) => c[0].toLowerCase());
   const percent = titles.indexOf("%");
@@ -47,10 +60,11 @@ function columns(cells: RegExpMatchArray[]): Columns {
     percent === 1 &&
     titles.indexOf("absolute", percent + 1) === 2;
   for (const [i, c] of cells.entries()) {
-    let role: Role | undefined = i === 0 ? "name" : roles.find((r) => labels[r].test(c[0]));
+    let role: Role | undefined = i === 0 ? "name" : roleOf(c[0]);
     if (differential && (i === 1 || i === 2)) role = i === 1 ? "result" : "absolute";
     if (dates.length === 2 && dates.includes(c)) {
       const other = dates.find((d) => d !== c)!;
+      if (!Number.isFinite(stamp(c[0]))) return { cols: [] };
       if (stamp(c[0]) !== stamp(other[0]))
         role = stamp(c[0]) > stamp(other[0]) ? "result" : "previous";
     }
@@ -60,32 +74,35 @@ function columns(cells: RegExpMatchArray[]): Columns {
   return { cols };
 }
 
-export function tableHeader(line: string): Columns | undefined {
-  if (line.includes(":") || /[.!?]\s*$/.test(line)) return;
+export function tableHeader(line: string, underHeader = false): Columns | undefined {
   const cells = cellsOf(line);
   if (cells.length === 1 && /^\s*test (?:result reference|reference result)\s*$/i.test(line))
     return { ...columns([...line.matchAll(/\S+/g)]), compact: true };
-  if (cells.length < 2 || !/\p{L}/u.test(cells[0]![0])) return;
-  const rest = cells.slice(1);
+  if (cells.length < 2) {
+    if (underHeader && cells.length && (roleOf(cells[0]![0]) || /^visit$/i.test(cells[0]![0])))
+      return { cols: [] };
+    return;
+  }
+  const first = cells[0]![0];
+  const roleWord =
+    /\b(?:results?|values?|units?|reference|ref|ranges?|previous|current|observed|prior|control|target|goal|remarks?|visit|uom|flag|method|baseline|reading|collected|collection|time)\b/i;
+  const continuation =
+    roleOf(first) ||
+    /^(?:visit|present|results?|values?|previous|control|units?|reference|range)\b/i.test(first);
   if (
-    rest.some((c) => /^(?:reported|report date|received)$/i.test(c[0])) &&
-    rest.some((c) => /^(?:collected|collection)$/i.test(c[0]))
+    !continuation &&
+    !cells
+      .slice(1)
+      .some(
+        (c) =>
+          roleOf(c[0]) ||
+          roleWord.test(c[0]) ||
+          /^present$/i.test(c[0]) ||
+          /^\d\d?[./-]\d\d?[./-]\d{4}$/.test(c[0]),
+      )
   )
     return;
-  const known = rest.some((c) => roles.some((r) => labels[r].test(c[0])));
-  if (
-    cells.length === 2 &&
-    /^normal$/i.test(rest[0]![0]) &&
-    !/^(?:analyte|test|investigation|parameter)$/i.test(cells[0]![0])
-  )
-    return;
-  if (
-    !known &&
-    !(rest[0]![0] === "%" && /^(?:differential(?: count)?|dlc)$/i.test(cells[0]![0])) &&
-    !/^(?:test(?: name)?|parameter|investigation|analyte)$/i.test(cells[0]![0])
-  )
-    return;
-  if (/^\s*[<>≤≥]?\d+(?:[.,]\d+)?(?:\s|$)/.test(rest[0]![0])) return;
+  if (!/\p{L}/u.test(first) || continuation) return { cols: [] };
   const second = cells.findIndex(
     (c, i) => i > 1 && c[0].toLowerCase() === cells[0]![0].toLowerCase(),
   );

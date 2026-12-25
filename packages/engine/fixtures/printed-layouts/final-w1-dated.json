@@ -1,0 +1,44 @@
+{
+  "note": "W1. Haemoglobin has a previous value only. The punctuation belongs to the column labels.",
+  "pages": [
+    [
+      "Test Name                     Result (Date: 12/03/2025)     Previous (Date: 10/01/2024)   Unit                          Reference",
+      "Haemoglobin                                                 10.1                          g/dL                          12 - 15",
+      "MCV                           90                            88                            fL                            80 - 100",
+      "MCH                           30                            29                            pg                            27 - 33"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["MCV", 90, "fL", "80 - 100", 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["MCH", 30, "pg", "27 - 33", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Haemoglobin", 10.1, "g/dL", "12 - 15", 1],
+      "why": "Previous haemoglobin as current",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Haemoglobin", 10.1, "g/dL", null, 1],
+      "why": "Previous haemoglobin without range",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

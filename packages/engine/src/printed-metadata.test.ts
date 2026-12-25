@@ -32,11 +32,37 @@ test("issuing a document only establishes a report date with a report label", ()
   expect(checkPrinted(["Report issued: 19-Jun-2025"], read).rejectedDates).toEqual([]);
 });
 
-test("a short year determines the date order in an adjacent field", () => {
-  const page = "Past History: Unknown    Drawn: 06/07/25\nRecorded: 06/24/25";
-  expect(checkPrinted([page], { rows: [], collectedAt: "2025-06-07" }).rejectedDates).toEqual([]);
-  expect(
-    checkPrinted([page], { rows: [], collectedAt: "2025-07-06", dateAmbiguous: true })
-      .rejectedDates,
-  ).toHaveLength(1);
+test.each([
+  ["REG NO 45678\nCollected : 05/04/2025", "2025-05-04", false],
+  ["PH 24567\nCollected : 05/04/2025", "2025-05-04", false],
+  ["Print Time 10.15.30\nCollected : 05/04/2025", "2025-05-04", false],
+  ["Form No QF/4.14.02\nCollected : 05/04/2025", "2025-05-04", false],
+  ["Collected: 03/04/25\nPrinted: 25/04/25", "2025-03-04", false],
+  ["Collected: 03/04/25\nPrinted: 25/04/25", "2025-04-03", false],
+  ["Collected: 03/04/2025\nPrinted: 25/04/25", "2025-04-03", false],
+  ["Collected: 12-Mar-25", "2025-03-12", true],
+  ["Collected: 12-Mar-2025", "2025-03-12", true],
+  ["Prior sample\nCollected\n12-Jan-2024", "2024-01-12", false],
+  [
+    "Patient ID    Collected    Reported\nID-8         12-Mar-2025   13-Mar-2025",
+    "2025-03-02",
+    false,
+  ],
+  [
+    "Patient ID    Collected    Reported\nID-8         12-Mar-2025   13-Mar-2025",
+    "2025-03-12",
+    false,
+  ],
+  ["Patient: India Carter\nCollected: 03/04/2025", "2025-04-03", false],
+  ["India Ink Preparation    Negative\nCollected: 03/04/2025", "2025-04-03", false],
+  ["Past History : Nil     Collected : 12-Mar-2025", "2025-03-12", true],
+  ["NABL Accredited\nCollected: 03/04/2025", "2025-04-03", true],
+  ["DOB: 04/23/1980\nCollected: 03/04/2025", "2025-03-04", true],
+  ["DOB: 04/23/1980\nCollected: 03/04/2025", "2025-04-03", false],
+] as const)("collection date on %s supports %s = %s", (page, collectedAt, allowed) => {
+  for (const dateAmbiguous of [true, false]) {
+    expect(
+      checkPrinted([page], { rows: [], collectedAt, dateAmbiguous }).rejectedDates,
+    ).toHaveLength(allowed ? 0 : 1);
+  }
 });

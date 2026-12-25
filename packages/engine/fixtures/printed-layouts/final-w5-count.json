@@ -1,0 +1,48 @@
+{
+  "note": "W5. Grouping in WBC cannot turn a decimal on another line into an integer.",
+  "pages": [
+    [
+      "WBC                 7,500               cells/cumm          4000 - 11000",
+      "Specific Gravity    1,020",
+      "Creatinine          1,125               mg/dL               0.7 - 1.3"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["WBC", 7500, "cells/cumm", "4000 - 11000", 1]
+    },
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["Specific Gravity", 1.02, null, null, 1]
+    },
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["Creatinine", 1.125, "mg/dL", "0.7 - 1.3", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["Specific Gravity", 1020, null, null, 1],
+      "why": "Gravity as integer",
+      "replaces": 1
+    },
+    {
+      "class": "decimals",
+      "panel": null,
+      "row": ["Creatinine", 1125, "mg/dL", "0.7 - 1.3", 1],
+      "why": "Creatinine as integer",
+      "replaces": 2
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,5 +1,3 @@
-import { cellsOf, columnIndex } from "./printed-columns.js";
-
 type DateField = "collectedAt" | "reportedAt";
 const months =
   "january february march april may june july august september october november december".split(
@@ -20,8 +18,7 @@ function dateOrder(document: string) {
       /\b(?:patient|sample|doctor|collected|reported|test|result)\b|:/i.test(line)
     )
       break;
-    if (/(?:,\s*(?:USA|United States)|\b[A-Z]{2} \d{5}(?:-\d{4})?)$/.test(line.trim()))
-      orders.add("month");
+    if (/,\s*(?:USA|United States)$/.test(line.trim())) orders.add("month");
     if (
       /(?:,\s*India(?:\s*[- ]?\d{6})?$|^\s*India\s*$|\bNABL accredited\b|\+91[ -]\d{5})/i.test(
         line.trim(),
@@ -29,7 +26,7 @@ function dateOrder(document: string) {
     )
       orders.add("day");
   }
-  for (const d of document.matchAll(/\b(\d{1,2})([./-])(\d{1,2})\2(?:\d{4}|\d{2})\b/g)) {
+  for (const d of document.matchAll(/(?<![\w./-])(\d{1,2})([./-])(\d{1,2})\2\d{4}\b/g)) {
     const a = Number(d[1]),
       b = Number(d[3]);
     if (a > 12 && a <= 31 && b >= 1 && b <= 12) orders.add("day");
@@ -53,29 +50,9 @@ export function dateMatches(
     String.raw`(?:^[ \t]*|(?<! ) {2,}|\t)(?:(?:date(?: of)?|sample|specimen|final) )?${labels[field].source}(?: (?:date(?: & time)?|time|at|on))?[ \t]*:?[ \t]*(?=\d|[a-z]+ +\d)`,
     "gim",
   );
-  const heading = new RegExp(`^${labels[field].source}(?: date| time)?$`, "i");
   let found = false;
   for (const [i, page] of pages.entries()) {
-    const lines = page.split(/\r?\n/);
-    for (const [j, line] of lines.entries()) {
-      const cells = cellsOf(line);
-      const spans = cells.map((c) => ({ start: c.index, end: c.index + c[0].length }));
-      if (cells.length <= 16 && cells.some((c) => heading.test(c[0]))) {
-        const belowLine = lines[j + 1] ?? "";
-        const values = [
-          ...belowLine.matchAll(/\S+(?: (?!\d\d?[./-](?:\d\d?|[a-z]+)[./-]\d{2,4}\b)\S+)*/gi),
-        ];
-        for (const [index, cell] of cells.entries()) {
-          if (!heading.test(cell[0])) continue;
-          const below = values.filter(
-            (c) => columnIndex(spans, c.index, c.index + c[0].length) === index,
-          );
-          if (below.length !== 1 || !/^\d/.test(below[0]![0]) || /^\d{1,2}:/.test(below[0]![0]))
-            continue;
-          if (!matches(below[0]![0])) return false;
-          if (i < 2) found = true;
-        }
-      }
+    for (const line of page.split(/\r?\n/)) {
       for (const label of line.matchAll(pattern)) {
         const raw = line.slice(label.index + label[0].length).split(/ {2,}|\t/)[0]!;
         if (/\b(?:previous(?:ly)?|prior|last|earlier|archiv\w*|history|old|past)\b/i.test(raw))
@@ -110,6 +87,7 @@ export function dateMatches(
     const a = Number(d[1]),
       b = Number(d[3]);
     if (Number.isNaN(b)) return day === a && names.includes(d[3]!.toLowerCase());
+    if (d[4]!.length !== 4) return false;
     if (d[2] === ".") return a === day && b === month;
     if (a === b) return a === day && b === month;
     if (!order && ambiguous) order = a === day ? "day" : "month";
