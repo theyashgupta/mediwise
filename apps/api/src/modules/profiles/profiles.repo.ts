@@ -1,10 +1,11 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
 import { doneReportsOf, refundHeldCredits } from "../../db/fragments.js";
 import {
   assistantQuestions,
   clearedQuestion,
+  jobs,
   profiles,
   reportFiles,
   reportMarkers,
@@ -153,7 +154,23 @@ export async function deleteProfile(ownerUserId: string, id: string) {
     const unfinished = await tx
       .select({ id: reports.id })
       .from(reports)
-      .where(and(eq(reports.profileId, id), ne(reports.status, "done")))
+      .where(
+        and(
+          eq(reports.profileId, id),
+          ne(reports.status, "done"),
+          or(
+            ne(reports.status, "processing"),
+            sql`(
+              select ${jobs.status} from ${jobs}
+              where ${jobs.userId} = ${ownerUserId}
+                and ${jobs.kind} = 'process_report'
+                and ${jobs.payload}->>'reportId' = ${reports.id}::text
+              order by ${jobs.createdAt} desc, ${jobs.id} desc
+              limit 1
+            ) in ('queued', 'running', 'paused_budget', 'failed')`,
+          ),
+        ),
+      )
       .for("update");
     await tx.delete(profiles).where(owned);
     await refundHeldCredits(

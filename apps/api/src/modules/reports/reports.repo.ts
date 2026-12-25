@@ -305,7 +305,6 @@ export async function listFollowUps(reportId: string) {
 export async function findReportForProcessing(id: string) {
   const [report] = await db
     .select({
-      status: reports.status,
       id: reports.id,
       profileId: reports.profileId,
       ownerUserId: profiles.ownerUserId,
