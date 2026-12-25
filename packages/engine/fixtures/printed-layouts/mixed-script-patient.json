@@ -1,0 +1,126 @@
+{
+  "note": "Keep the English test name and the printed number.",
+  "pages": [
+    [
+      "Example Lab",
+      "41, Example Enclave, Jaipur, India",
+      "",
+      " रोगी का नाम : Meera Mehta       Sample ID : SD25-830",
+      " Age/Sex : 32 Y/F                Ref Doctor : Self",
+      " Collected: 16/01/2025 07:45     Reported: 16/01/2025 16:20",
+      "",
+      "Iron Studies",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Iron                           93                 50 - 170                          µg/dL",
+      " TIBC                           319                250 - 450                         µg/dL",
+      " Transferrin                    255                200 - 360                         mg/dL",
+      "",
+      "Biochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Urea                            30               mg/dL",
+      " सोडियम / Sodium                 137              mmol/L",
+      " पोटैशियम / Potassium            4.4              mmol/L",
+      " क्लोराइड / Chloride             102              mmol/L",
+      " कैल्शियम / Calcium              9.5              mg/dL",
+      "",
+      "Vitamin Profile",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Vitamin B12              413           pg/mL            200 - 900",
+      " 2. Folate                   11            ng/mL            4 - 20",
+      " 3. 25 Hydroxy Vitamin D     38            ng/mL            30 - 100",
+      "",
+      "Lipid Profile",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Total Cholesterol        172           mg/dL            < 200",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-01-16",
+  "reportedAt": "2025-01-16",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["Iron", 93, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 319, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 255, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Urea", 30, "mg/dL", null, 1], "panel": "Biochemistry", "class": "mixed-script" },
+    { "row": ["Sodium", 137, "mmol/L", null, 1], "panel": "Biochemistry", "class": "mixed-script" },
+    {
+      "row": ["Potassium", 4.4, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script"
+    },
+    { "row": ["Calcium", 9.5, "mg/dL", null, 1], "panel": "Biochemistry", "class": "mixed-script" },
+    {
+      "row": ["Vitamin B12", 413, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 11, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 38, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 172, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "mixed-script",
+      "panel": "Biochemistry",
+      "row": ["Urea", 300, "mg/dL", null, 1],
+      "why": "Extra zero",
+      "replaces": 3
+    },
+    {
+      "row": ["सोडियम / Sodium", 137, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Sodium keeps both scripts",
+      "replaces": 4
+    },
+    {
+      "row": ["पोटैशियम / Potassium", 4.4, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Potassium keeps both scripts",
+      "replaces": 5
+    },
+    {
+      "row": ["क्लोराइड / Chloride", 102, "mmol/L", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Chloride keeps both scripts",
+      "replaces": 6
+    },
+    {
+      "row": ["कैल्शियम / Calcium", 9.5, "mg/dL", null, 1],
+      "panel": "Biochemistry",
+      "class": "mixed-script",
+      "why": "Calcium keeps both scripts",
+      "replaces": 7
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,144 @@
+{
+  "note": "Urine Profile heads the section. The specimen belongs in the panel.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "54, Example Enclave, Indore, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     45 Years / F     SD25-843           Self",
+      " Collected: 15-Apr-2025 07:45    Reported: 15-Apr-2025 16:20",
+      "",
+      "Kidney Function Test",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " Sodium                       139               mmol/L            135 - 145",
+      " Chloride                     103               mmol/L            98 - 107",
+      " Urea                         22                mg/dL             17 - 43",
+      " Creatinine                   0.7               mg/dL             0.6 - 1.3",
+      "",
+      " Test                            Result           Unit",
+      "",
+      "Urine Profile",
+      " Albumin                         16               mg/L",
+      "",
+      "Hormones",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      " Free",
+      " T3                              3.4              pg/mL",
+      "",
+      " Total",
+      " T4                              8.2              µg/dL",
+      "",
+      " Bioavailable",
+      " Testosterone                    162              ng/dL",
+      "",
+      "Mineral Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Phosphorus                3.7            2.5 - 4.5                  mg/dL",
+      " Magnesium                 2.3            1.6 - 2.6                  mg/dL",
+      " Zinc                      85             60 - 120                   µg/dL",
+      "",
+      "Vitamin Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Vitamin B12               416            200 - 900                  pg/mL",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-04-15",
+  "reportedAt": "2025-04-15",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Sodium", 139, "mmol/L", "135 - 145", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Chloride", 103, "mmol/L", "98 - 107", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Urea", 22, "mg/dL", "17 - 43", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Creatinine", 0.7, "mg/dL", "0.6 - 1.3", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    { "row": ["Albumin", 16, "mg/L", null, 1], "panel": "Urine Profile", "class": "split-names" },
+    { "row": ["Free T3", 3.4, "pg/mL", null, 1], "panel": "Hormones", "class": "split-names" },
+    { "row": ["Total T4", 8.2, "µg/dL", null, 1], "panel": "Hormones", "class": "split-names" },
+    {
+      "row": ["Bioavailable Testosterone", 162, "ng/dL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names"
+    },
+    {
+      "row": ["Phosphorus", 3.7, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.3, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 85, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    {
+      "row": ["Vitamin B12", 416, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Albumin", 16, "mg/L", null, 1],
+      "why": "Bare albumin loses urine context",
+      "replaces": 4
+    },
+    {
+      "class": "split-names",
+      "panel": "Urine Profile",
+      "row": ["Urine Profile Albumin", 16, "mg/L", null, 1],
+      "why": "Profile becomes name",
+      "replaces": 4
+    },
+    {
+      "row": ["T3", 3.4, "pg/mL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Free omitted from T3",
+      "replaces": 5
+    },
+    {
+      "row": ["T4", 8.2, "µg/dL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Total omitted from T4",
+      "replaces": 6
+    },
+    {
+      "row": ["Testosterone", 162, "ng/dL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Bioavailable omitted from Testosterone",
+      "replaces": 7
+    }
+  ],
+  "wrongReads": []
+}

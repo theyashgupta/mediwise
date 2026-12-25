@@ -1,0 +1,155 @@
+{
+  "note": "Both population intervals belong to the result.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "44, Example Enclave, Delhi, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 35 Y/M",
+      " Sample ID : SD25-833            Ref Doctor : Self",
+      " Collected: 19/04/2025 07:45     Reported: 19/04/2025 16:20",
+      "",
+      "Vitamin Profile",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Vitamin B12              416           pg/mL            200 - 900",
+      " 2. Folate                   14            ng/mL            4 - 20",
+      " 3. 25 Hydroxy Vitamin D     36            ng/mL            30 - 100",
+      "",
+      "Biochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Haemoglobin                     13               g/dL               Male: 13 - 17",
+      "                                                                     Female: 12 - 15",
+      " Iron                            88               µg/dL              Male: 60 - 170",
+      "                                                                     Female: 50 - 160",
+      " Creatinine                      0.9              mg/dL              Men: 0.7 - 1.3",
+      "                                                                     Women: 0.5 - 1.1",
+      " Calcium                         9.4              mg/dL              Children: 8.8 - 10.8",
+      "                                                                     Adults: 8.5 - 10.5",
+      " Albumin                         4.1              g/dL               0-1 years: 3.0 - 5.0",
+      "                                                                     >1 years: 3.5 - 5.2",
+      "",
+      "Kidney Function Test",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Sodium                         139                135 - 145                         mmol/L",
+      " Chloride                       103                98 - 107                          mmol/L",
+      " Urea                           22                 17 - 43                           mg/dL",
+      " Uric Acid                      5.0                3.4 - 7.0                         mg/dL",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-04-19",
+  "reportedAt": "2025-04-19",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Vitamin B12", 416, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 14, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 36, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Haemoglobin", 13, "g/dL", "Male: 13 - 17, Female: 12 - 15", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Iron", 88, "µg/dL", "Male: 60 - 170, Female: 50 - 160", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Creatinine", 0.9, "mg/dL", "Men: 0.7 - 1.3, Women: 0.5 - 1.1", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Calcium", 9.4, "mg/dL", "Children: 8.8 - 10.8, Adults: 8.5 - 10.5", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Albumin", 4.1, "g/dL", "0-1 years: 3.0 - 5.0, >1 years: 3.5 - 5.2", 1],
+      "panel": "Biochemistry",
+      "class": "ranges"
+    },
+    {
+      "row": ["Sodium", 139, "mmol/L", "135 - 145", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Chloride", 103, "mmol/L", "98 - 107", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Urea", 22, "mg/dL", "17 - 43", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Uric Acid", 5.0, "mg/dL", "3.4 - 7.0", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "ranges",
+      "panel": "Biochemistry",
+      "row": ["Haemoglobin", 13, "g/dL", "Male: 13 - 17", 1],
+      "why": "First interval alone",
+      "replaces": 3
+    },
+    {
+      "class": "ranges",
+      "panel": "Biochemistry",
+      "row": ["Haemoglobin", 13, "g/dL", "Female: 12 - 15", 1],
+      "why": "Second interval alone",
+      "replaces": 3
+    },
+    {
+      "row": ["Iron", 88, "µg/dL", "Male: 60 - 170", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Iron single interval",
+      "replaces": 4
+    },
+    {
+      "row": ["Creatinine", 0.9, "mg/dL", "Men: 0.7 - 1.3", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Creatinine single interval",
+      "replaces": 5
+    },
+    {
+      "row": ["Calcium", 9.4, "mg/dL", "Children: 8.8 - 10.8", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Calcium single interval",
+      "replaces": 6
+    },
+    {
+      "row": ["Albumin", 4.1, "g/dL", "0-1 years: 3.0 - 5.0", 1],
+      "panel": "Biochemistry",
+      "class": "ranges",
+      "why": "Albumin single interval",
+      "replaces": 7
+    }
+  ],
+  "wrongReads": []
+}

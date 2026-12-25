@@ -1,0 +1,92 @@
+{
+  "note": "The last column repeats the collection time for each result. The date belongs to the report.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "20, Example Enclave, Delhi, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 35 Y/M",
+      " Sample ID : SD25-809            Ref Doctor : Self",
+      " Collected: 02-Apr-2025 08:00    Reported: 03/04/2025 14:20",
+      "",
+      "Iron Studies",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Iron                     97            µg/dL            50 - 170",
+      " 2. TIBC                     318           µg/dL            250 - 450",
+      " 3. Transferrin              254           mg/dL            200 - 360",
+      "",
+      "Renal Panel",
+      " Test                            Result           Unit               Collected",
+      " Urea                            25               mg/dL              02-Apr-2025 08:00",
+      " Creatinine                      0.8              mg/dL              02-Apr-2025 08:00",
+      " Sodium                          139              mmol/L             02-Apr-2025 08:00",
+      " Potassium                       4.2              mmol/L             02-Apr-2025 08:00",
+      " Chloride                        101              mmol/L             02-Apr-2025 08:00",
+      "",
+      "Vitamin Profile",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Vitamin B12                    417                200 - 900                         pg/mL",
+      " Folate                         10                 4 - 20                            ng/mL",
+      " 25 Hydroxy Vitamin D           37                 30 - 100                          ng/mL",
+      "",
+      "Lipid Profile",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Total Cholesterol              176                < 200                             mg/dL",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-04-02",
+  "reportedAt": "2025-04-03",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["Iron", 97, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 318, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 254, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Urea", 25, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Creatinine", 0.8, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Sodium", 139, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Potassium", 4.2, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Chloride", 101, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    {
+      "row": ["Vitamin B12", 417, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 10, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 37, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 176, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "why": "Report month first with ambiguity",
+      "reportedAt": "2025-03-04",
+      "dateAmbiguous": true
+    },
+    { "class": "dates", "why": "Report date used for collection", "collectedAt": "2025-04-03" },
+    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-809" },
+    { "class": "dates", "why": "Patient used as lab", "labName": "Arjun Mehta" }
+  ]
+}

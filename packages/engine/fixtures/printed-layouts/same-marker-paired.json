@@ -1,0 +1,149 @@
+{
+  "note": "Both specimens have their own creatinine result.",
+  "pages": [
+    [
+      "Example Lab",
+      "47, Example Enclave, Pune, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 38 Y/M",
+      " Sample ID : SD25-836            Ref Doctor : Self",
+      " Collected: 22/07/2025 07:45     Reported: 22/07/2025 16:20",
+      "",
+      "Iron Studies",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Iron                           94                 50 - 170                          µg/dL",
+      " TIBC                           320                250 - 450                         µg/dL",
+      " Transferrin                    256                200 - 360                         mg/dL",
+      "",
+      "Blood",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Creatinine                      0.9              mg/dL",
+      "",
+      "Urine",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Creatinine                      94               mg/dL",
+      "",
+      "Serum Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          138              mmol/L",
+      " Chloride                        102              mmol/L",
+      "",
+      "Urine Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          85               mmol/L",
+      " Chloride                        76               mmol/L",
+      "",
+      "Mineral Profile",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Calcium                  9.1           mg/dL            8.5 - 10.5",
+      " 2. Phosphorus               3.6           mg/dL            2.5 - 4.5",
+      " 3. Magnesium                2.2           mg/dL            1.6 - 2.6",
+      " 4. Zinc                     89            µg/dL            60 - 120",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-07-22",
+  "reportedAt": "2025-07-22",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["Iron", 94, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 320, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 256, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Creatinine", 0.9, "mg/dL", null, 1], "panel": "Blood", "class": "same-marker" },
+    { "row": ["Creatinine", 94, "mg/dL", null, 1], "panel": "Urine", "class": "same-marker" },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Calcium", 9.1, "mg/dL", "8.5 - 10.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.6, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.2, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 89, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": "Blood",
+      "row": ["Creatinine", 94, "mg/dL", null, 1],
+      "why": "Urine assigned to blood",
+      "replaces": 4
+    },
+    {
+      "class": "same-marker",
+      "panel": "Urine",
+      "row": ["Creatinine", 0.9, "mg/dL", null, 1],
+      "why": "Blood value in urine",
+      "replaces": 4
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Serum Electrolytes",
+      "replaces": 5
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Serum Electrolytes",
+      "replaces": 6
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Urine Electrolytes",
+      "replaces": 7
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Urine Electrolytes",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

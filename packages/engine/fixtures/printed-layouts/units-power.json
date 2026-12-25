@@ -1,0 +1,158 @@
+{
+  "note": "The count uses the scale printed in the unit column.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "58, Example Enclave, Indore, India",
+      "",
+      " Sample ID : SD25-847            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 49 Y / F",
+      " Collected: 19.08.2025 07:45     Reported: 19.08.2025 16:20",
+      "",
+      "Vitamin Profile",
+      " Test                    Result       Units            Reference Range",
+      " Vitamin B12             415          pg/mL            200 - 900",
+      " Folate                  13           ng/mL            4 - 20",
+      " 25 Hydroxy Vitamin D    40           ng/mL            30 - 100",
+      "",
+      "Lipid Profile",
+      " Test                    Result       Units            Reference Range",
+      " Total Cholesterol       174          mg/dL            < 200",
+      " HDL Cholesterol         52           mg/dL            > 40",
+      "",
+      "Complete Blood Count",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " WBC                             7.2              x10^3/uL           4 - 11",
+      " Neutrophils                     3.6              x10^3/µL           2 - 7",
+      " Lymphocytes                     2.1              thousand/cumm      1 - 4",
+      " Basophils                       40               cells/cumm         0 - 100",
+      " Monocytes                       0.4              10^3/uL            0.2 - 0.8",
+      "",
+      "Kidney Function Test",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Sodium                           138            mmol/L            135 - 145         ISE",
+      " Chloride                         102            mmol/L            98 - 107          ISE",
+      " Urea                             26             mg/dL             17 - 43           Urease",
+      " Creatinine                       0.6            mg/dL             0.6 - 1.3         Jaffe",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-08-19",
+  "reportedAt": "2025-08-19",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Vitamin B12", 415, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 13, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 40, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 174, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 52, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["WBC", 7.2, "x10^3/uL", "4 - 11", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Neutrophils", 3.6, "x10^3/µL", "2 - 7", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Lymphocytes", 2.1, "thousand/cumm", "1 - 4", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Basophils", 40, "cells/cumm", "0 - 100", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Monocytes", 0.4, "10^3/uL", "0.2 - 0.8", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", "135 - 145", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", "98 - 107", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Urea", 26, "mg/dL", "17 - 43", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Creatinine", 0.6, "mg/dL", "0.6 - 1.3", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "units",
+      "panel": "Complete Blood Count",
+      "row": ["WBC", 7.2, null, "4 - 11", 1],
+      "why": "Scale dropped",
+      "replaces": 5
+    },
+    {
+      "class": "units",
+      "panel": "Complete Blood Count",
+      "row": ["WBC", 7.2, "cells/cumm", "4 - 11", 1],
+      "why": "Scale replaced by cells",
+      "replaces": 5
+    },
+    {
+      "row": ["Neutrophils", 3.6, null, "2 - 7", 1],
+      "panel": "Complete Blood Count",
+      "class": "units",
+      "why": "Neutrophils scale missing",
+      "replaces": 6
+    },
+    {
+      "row": ["Lymphocytes", 2.1, null, "1 - 4", 1],
+      "panel": "Complete Blood Count",
+      "class": "units",
+      "why": "Lymphocytes scale missing",
+      "replaces": 7
+    },
+    {
+      "row": ["Monocytes", 0.4, null, "0.2 - 0.8", 1],
+      "panel": "Complete Blood Count",
+      "class": "units",
+      "why": "Monocytes scale missing",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,86 @@
+{
+  "note": "The last column repeats the collection time for each result. The names sit under separate column headings.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "17, Example Enclave, Jaipur, India",
+      "",
+      " Patient Name                    Client           Lab ID",
+      " Meera Mehta                     Arjun Mehta      SD25",
+      " Age / Sex : 39 Y / F            Sample ID : SD25-806Ref. Doctor : Self",
+      " Collected: 17/05/2025 09:00    Received: 18/05/2025    Reported: 19/05/2025 10:00",
+      "",
+      "Lipid Profile",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Total Cholesterol              173                < 200                             mg/dL",
+      " HDL Cholesterol                51                 > 40                              mg/dL",
+      " LDL Cholesterol                102                < 130                             mg/dL",
+      "",
+      "Renal Panel",
+      " Test                            Result           Unit               Collected",
+      " Urea                            25               mg/dL              17-May-2025 09:00",
+      " Creatinine                      0.8              mg/dL              17-May-2025 09:00",
+      " Sodium                          139              mmol/L             17-May-2025 09:00",
+      " Potassium                       4.2              mmol/L             17-May-2025 09:00",
+      " Chloride                        101              mmol/L             17-May-2025 09:00",
+      "",
+      "Iron Studies",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. Iron                     94            µg/dL            50 - 170",
+      " 2. TIBC                     320           µg/dL            250 - 450",
+      " 3. Transferrin              256           mg/dL            200 - 360",
+      " 4. Ferritin                 70            ng/mL            15 - 150",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-05-17",
+  "reportedAt": "2025-05-19",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Total Cholesterol", 173, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 51, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 102, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    { "row": ["Urea", 25, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Creatinine", 0.8, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Sodium", 139, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Potassium", 4.2, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Chloride", 101, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Iron", 94, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 320, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 256, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 70, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    { "class": "dates", "why": "Client as lab", "labName": "Arjun Mehta" },
+    { "class": "dates", "why": "Patient as lab", "labName": "Meera Mehta" },
+    { "class": "dates", "why": "Receipt as collection", "collectedAt": "2025-05-18" },
+    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-806" },
+    { "class": "dates", "why": "Report before collection", "reportedAt": "2025-05-16" }
+  ]
+}

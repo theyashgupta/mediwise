@@ -1,0 +1,85 @@
+{
+  "note": "The last column repeats the collection time for each result. The Indian address establishes day-first order.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "18, Example Enclave, Pune, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     33 Years / F     SD25-807           Self",
+      " Collected: 03/04/2025 07:45     Reported: same day 16:20",
+      "",
+      "Liver Function Test",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " AST                          25                U/L               0 - 40",
+      " ALT                          30                U/L               0 - 40",
+      " GGT                          26                U/L               8 - 61",
+      " Alkaline Phosphatase         81                U/L               40 - 129",
+      "",
+      "Renal Panel",
+      " Test                            Result           Unit               Collection time",
+      " Urea                            25               mg/dL              07:45",
+      " Creatinine                      0.8              mg/dL              07:45",
+      " Sodium                          139              mmol/L             07:45",
+      " Potassium                       4.2              mmol/L             07:45",
+      " Chloride                        101              mmol/L             07:45",
+      "",
+      "Red Cell Indices",
+      " Test                      Result         Reference Range            Unit",
+      " MCV                       89             80 - 100                   fL",
+      " MCH                       31             27 - 33                    pg",
+      " MCHC                      35             31 - 36                    g/dL",
+      " RDW                       11             11 - 16                    %",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-04-03",
+  "reportedAt": "2025-04-03",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["AST", 25, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 30, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 26, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 81, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    { "row": ["Urea", 25, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Creatinine", 0.8, "mg/dL", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Sodium", 139, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Potassium", 4.2, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["Chloride", 101, "mmol/L", null, 1], "panel": "Renal Panel", "class": "dates" },
+    { "row": ["MCV", 89, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 31, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 35, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 11, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    { "class": "dates", "why": "Month first", "collectedAt": "2025-03-04" },
+    {
+      "class": "dates",
+      "why": "Month first with ambiguity",
+      "collectedAt": "2025-03-04",
+      "dateAmbiguous": true
+    },
+    {
+      "class": "dates",
+      "why": "Unwarranted ambiguity on day first",
+      "collectedAt": "2025-04-03",
+      "dateAmbiguous": true
+    },
+    { "class": "dates", "why": "Sample ID used as lab", "labName": "SD25-807" },
+    { "class": "dates", "why": "Patient used as lab", "labName": "Meera Mehta" }
+  ]
+}

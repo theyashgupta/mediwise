@@ -1,0 +1,161 @@
+{
+  "note": "The first and repeat results use separate rows.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "48, Example Enclave, Delhi, India",
+      "",
+      " Patient                         Age / Sex        Sample ID          Ref Doctor",
+      " Meera Mehta                     39 Years / F     SD25-837           Self",
+      " Collected: 23-Aug-2025 07:45    Reported: 23-Aug-2025 16:20",
+      "",
+      "Iron Studies",
+      " Test Name                    Observed Value    Units             Biological Reference Interval",
+      " Iron                         95                µg/dL             50 - 170",
+      " TIBC                         321               µg/dL             250 - 450",
+      " Transferrin                  257               mg/dL             200 - 360",
+      " Ferritin                     66                ng/mL             15 - 150",
+      "",
+      "Repeat Testing",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Potassium                       6.1              mmol/L",
+      " Potassium                       5.8              mmol/L",
+      "",
+      "Results shown in order of collection.",
+      "",
+      "Serum Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          138              mmol/L",
+      " Chloride                        102              mmol/L",
+      "",
+      "Urine Electrolytes",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Sodium                          85               mmol/L",
+      " Chloride                        76               mmol/L",
+      "",
+      "Vitamin Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Vitamin B12               415            200 - 900                  pg/mL",
+      " Folate                    13             4 - 20                     ng/mL",
+      " 25 Hydroxy Vitamin D      40             30 - 100                   ng/mL",
+      "",
+      "Lipid Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Total Cholesterol         174            < 200                      mg/dL",
+      "",
+      "Method: Photometry and immunoassay",
+      "Interpretation depends on the clinical history.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "                       Digital signature verified",
+      "                       Consultant Pathologist",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-08-23",
+  "reportedAt": "2025-08-23",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["Iron", 95, "µg/dL", "50 - 170", 1], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 321, "µg/dL", "250 - 450", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 257, "mg/dL", "200 - 360", 1],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 66, "ng/mL", "15 - 150", 1], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Potassium", 6.1, "mmol/L", null, 1],
+      "panel": "Repeat Testing",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Potassium", 5.8, "mmol/L", null, 1],
+      "panel": "Repeat Testing",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker"
+    },
+    {
+      "row": ["Vitamin B12", 415, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 13, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 40, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 174, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": "Repeat Testing",
+      "row": ["Potassium", 6.1, "mmol/L", null, 1],
+      "why": "First result copied over repeat",
+      "replaces": 5
+    },
+    {
+      "class": "same-marker",
+      "panel": "Repeat Testing",
+      "row": ["Potassium", 5.8, "mmol/L", null, 1],
+      "why": "Repeat copied over first",
+      "replaces": 4
+    },
+    {
+      "row": ["Sodium", 138, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Serum Electrolytes",
+      "replaces": 6
+    },
+    {
+      "row": ["Chloride", 102, "mmol/L", null, 1],
+      "panel": "Urine Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Serum Electrolytes",
+      "replaces": 7
+    },
+    {
+      "row": ["Sodium", 85, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Sodium in wrong specimen Urine Electrolytes",
+      "replaces": 8
+    },
+    {
+      "row": ["Chloride", 76, "mmol/L", null, 1],
+      "panel": "Serum Electrolytes",
+      "class": "same-marker",
+      "why": "Chloride in wrong specimen Urine Electrolytes",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,155 @@
+{
+  "note": "The count uses the scale printed in the unit column.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "56, Example Enclave, Delhi, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 47 Y/M",
+      " Sample ID : SD25-845            Ref Doctor : Self",
+      " Collected: 17/06/2025 07:45     Reported: 17/06/2025 16:20",
+      "",
+      "Red Cell Indices",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. MCV                      87            fL               80 - 100",
+      " 2. MCH                      29            pg               27 - 33",
+      " 3. MCHC                     33            g/dL             31 - 36",
+      "",
+      "Complete Blood Count",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Platelet Count                  2.3              lakhs/cumm         1.5 - 4.5",
+      " RBC Count                       5.1              million/cumm       4 - 6",
+      " Neutrophils                     3.6              x10^3/µL           2 - 7",
+      " Lymphocytes                     2.1              thousand/cumm      1 - 4",
+      " Basophils                       40               cells/cumm         0 - 100",
+      " Monocytes                       0.4              10^3/uL            0.2 - 0.8",
+      "",
+      "Lipid Profile",
+      " Investigation                  Result             Reference Range                   Unit",
+      " Total Cholesterol              172                < 200                             mg/dL",
+      " HDL Cholesterol                50                 > 40                              mg/dL",
+      " LDL Cholesterol                101                < 130                             mg/dL",
+      " Triglycerides                  111                < 150                             mg/dL",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-06-17",
+  "reportedAt": "2025-06-17",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["MCV", 87, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 29, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 33, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["Platelet Count", 2.3, "lakhs/cumm", "1.5 - 4.5", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["RBC Count", 5.1, "million/cumm", "4 - 6", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Neutrophils", 3.6, "x10^3/µL", "2 - 7", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Lymphocytes", 2.1, "thousand/cumm", "1 - 4", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Basophils", 40, "cells/cumm", "0 - 100", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Monocytes", 0.4, "10^3/uL", "0.2 - 0.8", 1],
+      "panel": "Complete Blood Count",
+      "class": "units"
+    },
+    {
+      "row": ["Total Cholesterol", 172, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 50, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 101, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 111, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "units",
+      "panel": "Complete Blood Count",
+      "row": ["Platelet Count", 2.3, null, "1.5 - 4.5", 1],
+      "why": "Platelet Count - Scale dropped",
+      "replaces": 3
+    },
+    {
+      "class": "units",
+      "panel": "Complete Blood Count",
+      "row": ["Platelet Count", 2.3, "cells/cumm", "1.5 - 4.5", 1],
+      "why": "Platelet Count - Scale replaced by cells",
+      "replaces": 3
+    },
+    {
+      "class": "units",
+      "panel": "Complete Blood Count",
+      "row": ["RBC Count", 5.1, null, "4 - 6", 1],
+      "why": "RBC Count - Scale dropped",
+      "replaces": 4
+    },
+    {
+      "class": "units",
+      "panel": "Complete Blood Count",
+      "row": ["RBC Count", 5.1, "cells/cumm", "4 - 6", 1],
+      "why": "RBC Count - Scale replaced by cells",
+      "replaces": 4
+    },
+    {
+      "row": ["Neutrophils", 3.6, null, "2 - 7", 1],
+      "panel": "Complete Blood Count",
+      "class": "units",
+      "why": "Neutrophils scale missing",
+      "replaces": 5
+    },
+    {
+      "row": ["Lymphocytes", 2.1, null, "1 - 4", 1],
+      "panel": "Complete Blood Count",
+      "class": "units",
+      "why": "Lymphocytes scale missing",
+      "replaces": 6
+    },
+    {
+      "row": ["Monocytes", 0.4, null, "0.2 - 0.8", 1],
+      "panel": "Complete Blood Count",
+      "class": "units",
+      "why": "Monocytes scale missing",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

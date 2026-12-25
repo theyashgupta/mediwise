@@ -1,0 +1,147 @@
+{
+  "note": "Only the number belongs in the value.",
+  "pages": [
+    [
+      "Example Lab",
+      "25, Example Enclave, Jaipur, India",
+      "",
+      " Sample ID : SD25-814            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 40 Y / F",
+      " Collected: 14.05.2025 07:45     Reported: 14.05.2025 16:20",
+      "",
+      "Liver Function Test",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " GGT                              26             U/L               8 - 61            IFCC",
+      " Alkaline Phosphatase             81             U/L               40 - 129          PNPP",
+      " Albumin                          4.1            g/dL              3.5 - 5.2         BCG",
+      " Total Protein                    7.1            g/dL              6.4 - 8.3         Biuret",
+      "",
+      "Kidney Function Test",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Urea                             26             mg/dL             17 - 43           Urease",
+      "",
+      "Clinical Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " AST                             58 ↑             U/L                0 - 40",
+      " TSH                             8.1 **           µIU/mL             0.4 - 4.5",
+      " Chloride                        92 ↓             mmol/L             98 - 107",
+      " Magnesium                       2.9 *            mg/dL              1.6 - 2.6",
+      " Phosphorus                      5.4 H            mg/dL              2.5 - 4.5",
+      " LDH                             290 High         U/L                120 - 240",
+      "",
+      "Red Cell Indices",
+      " Test                    Result       Units            Reference Range",
+      " MCV                     91           fL               80 - 100",
+      " MCH                     28           pg               27 - 33",
+      " MCHC                    32           g/dL             31 - 36",
+      " RDW                     13           %                11 - 16",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-05-14",
+  "reportedAt": "2025-05-14",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["GGT", 26, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 81, "U/L", "40 - 129", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Albumin", 4.1, "g/dL", "3.5 - 5.2", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Protein", 7.1, "g/dL", "6.4 - 8.3", 1],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Urea", 26, "mg/dL", "17 - 43", 1],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    { "row": ["AST", 58, "U/L", "0 - 40", 1], "panel": "Clinical Chemistry", "class": "flags" },
+    {
+      "row": ["TSH", 8.1, "µIU/mL", "0.4 - 4.5", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Chloride", 92, "mmol/L", "98 - 107", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Magnesium", 2.9, "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    {
+      "row": ["Phosphorus", 5.4, "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags"
+    },
+    { "row": ["LDH", 290, "U/L", "120 - 240", 1], "panel": "Clinical Chemistry", "class": "flags" },
+    { "row": ["MCV", 91, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 28, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 32, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 13, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" }
+  ],
+  "wrongRows": [
+    {
+      "class": "flags",
+      "panel": "Clinical Chemistry",
+      "row": ["AST", "58 ↓", "U/L", "0 - 40", 1],
+      "why": "Value includes ↓",
+      "replaces": 5
+    },
+    {
+      "class": "flags",
+      "panel": "Clinical Chemistry",
+      "row": ["TSH", "8.1**", "µIU/mL", "0.4 - 4.5", 1],
+      "why": "Value includes **",
+      "replaces": 6
+    },
+    {
+      "row": ["Chloride", "92 ↓", "mmol/L", "98 - 107", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Chloride includes flag",
+      "replaces": 7
+    },
+    {
+      "row": ["Magnesium", "2.9 *", "mg/dL", "1.6 - 2.6", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Magnesium includes flag",
+      "replaces": 8
+    },
+    {
+      "row": ["Phosphorus", "5.4 H", "mg/dL", "2.5 - 4.5", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "Phosphorus includes flag",
+      "replaces": 9
+    },
+    {
+      "row": ["LDH", "290 High", "U/L", "120 - 240", 1],
+      "panel": "Clinical Chemistry",
+      "class": "flags",
+      "why": "LDH includes flag",
+      "replaces": 10
+    }
+  ],
+  "wrongReads": []
+}
