@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { Outlet, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/common/hooks/use-locale";
@@ -55,6 +56,14 @@ function useRecheckOnReconnect() {
 }
 
 export function AppShell() {
+  return (
+    <TooltipProvider>
+      <ShellContent />
+    </TooltipProvider>
+  );
+}
+
+function ShellContent() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const t = useT();
   useShellShortcuts(setShowShortcuts);

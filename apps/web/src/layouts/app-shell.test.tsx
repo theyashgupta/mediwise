@@ -125,3 +125,12 @@ describe.each(["en", "hi"] as const)("the shell in %s", (locale) => {
     expect(bar.hasAttribute("data-at-top")).toBe(true);
   });
 });
+
+test("the shell opens the profile tooltip on hover", async () => {
+  familyNetwork();
+  await renderApp("/settings");
+  const trigger = await screen.findByTestId("profile-menu");
+  await userEvent.hover(trigger);
+  expect(await screen.findByRole("tooltip")).toBeTruthy();
+  expect(trigger.getAttribute("data-state")).toBe("delayed-open");
+});
