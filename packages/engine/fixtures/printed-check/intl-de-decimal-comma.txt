@@ -1,0 +1,28 @@
+Laborzentrum Mittelfeld
+Befund
+
+ Patient:       Mustermann, Max         geb.:          12.05.1968
+ Einsender:     Praxis am Beispielweg   Entnahme:      03.02.2025 07:40
+ Auftragsnr.:   2502030417              Befunddatum:   04.02.2025
+
+ Klinische Chemie
+ Untersuchung                           Ergebnis          Einheit         Referenzbereich   Vorwert 12.08.2024
+ Hämoglobin                             14,2              g/dl            13,5 - 17,5       14,6
+ Glukose nüchtern                       104 H             mg/dl           70 - 100          98
+ HbA1c                                  5,8               %               4,0 - 6,0         5,6
+ Kreatinin                              1,05              mg/dl           0,70 - 1,20       0,98
+ Harnstoff                              32                mg/dl           17 - 43           29
+ Harnsäure                              6,8               mg/dl           3,4 - 7,0         6,1
+ Natrium                                141               mmol/l          135 - 145         139
+ Kalium                                 4,4               mmol/l          3,5 - 5,1         4,2
+ Cholesterin gesamt                     231 H             mg/dl           < 200             224
+ HDL-Cholesterin                        52                mg/dl           > 40              49
+ LDL-Cholesterin                        148 H             mg/dl           < 116             141
+ Triglyceride                           156 H             mg/dl           < 150             171
+ GOT (ASAT)                             24                U/l             < 50              27
+ GPT (ALAT)                             31                U/l             < 50              35
+ TSH                                    1,85              mU/l            0,27 - 4,20       2,10
+ Ferritin                               120               µg/l            30 - 400          108
+
+H = oberhalb des Referenzbereichs, L = unterhalb des Referenzbereichs.
+
