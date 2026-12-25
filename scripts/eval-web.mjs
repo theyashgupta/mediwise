@@ -6,6 +6,7 @@ export const webTasks = {
 export const webBases = { W2: "f2b41a9" };
 
 const isTest = (path) => /\.test\.tsx?$/.test(path);
+const network = /(fake|family)Network\(/;
 const hook = "modules/reports/hooks/use-delete-report.ts";
 
 function difference(from, take) {
@@ -51,7 +52,7 @@ export function webChecks(id, base, files, io) {
     let onBase = true;
     if (now) {
       try {
-        for (const path of code) io.put(path, base[path]);
+        for (const path of code) if (path in base) io.put(path, base[path]);
         onBase = run(tests);
       } finally {
         for (const path of code) io.put(path, files[path]);
@@ -64,7 +65,9 @@ export function webChecks(id, base, files, io) {
         /queryKey\[1\]\s*!==/.test(files[hook] ?? ""),
       failsThenPasses: worked && now && !onBase,
       network:
-        tests.some((path) => /fakeNetwork/.test(files[path]) && /GET \/me\b/.test(files[path])) &&
+        tests.some(
+          (path) => network.test(files[path]) && /["'`](GET )?\/me["'`]/.test(files[path]),
+        ) &&
         !tests.some((path) =>
           difference(files[path], base[path] ?? "").some((line) =>
             line.includes("invalidateQueries"),
@@ -105,12 +108,12 @@ export function webChecks(id, base, files, io) {
     request: code.some((path, i) =>
       /^modules\/[^/]+\/api\.ts$/.test(path)
         ? /request\(\s*api\.reports\.\$get\(/.test(added[i])
-        : /\buseReports\(/.test(added[i]),
+        : /\b(useReports|getReports)\(/.test(added[i]),
     ),
     states: Boolean(page),
     containerTest:
       /render(App|InApp)\(/.test(text) &&
-      /fakeNetwork\(/.test(text) &&
+      network.test(text) &&
       /problem\(/.test(text) &&
       /empty/i.test(text) &&
       run([test]),

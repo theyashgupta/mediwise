@@ -226,12 +226,17 @@ function runner(cwd) {
     if (error || (lab && status === 255)) throw error ?? new Error("Cannot reach the lab.");
     return status === 0;
   };
+  /** A failed copy must stop the eval, because a failed command scores as the model's failure. */
+  const sync = () => {
+    if (lab && !spawn(lab, ["sync"])) throw new Error("Cannot copy to the lab.");
+  };
   const quote = (word) => `'${word.replaceAll("'", `'\\''`)}'`;
   return {
     passes(cmd) {
       if (isStatic(cmd)) return "NOT SCORED";
       console.log("check:", cmd);
       if (!lab) return spawn("pnpm", cmd.split(" "));
+      sync();
       return spawn(lab, ["run", "corepack pnpm " + cmd.split(" ").map(quote).join(" ")]);
     },
     fetch(path) {
@@ -243,6 +248,7 @@ function runner(cwd) {
       const git =
         "git -c user.name=eval -c user.email=eval@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null";
       const commit = `git init -q && git add -A && ${git} commit -q --allow-empty -m base && git update-ref refs/remotes/origin/main HEAD`;
+      sync();
       const ready = lab
         ? spawn(lab, ["run", `${commit} && corepack ${install}`])
         : spawn("pnpm", [...install.split(" ").slice(1), "--offline"]);
@@ -274,22 +280,27 @@ function attempt(commit, id, n, allowance, replay) {
   try {
     removeEvalFiles(cwd);
     git("add", "-A");
+    /** A commit keeps the removed eval files out of the git status that the session sees. */
+    git("-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "chore: base");
     const tree = git("write-tree");
     const { passes, fetch, prepare } = runner(cwd);
     prepare();
     const read = () => (web ? sourceFiles(join(cwd, "apps/web/src"), "") : sources(cwd));
     const base = read();
-    let result = { cost: 0, ok: true };
+    let child;
     if (replay) cpSync(join(replay, id), cwd, { recursive: true });
     else {
-      const child = session(cwd, web ? webTasks[id] : tasks[id], allowance);
+      child = session(cwd, web ? webTasks[id] : tasks[id], allowance);
       writeFileSync(join(out, `${id}-${n}.jsonl`), child.stdout ?? "");
-      result = sessionResult(child);
-      if (keySource(child.stdout) !== "ANTHROPIC_API_KEY")
-        throw new Error(`The session did not bill the API key. It cost ${result.cost} USD.`);
     }
     git("add", "-A");
     writeFileSync(join(out, `${id}-${n}.diff`), git("diff", "--cached", tree) + "\n");
+    const result = child ? sessionResult(child) : { cost: 0, ok: true };
+    if (child) {
+      console.log("session:", { id, n, cost: result.cost, ok: result.ok, out });
+      if (keySource(child.stdout) !== "ANTHROPIC_API_KEY")
+        throw new Error("The session did not bill the API key.");
+    }
     const io = {
       passes,
       fetch,
@@ -323,12 +334,14 @@ export function evaluate(next, log, { ids = Object.keys(tasks), spent = 0, count
     for (const id of ids) {
       for (let n = 1; n <= count; n++) {
         const allowance = budget(spent);
-        if (allowance <= 0) break;
+        if (allowance < budget(0)) break;
         const { cost, ok, scores } = next(id, allowance, n);
         spent += cost;
         const passed = ok && Object.values(scores).every(Boolean);
+        log({ id, n, cost, spent, ok, passed, scores });
+        /** A session that the cap or an API error stopped measures nothing, so the eval is INVALID. */
+        if (!ok) break;
         results[id].push(passed);
-        log({ id, n, cost, spent, passed, scores });
       }
     }
   } finally {

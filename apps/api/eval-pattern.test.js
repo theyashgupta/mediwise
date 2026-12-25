@@ -465,3 +465,33 @@ test.each([
 ])("W2 %s fails on a fix that breaks it", (key, changes) => {
   expect(w2({ ...fixed, ...changes })[key]).toBe(false);
 });
+
+test("a stopped session makes its eval invalid and no run starts on less than a full share", () => {
+  const next = vi.fn(() => ({ cost: 0.5, ok: false, scores: { lint: true } }));
+  const log = vi.fn();
+  expect(evaluate(next, log, { ids: ["W1", "W2"] })).toBe(false);
+  expect(next).toHaveBeenCalledTimes(2);
+  expect(log).toHaveBeenCalledWith("W1", "INVALID", 0, "passed of", 0, "runs", { spent: 1 });
+  next.mockClear();
+  evaluate(next, log, { ids: ["W1"], spent: 4.8 });
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("the web checks accept familyNetwork and a reused request", () => {
+  const family = { ...fixed, [hookTest]: 'familyNetwork({}); path === "/me";' };
+  expect(w2(family).network).toBe(true);
+  const changes = { [pageTest]: webPage[pageTest].replace("fakeNetwork", "familyNetwork") };
+  expect(w1(changes).containerTest).toBe(true);
+  const reused = { ...webPage, [page]: webPage[page] + "\ngetReports(profile.id);" };
+  delete reused[api];
+  expect(webChecks("W1", webBase, reused, io(reused)).request).toBe(true);
+});
+
+test("W2 keeps a new file in place for the run on the old code", () => {
+  const helper = "modules/reports/refund.ts";
+  const files = { ...fixed, [helper]: "export {};" };
+  const put = vi.fn();
+  webChecks("W2", broken, files, io(files, { put }));
+  expect(put).toHaveBeenCalledWith(hook, broken[hook]);
+  expect(put).not.toHaveBeenCalledWith(helper, undefined);
+});

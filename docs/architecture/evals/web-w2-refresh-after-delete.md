@@ -33,4 +33,4 @@ The runner is `scripts/eval-pattern.mjs` with the flag `--web`. The checks are i
 The score uses vitest and file checks only. Static checks run only in GitHub CI, so the score marks them `NOT SCORED`.
 
 - `NOT SCORED`: the lint, typecheck and Prettier parts of C7.
-- C3: the runner puts back all files that are not tests, not only the hook.
+- C3: the runner puts back all changed files that are not tests, not only the hook. New files stay.
