@@ -197,3 +197,17 @@ test("English wins even when the Hindi account write has already started", async
   expect(auth.session.user.user_metadata.locale).toBe("en");
   expect(store.getLocale()).toBe("en");
 });
+
+test("sign-in retries Hindi when the stored catalog failed at boot", async () => {
+  const { store } = await load("hi");
+  const catalogs = await import("@/config/messages");
+  const download = vi.spyOn(catalogs, "loadHindi").mockRejectedValueOnce(new Error("offline"));
+  try {
+    await store.initializeLocale();
+    expect(store.getLocale()).toBe("en");
+    await store.syncLocale(sessionWith({ locale: "hi" }));
+    expect(store.getT().shell.nav.home).toBe("होम");
+  } finally {
+    download.mockRestore();
+  }
+});

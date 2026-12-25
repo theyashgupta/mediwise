@@ -17,6 +17,7 @@ const listeners = new Set<() => void>();
 let current: Locale = defaultLocale;
 let preference: Locale | undefined;
 let accountSave = Promise.resolve();
+let accountLocaleReady = Promise.resolve();
 
 /**
  * Reads the stored locale, falling back to English.
@@ -42,18 +43,18 @@ export function getLocale() {
   return current;
 }
 
-/**
- * Save the choice before the import so a reload after a deploy retains it.
- *
- * @remarks
- * Keep the preference separate from the visible locale while the catalog loads.
- * Storage can be unavailable even when the landing link specifies a language.
- */
 function rememberLocale(locale: Locale) {
   preference = locale;
   tryStorage(() => localStorage.setItem(storageKey, locale), undefined);
 }
 
+/**
+ * Keep the visible language unchanged until its catalog is ready.
+ *
+ * @remarks
+ * The API writes report text in the active locale, so a change refetches every query.
+ * `index.html` sets `lang` from the same storage key before first paint.
+ */
 async function applyLocale(requested: Locale) {
   preference = requested;
   let locale = requested;
@@ -116,14 +117,19 @@ export function adoptLangParam(url: URL) {
 export async function syncLocale(session: Session) {
   const saved: unknown = session.user.user_metadata.locale;
   if (isLocale(saved)) {
-    if (saved !== preference) {
+    if (saved !== preference || saved !== current) {
       rememberLocale(saved);
-      await applyLocale(saved);
+      accountLocaleReady = applyLocale(saved);
+      await accountLocaleReady;
     }
     return;
   }
   const locale = preference ?? readLocale();
   if (locale !== defaultLocale) await supabase.auth.updateUser({ data: { locale } });
+}
+
+export function waitForAccountLocale() {
+  return accountLocaleReady;
 }
 
 export function useLocale() {
