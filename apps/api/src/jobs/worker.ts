@@ -1,3 +1,4 @@
+import { AppError } from "../common/errors.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
 import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
@@ -47,7 +48,10 @@ async function runJob(job: Job) {
     await finish();
   } catch (error) {
     const message = errorMessage(error);
-    const final = !handler || job.attempts >= maxAttempts;
+    const final =
+      !handler ||
+      job.attempts >= maxAttempts ||
+      (error instanceof AppError && error.status >= 400 && error.status < 500);
     let status: Job["status"] = final ? "failed" : "queued";
     let abandoned = job.attempts > lastFailureAttempt;
     let detail = message;
