@@ -1,0 +1,45 @@
+{
+  "note": "T-e. The heading establishes the urine specimen across the blank line.",
+  "pages": [
+    [
+      "24 Hour Urinary Excretion",
+      "",
+      "Analyte                   Reading                   Units",
+      "Albumin                   17                        mg/24hr",
+      "Calcium                   155                       mg/24hr"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "same-marker",
+      "panel": "24 Hour Urinary Excretion",
+      "row": ["Albumin", 17, "mg/24hr", null, 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "24 Hour Urinary Excretion",
+      "row": ["Calcium", 155, "mg/24hr", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Albumin", 17, "mg/24hr", null, 1],
+      "why": "Lost specimen for Albumin",
+      "replaces": 0
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Calcium", 155, "mg/24hr", null, 1],
+      "why": "Lost specimen for Calcium",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

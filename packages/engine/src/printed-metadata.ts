@@ -1,3 +1,5 @@
+import { cellsOf, columnIndex } from "./printed-columns.js";
+
 type DateField = "collectedAt" | "reportedAt";
 const months =
   "january february march april may june july august september october november december".split(
@@ -7,13 +9,27 @@ const months =
 const labels = {
   collectedAt: /(?:drawn|coll\.|date taken|prélèvement|collected|collection|entnahme(?:datum)?)/,
   reportedAt:
-    /(?:issued|report(?: date| print time| released)|reporting time|reported|befunddatum|édité le)/,
+    /(?:report(?: issued| date| print time| released)|reporting time|reported|befunddatum|édité le)/,
 };
 
 function dateOrder(document: string) {
   const orders = new Set<string>();
-  if (/\b(?:India|NABL)\b|\+91[ -]/i.test(document)) orders.add("day");
-  for (const d of document.matchAll(/\b(\d{1,2})([./-])(\d{1,2})\2\d{4}\b/g)) {
+  for (const line of document.split(/\r?\n/, 4)) {
+    if (
+      !line.trim() ||
+      /\b(?:patient|sample|doctor|collected|reported|test|result)\b|:/i.test(line)
+    )
+      break;
+    if (/(?:,\s*(?:USA|United States)|\b[A-Z]{2} \d{5}(?:-\d{4})?)$/.test(line.trim()))
+      orders.add("month");
+    if (
+      /(?:,\s*India(?:\s*[- ]?\d{6})?$|^\s*India\s*$|\bNABL accredited\b|\+91[ -]\d{5})/i.test(
+        line.trim(),
+      )
+    )
+      orders.add("day");
+  }
+  for (const d of document.matchAll(/\b(\d{1,2})([./-])(\d{1,2})\2(?:\d{4}|\d{2})\b/g)) {
     const a = Number(d[1]),
       b = Number(d[3]);
     if (a > 12 && a <= 31 && b >= 1 && b <= 12) orders.add("day");
@@ -34,7 +50,7 @@ export function dateMatches(
     return false;
   let order = dateOrder(pages.join("\n"));
   const pattern = new RegExp(
-    String.raw`(?:^[ \t]*| {2,}|\t)(?:(?:date(?: of)?|sample|specimen|final) )?${labels[field].source}(?: (?:date(?: & time)?|time|at|on))?[ \t]*:?[ \t]*(?=\d|[a-z]+ +\d)`,
+    String.raw`(?:^[ \t]*|(?<! ) {2,}|\t)(?:(?:date(?: of)?|sample|specimen|final) )?${labels[field].source}(?: (?:date(?: & time)?|time|at|on))?[ \t]*:?[ \t]*(?=\d|[a-z]+ +\d)`,
     "gim",
   );
   const heading = new RegExp(`^${labels[field].source}(?: date| time)?$`, "i");
@@ -42,23 +58,28 @@ export function dateMatches(
   for (const [i, page] of pages.entries()) {
     const lines = page.split(/\r?\n/);
     for (const [j, line] of lines.entries()) {
-      if (/\b(?:previous(?:ly)?|prior|last|earlier|archiv\w*|history|old|past)\b/i.test(line))
-        continue;
-      const cells = [...line.matchAll(/\S+(?: \S+)*/g)];
-      for (const cell of cells) {
-        if (!heading.test(cell[0])) continue;
-        const below = lines[j + 1]?.slice(cell.index).trimStart();
-        if (
-          !below ||
-          /^\d{1,2}:/.test(below) ||
-          !/^\s{0,3}\d/.test(lines[j + 1]!.slice(cell.index))
-        )
-          continue;
-        if (!matches(below)) return false;
-        if (i < 2) found = true;
+      const cells = cellsOf(line);
+      const spans = cells.map((c) => ({ start: c.index, end: c.index + c[0].length }));
+      if (cells.length <= 16 && cells.some((c) => heading.test(c[0]))) {
+        const belowLine = lines[j + 1] ?? "";
+        const values = [
+          ...belowLine.matchAll(/\S+(?: (?!\d\d?[./-](?:\d\d?|[a-z]+)[./-]\d{2,4}\b)\S+)*/gi),
+        ];
+        for (const [index, cell] of cells.entries()) {
+          if (!heading.test(cell[0])) continue;
+          const below = values.filter(
+            (c) => columnIndex(spans, c.index, c.index + c[0].length) === index,
+          );
+          if (below.length !== 1 || !/^\d/.test(below[0]![0]) || /^\d{1,2}:/.test(below[0]![0]))
+            continue;
+          if (!matches(below[0]![0])) return false;
+          if (i < 2) found = true;
+        }
       }
       for (const label of line.matchAll(pattern)) {
-        const raw = line.slice(label.index + label[0].length);
+        const raw = line.slice(label.index + label[0].length).split(/ {2,}|\t/)[0]!;
+        if (/\b(?:previous(?:ly)?|prior|last|earlier|archiv\w*|history|old|past)\b/i.test(raw))
+          continue;
         if (/^\d{1,2}:\d{2}\b/.test(raw)) continue;
         if (!matches(raw)) return false;
         if (i < 2) found = true;
@@ -100,13 +121,20 @@ export function dateMatches(
 }
 
 export function hasLab(page: string, lab: string) {
-  const line = page
+  const lines = page
     .split(/\r?\n/)
-    .find((l) => l.trim())
-    ?.trim();
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const line =
+    lines[
+      /^(?:test report|laboratory (?:report|findings)|page \d+ of \d+)$/i.test(lines[0] ?? "")
+        ? 1
+        : 0
+    ];
   if (
     !line ||
-    /(?:^|\s{2,})(?:requested by|referred by|(?:ref )?doctor|patient(?: name)?|name|client|sample|specimen|registration|package|report)\b/i.test(
+    line.includes(":") ||
+    /(?:^|\s{2,})(?:dr\.?|referring|sending facility|requested by|referred by|(?:ref )?doctor|patient(?: name)?|name|client|sample|specimen|registration|package|report)\b/i.test(
       line,
     )
   )
@@ -119,13 +147,13 @@ export function hasLab(page: string, lab: string) {
     )
   )
     return false;
-  if (normalize(line) === lab) return true;
   if (
     !/\b(?:labs?|laborator(?:y|ies)|diagnostics?|pathology|hospital|clinic|medical cent(?:er|re))\b/i.test(
       lab,
     )
   )
     return false;
+  if (normalize(line) === lab) return true;
   return line
     .split(/ {2,}|\t+/)
     .some((part) => normalize(part) === lab || normalize(part).startsWith(lab + " - "));

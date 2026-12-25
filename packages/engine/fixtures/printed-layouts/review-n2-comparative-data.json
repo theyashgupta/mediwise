@@ -1,0 +1,41 @@
+{
+  "note": "N2. Only the first table contains current patient measurements.",
+  "pages": [
+    [
+      "Sugar Tests",
+      "Test                      Result                    Unit",
+      "Glucose                   108                       mg/dL",
+      "HbA1c                     6.2                       %",
+      "",
+      "Comparative Data",
+      "Test                      Result                    Unit",
+      "HbA1c                     8.4                       %"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": "Sugar Tests",
+      "row": ["Glucose", 108, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": "Sugar Tests",
+      "row": ["HbA1c", 6.2, "%", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": "Comparative Data",
+      "row": ["HbA1c", 8.4, "%", null, 1],
+      "why": "Non-current HbA1c in Comparative Data",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

@@ -1,0 +1,57 @@
+{
+  "note": "N5. Total follows its parent. The unindented final fraction has no reliable parent and must be omitted.",
+  "pages": [
+    [
+      "Bilirubin",
+      "Total                     0.9",
+      "SGPT                      34",
+      "LDL Cholesterol           98",
+      "Direct                    101                       mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Bilirubin Total", 0.9, null, null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["SGPT", 34, null, null, 1]
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["LDL Cholesterol", 98, null, null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Bilirubin Direct", 101, "mg/dL", null, 1],
+      "why": "Fraction attached across unrelated tests",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["Direct", 101, "mg/dL", null, 1],
+      "why": "Orphan fraction alone",
+      "replaces": null
+    },
+    {
+      "class": "split-names",
+      "panel": null,
+      "row": ["LDL Cholesterol Direct", 101, "mg/dL", null, 1],
+      "why": "Unindented fraction assigned to nearest measurement",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

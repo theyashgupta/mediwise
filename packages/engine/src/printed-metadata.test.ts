@@ -25,3 +25,18 @@ test("a wide gap in a letterhead does not make a brand alone the lab name", () =
     false,
   );
 });
+
+test("issuing a document only establishes a report date with a report label", () => {
+  const read = { rows: [], reportedAt: "2025-06-19" };
+  expect(checkPrinted(["Pass    Issued: 19-Jun-2025"], read).rejectedDates).toHaveLength(1);
+  expect(checkPrinted(["Report issued: 19-Jun-2025"], read).rejectedDates).toEqual([]);
+});
+
+test("a short year determines the date order in an adjacent field", () => {
+  const page = "Past History: Unknown    Drawn: 06/07/25\nRecorded: 06/24/25";
+  expect(checkPrinted([page], { rows: [], collectedAt: "2025-06-07" }).rejectedDates).toEqual([]);
+  expect(
+    checkPrinted([page], { rows: [], collectedAt: "2025-07-06", dateAmbiguous: true })
+      .rejectedDates,
+  ).toHaveLength(1);
+});

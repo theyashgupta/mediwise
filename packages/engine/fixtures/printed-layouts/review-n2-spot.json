@@ -1,0 +1,41 @@
+{
+  "note": "N2. The second creatinine is from the spot urine specimen.",
+  "pages": [
+    [
+      "Renal Function",
+      "Test                      Result                    Unit",
+      "Creatinine                0.9                       mg/dL",
+      "",
+      "Albumin Creatinine Ratio (Spot)",
+      "",
+      "Test                      Result                    Unit",
+      "Creatinine                112.5                     mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "same-marker",
+      "panel": "Renal Function",
+      "row": ["Creatinine", 0.9, "mg/dL", null, 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "Albumin Creatinine Ratio (Spot)",
+      "row": ["Creatinine", 112.5, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": "Renal Function",
+      "row": ["Creatinine", 112.5, "mg/dL", null, 1],
+      "why": "Spot result assigned to renal blood table",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

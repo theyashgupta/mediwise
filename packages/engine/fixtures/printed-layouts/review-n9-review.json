@@ -1,0 +1,32 @@
+{
+  "note": "N9. ABO type and Rh sign form one result.",
+  "pages": [
+    ["Blood Group    B     Positive", "Urea                      28                        mg/dL"]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Blood Group", "B Positive", null, null, 1]
+    },
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "text-results",
+      "panel": null,
+      "row": ["Blood Group", "B", null, null, 1],
+      "why": "Rh sign dropped",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

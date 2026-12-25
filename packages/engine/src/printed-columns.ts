@@ -1,123 +1,129 @@
-type Positions = {
-  result: number;
-  previous: number;
-  reference: number;
-  unit: number;
-  method: number;
-  flag: number;
-  time: number;
-  control: number;
-  absolute: number;
+const labels = {
+  result:
+    /^(?:results?|ergebnis|current(?: result)?|today|observed(?: value)?|present visit|patient(?: value)?|finding|reading|(?:your )?value(?:s|\(s\))?)$/i,
+  previous:
+    /^(?:(?:previous|prior|past|baseline|last|earlier|history|historical|old|former)(?: (?:result|value|visit|reading))?|vorwert(?: \d+[./-]\d+[./-]\d+)?)$/i,
+  reference:
+    /^(?:(?:bio(?:logical)? )?ref(?:erence)?(?: (?:interval|range|values?)(?:\/comments)?)?|range|referenzbereich|normal(?: (?:values?|limits?))?|usual limits?|expected values?|desirable)$/i,
+  unit: /^(?:units?|einheit)$/i,
+  method: /^(?:method(?:ology)?|technique)$/i,
+  flag: /^(?:flag|indicator|mark)$/i,
+  time: /^(?:time|collected|collection(?: time)?|sample time)$/i,
+  control: /^(?:control|goal|target|cut[ -]?off|comparator)(?: (?:result|value))?$/i,
 };
+type Role = keyof typeof labels | "absolute" | "name";
+type Column = { role: Role; start: number; end: number };
+export type Columns = { cols: Column[]; compact?: boolean; right?: Columns };
+const roles = Object.keys(labels) as (keyof typeof labels)[];
+export const cellsOf = (line: string) => [...line.matchAll(/\S+(?: \S+)*/g)];
 
-export type Columns = Positions & { compact: boolean };
+/** A cell must overlap one label, or fit entirely on one side of the gap between labels. */
+export function columnIndex(
+  cols: readonly { start: number; end: number }[],
+  start: number,
+  end: number,
+) {
+  const overlaps = cols.flatMap((c, i) => (start < c.end && end > c.start ? [i] : []));
+  if (overlaps.length) return overlaps.length === 1 ? overlaps[0]! : -1;
+  if (!cols.length || end <= cols[0]!.start || start >= cols[cols.length - 1]!.end) return -1;
+  return cols.findIndex(
+    (c, i) =>
+      (!i || start >= (cols[i - 1]!.end + c.start) / 2) &&
+      (i === cols.length - 1 || end <= (c.end + cols[i + 1]!.start) / 2),
+  );
+}
+
+function columns(cells: RegExpMatchArray[]): Columns {
+  const cols: Column[] = [];
+  const dates = cells.slice(1).filter((c) => /^\d\d?[./-]\d\d?[./-]\d{4}$/.test(c[0]));
+  const stamp = (s: string) => {
+    const [day, month, year] = s.split(/[./-]/).map(Number);
+    return Date.UTC(year!, month! - 1, day!);
+  };
+  const titles = cells.map((c) => c[0].toLowerCase());
+  const percent = titles.indexOf("%");
+  const differential =
+    /^(?:differential(?: count)?|dlc)$/i.test(cells[0]![0]) &&
+    percent === 1 &&
+    titles.indexOf("absolute", percent + 1) === 2;
+  for (const [i, c] of cells.entries()) {
+    let role: Role | undefined = i === 0 ? "name" : roles.find((r) => labels[r].test(c[0]));
+    if (differential && (i === 1 || i === 2)) role = i === 1 ? "result" : "absolute";
+    if (dates.length === 2 && dates.includes(c)) {
+      const other = dates.find((d) => d !== c)!;
+      if (stamp(c[0]) !== stamp(other[0]))
+        role = stamp(c[0]) > stamp(other[0]) ? "result" : "previous";
+    }
+    if (!role || cols.some((col) => col.role === role)) return { cols: [] };
+    cols.push({ role, start: c.index!, end: c.index! + c[0].length });
+  }
+  return { cols };
+}
 
 export function tableHeader(line: string): Columns | undefined {
-  const differential = /\b(?:differential|dlc)\b.*%.*\babsolute\b/i.test(line);
-  const label =
-    /^\s*(?:test|analyte|investigation|parameter|untersuchung|measurement|assay|examination|constituent|description|name of (?:the )?test|particulars)\b/i.test(
-      line,
-    );
-  const labels = line.replace(
-    /\b(?:previous|prior|last|earlier|baseline|old|control|target|goal|historical)(?: (?:visit|test))? results?\b/gi,
-    (match) => " ".repeat(match.length),
-  );
-  let result = differential
-    ? line.indexOf("%")
-    : labels.search(
-        /\b(?:results?|ergebnis|current|today|observed(?: value)?|present visit|patient(?: value)?|finding|reading)\b/i,
-      );
-  if (!label && !differential && !/^\s*(?:name\s+)?result\b/i.test(line)) return;
-  let previous = line.search(
-    /\b(?:previous|prior|vorwert|baseline|last|earlier|history|historical|old)\b/i,
-  );
-  const dates = [...line.matchAll(/\b(\d\d?)[./-](\d\d?)[./-](\d{4})\b/g)];
-  if (dates.length === 2 && result < 0) {
-    const stamp = (m: RegExpMatchArray) => Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
-    dates.sort((a, b) => stamp(b) - stamp(a));
-    result = dates[0]!.index!;
-    previous = dates[1]!.index!;
-  }
-  const reference = line.search(
-    /\b(?:(?:bio(?:logical)? )?ref(?:erence)?|range|referenzbereich|normal (?:values?|limits?))\b/i,
-  );
-  const unit = line.search(/\b(?:units?|einheit)\b/i);
-  if (/(?:^|\s)[<>≤≥]?\d+(?:[.,]\d+)?(?=\s|$)/.test(line)) return;
-  const positions: Positions = {
-    result,
-    previous,
-    reference,
-    unit,
-    method: line.search(/\b(?:method(?:ology)?|technique)\b/i),
-    flag: line.search(/\b(?:flag|indicator|mark)\b/i),
-    time: line.search(/\b(?:time|collected|collection|date|sample time)\b/i),
-    control: line.search(/\b(?:control|goal|target|cut[ -]?off)\b/i),
-    absolute: differential ? line.search(/\babsolute\b/i) : -1,
-  };
-  if (Object.values(positions).every((position) => position < 0) && !dates.length) return;
-  return { ...positions, compact: !/\s{2,}/.test(line.trim()) };
-}
-
-type Cell = keyof Positions;
-
-function role(header: Columns, offset: number) {
-  let best: Cell | undefined;
-  for (const [name, start] of Object.entries(header)) {
-    if (typeof start !== "number" || start < 0 || start > offset) continue;
-    if (!best || start > header[best]) best = name as Cell;
-  }
-  return best;
-}
-
-/** Keep empty cells at their printed offsets. A prior value must never shift into a vacant result. */
-export function resultBlock(header: Columns, body: string, offset: number, nameEnd: number) {
-  if (header.result < 0) return;
-  if (header.compact) {
-    const cells = body.split(/\s{2,}/);
-    if (cells.length !== 2 || header.reference < 0 || header.previous >= 0 || header.control >= 0)
-      return;
-    return (header.reference < header.result ? cells.reverse() : cells).join("  ");
-  }
-  const special =
-    header.previous >= 0 ||
-    header.method >= 0 ||
-    header.control >= 0 ||
-    header.time >= 0 ||
-    header.flag >= 0 ||
-    header.absolute >= 0;
-  const resultFirst = [header.reference, header.unit].every(
-    (start) => start < 0 || start > header.result,
-  );
-  if (!special && resultFirst) {
-    const pushed = nameEnd >= header.result - 1 && /\s{2,}/.test(body);
-    if (
-      role(header, offset) === "result" ||
-      pushed ||
-      (offset < header.result && offset + 3 >= header.result)
-    )
-      return body;
+  if (line.includes(":") || /[.!?]\s*$/.test(line)) return;
+  const cells = cellsOf(line);
+  if (cells.length === 1 && /^\s*test (?:result reference|reference result)\s*$/i.test(line))
+    return { ...columns([...line.matchAll(/\S+/g)]), compact: true };
+  if (cells.length < 2 || !/\p{L}/u.test(cells[0]![0])) return;
+  const rest = cells.slice(1);
+  if (
+    rest.some((c) => /^(?:reported|report date|received)$/i.test(c[0])) &&
+    rest.some((c) => /^(?:collected|collection)$/i.test(c[0]))
+  )
     return;
+  const known = rest.some((c) => roles.some((r) => labels[r].test(c[0])));
+  if (
+    cells.length === 2 &&
+    /^normal$/i.test(rest[0]![0]) &&
+    !/^(?:analyte|test|investigation|parameter)$/i.test(cells[0]![0])
+  )
+    return;
+  if (
+    !known &&
+    !(rest[0]![0] === "%" && /^(?:differential(?: count)?|dlc)$/i.test(cells[0]![0])) &&
+    !/^(?:test(?: name)?|parameter|investigation|analyte)$/i.test(cells[0]![0])
+  )
+    return;
+  if (/^\s*[<>≤≥]?\d+(?:[.,]\d+)?(?:\s|$)/.test(rest[0]![0])) return;
+  const second = cells.findIndex(
+    (c, i) => i > 1 && c[0].toLowerCase() === cells[0]![0].toLowerCase(),
+  );
+  if (second > 0) {
+    const left = columns(cells.slice(0, second));
+    const right = columns(cells.slice(second));
+    if (!left.cols.length || !right.cols.length) return { cols: [] };
+    return { ...left, right };
   }
-  const cells: Partial<Record<Cell, string>> = {};
-  for (const cell of body.matchAll(/\S+(?: \S+)*/g)) {
-    const column = role(header, offset + cell.index);
-    if (!column || cells[column]) return;
+  return columns(cells);
+}
+
+export function resultBlock(header: Columns, body: string, offset: number) {
+  const { cols } = header;
+  if (!cols.some((c) => c.role === "result")) return;
+  const cells: Partial<Record<Role, string>> = {};
+  for (const [i, cell] of cellsOf(body).entries()) {
+    const start = offset + cell.index;
+    const column =
+      cols[header.compact ? i + 1 : columnIndex(cols, start, start + cell[0].length)]?.role;
+    if (!column || column === "name" || cells[column]) return;
     cells[column] = cell[0];
   }
   const { result, unit, reference, flag, method, time, absolute } = cells;
-  if (!result) return;
+  if (!result || (!reference && (header.compact || /^\d+\s*-\s*\d+$/.test(result)))) return;
+  if (unit && /^\d+(?:[.,]\d+)?$/.test(unit)) return;
   if (method && !/^[\p{L}][\p{L}0-9+./() -]*$/u.test(method)) return;
   if (
     time &&
-    !/^(?:\d{1,2}[./-](?:[a-z]+|\d{1,2})[./-]\d{2,4} )?\d{1,2}:\d{2}(?::\d{2})?(?: [ap]m)?$/i.test(
+    !/^(?:\d{1,2}[./-](?:[a-z]+|\d{1,2})[./-]\d{2,4} )?(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?: [ap]m)?$/i.test(
       time,
     )
   )
     return;
   if (flag && !/^(?:high|low|hh?|ll?|\*+|↑|↓)$/i.test(flag)) return;
-  if (header.absolute >= 0) {
+  if (cols.some((c) => c.role === "absolute")) {
     if (!absolute || !unit) return;
-    return result + " %  " + absolute + " " + unit;
+    return { body: result + " %  " + absolute + " " + unit, time };
   }
-  return [result, flag, unit, reference].filter(Boolean).join("  ");
+  return { body: [result, flag, unit, reference].filter(Boolean).join("  "), time };
 }

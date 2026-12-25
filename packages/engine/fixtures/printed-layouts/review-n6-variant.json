@@ -1,0 +1,43 @@
+{
+  "note": "N6. Both halves have independent current and prior columns.",
+  "pages": [
+    [
+      "Analyte       Reading       Prior         Analyte       Reading       Prior",
+      "Chloride                    101           Potassium     4.3           4.1",
+      "Calcium       9.2"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Potassium", 4.3, null, null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Calcium", 9.2, null, null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Chloride", 101, null, null, 1],
+      "why": "Previous left value as current",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Potassium", 4.1, null, null, 1],
+      "why": "Previous right value as current",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

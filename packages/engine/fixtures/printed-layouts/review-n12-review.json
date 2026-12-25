@@ -1,0 +1,36 @@
+{
+  "note": "N12. The issue date belongs to a card. No report date is given.",
+  "pages": [
+    [
+      "Health Card    Issued : 02-Jan-2023",
+      "",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "reportedAt",
+      "why": "Card issue date as report date",
+      "reportedAt": "2023-01-02"
+    }
+  ]
+}

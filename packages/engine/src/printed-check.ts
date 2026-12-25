@@ -1,7 +1,8 @@
 import { derived, findMarker, markers, normalizeName } from "./catalog/index.js";
 import { dateMatches, hasLab } from "./printed-metadata.js";
-import { type Columns, tableHeader, resultBlock } from "./printed-columns.js";
+import { cellsOf, type Columns, tableHeader, resultBlock } from "./printed-columns.js";
 import {
+  isAnnotation,
   isReportStructure,
   isMethod,
   isHistory,
@@ -29,7 +30,14 @@ export type PrintedRead = {
 
 type RowRule = "L1" | "L2" | "L3" | "L4" | "L5";
 type DateField = "collectedAt" | "reportedAt";
-type Line = { page: number; line: number; specimen: string; historical: boolean; table: number };
+type Line = {
+  page: number;
+  line: number;
+  specimen: string;
+  historical: boolean;
+  time?: string;
+  grouped: boolean;
+};
 type Result = {
   source: Line;
   value: string;
@@ -121,7 +129,13 @@ function rangeKey(raw: string) {
     .replace(/–|—|(?<=\d)to/g, "-");
 }
 
-function printedNumber(value: string, unit: string | undefined, range: string | undefined) {
+function printedNumber(
+  value: string,
+  unit: string | undefined,
+  range: string | undefined,
+  grouped: boolean,
+) {
+  if (grouped && /^\d{1,3},\d{3}$/.test(value)) return value.replace(",", "");
   if (!/^\d{1,3}[.,]\d{3}$/.test(value)) return value;
   if (
     unit &&
@@ -188,16 +202,24 @@ function parse(
   if (/^\d{1,2}$/.test(previous) && /^10\s*\//.test(body)) return invalid;
   if (/\d\s*[-–—]$/.test(body) && /^-?\d+([.,]\d+)?$/.test(next)) body += " " + next;
   else if (/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(next)) return invalid;
-  if (header && header.previous < 0 && header.control < 0 && header.unit > header.result) {
+  if (
+    header?.cols.some((c) => c.role === "unit") &&
+    !header.cols.some((c) => c.role === "previous" || c.role === "control")
+  ) {
     body = body.replace(/^(\d+(?:[.,]\d+)?) \1(?=\s{2,})/, "$1");
   }
+  if (
+    /^(?:blood group|abo(?: group)?)$/i.test(name) &&
+    /^(?:ab?|b|o)\s+(?:positive|negative)$/i.test(body)
+  )
+    body = fold(body);
   const cells = body.split(gap);
   if (
     textResult.test(cells[0]!) &&
     textResult.test(cells[1] ?? "") &&
     fold(cells[0]!) !== fold(cells[1]!)
   ) {
-    if (!header || header.reference < 0 || header.result < 0) return invalid;
+    if (!header?.cols.some((c) => c.role === "reference")) return invalid;
   }
   const dual = pair.exec(unitKey(body));
   if (dual) {
@@ -210,7 +232,7 @@ function parse(
         value: dual[i]!,
         units: [dual[i + 1]!],
         ranges: [],
-        dual: dual[i + 1] !== "%" || !header || header.absolute < 0,
+        dual: dual[i + 1] !== "%" || !header?.cols.some((c) => c.role === "absolute"),
       })),
     };
   }
@@ -221,6 +243,8 @@ function parse(
   if (count && /\s/.test(count[0]) && !header) return invalid;
   const numeric = textResult.test(cell!) ? null : resultStart.exec(body);
   const value = count?.[0] ?? numeric?.[0] ?? cell!;
+  if (source.grouped && /,/.test(value) && !/^\d{1,3}(?:,\d{2,3})*,\d{3}$/.test(value))
+    return invalid;
   if (!numeric && (textResult.test(next) || !isTextResult(name, value))) return invalid;
   if (numeric && /^\d+[./-]\d+[./-]\d+$/.test(value)) return invalid;
   const rest = unitKey(body.slice(value.length));
@@ -234,6 +258,7 @@ function parse(
   const annotation = reversed?.[3];
   if (annotation) units.push(printedUnit + annotation);
   const range = fields?.[2] ?? reversed?.[1];
+  if (count && header && !range) return invalid;
   const ranges = rangeLines(lines, source.line - 1);
   if (range) ranges.unshift(range);
   if (comparator.test(value) && printedUnit && !ranges.length && !header) return invalid;
@@ -257,7 +282,12 @@ function parse(
     results: [
       {
         source,
-        value: printedNumber(textKey(value).replace(/^([<>])\s+/, "$1"), printedUnit, range),
+        value: printedNumber(
+          textKey(value).replace(/^([<>])\s+/, "$1"),
+          printedUnit,
+          range,
+          source.grouped,
+        ),
         flag: prefix?.[1]?.toLowerCase() ?? trailingFlag.exec(rest)?.[1],
         scaled:
           !!printedUnit &&
@@ -315,16 +345,27 @@ function hasValue(line: string) {
 }
 
 function joinedName(lines: string[], index: number, name: string) {
-  if (/^(?:total|direct|indirect|free|conjugated|unconjugated|bound)$/i.test(name)) {
+  const fraction = /^(?:total|direct|indirect|free|conjugated|unconjugated|bound)$/i;
+  if (fraction.test(name)) {
     const indent = lines[index]!.search(/\S/);
-    for (let i = index - 1; i >= 0; i--) {
+    if (indent <= 0) return;
+    for (let i = index - 1; i >= Math.max(0, index - 8); i--) {
       const prev = lines[i]!;
-      if (!prev.trim()) break;
-      if (prev.search(/\S/) >= indent && hasValue(prev)) continue;
-      if (!isReportStructure(prev.trim()) && !tableHeader(prev) && !hasValue(prev))
-        return prev.trim() + " " + name;
-      break;
+      if (!prev.trim()) return;
+      if (prev.search(/\S/) < indent) {
+        if (
+          !isReportStructure(prev.trim()) &&
+          !tableHeader(prev) &&
+          !hasValue(prev) &&
+          !fraction.test(prev.trim())
+        )
+          return prev.trim() + " " + name;
+        return;
+      }
+      if (prev.search(/\S/) !== indent || !fraction.test(splitLine(prev.trim())?.name ?? ""))
+        return;
     }
+    return;
   }
   let joined = name;
   for (const offset of [-1, 1]) {
@@ -332,13 +373,10 @@ function joinedName(lines: string[], index: number, name: string) {
     if (
       offset < 0 &&
       part === "" &&
-      /^(?:free|total|direct|indirect|spot(?: urine)?|urine \d+\s*h(?:ours?|rs?)?)$/i.test(
-        lines[index - 2]?.trim() ?? "",
-      )
-    ) {
-      joined = lines[index - 2]!.trim() + " " + joined;
-      continue;
-    }
+      fraction.test(lines[index - 2]?.trim() ?? "") &&
+      !hasValue(lines[index - 3] ?? "")
+    )
+      return;
     if (
       part &&
       /^method(?:ology)?\s*:/i.test(part) &&
@@ -363,6 +401,14 @@ function joinedName(lines: string[], index: number, name: string) {
     )
       continue;
     if (hasValue(lines[index + 2 * offset] ?? "")) return;
+    if (
+      !qualifier &&
+      !/^(?:\([^)]+\)|(?:hdl|ldl|vldl)(?:\s+direct| \(ref\. \d+\))?|reverse|fetal|corrected|bioavailable|spot(?: urine)?|urinary|urine:?|24[ -]?hour urine|pleural fluid|1,25[- ]dihydroxy|corpuscular|clearance|receptor antibody|capacity \([a-z]+\)|ca \d+|f)$/i.test(
+        part,
+      ) &&
+      !fraction.test(part)
+    )
+      return;
     joined = offset < 0 ? part + " " + joined : joined + " " + part;
   }
   return joined;
@@ -443,6 +489,27 @@ function normalizer(normalize: (s: string) => string) {
   };
 }
 
+/** Unrecognized labels must not leave a prior table's result column active. */
+function unknownHeader(line: string, smear: boolean): Columns | undefined {
+  if (!gap.test(line.trim()) || isAnnotation(line) || hasValue(line) || /[.!?]\s*$/.test(line))
+    return;
+  const cells = cellsOf(line);
+  if (
+    cells.every((c) =>
+      /^(?:patient id|accession|collected|collection|received|reported|report date)$/i.test(c[0]),
+    )
+  )
+    return;
+  if (
+    cells.length === 2 &&
+    (/^(?:non|direct)$/i.test(cells[1]![0]) ||
+      (smear && /^(?:rbc|wbc|platelets)$/i.test(cells[0]![0])))
+  )
+    return;
+  if (cells.length >= 2 && cells.every((c) => /^[\p{L}][\p{L} .()/-]*$/u.test(c[0])))
+    return { cols: [] };
+}
+
 function indexPages(pages: readonly string[]) {
   const byName = new Map<string, Entry>();
   const required: Line[] = [];
@@ -457,12 +524,22 @@ function indexPages(pages: readonly string[]) {
     let header: Columns | undefined;
     let excluded = false;
     let historical = false;
-    let table = 0;
+    const grouped =
+      /\b\d{1,3}(?:(?:,\d{2,3})+,\d{3}\b|,\d{3}\s+(?:cells?)?\/(?:cumm|cu\.mm|mm3|ul)\b)/i.test(
+        page,
+      );
     let sample = specimen(null);
     let smear = false;
     lines.forEach((raw, i) => {
       const line = raw.trim();
-      const heading = tableHeader(raw);
+      if (
+        header &&
+        /^visit\s{2,}visit$/i.test(line) &&
+        header.cols.some((c) => c.role === "previous")
+      )
+        return;
+      const heading = tableHeader(raw) ?? unknownHeader(raw, smear);
+      if (!heading && isAnnotation(line) && !hasValue(line)) return;
       if (!heading && isHistory(line)) {
         historical = true;
         header = undefined;
@@ -481,33 +558,58 @@ function indexPages(pages: readonly string[]) {
         return;
       }
       if (
-        isPanel(line) ||
-        (line && !heading && tableHeader(lines[i + 1] ?? "") && !hasValue(line))
+        isPanel(line, excluded || historical) ||
+        (/^24[ -]?h(?:rs?|ours?)? urine$/i.test(line) && tableHeader(lines[i + 1] ?? ""))
       ) {
         excluded = false;
         historical = false;
         sample = specimen(line);
         smear = /^peripheral (?:blood )?smear$/i.test(line);
       }
-      if (excluded || (!heading && isMethod(line))) return;
+      if (
+        excluded ||
+        (!heading &&
+          isMethod(line) &&
+          !(hasValue(line) && /^(?:calculated|enzymatic|kinetic) [a-z]/i.test(line)))
+      )
+        return;
       if (heading) {
-        table++;
         header = heading;
         return;
       }
-      const parts = blocks(line);
-      for (const block of parts) {
-        const source = { page: p + 1, line: i + 1, specimen: sample, historical, table };
+      const boundary = header?.right?.cols[0]?.start;
+      if (
+        boundary !== undefined &&
+        cellsOf(raw).some((c) => c.index < boundary && c.index + c[0].length > boundary)
+      )
+        return;
+      const parts =
+        boundary === undefined
+          ? header
+            ? [line]
+            : blocks(line)
+          : [raw.slice(0, boundary).trim(), raw.slice(boundary).trim()];
+      for (const [part, block] of parts.entries()) {
+        if (!block) continue;
+        const columns = part ? header?.right : header;
         const fields = splitLine(block);
-        const body =
-          fields && header && parts.length === 1
+        const mapped =
+          fields && columns
             ? resultBlock(
-                header,
+                columns,
                 fields.body,
-                raw.trimEnd().length - fields.body.length,
-                raw.indexOf(fields.name) + fields.name.length,
+                raw.indexOf(block, part ? boundary : 0) + block.length - fields.body.length,
               )
-            : fields?.body;
+            : undefined;
+        const body = columns ? mapped?.body : fields?.body;
+        const source: Line = {
+          page: p + 1,
+          line: i + 1,
+          specimen: sample,
+          historical,
+          grouped,
+          time: mapped?.time,
+        };
         if (!historical && (!fields || body) && needsRow(block, lines[i + 1] ?? ""))
           required.push(source);
         if (!fields || fields.bareInteger || unsupported) continue;
@@ -518,7 +620,7 @@ function indexPages(pages: readonly string[]) {
         if (!name) continue;
         const id = source.page + ":" + key(name);
         const entry: Entry = body
-          ? parse(name, body, source, lines, header)
+          ? parse(name, body, source, lines, columns)
           : { results: [], failure: "L2" };
         for (const result of entry.results) {
           if (
@@ -534,8 +636,15 @@ function indexPages(pages: readonly string[]) {
         }
         if (/^eGFR$/i.test(name)) {
           const note = (lines[i + 1]?.trim() || lines[i + 2]?.trim()) ?? "";
-          const equation = /\b(?:CKD[- ]EPI (?:2009|2021)|MDRD|Cockcroft[- ]Gault)\b/i.exec(note);
-          if (equation && /\begfr\b/i.test(note))
+          const equations = [
+            ...note.matchAll(/\b(?:CKD[- ]EPI(?: (?:2009|2021))?|MDRD|Cockcroft[- ]Gault)\b/gi),
+          ];
+          const equation = equations[0];
+          if (
+            equations.length === 1 &&
+            equation &&
+            /\begfr is calculated (?:with|using|by)\b/i.test(note)
+          )
             byName.set(source.page + ":" + key(name + " " + equation[0]), entry);
         }
         const known = byName.get(id);
@@ -608,15 +717,15 @@ export function preparePrintedCheck(pages: readonly string[]) {
             (panel === undefined || specimen(read.panels![i]!) === specimen(panel)),
         ).length === candidates.length;
       if (ordered && !withRange.includes(candidates[count - 1]!)) return "L5";
-      const separateTables =
+      const timed =
         ordered &&
         candidates.every(
-          (c) => c.source.table > 0 && !c.source.historical && !comparator.test(c.value),
+          (c) => c.source.time && !c.source.historical && !comparator.test(c.value),
         ) &&
-        new Set(candidates.map((c) => c.source.table)).size === candidates.length;
+        new Set(candidates.map((c) => c.source.time)).size === candidates.length;
       const blocked = read.panels ? specimenConflicts : conflicts;
       const owner = withRange.find(
-        (c) => !c.source.historical && !used.has(c) && (!blocked.has(c) || separateTables),
+        (c) => !c.source.historical && !used.has(c) && (!blocked.has(c) || timed),
       );
       if (!owner) return "L5";
       used.add(owner);

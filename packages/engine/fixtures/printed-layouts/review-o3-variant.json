@@ -1,0 +1,37 @@
+{
+  "note": "O3. The current cell is blank.",
+  "pages": [
+    [
+      "Analyte                   Reading                   Comparator                Units",
+      "Calcium                   9.2                                                 mg/dL",
+      "APTT                                                31                        seconds",
+      "Albumin                   4.2                                                 g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["APTT", 31, "seconds", null, 1],
+      "why": "Comparator as current result",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

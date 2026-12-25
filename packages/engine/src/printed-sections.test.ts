@@ -57,3 +57,46 @@ test.each(["A/G", "A+G"])("the operator in %s is part of its name", (name) => {
     checkPrinted([name + "     2.1"], { rows: [["AG", 2.1, null, null, 1]] }).rejectedRows,
   ).toHaveLength(1);
 });
+
+test.each(["Previous values", "Treatment goals", "Assay thresholds"])(
+  "an unknown subtitle cannot end %s",
+  (title) => {
+    const pages = [
+      title + "\nMorning round\nMarker         Value     Unit\nProtein        28        mg/dL",
+    ];
+    expect(checkPrinted(pages, { rows: [protein] }).rejectedRows).toHaveLength(1);
+  },
+);
+
+test.each([
+  "Specimen Status : Complete",
+  "Result confirmed on repeat",
+  "Interpretation: Within limits",
+])("a field or sentence leaves the next result visible to R2 under %s", (annotation) => {
+  const pages = [annotation + "\nTSH      8.21"];
+  expect(checkPrinted(pages, { rows: [] }).misses).toHaveLength(1);
+  expect(checkPrinted(pages, { rows: [["TSH", 8.21, null, null, 1]] }).rejectedRows).toEqual([]);
+});
+
+test("an intervening measurement breaks a family of fractions", () => {
+  const pages = ["Bilirubin\n  Total     1.4\n  Albumin   3.2\n  Direct    0.5"];
+  const rows: PrintedRow[] = [
+    ["Bilirubin Total", 1.4, null, null, 1],
+    ["Bilirubin Direct", 0.5, null, null, 1],
+  ];
+  expect(checkPrinted(pages, { rows }).rejectedRows.map((r) => r.index)).toEqual([1]);
+});
+
+test("an unbounded run of qualifiers does not reach a distant parent", () => {
+  const pages = ["Bilirubin\n" + "  Total     1.4\n".repeat(2000) + "  Direct    0.5"];
+  expect(
+    checkPrinted(pages, { rows: [["Bilirubin Direct", 0.5, null, null, 1]] }).rejectedRows,
+  ).toHaveLength(1);
+});
+
+test("a generic profile subtitle does not begin a fresh clinical section", () => {
+  const pages = [
+    "Previous Results\nQuarterly Profile\nTest           Result    Unit\nProtein        28        mg/dL",
+  ];
+  expect(checkPrinted(pages, { rows: [protein] }).rejectedRows).toHaveLength(1);
+});
