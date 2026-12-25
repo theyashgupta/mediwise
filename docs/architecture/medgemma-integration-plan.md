@@ -1,6 +1,6 @@
 # MedGemma integration plan (MEDI-238)
 
-Status: design, except phase P2. The printed-line check is in `packages/engine` and no product code calls it (see 8.2.1). Written 2026-12-25 on `origin/main` `22a5737a`.
+Status: design, except phase P2. The printed-line check is in `packages/engine`. It is **NOT READY TO CONNECT**: see 12.1. Written 2026-12-25 on `origin/main` `22a5737a`.
 
 Three inputs govern this plan. When they differ, the later one wins:
 
@@ -227,7 +227,7 @@ The other option, rows only, makes the check consistency-only: a changed app cou
 
 ### 8.2 The printed-line check
 
-Pure TypeScript in `packages/engine/src/printed-check.ts`, beside `printed-names.ts`. Same input gives the same output. The phone runs it on its own text. The API runs it on its own `pdftotext` text. Only the API result counts.
+**NOT READY TO CONNECT: see 12.1.** Pure TypeScript in `packages/engine/src/printed-check.ts`, beside `printed-names.ts`. Same input gives the same output. The phone runs it on its own text. The API runs it on its own `pdftotext` text. Only the API result counts.
 
 | Rule | Check | Catches |
 | --- | --- | --- |
@@ -521,18 +521,33 @@ One rejected row sends the whole report to Claude. So the report count is the nu
 
 **Classes that fall back to Claude:** all mixed Hindi and English pages. Also, on some layouts: two-line column headers, a Remarks column, a date under its column heading, a two-digit year, a flag two spaces or more from its value, a name over two lines under a flush heading, and rows after an unknown title below an interpretation section.
 
-**Known wrong rows that still pass.** Do not connect the check before these are closed:
+#### NOT READY TO CONNECT
 
-- A heading line with the word Interpretation, Status or Test can switch off the exclusion of a reference table.
-- A quality-control heading inside a table does not clear the column header.
-- A Remarks or Obtained Value line between rows no longer blocks the rows after it.
-- A 24 hour urine row can pass as a blood row.
-- A "Last visit" line can fail to mark earlier results as history.
-- Two cases can lose the evidence that a second value exists: two tests side by side, and a wrapped name.
-- A row under a title such as `Level 1 Control` can pass as a patient result.
-- A qualifier with a method on the next line, such as `1,25-Dihydroxy  Method RIA`, can drop from the name.
+The check has **8 known open cases**. Each case is a wrong read that passes today. `packages/engine/src/printed-open.test.ts` holds each case as an expected failure (`it.fails`). A fix must remove the mark.
+
+**Patch rounds do not converge.** 4 review rounds with new pages each found new wrong accepts: 12, then 5, then 8, then 5. A different design is necessary. Do not start one more patch round.
+
+| # | Wrong read that passes | `main` |
+| --- | --- | --- |
+| 1 | A threshold row of an interpretation section | Accepts it |
+| 2 | A row below a quality-control title | Rejects it |
+| 3 | A quoted value after a `Remarks` line | Accepts it |
+| 4 | A 24 hour urine row as a blood row | Accepts it |
+| 5 | One of two different values that stand side by side | Rejects it |
+| 6 | A row of a `Level 1 Control` table | Rejects it |
+| 7 | A name without its qualifier `1,25-Dihydroxy` from the next line | Rejects it |
+| 8 | A collection date, when a lot number shows that month first is possible | Rejects it |
+
+`main` rejects 5 of the 8 cases. So the new check is not stricter than `main` on all pages.
+
+The same test file guards 2 cases that the last review reported and that do not reproduce: a "Last visit" line and a wrapped name with two values.
+
+2 more gaps have no test:
+
 - A page with no column header passes one sex or risk range alone. A protected test requires this.
 - A test that the page prints only in a history section with an unknown title passes as current.
+
+No product code calls the check. `apps/api/src/printed-check-unconnected.test.ts` fails when a source file outside the engine check names it. Remove that gate only in the card that connects the check.
 
 **The 60 percent bar** (text reports accepted on the first try) still stands as the gate. It is not measured. The known number is 122 of 233 made-up pages, which is 52 percent, and it does not estimate real reports. My guess is that real reports can miss the bar, because the fallback layouts above are common. Measure it on real samples in P3, before P5 connects the check.
 

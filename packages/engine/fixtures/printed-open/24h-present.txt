@@ -1,0 +1,4 @@
+24 hr urine
+Protein         Present
+Test            Result          Unit
+Glucose         126             mg/dL

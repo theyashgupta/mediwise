@@ -1,0 +1,3 @@
+Test            Quality control
+Biochemistry
+Glucose         126             mg/dL
