@@ -1,0 +1,44 @@
+import { and, eq, lt, lte, or, sql } from "drizzle-orm";
+import { db } from "../db/client.js";
+import { jobs } from "../db/schema.js";
+
+export type Job = typeof jobs.$inferSelect;
+
+const retryDelay = sql`now() + interval '30 seconds'`;
+const staleBefore = sql`now() - interval '10 minutes'`;
+
+/** SKIP LOCKED separates competing workers while the 10-minute timeout recovers abandoned jobs. */
+export async function claimJob() {
+  return db.transaction(async (tx) => {
+    const [due] = await tx
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        or(
+          and(eq(jobs.status, "queued"), lte(jobs.runAfter, sql`now()`)),
+          and(eq(jobs.status, "running"), lt(jobs.updatedAt, staleBefore)),
+        ),
+      )
+      .orderBy(jobs.runAfter)
+      .limit(1)
+      .for("update", { skipLocked: true });
+    if (!due) return undefined;
+    const [job] = await tx
+      .update(jobs)
+      .set({ status: "running", attempts: sql`${jobs.attempts} + 1`, updatedAt: sql`now()` })
+      .where(eq(jobs.id, due.id))
+      .returning();
+    return job;
+  });
+}
+
+export async function updateJob(
+  id: string,
+  result: Pick<Job, "status" | "error" | "usage" | "inputTokens" | "outputTokens">,
+  retry: boolean,
+) {
+  await db
+    .update(jobs)
+    .set({ ...result, updatedAt: sql`now()`, ...(retry && { runAfter: retryDelay }) })
+    .where(eq(jobs.id, id));
+}

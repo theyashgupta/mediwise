@@ -1,14 +1,11 @@
-import { and, eq, lt, lte, or, sql } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { jobs } from "../db/schema.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
 import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
+import { claimJob, type Job, updateJob } from "./jobs.repo.js";
 import { failProcessReport, handleProcessReport } from "./process-report.job.js";
 
-type Job = typeof jobs.$inferSelect;
 type Handler = {
   run: (payload: unknown, usage: ReportUsage) => Promise<void>;
   fail: (payload: unknown, error: unknown) => Promise<void>;
@@ -21,33 +18,6 @@ const handlers: Record<string, Handler> = {
 const pollMs = 5_000;
 const maxAttempts = 3;
 const lastFailureAttempt = 9;
-const retryDelay = sql`now() + interval '30 seconds'`;
-const staleBefore = sql`now() - interval '10 minutes'`;
-
-/** SKIP LOCKED separates competing workers while the 10-minute timeout recovers abandoned jobs. */
-async function claimJob() {
-  return db.transaction(async (tx) => {
-    const [due] = await tx
-      .select({ id: jobs.id })
-      .from(jobs)
-      .where(
-        or(
-          and(eq(jobs.status, "queued"), lte(jobs.runAfter, sql`now()`)),
-          and(eq(jobs.status, "running"), lt(jobs.updatedAt, staleBefore)),
-        ),
-      )
-      .orderBy(jobs.runAfter)
-      .limit(1)
-      .for("update", { skipLocked: true });
-    if (!due) return undefined;
-    const [job] = await tx
-      .update(jobs)
-      .set({ status: "running", attempts: sql`${jobs.attempts} + 1`, updatedAt: sql`now()` })
-      .where(eq(jobs.id, due.id))
-      .returning();
-    return job;
-  });
-}
 
 /**
  * A crash on the last attempt must not buy another try.
@@ -66,10 +36,7 @@ async function runJob(job: Job) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
     await handler.run(job.payload, usage);
-    await db
-      .update(jobs)
-      .set({ status: "done", error: null, ...tokens(), updatedAt: sql`now()` })
-      .where(eq(jobs.id, job.id));
+    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
     log.info(`${line} status=done`);
   } catch (error) {
     const message = errorMessage(error);
@@ -90,16 +57,7 @@ async function runJob(job: Job) {
         }
       }
     }
-    await db
-      .update(jobs)
-      .set({
-        status,
-        error: message,
-        ...tokens(),
-        updatedAt: sql`now()`,
-        ...(!final && { runAfter: retryDelay }),
-      })
-      .where(eq(jobs.id, job.id));
+    await updateJob(job.id, { status, error: message, ...tokens() }, !final);
     if (job.attempts > lastFailureAttempt && handler) {
       try {
         await handler.fail(job.payload, error);

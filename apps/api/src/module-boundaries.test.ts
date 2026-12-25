@@ -249,7 +249,6 @@ const pinned = {
     "db/schema.ts": "Defines tables and SQL defaults.",
     "db/user-keys.ts": "Filters stored encryption keys.",
     "eval/eval-findings.ts": "Selects reports for findings evaluation.",
-    "jobs/worker.ts": "Builds job claim predicates.",
   },
   client: {
     "db/backfill-report-titles.ts": "Closes the pool after the title backfill.",
@@ -266,7 +265,6 @@ const pinned = {
     "db/user-keys.ts": "Reads and writes user keys.",
     "eval/eval-findings.ts": "Reads stored evaluation reports.",
     "eval/review-assistant.ts": "Closes the pool after review.",
-    "jobs/worker.ts": "Claims jobs in a transaction.",
   },
   repo: {},
   sdk: {
@@ -291,12 +289,7 @@ test("module helpers may use local repos and SDK types", () => {
 });
 
 test("A3 jobs outside repos do not import database code", () => {
-  const legacy: Record<string, string> = {
-    "jobs/worker.ts#drizzle-orm": "Filters jobs eligible for processing.",
-    "jobs/worker.ts#db/client.js": "Runs the claim transaction.",
-    "jobs/worker.ts#db/schema.js": "Uses the jobs table.",
-  };
-  expect(current.A3).toEqual(Object.keys(legacy));
+  expect(current.A3).toEqual([]);
   const code = 'import "../db/client.js"; import "drizzle-orm/sql";';
   expect(inspect("jobs/task.ts", code).database).toHaveLength(2);
   expect(inspect("jobs/jobs.repo.ts", code).database).toEqual([]);
