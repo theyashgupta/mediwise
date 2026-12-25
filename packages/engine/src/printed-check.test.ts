@@ -388,7 +388,7 @@ test("L7 removes a missing lab name without rejecting rows", () => {
 });
 
 test("R2 reports the page and line of each uncovered catalog alias with a number", () => {
-  const text = "Urea 5\nUrea 5\nUnknown 9\nUrea\nHDL Cholesterol  6";
+  const text = "Urea  5\nUrea  5\nUnknown 9\nUrea\nHDL Cholesterol  6";
   expect(checkPrinted([text], { rows: [["Urea", 5, null, null, 1]] }).misses).toEqual(
     [2, 5].map((line) => ({ page: 1, line, rule: "R2", reason: "low_coverage" })),
   );
@@ -836,4 +836,66 @@ test("document conflicts, column headings and neighbouring lines decide which re
       )
       .toEqual(expected === "pass" ? [] : [expected]);
   }
+});
+
+test.each([
+  ["CA 125\nAntigen 29.5 U/mL", "Antigen", 29.5, "CA 125 Antigen"],
+  ["Corpuscular\nHemoglobin 29.5 pg", "Hemoglobin", 29.5, "Corpuscular Hemoglobin"],
+  ["Creatinine 90 mL/min\nClearance", "Creatinine", 90, "Creatinine Clearance"],
+  ["TSH 1.2 IU/L\nReceptor Antibody", "TSH", 1.2, "TSH Receptor Antibody"],
+  ["Testosterone 30 ng/dL\nBioavailable", "Testosterone", 30, "Testosterone Bioavailable"],
+  ["Corrected\nCalcium 9.5 mg/dL", "Calcium", 9.5, "Corrected Calcium"],
+  ["Spot\nSodium 135 mmol/L", "Sodium", 135, "Spot Sodium"],
+  ["Pleural Fluid\nAlbumin 3.5 g/dL", "Albumin", 3.5, "Pleural Fluid Albumin"],
+  ["Hemoglobin 0.8 %\nF", "Hemoglobin", 0.8, "Hemoglobin F"],
+  ["Cholesterol 45 mg/dL\nHDL (Ref. 2)", "Cholesterol", 45, "Cholesterol HDL (Ref. 2)"],
+] as const)("L1 requires the complete wrapped name in %s", (text, short, value, full) => {
+  expect(rule(text, value, null, null, short)).toBe("L1");
+  expect(rule(text, value, null, null, full)).toBeUndefined();
+});
+
+test.each([
+  ["LIVER FUNCTION TEST\nAlbumin 3.5 g/dL", "Albumin", 3.5],
+  ["Urea 30 mg/dL\nUrease UV", "Urea", 30],
+  ["Albumin 3.5 g/dL\nEnd of report", "Albumin", 3.5],
+  ["Sodium 135 mmol/L\n(ISE Direct)", "Sodium", 135],
+  ["Method: ISE Indirect\nSodium 135 mmol/L", "Sodium", 135],
+  ["Corrected\n\nCalcium 9.5 mg/dL", "Calcium", 9.5],
+] as const)(
+  "L1 keeps the short name when no name fragment touches the row in %s",
+  (text, name, value) => {
+    expect(rule(text, value, null, null, name)).toBeUndefined();
+  },
+);
+
+test("R2 still requires coverage when a result line contains header words", () => {
+  for (const text of [
+    "Potassium 7.1 mmol/L 3.5 - 5.1 Result rechecked",
+    "Potassium 7.1 mmol/L 3.5 - 5.1    Result rechecked",
+  ])
+    expect(checkPrinted([text], { rows: [] }).misses).toEqual([
+      { page: 1, line: 1, rule: "R2", reason: "low_coverage" },
+    ]);
+});
+
+test("L1 never treats a bare name and integer as a measurement", () => {
+  for (const text of ["CA 125", "CA 125\nMethod: CLIA"])
+    expect(rule(text, 125, null, null, "CA")).toBe("L1");
+  expect(rule("Cholesterol 45\nHDL (Ref. 2)", 45, null, null, "Cholesterol")).toBe("L1");
+});
+
+test("L6 ignores a separate time without letting it supply a date", () => {
+  const read = { rows: [], collectedAt: "2025-03-12" };
+  expect(
+    checkPrinted(["Collection Date : 12-Mar-2025    Collection Time : 09:40 AM"], read)
+      .rejectedDates,
+  ).toEqual([]);
+  expect(checkPrinted(["Collection Time : 09:40 AM"], read).rejectedDates).toEqual([
+    { field: "collectedAt", rule: "L6", reason: "text_mismatch" },
+  ]);
+});
+
+test("L3 accepts counts per cubic millimetre", () => {
+  for (const unit of ["/mm3", "cells/mm³", "mill/mm3"])
+    expect(rule("WBC  4500  " + unit, 4500, unit, null, "WBC")).toBeUndefined();
 });

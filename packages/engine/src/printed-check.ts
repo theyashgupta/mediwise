@@ -62,7 +62,7 @@ const reference = String.raw`(?:(?:male|female|men|women|normal|desirable|ref(?:
 const qualitative = String.raw`(?:non[ -]?reactive|reactive|negative|positive|absent|present|normal|trace|nil)`;
 const flag = String.raw`(?:high|low|hh?|ll?|\*+|↑|↓)`;
 const multiplier = String.raw`(?:10\^\d+|x1000)`;
-const denominator = String.raw`(?:[a-z]+(?:\.[a-z]+)*|\d+(?:\.\d+)?(?:st|nd|rd|th)? ?[a-z]+\d*)`;
+const denominator = String.raw`(?:[a-z]+(?:\.[a-z]+)*[23]?|\d+(?:\.\d+)?(?:st|nd|rd|th)? ?[a-z]+\d*)`;
 const quotient = String.raw`(?:[a-z]+|${multiplier})?(?:/${denominator})+(?: (?:[a-z]{2,3}|creatinine|\([a-z]{2,8}\)))??`;
 const unit = String.raw`(?:${quotient}|${multiplier}|(?:[a-z]+ ?)?%|ph|ratio|fl|pg|mmhg|bpm|kg|cm|mm|seconds?|secs?)`;
 const resultStart = new RegExp(`^${measured}`);
@@ -217,7 +217,8 @@ function splitLine(line: string) {
     /\b(?:age|dob|date|method|reference|range|ckd[- ]epi)\s*:?$/i.test(name)
   )
     return;
-  return { name, body: text.slice(at).trim().replace(/^:\s*/, "") };
+  const body = text.slice(at).trim().replace(/^:\s*/, "");
+  return { name, body, bareInteger: !gap.test(text) && /^\d+$/.test(body) };
 }
 
 function isTextResult(name: string, value: string) {
@@ -229,10 +230,19 @@ function isTextResult(name: string, value: string) {
 }
 
 function hasValue(line: string) {
-  const fields = splitLine(line.trim());
+  const fields = splitLine(line.replace(/\([^()]*\)/g, "").trim());
   return (
     fields &&
+    !fields.bareInteger &&
     (resultStart.test(fields.body) || isTextResult(fields.name, fields.body.split(gap)[0]!))
+  );
+}
+
+function isReportStructure(line: string) {
+  return (
+    /\b(?:panel|profile|function tests?)$/i.test(line) ||
+    /^(?:end of (?:the )?report|page \d+)\b/i.test(line) ||
+    /^(?:method(?:ology)?\s*:|\(?ise\b)|\buv\)?$/i.test(line)
   );
 }
 
@@ -247,16 +257,10 @@ function joinedName(lines: string[], index: number, name: string) {
       hasValue(part) ||
       textResult.test(part) ||
       tableHeader(part) ||
+      isReportStructure(part) ||
       /\d+[./-]\d+[./-]\d+/.test(part)
     )
       continue;
-    const candidate = offset < 0 ? part + " " + name : name + " " + part;
-    const marker = findMarker(candidate);
-    const qualifier =
-      /\b(?:free|total|direct|indirect|reverse|urine|urinary|fetal|hdl|ldl)\b|\d|:$|^\(.+\)$/i.test(
-        part,
-      );
-    if (!qualifier && (!marker || marker.key === findMarker(name)?.key)) continue;
     if (hasValue(lines[index + 2 * offset] ?? "")) return;
     joined = offset < 0 ? part + " " + joined : joined + " " + part;
   }
@@ -272,6 +276,7 @@ function tableHeader(line: string): Columns | undefined {
   if (!/\b(?:test|analyte|investigation|parameter|untersuchung)\b/i.test(line) && result < 0)
     return;
   if (Math.max(result, previous, reference, unit) < 0) return;
+  if (hasValue(line) || /(?:^|\s)[<>≤≥]?\d+(?:[.,]\d+)?(?=\s|$)/.test(line)) return;
   return { result, previous, reference, unit };
 }
 
@@ -363,6 +368,7 @@ function dateMatches(pages: readonly string[], field: DateField, iso: string, am
   for (const [i, page] of pages.entries()) {
     for (const label of page.matchAll(pattern)) {
       const raw = page.slice(label.index + label[0].length);
+      if (/^\d{1,2}:\d{2}\b/.test(raw)) continue;
       if (!matches(raw)) return false;
       if (i < 2) found = true;
     }
@@ -460,8 +466,7 @@ export function preparePrintedCheck(pages: readonly string[]) {
         if (needsRow(parts.length === 1 ? raw.trim() : block, lines[i + 1] ?? ""))
           required.push(source);
         const fields = splitLine(block);
-        if (!fields || unsupported) continue;
-        if (parts.length > 1 && !gap.test(block) && /^\d+$/.test(fields.body)) continue;
+        if (!fields || fields.bareInteger || unsupported) continue;
         const name = joinedName(lines, i, fields.name);
         if (!name) continue;
         const id = source.page + ":" + key(name);
