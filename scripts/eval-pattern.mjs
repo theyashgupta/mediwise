@@ -281,7 +281,7 @@ function attempt(commit, id, n, allowance, replay) {
     removeEvalFiles(cwd);
     git("add", "-A");
     /** A commit keeps the removed eval files out of the git status that the session sees. */
-    git("-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "chore: base");
+    git("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty", "-m", "chore: base");
     const tree = git("write-tree");
     const { passes, fetch, prepare } = runner(cwd);
     prepare();
