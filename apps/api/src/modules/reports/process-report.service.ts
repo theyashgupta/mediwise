@@ -681,7 +681,7 @@ export async function failReport(reportId: string, error: unknown) {
 }
 
 export async function pauseReport(reportId: string) {
+  await repo.updateReportStatus(reportId, "paused");
   const report = await repo.findReportForProcessing(reportId);
   if (report === undefined) return refundReport(reportId);
-  await repo.updateReportStatus(reportId, "paused");
 }

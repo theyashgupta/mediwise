@@ -12,8 +12,8 @@ let mayHaveParked = true;
 export async function parkIfOverBudget(job: { id: string; kind: string; payload: unknown }) {
   if (!(await isOverBudget())) return false;
   await parkJob(job.id);
-  await pauses[job.kind]?.(job.payload);
   mayHaveParked = true;
+  await pauses[job.kind]?.(job.payload);
   log.info(`worker job=${job.id} kind=${job.kind} status=paused_budget`);
   return true;
 }
