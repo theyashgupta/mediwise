@@ -399,7 +399,7 @@ test("route IDs and option bindings include pathless layouts", () => {
      ],
      "routes/_app/ask.tsx": [
        "component=@/modules/assistant#AskContainer",
-       "validateSearch=askSearchSchema",
+       "validateSearch=@/modules/assistant#validateAskSearch",
      ],
      "routes/_app/compare.tsx": [
        "component=@/modules/trends#CompareContainer",
@@ -410,9 +410,7 @@ test("route IDs and option bindings include pathless layouts", () => {
        "validateSearch=@/modules/credits#validateCreditsSearch",
      ],
      "routes/_app/dev/kitchen-sink.tsx": [
-       "beforeLoad=() => {
-       if (!import.meta.env.DEV) throw notFound();
-     }",
+       "beforeLoad=@/modules/kitchen-sink#devOnly",
        "component=@/modules/kitchen-sink#KitchenSink",
      ],
      "routes/_app/episodes/$episodeId.tsx": [
@@ -475,16 +473,16 @@ test("route IDs and option bindings include pathless layouts", () => {
        "beforeLoad=@/modules/auth#finishOAuth",
      ],
      "routes/contact.tsx": [
-       "component=() => <PolicyContainer page="contact" />",
+       "component=@/modules/payments#ContactContainer",
      ],
      "routes/delete-account.tsx": [
        "component=@/modules/payments#DeleteAccountContainer",
      ],
      "routes/privacy.tsx": [
-       "component=() => <PolicyContainer page="privacy" />",
+       "component=@/modules/payments#PrivacyContainer",
      ],
      "routes/refunds.tsx": [
-       "component=() => <PolicyContainer page="refunds" />",
+       "component=@/modules/payments#RefundsContainer",
      ],
      "routes/reports/$reportId.export.tsx": [
        "beforeLoad=@/modules/auth#requireSession",
@@ -494,7 +492,7 @@ test("route IDs and option bindings include pathless layouts", () => {
        "component=@/modules/reports#SharedReportContainer",
      ],
      "routes/terms.tsx": [
-       "component=() => <PolicyContainer page="terms" />",
+       "component=@/modules/payments#TermsContainer",
      ],
    }
  `);
@@ -537,18 +535,12 @@ const legacy: Record<string, Record<string, string>> = {
     "routes/auth/-callback.test.ts#1": "TanStack excludes the test with a leading dash.",
   },
   WA3: {
-    "modules/assistant/containers/ask-thread-container.tsx#20":
-      "The thread renders both panel and page layouts.",
-    "modules/payments/containers/delete-account-container.tsx#27":
-      "The container holds the deletion instructions.",
     "modules/reports/containers/report-container.tsx#12":
       "The report renders its toolbar and folds.",
     "modules/reports/containers/upload-report-container.tsx#10":
       "The upload form includes layout markup.",
   },
   WA4: {
-    "modules/assistant/containers/ask-thread-container.tsx#294":
-      "The thread combines panel and page layouts.",
     "modules/dashboard/containers/dashboard-container.tsx#256":
       "Dashboard components still live in the container.",
     "modules/reports/containers/report-container.tsx#456":
@@ -571,13 +563,8 @@ const legacy: Record<string, Record<string, string>> = {
       "Section state survives a failed write in memory.",
   },
   WA7: {
-    "routes/_app/admin.tsx#7": "Code splitting groups the loader and both components.",
-    "routes/_app/ask.tsx#54": "The search schema is local to the route.",
-    "routes/_app/dev/kitchen-sink.tsx#16": "The development guard is inline.",
-    "routes/contact.tsx#10": "Passes the contact page to PolicyContainer.",
-    "routes/privacy.tsx#10": "Passes the privacy page to PolicyContainer.",
-    "routes/refunds.tsx#10": "Passes the refunds page to PolicyContainer.",
-    "routes/terms.tsx#10": "Passes the terms page to PolicyContainer.",
+    "routes/_app/admin.tsx#7":
+      "TanStack requires inline arrays to split the loader and both components together.",
   },
   WA9: {
     "modules/auth/containers/signup-container.test.tsx#1": "Builds a JSON signup fixture.",
