@@ -207,7 +207,7 @@ The backend eval (PR #67) found 3 breaks. The front-end equivalents and their ga
 
 | Backend break | Front-end equivalent | Gate |
 | --- | --- | --- |
-| Code not formatted (3 of 10 sessions) | The same. `pnpm check` runs Prettier, but the pre-commit hook does not. | WG3: pre-commit runs `prettier --check` on staged files |
+| Code not formatted (3 of 10 sessions) | The same. `pnpm check` runs Prettier, but the pre-commit hook does not. | `pnpm check` in CI runs Prettier |
 | Tests in the wrong file | A test with no source file of the same name. 5 of 105 today. | WA2: sibling test check |
 | Wrong expectation (a bare router answers 500, not 404) | A container test with a raw `render` has no router and no query client. `fakeNetwork` rejects an unhandled request, so the page shows its error state. | WL9: no raw `render` in a container test |
 
@@ -229,7 +229,7 @@ PR #49 names F1 to F3 as open. No ticket names F4.
 - `coverage` thresholds (47, 40, 41, 48). CI only.
 - `pnpm size`: a chunk that grows more than 10% and more than 500 bytes fails. CI only.
 - Playwright: 13 specs on Desktop Chrome, with phone widths (320 to 402 px) set inside some tests. The screenshot sweep (`apps/e2e/sweep/pages.spec.ts`) is manual. The 32 route files hold 28 pages (the other 4 are `__root`, `_app`, `_auth` and `auth/callback`). The sweep covers 22. It does not cover the report, marker, episode, share, export and trend detail pages.
-- Husky `pre-commit` runs the API lint, knip on the API and the comment ratchet. Nothing for the web.
+- Husky `pre-commit` ran the API lint, knip on the API and the comment ratchet. Nothing for the web. MEDI-257 removed the hook.
 
 It does not prove: unused web code, web comment rules, the route list, container size, route file content, test placement, the API call layer, or the look of a page.
 
@@ -356,9 +356,9 @@ One file. It reads the source tree with `node:fs` and the TypeScript compiler AP
 
 | ID | Gate | Where it runs |
 | --- | --- | --- |
-| WG1 | `pnpm deadcode` runs knip on `apps/api` and `apps/web` (config in section 5.1). | `pnpm check`, pre-commit |
-| WG2 | `scripts/comment-ratchet.mjs` also counts non-test `.ts` and `.tsx` files under `apps/web/src`, without `routeTree.gen.ts`, with `ScriptKind.TSX` for `.tsx`. Baseline in `apps/web/comment-baseline.json`: 1,047 at `f2b41a9`. | `pnpm check`, pre-commit |
-| WG3 | Husky `pre-commit` also runs `pnpm --filter @mediwise/web lint` and `prettier --check` on the staged files. | each `git commit`, card sessions too |
+| WG1 | `pnpm deadcode` runs knip on `apps/api` and `apps/web` (config in section 5.1). | `pnpm check` in CI |
+| WG2 | `scripts/comment-ratchet.mjs` also counts non-test `.ts` and `.tsx` files under `apps/web/src`, without `routeTree.gen.ts`, with `ScriptKind.TSX` for `.tsx`. Baseline in `apps/web/comment-baseline.json`: 1,047 at `f2b41a9`. | `pnpm check` in CI |
+| WG3 | Removed by MEDI-257. Static checks run in CI only. | `pnpm check` in CI |
 | WG4 | `pnpm size` (exists). Phase 4 lowers `scripts/bundle-size.json` with `node scripts/bundle-size.mjs --update`. | CI `check` |
 | WG5 | The sweep covers all 28 pages (27 after the gallery merge): it adds the 6 missing detail pages of the demo account. `scripts/sweep-diff.mjs` opens each `before-*` and `after-*` pair in headless Chromium (Playwright is in `apps/e2e`), compares the decoded pixels and prints each pair that differs. | by hand on the dev stack, for each clean-up pull request |
 | WG6 | `apps/e2e/tests/overflow.spec.ts` opens each signed-in route at 320 px and 390 px. It fails when `document.documentElement.scrollWidth` is wider than the window, or when a card child is wider than its card. A route that fails today goes in its legacy list with a defect id. | CI `e2e` |
@@ -525,7 +525,7 @@ One pull request each. Tests, lint and scripts only, no product code change.
 
 1. Lint rules WL2, WL3, WL5, WL7, WL8 and WL9 with their eslint tests. WL4 waits for phase 3. WL6 lands in phase 1.
 2. `src/architecture.test.ts` rules WA1 to WA4 and WA6 with their legacy lists. WA5 lands in phase 1.
-3. Husky `pre-commit` additions (WG3).
+3. WG3: Removed by MEDI-257. Static checks run in CI only.
 4. The sweep targets and `scripts/sweep-diff.mjs` (WG5). The overflow spec (WG6) with its legacy list.
 5. Rule file `web-modules.md`, the `structure.md` update, the skill update, the router gate table.
 
@@ -589,7 +589,7 @@ Decisions taken (each one: to change it, tell the orchestrator):
 8. **Bundle work is its own phase (4)**, after the gates, because a wrong storage key signs out every user.
 9. **`@supabase/auth-js` replaces `@supabase/supabase-js`** in phase 4. It is the same vendor and version, already in the lockfile, with no cost.
 10. **The comment lint rule moves to `packages/config`**, so the API and the web share one copy.
-11. **No Claude Code hooks**, because card sessions do not run them. Husky `pre-commit` and CI are the gates.
+11. **No Claude Code hooks**, because card sessions do not run them. CI is the gate.
 12. **No change to `packages/shared` or `apps/mobile` in the clean-up phases.** The proof bar runs `build:native` and the mobile tests.
 13. **Proposal for `docs/DECISIONS.md`, row "Structure":** add "Web: one `api.ts` for each module, containers wire hooks and render components, a route file only imports its options. `pnpm check` runs knip, the comment ratchet and the web architecture test." This adds to the row and does not change it.
 

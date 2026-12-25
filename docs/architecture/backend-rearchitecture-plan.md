@@ -137,7 +137,7 @@ Only 7 of the 28 merged pull requests touch `apps/api` (#55, #53, #45, #42, #41,
 | External call with no timeout | 2 (#55 fixed, #53 storage still open) | Fix in `lib/supabase.ts` (separate ticket, it changes behaviour) |
 | Error swallowed with no log | 1 | Candidate lint selector, not verified |
 | Missing grant on a new table | 1 | Candidate architecture test beside `db/schema.test.ts` |
-| Invisible characters in source | 1 | Pre-commit lint (section 4.3) |
+| Invisible characters in source | 1 | Lint in CI (`pnpm check`) |
 
 About 21 of the 31 fix commits are in kinds that no static rule can stop. Tests and evals hold those.
 
@@ -308,10 +308,10 @@ All 13 audited cases are resolved. `insertGrant` and `saveReportResult` now lock
 |---|---|---|
 | G1 | `pnpm deadcode` runs knip on `apps/api` (config in section 5.1). | `pnpm check` (root script, after turbo) |
 | G2 | `node scripts/comment-ratchet.mjs` fails when the comment line count in non-test `.ts` files under `apps/api/src` differs from the integer baseline in `apps/api/comment-baseline.json`. | `pnpm check` |
-| G3 | Husky `pre-commit` runs ESLint on the staged `.ts` files. | each `git commit`, card sessions too |
+| G3 | Removed by MEDI-257. Static checks run in CI only. | `pnpm check` in CI |
 | G4 | Required status checks `check` and `e2e` on `main`. | GitHub (waits for Yash, section 9) |
 
-Claude Code hooks: none in this work. Card sessions do not run them while `repoHooks` is off, so husky and CI are the gates that hold.
+Claude Code hooks: none in this work. Card sessions do not run them while `repoHooks` is off, so CI is the gate that holds.
 
 ### 4.4 Rule file, skill, router
 
@@ -460,7 +460,7 @@ One pull request each. Tests and lint only, no product code change.
 
 1. Lint rules L3, L4, L6 and L7 with their eslint tests. L5 waits for the `shares` pull request.
 2. `src/architecture.test.ts` with rules A1 to A7 and their legacy lists.
-3. Husky `pre-commit` (G3).
+3. G3: Removed by MEDI-257. Static checks run in CI only.
 4. Rule file `api-modules.md`, the `structure.md` update, the skill update, the router gate table.
 
 ## 7. Phase 3: module moves
@@ -500,7 +500,7 @@ Decisions taken (each one: to change it, tell the orchestrator):
 2. **Deletion before structure**, as Dispatch did with LOCAL-284 before LOCAL-285.
 3. **knip as a dev dependency and a gate**, because it is the only tool that keeps unused exports at 0 by gate. It adds no runtime dependency.
 4. **Comment density target 6.0 per 100 code lines with a ratchet on the total comment line count**, because 258 `@remarks` blocks cost 6 lines each and the rule allows `@remarks` only when a reviewer would ask why.
-5. **No Claude Code hooks**, because card sessions do not run them. Husky `pre-commit` and CI are the gates.
+5. **No Claude Code hooks**, because card sessions do not run them. CI is the gate.
 6. **Pilot: `shares`**, for the reasons in section 7.
 7. **`callTool` stays in `modules/extraction`**, because moving it also moves the usage types. Rule L7 holds the single Claude entry.
 8. **Eval code stays in `src/eval`**, and `structure.md` lists it. MedGemma on the phone is the next feature and uses it.
