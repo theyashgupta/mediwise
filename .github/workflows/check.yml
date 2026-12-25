@@ -1,10 +1,17 @@
 name: check
 
 on:
+  # A branch gets its run from pull_request, so a push starts a run only on main.
   push:
+    branches: [main]
   pull_request:
   # The deploy workflows call this one, so a deploy runs only after the unit and e2e jobs pass.
   workflow_call:
+
+# A new commit on a pull request cancels the run of the commit before it. Each main commit keeps its run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -25,7 +32,6 @@ jobs:
       - run: pnpm size
 
   e2e:
-    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -80,7 +86,6 @@ jobs:
 
   # Lighthouse budgets and INP on production builds. A separate job lets these checks run alongside e2e.
   perf:
-    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

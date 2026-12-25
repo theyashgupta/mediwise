@@ -33,10 +33,10 @@ jobs:
           exit "$missing"
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
+      # No pnpm cache: the save step took 5.3 min on this runner and the install takes 0.6 min with the cache.
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run sync --filter @mediwise/mobile
         env:

@@ -185,7 +185,7 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 
 ### In CI
 
-The `e2e` job in `.github/workflows/check.yml` runs after the `check` job.
+The `e2e` job in `.github/workflows/check.yml` runs at the same time as the `check` and `perf` jobs.
 
 - It installs the Supabase CLI from a cache, runs `supabase start --workdir apps/e2e`, installs Chromium and runs `pnpm e2e`.
 - The job stops after 10 minutes.
