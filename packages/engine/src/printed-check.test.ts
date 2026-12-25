@@ -53,7 +53,8 @@ const reports = samples.map((sample) => {
     rows,
     collectedAt: truth.collectedAt,
     reportedAt: truth.reportedAt,
-    dateAmbiguous: true,
+    dateAmbiguous: sample === "intl-de-decimal-comma",
+    labName: sample === "sample-2024" ? "Sunrise Diagnostics" : undefined,
   };
 });
 
@@ -173,7 +174,10 @@ test("stored MedGemma text and image answers reject every invented and wrong val
         total += rows.length;
         const { rejectedRows } = checkPrinted(pages, { rows });
         const failures = new Map(rejectedRows.map((r) => [r.index, r.rule]));
-        if (!pages.length) expect(rejectedRows).toHaveLength(rows.length);
+        if (!pages.length)
+          expect(rejectedRows).toEqual(
+            rows.map((_, index) => ({ index, rule: "L1", reason: "text_mismatch" })),
+          );
         if (!validFinal && rows.length) {
           const truth = reports.find((r) => r.sample === sample)!;
           rows.forEach((row, i) => expect(failures.has(i)).toBe(!trueRow(row, truth.rows)));
@@ -265,13 +269,21 @@ test("every single-row mutation fails in its full report", () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       for (const row of mutations(rows, i, seed % rows.length)) {
         if (trueRow(row, rows)) continue;
+        if (row[1] !== rows[i]![1]) {
+          const bare: PrintedRow = [row[0], row[1], null, null, row[4]];
+          if (!trueRow(bare, rows)) {
+            count++;
+            if (!check({ rows: rows.with(i, bare) }).rejectedRows.some((r) => r.index === i))
+              passed.push(bare);
+          }
+        }
         count++;
         const result = check({ rows: rows.with(i, row) });
         if (!result.rejectedRows.some((r) => r.index === i)) passed.push(row);
       }
     }
   }
-  expect({ count, passed }).toEqual({ count: 27861, passed: [] });
+  expect({ count, passed }).toEqual({ count: 53915, passed: [] });
 }, 60000);
 
 function rule(
@@ -299,9 +311,10 @@ test("L2 compares whole values, preserves inequalities and ignores flags", () =>
   for (const value of ["15", "5.2", "<5", "> 5", "≤5", "5.\n2", "5\n.2"]) {
     expect(rule("Urea  " + value, 5)).toBe("L2");
   }
-  expect(rule("Urea >  90", 90)).toBeDefined();
+  expect(rule("Urea >  90", 90)).toBe("L1");
   expect(rule("Urea  5  mg/L  3-7  6", 5)).toBe("L5");
-  expect(rule("Urea  5  mg/L  3-7  6", 5, "mg/L")).toBeUndefined();
+  expect(rule("Urea 5 mg/L 3-8 7", 7)).toBe("L5");
+  expect(rule("Urea  5  mg/L  3-7  6", 5, "mg/L")).toBe("L5");
   expect(rule("Urea  > 90", 90)).toBe("L2");
   expect(rule("Urea  > 90", "> 90")).toBeUndefined();
   expect(rule("Urea  Non Reactive", "NON reactive")).toBeUndefined();
@@ -332,9 +345,9 @@ test("L5 assigns a token once and disambiguates multiple results by adjacent uni
   expect(checkPrinted(["Urea 5 mg/L\nUrea 5 mg/L"], { rows }).rejectedRows).toEqual([]);
   expect(rule("Urea 4 5 mg/L", 4, "mg/L")).toBe("L5");
   expect(rule("Urea 4 5 mg/L", 5)).toBe("L5");
-  expect(rule("Urea 4 5 mg/L", 5, "mg/L")).toBeUndefined();
+  expect(rule("Urea 4 5 mg/L", 5, "mg/L")).toBe("L5");
   expect(rule("Urea 4 mg/L 5", 4)).toBe("L5");
-  expect(rule("Urea 4 mg/L 5", 4, "mg/L")).toBeUndefined();
+  expect(rule("Urea 4 mg/L 5", 4, "mg/L")).toBe("L5");
 });
 
 test("L6 dates require their own labels on pages one or two and ambiguity disclosure", () => {
@@ -344,14 +357,19 @@ test("L6 dates require their own labels on pages one or two and ambiguity disclo
     { field: "collectedAt", reason: "text_mismatch", rule: "L6" },
   ]);
   expect(checkPrinted([page], { ...read, dateAmbiguous: true }).rejectedDates).toEqual([]);
-  expect(checkPrinted(["", "", page], read).rejectedDates).toHaveLength(2);
+  const both = ["collectedAt", "reportedAt"].map((field) => ({
+    field,
+    rule: "L6",
+    reason: "text_mismatch",
+  }));
+  expect(checkPrinted(["", "", page], read).rejectedDates).toEqual(both);
   expect(
     checkPrinted(["DOB: 03/04/2025\nCollected: 2025-04-14"], { ...read, dateAmbiguous: true })
       .rejectedDates,
-  ).toHaveLength(2);
+  ).toEqual(both);
   expect(
     checkPrinted(["Reported: 2025-02-30"], { rows: [], reportedAt: "2025-02-30" }).rejectedDates,
-  ).toHaveLength(1);
+  ).toEqual(both.slice(1));
 });
 
 test("L7 removes a missing lab name without rejecting rows", () => {
@@ -378,7 +396,6 @@ test("decimal commas and grouping distinguish ambiguous three-digit fractions", 
     ["0,125", 0.125],
     ["1,50,000", 150000],
     ["1,234,567", 1234567],
-    ["1.200", 1.2],
   ] as const) {
     expect(rule("Urea " + raw, n)).toBeUndefined();
   }
@@ -415,13 +432,220 @@ test("range bounds, dates, ages, method numbers and unit digits never back a val
     ["Urea  1.73 m²", 1.73],
     ["Urea 5 mL/min/1.73m2", 2],
     ["Urea  CKD-EPI 2021", 2021],
-    ["Urea 5 mg/L 3-8 7", 7],
   ] as const) {
-    expect(rule(line, n), line).toBeDefined();
+    expect.soft(rule(line, n), line).toBe("L2");
   }
 });
 
 test("Devanagari digits and mixed Hindi pages cannot back a read", () => {
-  expect(rule("Urea ५", 5)).toBeDefined();
-  expect(rule("जाँच\nUrea 5", 5)).toBeDefined();
+  expect(rule("Urea ५", 5)).toBe("L1");
+  expect(rule("जाँच\nUrea 5", 5)).toBe("L1");
+  expect(
+    checkPrinted(["Example Lab\nCollected: 2025-03-12\nUrea 5", "जाँच"], {
+      rows: [["Urea", 5, null, null, 1]],
+      collectedAt: "2025-03-12",
+      labName: "Example Lab",
+    }),
+  ).toMatchObject({
+    rejectedRows: [{ index: 0, rule: "L1" }],
+    rejectedDates: [{ field: "collectedAt", rule: "L6" }],
+    labNameRemoved: true,
+  });
+});
+
+test("L5 rejects unpaired or repeated measurements even if the read supplies a unit", () => {
+  for (const [line, name, u, a, b] of [
+    ["HbA1c   8.4   6.1   %   4.0 - 5.6", "HbA1c", "%", 8.4, 6.1],
+    ["Urea 30 28 mg/dL", "Urea", "mg/dL", 30, 28],
+    ["Urea 4 5 mg/L", "Urea", "mg/L", 4, 5],
+    ["Urea 4 mg/L 5 mg/L", "Urea", "mg/L", 4, 5],
+  ] as const)
+    for (const n of [a, b])
+      for (const unit of [u, null]) expect(rule(line, n, unit, null, name)).toBe("L5");
+  expect(rule("Urea 4 x10E3/uL 5 10*3/uL", 4, "x10E3/uL")).toBe("L5");
+  const text = "HbA1c 6.6 % 49 mmol/mol";
+  expect(
+    checkPrinted([text], {
+      rows: [
+        ["HbA1c", 6.6, "%", null, 1],
+        ["HbA1c", 49, "mmol/mol", null, 1],
+      ],
+    }).rejectedRows,
+  ).toEqual([]);
+  expect(rule(text, 49, null, null, "HbA1c")).toBe("L5");
+});
+
+test("L1 distinguishes Neutrophils % from Neutrophils #", () => {
+  for (const [a, b] of [
+    ["%", "#"],
+    ["#", "%"],
+  ] as const) {
+    expect(rule("Neutrophils " + a + "  35", 35, null, null, "Neutrophils " + b)).toBe("L1");
+    expect(rule("Neutrophils " + a + "  35", 35, null, null, "Neutrophils " + a)).toBeUndefined();
+  }
+});
+
+test("L1 requires text-only qualifiers before or after the printed result", () => {
+  for (const [text, partial, full, value] of [
+    ["Cholesterol 45 mg/dL > 40\n(HDL)", "Cholesterol", "Cholesterol (HDL)", 45],
+    ["HDL   Direct\nCholesterol 45 mg/dL > 40", "Cholesterol", "HDL Direct Cholesterol", 45],
+    ["Reverse\nT3  30  ng/dL", "T3", "Reverse T3", 30],
+    ["Urinary\nSodium  120  mmol/L", "Sodium", "Urinary Sodium", 120],
+    ["Fetal\nHemoglobin  12  g/dL", "Hemoglobin", "Fetal Hemoglobin", 12],
+  ] as const) {
+    expect(rule(text, value, null, null, partial), text).toBe("L1");
+    expect(rule(text, value, null, null, full), text).toBeUndefined();
+  }
+});
+
+test("L2 rejects comments, targets, historical prose and trailing comparators", () => {
+  for (const [text, name, value] of [
+    ["HbA1c  7.0  Good control", "HbA1c", 7],
+    ["HbA1c 7.0 % is the goal for most adults.", "HbA1c", 7],
+    ["HbA1c < 5.7 % Non-diabetic", "HbA1c", "<5.7"],
+    ["Creatinine 1.1 on previous report dated 10/01/2024", "Creatinine", 1.1],
+    ["Urea 90 +", "Urea", 90],
+    ["Urea 90 >", "Urea", 90],
+    ["Urea 90 and above", "Urea", 90],
+  ] as const)
+    expect(rule(text, value, null, null, name), text).toBe("L2");
+});
+
+test("L1 retains digits in the name column", () => {
+  const line = "CA 125   12.5   U/mL   < 35";
+  for (const n of [125, 12.5]) expect(rule(line, n, null, null, "CA")).toBe("L1");
+  expect(rule(line, 12.5, "U/mL", "<35", "CA 125")).toBeUndefined();
+  expect(rule("CA 125   Negative", 125, null, null, "CA")).toBe("L1");
+  expect(rule("CA 125   Negative", "Negative", null, null, "CA 125")).toBeUndefined();
+  expect(rule("Vitamin B 12   620   pg/mL", 620, "pg/mL", null, "Vitamin B 12")).toBeUndefined();
+});
+
+test("L2 requires document evidence for decimal points before three digits", () => {
+  expect(rule("Urea 6.500", 6.5)).toBe("L2");
+  expect(rule("Urea 6.500", 6500)).toBe("L2");
+  expect(rule("Urea 6 250", 6)).toBe("L5");
+  expect(rule("Urea 6 250", 6250)).toBe("L5");
+  expect(rule("Urea 6 1000", 6)).toBe("L5");
+  expect(rule("Urea 6 250", 250)).toBe("L5");
+  const read = { rows: [["Urea", 6.5, null, null, 1] as PrintedRow] };
+  expect(checkPrinted(["Urea 6.500", "Iron 7.25"], read).rejectedRows).toEqual([]);
+  expect(checkPrinted(["Urea 6.500", "Iron 7.25\nSodium 3,5"], read).rejectedRows).toEqual([
+    { index: 0, rule: "L2", reason: "text_mismatch" },
+  ]);
+});
+
+test("L2 rejects a blank result with a range or a detached exponent", () => {
+  expect(rule("Urea   10-50   mg/dL", "10-50")).toBe("L2");
+  for (const unit of ["", " /hpf", " /lpf"])
+    expect(rule("Urea  1-2" + unit, "1-2")).toBeUndefined();
+  for (const text of ["9\nUrea 10 /L", "Urea 10 /L\n12"]) expect(rule(text, 10)).toBe("L2");
+});
+
+test("L2 through L4 accept complete fields with flags, attached units and labelled ranges", () => {
+  for (const unit of ["x10E3/uL", "10*3/uL"])
+    expect(rule("Urea  3  " + unit, 3, unit)).toBeUndefined();
+  for (const flag of ["H", "High", "L"])
+    for (const tail of [flag + " mg/L", "mg/L " + flag])
+      expect(rule("Urea  5 " + tail, 5, "mg/L")).toBeUndefined();
+  for (const range of ["(10 - 50)", "Upto 40", "Desirable : < 200"])
+    expect(rule("Urea  30  mg/dL  " + range, 30, "mg/dL", range)).toBeUndefined();
+  expect(rule("Urea 60%", 60, "%")).toBeUndefined();
+  expect(rule("Urea 30mg/dL", 30, "mg/dL")).toBeUndefined();
+  expect(rule("Urea  :  30", 30)).toBeUndefined();
+  expect(rule("Urea  < 0.01", "<0.01")).toBeUndefined();
+  expect(rule("Urea  >90", "> 90")).toBeUndefined();
+  expect(rule("1. Urea  30", 30)).toBeUndefined();
+  expect(
+    rule("Urea  Non Reactive    Non Reactive", "Non Reactive", null, "Non Reactive"),
+  ).toBeUndefined();
+  expect(
+    rule("Urea 5 mg/L\nMale: 3 - 8\nFemale: 2 - 7", 5, "mg/L", "Male: 3 - 8, Female: 2 - 7"),
+  ).toBeUndefined();
+});
+
+test("L6 recognises printed date labels at line and column starts, including ISO times", () => {
+  for (const label of [
+    "Collection Time :",
+    "Date taken",
+    "Prélèvement",
+    "Collected Date & Time",
+    "Entnahmedatum",
+    "Sample Drawn",
+  ]) {
+    expect(
+      checkPrinted([label + " 2025-03-12T08:00"], { rows: [], collectedAt: "2025-03-12" })
+        .rejectedDates,
+      label,
+    ).toEqual([]);
+  }
+  for (const label of ["Report Print Time :", "Reporting Time", "Report Released", "Édité le"]) {
+    expect(
+      checkPrinted(["Status: final   " + label + " 2025-03-12T08:00"], {
+        rows: [],
+        reportedAt: "2025-03-12",
+      }).rejectedDates,
+      label,
+    ).toEqual([]);
+  }
+  expect(
+    checkPrinted(["Previously reported on 2025-03-12"], { rows: [], reportedAt: "2025-03-12" })
+      .rejectedDates,
+  ).toEqual([{ field: "reportedAt", reason: "text_mismatch", rule: "L6" }]);
+});
+
+test("L6 uses date order elsewhere on the page and rejects both reversed dates", () => {
+  for (const [other, correct, wrong] of [
+    ["23/03/2025", "2025-03-04", "2025-04-03"],
+    ["03/23/2025", "2025-04-03", "2025-03-04"],
+  ] as const) {
+    const pages = ["DOB: " + other + "\nCollected: 04/03/2025"];
+    expect(checkPrinted(pages, { rows: [], collectedAt: correct }).rejectedDates).toEqual([]);
+    expect(
+      checkPrinted(pages, { rows: [], collectedAt: wrong, dateAmbiguous: true }).rejectedDates,
+    ).toEqual([{ field: "collectedAt", reason: "text_mismatch", rule: "L6" }]);
+  }
+  expect(
+    checkPrinted(["Collected: 2025-03-12\nReported: 2025-03-11"], {
+      rows: [],
+      collectedAt: "2025-03-12",
+      reportedAt: "2025-03-11",
+    }).rejectedDates,
+  ).toEqual(
+    ["collectedAt", "reportedAt"].map((field) => ({ field, reason: "text_mismatch", rule: "L6" })),
+  );
+});
+
+test("L7 excludes labelled identities and names embedded in longer fields", () => {
+  const read = { rows: [], labName: "Example Lab" };
+  for (const label of ["Requested by", "Referred by", "Doctor", "Patient", "Name", "Client"]) {
+    for (const text of [label + ": Example Lab", "Order 1     " + label + ":    Example Lab"])
+      expect(checkPrinted([text], read).labNameRemoved, text).toBe(true);
+  }
+  expect(checkPrinted(["The Example Lab Centre"], read).labNameRemoved).toBe(true);
+  expect(checkPrinted(["Other field     Example Lab"], read).labNameRemoved).toBe(false);
+  expect(checkPrinted(["Example Lab - Central"], read).labNameRemoved).toBe(false);
+});
+
+test("R2 tracks serials, specimen prefixes, split values and both column blocks independently", () => {
+  const miss = { page: 1, line: 1, rule: "R2", reason: "low_coverage" };
+  for (const text of [
+    "1. Creatinine 4.2",
+    "Sr. Potassium 7.1",
+    "S. Potassium 7.1",
+    "Creatinine\n4.2",
+  ])
+    expect(checkPrinted([text], { rows: [] }).misses, text).toEqual([miss]);
+  const pages = ["Urea 30 mg/dL 10-50        Creatinine 4.2 mg/dL 0.5-1.2"];
+  const rows: PrintedRow[] = [
+    ["Urea", 30, "mg/dL", "10-50", 1],
+    ["Creatinine", 4.2, "mg/dL", "0.5-1.2", 1],
+  ];
+  expect(checkPrinted(pages, { rows: [] }).misses).toEqual([miss, miss]);
+  for (const row of rows) expect(checkPrinted(pages, { rows: [row] }).misses).toEqual([miss]);
+  expect(checkPrinted(pages, { rows })).toEqual({
+    rejectedRows: [],
+    rejectedDates: [],
+    misses: [],
+    labNameRemoved: false,
+  });
 });
