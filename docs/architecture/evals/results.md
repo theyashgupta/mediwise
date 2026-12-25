@@ -4,7 +4,7 @@
 
 - Question: does a new agent that reads only the repository follow the pattern?
 - Model: `claude-sonnet-5-6`, 5 sessions for each eval, one session at a time.
-- Application code: `main` at `6b005b38`. Runner: branch commit `d793c1c9`.
+- Application code under test: `main` at `6b005b38`.
 - Spend: 2.01 USD for the backend evals. The cap was 5 USD. The web evals cost 0 USD.
 - Lint, typecheck, Prettier, build, Knip and the comment ratchet are **NOT SCORED**. They run only in GitHub CI, and the eval output never goes to CI. A result that fails one of them can pass an eval.
 
