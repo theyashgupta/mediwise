@@ -18,7 +18,7 @@
 | W1, new web page | none | NOT RUN | 5 of 5 | NOT RUN | none | 0 USD |
 | W2, refresh after delete | none | NOT RUN | 4 of 5 | NOT RUN | none | 0 USD |
 
-**The E2 check changed after the results were known.** The original score is the score of the paid run. The changed score comes from the same five saved diffs, with no new session.
+**The E2 check changed after the results were known.** The original score is the score of the paid run. The changed score comes from the same five saved diffs, with no new session. Each diff was replayed on its own, and the total was added by hand.
 
 ## Cause of the E2 failures
 
