@@ -53,10 +53,10 @@ The architecture checks below run in `apps/web/src/architecture.test.ts`.
 
 | Gate                              | What it checks                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`                       | ESLint checks layer imports, wrapped controls, client packages and imports of `render` in container tests.             |
-| `pnpm lint`                       | ESLint checks for missing locale arguments in specific calls. It does not check the locale value.                      |
-| `pnpm lint`                       | In `.tsx`, ESLint checks JSX style attributes and whole hex colour literals. See the web rules for exceptions.         |
-| `web/data-layer`                  | ESLint restricts imports of module hooks in components and module APIs in containers.                                  |
+| `pnpm lint`                       | ESLint checks layer imports, wrapped controls and imports of `render` in container tests.                              |
+| `pnpm lint`                       | ESLint checks missing, literal and browser locales, Intl aliases and date methods.                                     |
+| `pnpm lint`                       | ESLint checks JSX styles, hex colours, colour functions and numbered Tailwind palettes in web code.                    |
+| `web/data-layer`                  | ESLint checks direct API imports, hook imports by path or name, and client package imports and uses.                   |
 | `local/comments-jsdoc-only`       | ESLint checks comment syntax and placement.                                                                            |
 | `sourceEntries`                   | The test checks file and folder names directly under `apps/web/src/`.                                                  |
 | `WA1`, `WA2`                      | The test checks module paths. Each test has a matching source file beside it.                                          |
@@ -64,8 +64,12 @@ The architecture checks below run in `apps/web/src/architecture.test.ts`.
 | `WA6`, `tags`, `WL5`              | The test counts ESLint directives by rule, Knip tags and router test imports of Supabase.                              |
 | `WA7`, route snapshots            | Routes use imported options. Snapshots check full paths, route IDs and option bindings.                                |
 | `uiHashes` snapshot               | The test compares each file in `components/ui/` with its recorded hash.                                                |
-| `WA9`                             | The test detects explicit response types in specific expressions and declarations.                                     |
-| `json`                            | The test checks direct `.json()` calls in module API files against the legacy list.                                    |
+| `WA9`                             | The test checks API types, query data types and return annotations on query and mutation options.                      |
+| `json`                            | The test counts body reads and JSON references in module APIs. It permits `JSON.stringify`.                            |
+| `apiExports`                      | The test checks index statements and re-exports. It blocks API imports via indexes in containers and components.       |
+| Library and package pins          | The test checks library exports and packages that production code imports by value.                                    |
+| Network APIs                      | ESLint restricts browser network APIs by layer. See the web module rules for exceptions.                               |
+| `pnpm test:gates`                 | Both `check` and `test` run the merge-base checks and the repository source scan outside Turbo.                        |
 | Legacy lists                      | The test rejects new or stale entries. The architecture and production Knip lists exclude `year-review` and its route. |
 | Merge base with `origin/main`     | No rule total or web comment baseline can increase.                                                                    |
 | `verifyKnip`                      | The test compares all of `knip.json` except `workspaces["apps/api"]`.                                                  |
@@ -74,6 +78,8 @@ The architecture checks below run in `apps/web/src/architecture.test.ts`.
 | `pnpm deadcode`                   | Knip checks unused code. The production check rejects new or stale findings and a higher total.                        |
 | `pnpm comment:ratchet`            | The web comment count must match `apps/web/comment-baseline.json`.                                                     |
 | `pnpm size`                       | The script checks web bundle sizes against `scripts/bundle-size.json`.                                                 |
+
+See [what these checks cannot see](.claude/rules/web-modules.md#what-these-checks-cannot-see).
 
 ## Personal data
 

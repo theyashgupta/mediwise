@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join, relative, sep, posix } from "node:path";
 import ts from "typescript";
 import { expect, test } from "vitest";
 
@@ -219,10 +219,86 @@ function method(expression: ts.Expression) {
   return ts.isIdentifier(expression) ? expression.text : "";
 }
 
+function bodyRead(node: ts.Node) {
+  if (ts.isIdentifier(node) && node.text === "JSON") {
+    const parent = node.parent;
+    return !(
+      (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
+      parent.expression === node &&
+      method(parent) === "stringify"
+    );
+  }
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+    return ["json", "text"].includes(method(node));
+  if (ts.isBindingElement(node) && !node.dotDotDotToken && ts.isObjectBindingPattern(node.parent)) {
+    const owner = node.parent.parent;
+    if (ts.isParameter(owner) && owner.type) return false;
+    return ["json", "text"].includes(
+      (node.propertyName ?? node.name).getText().replace(/^["']|["']$/g, ""),
+    );
+  }
+  if (
+    (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+    ts.isObjectLiteralExpression(node.parent)
+  ) {
+    const assignment = node.parent.parent;
+    return (
+      ts.isBinaryExpression(assignment) &&
+      assignment.left === node.parent &&
+      ["json", "text"].includes(node.name.getText().replace(/^["']|["']$/g, ""))
+    );
+  }
+  return false;
+}
+
+function hookTypes(tree: ts.SourceFile) {
+  const local = new Set<string>();
+  function collect(node: ts.Node) {
+    if (
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      (ts.isClassDeclaration(node) && node.name)
+    )
+      local.add(node.name!.text);
+    ts.forEachChild(node, collect);
+  }
+  collect(tree);
+  function written(node: ts.Node): boolean {
+    return (
+      ts.isTypeLiteralNode(node) ||
+      (ts.isTypeReferenceNode(node) && local.has(node.typeName.getText())) ||
+      !!ts.forEachChild(node, written)
+    );
+  }
+  return (node: ts.Node) => {
+    if (ts.isCallExpression(node) || ts.isExpressionWithTypeArguments(node))
+      return (
+        /^(?:get|set|ensure|fetch|prefetch)(?:Infinite)?Quer(?:y|ies)(?:Data|State)?$/.test(
+          method(node.expression),
+        ) && node.typeArguments?.some(written)
+      );
+    if (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) {
+      if (!node.name || !/^(queryFn|mutationFn)$/.test(node.name.getText())) return false;
+      if (node.type) return true;
+      const value = ts.isVariableDeclaration(node) ? node.initializer : undefined;
+      return !!value && ts.isFunctionLike(value) && !!value.type;
+    }
+    if (!ts.isFunctionLike(node) || !node.type) return false;
+    const owner = ts.isPropertyAssignment(node.parent) ? node.parent : node;
+    if (!ts.isPropertyAssignment(owner) && !ts.isMethodDeclaration(owner)) return false;
+    return (
+      ts.isObjectLiteralExpression(owner.parent) &&
+      /^(queryFn|mutationFn|select)$/.test(owner.name.getText().replace(/^["']|["']$/g, ""))
+    );
+  };
+}
+
 function inspect(tree: ts.SourceFile) {
   const file = tree.fileName;
   const api = /^modules\/[^/]+\/api\.ts$/.test(file);
   const imports = bindings(tree);
+  const checkHook = file.includes("/hooks/") ? hookTypes(tree) : undefined;
+  const dynamic: string[] = [];
   const disables: string[] = [];
   const json: string[] = [];
   const aliases = new Map<string, string>();
@@ -263,7 +339,29 @@ function inspect(tree: ts.SourceFile) {
       const name = target(node.initializer);
       if (["request", "useQuery", "useMutation"].includes(name)) aliases.set(node.name.text, name);
     }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const arg = node.arguments[0];
+      if (arg && ts.isStringLiteralLike(arg)) dynamic.push(arg.text);
+    }
+    if (api && bodyRead(node)) {
+      const call = node.parent;
+      const fn = ts.findAncestor(node, ts.isFunctionDeclaration);
+      const body = fn?.body?.statements;
+      const guarded =
+        ts.isCallExpression(call) &&
+        call.expression === node &&
+        node.getText() === "res.json" &&
+        body?.at(-1) === call.parent &&
+        ts.isReturnStatement(call.parent) &&
+        body.at(-2)?.getText() === "if (!res.ok) throw new Error(`HTTP ${res.status}`);";
+      json.push(guarded && fn?.name ? fn.name.text : "unchecked");
+    }
     if (!file.startsWith("lib/")) {
+      if (
+        (api && (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node))) ||
+        checkHook?.(node)
+      )
+        responses++;
       if (
         ts.isAsExpression(node) ||
         ts.isTypeAssertionExpression(node) ||
@@ -291,14 +389,6 @@ function inspect(tree: ts.SourceFile) {
         if (ts.isCallExpression(node)) {
           if (name === "json" && !ts.isIdentifier(node.expression)) {
             if (!api || node.typeArguments?.length) responses++;
-            if (api) {
-              const fn = ts.findAncestor(node, ts.isFunctionDeclaration);
-              const body = fn?.body?.statements;
-              const guarded =
-                body?.at(-1) === node.parent &&
-                body.at(-2)?.getText() === "if (!res.ok) throw new Error(`HTTP ${res.status}`);";
-              json.push(guarded && fn?.name ? fn.name.text : "unchecked");
-            }
           }
           const callback = node.arguments[0];
           if (
@@ -314,7 +404,137 @@ function inspect(tree: ts.SourceFile) {
     for (const child of node.getChildren(tree)) visit(child);
   }
   visit(tree);
-  return { hosts, disables, tags, responses, json };
+  return { hosts, disables, tags, responses, json, dynamic };
+}
+
+function resolveSource(file: string, path: string) {
+  const clean = path.split(/[?#]/)[0]!;
+  const target = clean.startsWith(".")
+    ? posix.join(posix.dirname(file), clean)
+    : clean.replace(/^(?:@|\/src)\//, "");
+  return posix
+    .normalize(target)
+    .replace(/\.[jt]sx?$/, "")
+    .replace(/\/index$|\/$/, "");
+}
+
+type Reference = { source: string; names: string[] };
+function moduleReferences(tree: ts.SourceFile, dynamic: string[]) {
+  const references: Reference[] = dynamic.map((source) => ({ source, names: ["*"] }));
+  const imports = new Map<string, string>();
+  const exports: string[] = [];
+  const fromApi: string[] = [];
+  const ownModule = tree.fileName.split("/").slice(0, 2).join("/");
+  const index = /^modules\/[^/]+\/index\.ts$/.test(tree.fileName);
+  let violations = 0;
+  function record(name: string, source?: string) {
+    exports.push(name);
+    if (!source) return;
+    const target = resolveSource(tree.fileName, source);
+    if (target === ownModule + "/api") fromApi.push(name);
+    else if (
+      target.startsWith("modules/") &&
+      target !== ownModule &&
+      !target.startsWith(ownModule + "/")
+    )
+      violations++;
+  }
+  function importedSource(value?: ts.Expression) {
+    while (
+      value &&
+      (ts.isPropertyAccessExpression(value) ||
+        ts.isElementAccessExpression(value) ||
+        ts.isParenthesizedExpression(value) ||
+        ts.isNonNullExpression(value) ||
+        ts.isAsExpression(value) ||
+        ts.isSatisfiesExpression(value))
+    )
+      value = value.expression;
+    return value && ts.isIdentifier(value) ? imports.get(value.text) : undefined;
+  }
+  function variable(name: ts.BindingName, source?: string) {
+    if (ts.isIdentifier(name)) {
+      record(name.text, source);
+    } else {
+      for (const item of name.elements) if (ts.isBindingElement(item)) variable(item.name, source);
+    }
+  }
+  for (const item of tree.statements) {
+    if (!ts.isImportDeclaration(item) || !ts.isStringLiteral(item.moduleSpecifier)) continue;
+    const source = item.moduleSpecifier.text;
+    const clause = item.importClause;
+    if (clause?.isTypeOnly) continue;
+    const names: string[] = [];
+    if (clause?.name) {
+      names.push("default");
+      imports.set(clause.name.text, source);
+    }
+    const group = clause?.namedBindings;
+    if (group && ts.isNamespaceImport(group)) {
+      names.push("*");
+      imports.set(group.name.text, source);
+    }
+    if (group && ts.isNamedImports(group))
+      for (const spec of group.elements)
+        if (!spec.isTypeOnly) {
+          names.push((spec.propertyName ?? spec.name).text);
+          imports.set(spec.name.text, source);
+        }
+    if (names.length || !group || (ts.isNamedImports(group) && !group.elements.length))
+      references.push({ source, names });
+  }
+  for (const item of tree.statements) {
+    if (!ts.isVariableStatement(item)) continue;
+    for (const decl of item.declarationList.declarations) {
+      const source = importedSource(decl.initializer);
+      if (source && ts.isIdentifier(decl.name)) imports.set(decl.name.text, source);
+    }
+  }
+  for (const item of tree.statements) {
+    const before = violations;
+    if (ts.isExportDeclaration(item)) {
+      const source =
+        item.moduleSpecifier && ts.isStringLiteral(item.moduleSpecifier)
+          ? item.moduleSpecifier.text
+          : undefined;
+      const group = item.exportClause;
+      const names: string[] = [];
+      if (group && ts.isNamedExports(group)) {
+        for (const spec of group.elements) {
+          const name = (spec.propertyName ?? spec.name).text;
+          if (item.isTypeOnly || spec.isTypeOnly) exports.push(spec.name.text);
+          else {
+            names.push(name);
+            record(spec.name.text, source ?? imports.get(name));
+          }
+        }
+      } else if (item.isTypeOnly) exports.push(group?.name.text ?? "*");
+      else {
+        names.push("*");
+        record(group?.name.text ?? "*", source);
+      }
+      if (source && names.length) references.push({ source, names });
+    } else if (ts.isExportAssignment(item)) record("default", importedSource(item.expression));
+    else if (
+      ts.canHaveModifiers(item) &&
+      ts.getModifiers(item)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      if (ts.getModifiers(item)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword))
+        record("default");
+      else if (ts.isVariableStatement(item))
+        for (const decl of item.declarationList.declarations)
+          variable(decl.name, importedSource(decl.initializer));
+      else if ("name" in item && item.name) record((item.name as ts.Node).getText());
+    }
+    if (
+      index &&
+      violations === before &&
+      !ts.isImportDeclaration(item) &&
+      !ts.isExportDeclaration(item)
+    )
+      violations++;
+  }
+  return { references, exports: exports.sort(), fromApi, violations };
 }
 
 function scan(paths: string[], source: (file: string) => string) {
@@ -329,7 +549,13 @@ function scan(paths: string[], source: (file: string) => string) {
     json: [],
     tags: [],
     WL5: [],
+    apiExports: [],
   };
+  const packages = new Set<string>();
+  const lib: Record<string, string[]> = {};
+  const indexes = new Map<string, string[]>();
+  const apiNames = new Map<string, string[]>();
+  const consumers = new Map<string, Reference[]>();
   const routes: Record<string, string[]> = {};
   for (const file of paths) {
     const add = (rule: string, count = 1) => hits[rule]!.push(file + "#" + count);
@@ -344,7 +570,30 @@ function scan(paths: string[], source: (file: string) => string) {
       add("WA2");
     const text = source(file);
     const tree = parse(file, text);
-    const { hosts, disables, tags, responses, json } = inspect(tree);
+    const { hosts, disables, tags, responses, json, dynamic } = inspect(tree);
+    const info = moduleReferences(tree, dynamic);
+    if (!testFile && !file.startsWith("test/")) {
+      for (const { source } of info.references) {
+        if (!/^(?:[./]|@\/)/.test(source))
+          packages.add(
+            source
+              .split(/[?#]/)[0]!
+              .split("/")
+              .slice(0, source.startsWith("@") ? 2 : 1)
+              .join("/"),
+          );
+      }
+      if (file.startsWith("lib/")) lib[file] = info.exports;
+    }
+    if (file.startsWith("modules/")) {
+      const module = file.split("/").slice(0, 2).join("/");
+      let count = info.violations;
+      if (file === module + "/index.ts") indexes.set(module, info.fromApi);
+      else if (file === module + "/api.ts") apiNames.set(module, info.exports);
+      else count += info.fromApi.length;
+      if (count) add("apiExports", count);
+      if (/\/(containers|components)\//.test(file)) consumers.set(file, info.references);
+    }
     const occurrences = new Map<string, number>();
     for (const rule of disables) {
       const n = (occurrences.get(rule) ?? 0) + 1;
@@ -374,7 +623,23 @@ function scan(paths: string[], source: (file: string) => string) {
       if (!info.thin) add("WA7", info.violations);
     }
   }
-  return { hits, routes };
+  for (const [file, refs] of consumers) {
+    for (const { source, names } of refs) {
+      const target = resolveSource(file, source);
+      const exposed = indexes.get(target);
+      if (!exposed?.length) continue;
+      if (
+        names.some(
+          (name) =>
+            name === "*" ||
+            exposed.includes(name) ||
+            (exposed.includes("*") && (apiNames.get(target)?.includes(name) ?? true)),
+        )
+      )
+        hits.apiExports!.push(file + "#1");
+    }
+  }
+  return { hits, routes, lib, packages: [...packages].sort() };
 }
 const current = scan(files, read);
 
@@ -600,6 +865,7 @@ const legacy: Record<string, Record<string, string>> = {
     "modules/payments/api.ts#getOrder#1": "request() would change the error that getOrder throws.",
     "modules/payments/api.ts#getPacks#1": "request() would change the error that getPacks throws.",
   },
+  apiExports: {},
   WL5: {
     "app/router.test.tsx#1":
       "The router test needs direct session access to verify a public visit leaves the user signed out.",
@@ -1034,3 +1300,247 @@ test("the sweep reports missing images on either side and changed pixels", () =>
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+test("body reads include references and destructuring but exclude request fields", () => {
+  const check = (code: string) => fixture("modules/a/api.ts", code).json;
+  for (const code of [
+    "res.json.call(res)",
+    "res.json.bind(res)",
+    'res["json"]',
+    "await res.text()",
+    "const {json:read}=res",
+    "const {text}: Response=res",
+    "promise.then(({json})=>json())",
+    "({text}=res)",
+    "JSON.parse(body)",
+    'JSON["parse"](body)',
+    "const parser=JSON",
+  ])
+    expect(check(code)).toHaveLength(1);
+  expect(check("JSON.stringify(input)")).toEqual([]);
+  expect(check('send({param,json}); const x: Input["json"]=json')).toEqual([]);
+  expect(check("function save({profileId, json}: Input){send({profileId,json})}")).toEqual([]);
+  expect(check("const save=({text:body}: Input)=>send(body)")).toEqual([]);
+  expect(check("res.json();res.text()")).toHaveLength(2);
+});
+
+test("hooks infer query data or use imported types", () => {
+  const hook = (code: string) => fixture("modules/a/hooks/use-a.ts", code).WA9;
+  for (const code of ["type A={}", "interface A {}"])
+    expect(fixture("modules/a/api.ts", code).WA9).toHaveLength(1);
+  for (const code of [
+    "queryClient.setQueryData<{id:string}>(key,x)",
+    "interface A{};client.getQueryData<A[]>(key)",
+    "type A={};queryClient.getQueriesData<A>()",
+  ])
+    expect(hook(code)).toHaveLength(1);
+  const imported = 'import type {A} from "../types"; queryClient.setQueryData<A[]>(key,x)';
+  expect(hook(imported)).toEqual([]);
+});
+
+test.each<[string, boolean]>([
+  ["const queryFn=():A=>x", true],
+  ["const mutationFn=():A=>x", true],
+  ["const select=(id:string):void=>save(id)", false],
+  ["const queryFn=function():A{return x}", true],
+  ["const mutationFn=function():A{return x}", true],
+  ["const select=function():A{return x}", false],
+  ["const queryFn:()=>A=()=>x", true],
+  ["const mutationFn:()=>A=()=>x", true],
+  ["const select:()=>A=()=>x", false],
+  ["function queryFn():A{return x}", true],
+  ["function mutationFn():A{return x}", true],
+  ["function select():A{return x}", false],
+  ["useQuery({queryFn:():A=>x})", true],
+  ["useMutation({mutationFn:():A=>x})", true],
+  ["useQuery({select:():A=>x})", true],
+  ["useQuery({queryFn:function():A{return x}})", true],
+  ["useMutation({mutationFn:function():A{return x}})", true],
+  ["useQuery({select:function():A{return x}})", true],
+  ["useQuery({queryFn():A{return x}})", true],
+  ["useMutation({mutationFn():A{return x}})", true],
+  ["useQuery({select(x):A{return x}})", true],
+  ["const queryFn=()=>x", false],
+  ["const mutationFn=(id:string)=>save(id)", false],
+  ["const select=x=>x", false],
+  ["const queryFn=function(){return x}", false],
+  ["const mutationFn=function(){return x}", false],
+  ["const select=function(){return x}", false],
+  ["function queryFn(){return x}", false],
+  ["function mutationFn(){return x}", false],
+  ["function select(x){return x}", false],
+  ["useQuery({queryFn:()=>x})", false],
+  ["useMutation({mutationFn:()=>x})", false],
+  ["useQuery({select:x=>x})", false],
+  ["useQuery({queryFn:function(){return x}})", false],
+  ["useMutation({mutationFn:function(){return x}})", false],
+  ["useQuery({select:function(x){return x}})", false],
+  ["useQuery({queryFn(){return x}})", false],
+  ["useMutation({mutationFn(){return x}})", false],
+  ["useQuery({select(x){return x}})", false],
+  ["useQuery({other():A{return x}})", false],
+])("WA9 checks callback return types in %s", (code, rejected) => {
+  const file = "modules/a/hooks/use-a.ts";
+  expect(fixture(file, code).WA9).toEqual(rejected ? [file + "#1"] : []);
+});
+
+const direct = 'export {guard} from "./api"; export {useSession} from "./hooks/use-session"';
+const star = 'export * from "./api"';
+const container = "modules/b/containers/b-container.tsx";
+const containerTest = "modules/b/containers/b-container.test.tsx";
+const component = "modules/b/components/card.tsx";
+const componentTest = "modules/b/components/card.test.tsx";
+const ownContainer = "modules/auth/containers/login-container.tsx";
+const ownComponent = "modules/auth/components/view.tsx";
+const otherIndex = "modules/b/index.ts";
+const otherHook = "modules/b/hooks/use-data.ts";
+const authHook = "modules/auth/hooks/use-data.ts";
+const named = 'import {guard} from "@/modules/auth"';
+const renamed = 'import {guard as check} from "../../auth/index.ts"';
+const namespace = 'import * as auth from "@/modules/auth"';
+const dynamic = "await import(`@/modules/auth`)";
+const alias = 'import {check} from "@/modules/auth"';
+const ownIndex = 'import {guard} from "../index"';
+const sibling = 'import {Card} from "../components/card"';
+const forward = 'export {guard} from "@/modules/auth"';
+const forwardAll = 'export * from "@/modules/auth"';
+const forwardAlias = 'import {guard as g} from "@/modules/auth"; export {g as check}';
+const forwardMember = 'import * as auth from "@/modules/auth"; export const check=auth.guard';
+const forwardType = 'export type {A} from "@/modules/auth"';
+
+type ApiExportCase = [string, string, string, "pass" | "consumer" | "index" | "both"];
+test.each<ApiExportCase>([
+  [direct, container, named, "consumer"],
+  [direct, container, renamed, "consumer"],
+  [direct, container, namespace, "consumer"],
+  [direct, container, dynamic, "consumer"],
+  [star, containerTest, named, "consumer"],
+  [star, containerTest, renamed, "consumer"],
+  [star, containerTest, namespace, "consumer"],
+  [star, containerTest, dynamic, "consumer"],
+  [direct, component, named, "consumer"],
+  [direct, componentTest, renamed, "consumer"],
+  [star, component, namespace, "consumer"],
+  [star, componentTest, dynamic, "consumer"],
+  [direct, ownContainer, named, "consumer"],
+  [direct, ownContainer, ownIndex, "consumer"],
+  [direct, ownComponent, named, "consumer"],
+  [direct, ownComponent, ownIndex, "consumer"],
+  [direct, "modules/auth/components/view.test.tsx", ownIndex, "consumer"],
+  [direct, "modules/auth/containers/login-container.test.tsx", named, "consumer"],
+  [direct, ownContainer, sibling, "pass"],
+  [direct, ownComponent, sibling, "pass"],
+  ['export {guard as check} from "./api"', container, alias, "consumer"],
+  ['import {guard as g} from "./api"; export {g as check}', container, alias, "consumer"],
+  ['import {guard as g} from "./api"; export {g as check}', component, alias, "consumer"],
+  ['import {guard} from "./api"; export const check=guard', container, alias, "both"],
+  ['import * as api from "./api"; export const check=api.guard', container, alias, "both"],
+  ['import {guard} from "./api"; const check=guard; export {check}', container, alias, "both"],
+  ['import {guard} from "./api"; export const api={guard}', container, "", "index"],
+  ['import {guard} from "./api"; export const load=()=>guard()', container, "", "index"],
+  ["const local=1", component, "", "index"],
+  ["export function load(){}", component, "", "index"],
+  ["export default {}", component, "", "index"],
+  ["run()", component, "", "index"],
+  ['import {guard} from "./api"; export {guard}', otherHook, named, "pass"],
+  [direct, container, 'import {useSession} from "@/modules/auth"', "pass"],
+  [direct, component, 'import type {guard} from "@/modules/auth"', "pass"],
+  ['export {guard as requireSession} from "./api"', "routes/_app.tsx", guard, "pass"],
+  [direct, "modules/auth/config/x.ts", 'export {guard} from "../api"', "consumer"],
+  [direct, "modules/auth/types.ts", 'export type {A} from "../api"', "pass"],
+  [direct, otherHook, forward, "consumer"],
+  [direct, otherHook, forwardAll, "consumer"],
+  [direct, otherHook, forwardAlias, "consumer"],
+  [direct, otherHook, forwardMember, "consumer"],
+  [direct, otherHook, named, "pass"],
+  [direct, otherHook, forwardType, "pass"],
+  [direct, otherIndex, forward, "consumer"],
+  [direct, otherIndex, forwardAll, "consumer"],
+  [direct, otherIndex, forwardAlias, "consumer"],
+  [direct, otherIndex, forwardMember, "consumer"],
+  [direct, otherIndex, named, "pass"],
+  [direct, otherIndex, forwardType, "pass"],
+  [direct, otherIndex, 'export {guard} from "../auth/index.ts"', "consumer"],
+  [direct, authHook, 'import {getMe} from "../api"; export const load=getMe', "consumer"],
+  [direct, authHook, 'import * as api from "../api"; export const load=api["getMe"]', "consumer"],
+  [direct, authHook, 'import {getMe} from "../api"; export const me=getMe()', "pass"],
+])("apiExports checks %s with %s using %s", (index, file, code, expected) => {
+  const sources: Record<string, string> = {
+    [file]: code,
+    "modules/auth/index.ts": index,
+    "modules/auth/api.ts": "export function guard(){}; export function getMe(){}",
+  };
+  const hits = scan(Object.keys(sources), (path) => sources[path]!).hits.apiExports!;
+  const entries: string[] = [];
+  if (expected === "index" || expected === "both") entries.push("modules/auth/index.ts#1");
+  if (expected === "consumer" || expected === "both") entries.push(file + "#1");
+  expect(hits.sort()).toEqual(entries.sort());
+});
+
+test("the library exposes only the approved files and names", () => {
+  const pins = {
+    "lib/api.ts": ["api", "request", "send"],
+    "lib/supabase.ts": ["supabase"],
+    "lib/utils.ts": ["cn"],
+  };
+  expect(current.lib).toEqual(pins);
+  const changed = (path: string) =>
+    scan([...new Set([...files.filter((f) => f.startsWith("lib/")), path])], (file) =>
+      file === path ? "export function wrapper(){}" : read(file),
+    ).lib;
+  expect(changed("lib/api.ts")).not.toEqual(pins);
+  expect(changed("lib/new.ts")).not.toEqual(pins);
+  expect(changed("lib/new.test.ts")).toEqual(pins);
+});
+test("production value imports use known packages", () => {
+  const check = (code: string) => scan(["lib/x.ts"], () => code).packages;
+  expect(check('import type { A } from "axios"; export {type A} from "axios"')).toEqual([]);
+  expect(check('import x from "axios"; import("@supabase/postgrest-js/sub")')).toEqual([
+    "@supabase/postgrest-js",
+    "axios",
+  ]);
+  const pins = [
+    "@hookform/resolvers",
+    "@mediwise/shared",
+    "@supabase/auth-js",
+    "@tanstack/react-query",
+    "@tanstack/react-router",
+    "class-variance-authority",
+    "cn",
+    "hono",
+    "lucide-react",
+    "next-themes",
+    "radix-ui",
+    "react",
+    "react-dom",
+    "react-hook-form",
+    "recharts",
+    "sonner",
+    "zod",
+  ];
+  expect(current.packages).toEqual(pins);
+  for (const pkg of ["axios", "@supabase/postgrest-js"])
+    expect([...current.packages, ...check(`export * from "${pkg}"`)]).not.toEqual(pins);
+});
+
+test("cached tests require the merge-base checks and the source scan outside Turbo", () => {
+  const { scripts } = JSON.parse(read("../../../package.json"));
+  const { tasks } = JSON.parse(read("../../../turbo.json"));
+  const web = "pnpm --filter @mediwise/web exec vitest run src/architecture.test.ts";
+  const api = "pnpm --filter @mediwise/api exec vitest run src/module-boundaries.test.ts";
+  const scans = readdirSync(join(root, "../../api/src"), { withFileTypes: true }).filter(
+    (entry) => entry.isFile() && entry.name.endsWith("-unconnected.test.ts"),
+  );
+  expect(scans).toHaveLength(1);
+  const sourceScan = `src/${scans[0]!.name}`;
+  function verify(commands: Record<string, string>, tasks: Record<string, { cache?: boolean }>) {
+    if (["web", "api"].every((app) => tasks["@mediwise/" + app + "#test"]?.cache === false)) return;
+    for (const name of ["check", "test"])
+      expect(commands[name]?.split(" && ")).toContain("pnpm test:gates");
+    expect(commands["test:gates"]?.split(" && ")).toEqual([web, `${api} ${sourceScan}`]);
+  }
+  verify(scripts, tasks);
+  expect(() => verify({ ...scripts, "test:gates": `${web} && ${api}` }, {})).toThrow();
+  for (const name of ["check", "test", "test:gates"])
+    expect(() => verify({ ...scripts, [name]: "turbo run test" }, {})).toThrow();
+});
