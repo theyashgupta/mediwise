@@ -1,13 +1,22 @@
 import type { Session } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
-import { defaultLocale, intlTag, isLocale, type Locale, messages } from "@/config/messages";
+import {
+  defaultLocale,
+  intlTag,
+  isLocale,
+  loadHindi,
+  type Locale,
+  messages,
+} from "@/config/messages";
 import { queryClient } from "@/config/query-client";
 import { supabase } from "@/lib/supabase";
 import { tryStorage } from "@/common/utils/try-storage";
 
 const storageKey = "locale";
 const listeners = new Set<() => void>();
-let current: Locale | undefined;
+let current: Locale = defaultLocale;
+let preference: Locale | undefined;
+let accountSave = Promise.resolve();
 
 /**
  * Reads the stored locale, falling back to English.
@@ -24,22 +33,41 @@ function readLocale(): Locale {
   }
 }
 
-/** The active locale, read once from storage. */
+/** The router may already have removed a landing language from the URL before React starts. */
+export function initializeLocale() {
+  return applyLocale(preference ?? readLocale());
+}
+
 export function getLocale() {
-  return (current ??= readLocale());
+  return current;
 }
 
 /**
- * Applies a locale on this device: storage, the `lang` attribute and every `useT` caller.
+ * Save the choice before the import so a reload after a deploy retains it.
  *
  * @remarks
- * `index.html` sets `lang` from the same storage key before first paint. The API writes report text in the
- * locale, so a change refetches every query.
+ * Keep the preference separate from the visible locale while the catalog loads.
+ * Storage can be unavailable even when the landing link specifies a language.
  */
-function applyLocale(locale: Locale) {
-  if (current !== undefined && current !== locale) void queryClient.invalidateQueries();
-  current = locale;
+function rememberLocale(locale: Locale) {
+  preference = locale;
   tryStorage(() => localStorage.setItem(storageKey, locale), undefined);
+}
+
+async function applyLocale(requested: Locale) {
+  preference = requested;
+  let locale = requested;
+  if (locale === "hi") {
+    try {
+      await loadHindi();
+    } catch {
+      locale = defaultLocale;
+    }
+  }
+  if (requested !== preference) return;
+  const changed = current !== locale;
+  current = locale;
+  if (changed) void queryClient.invalidateQueries();
   document.documentElement.lang = locale;
   listeners.forEach((listener) => listener());
 }
@@ -51,9 +79,15 @@ function applyLocale(locale: Locale) {
  * The account copy lives in Supabase `user_metadata`, so another device picks it up at sign-in without a migration.
  */
 export async function setLocale(locale: Locale) {
-  applyLocale(locale);
+  rememberLocale(locale);
+  const save = accountSave.then(() => saveAccountLocale(locale));
+  accountSave = save.catch(() => undefined);
+  await Promise.all([applyLocale(locale), save]);
+}
+
+async function saveAccountLocale(locale: Locale) {
   const { data } = await supabase.auth.getSession();
-  if (data.session && data.session.user.user_metadata.locale !== locale) {
+  if (preference === locale && data.session && data.session.user.user_metadata.locale !== locale) {
     await supabase.auth.updateUser({ data: { locale } });
   }
 }
@@ -69,7 +103,7 @@ export function adoptLangParam(url: URL) {
   const lang = url.searchParams.get("lang");
   if (!isLocale(lang)) return false;
   url.searchParams.delete("lang");
-  applyLocale(lang);
+  rememberLocale(lang);
   return true;
 }
 
@@ -82,11 +116,14 @@ export function adoptLangParam(url: URL) {
 export async function syncLocale(session: Session) {
   const saved: unknown = session.user.user_metadata.locale;
   if (isLocale(saved)) {
-    if (saved !== getLocale()) applyLocale(saved);
+    if (saved !== preference) {
+      rememberLocale(saved);
+      await applyLocale(saved);
+    }
     return;
   }
-  if (getLocale() !== defaultLocale)
-    await supabase.auth.updateUser({ data: { locale: getLocale() } });
+  const locale = preference ?? readLocale();
+  if (locale !== defaultLocale) await supabase.auth.updateUser({ data: { locale } });
 }
 
 export function useLocale() {

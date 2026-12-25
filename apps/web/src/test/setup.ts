@@ -1,3 +1,7 @@
+import { loadHindi } from "@/config/messages";
+
+await loadHindi();
+
 /**
  * Pins the browser language to en-GB, so date and number output does not depend on the machine's ICU default.
  *

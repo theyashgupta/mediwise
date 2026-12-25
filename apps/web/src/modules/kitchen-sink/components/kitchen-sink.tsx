@@ -79,7 +79,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { locales, messages } from "@/config/messages";
+import { locales } from "@/config/messages";
+import { en } from "@/config/messages/en";
+import { hi } from "@/config/messages/hi";
 
 import {
   GlassBadge,
@@ -178,6 +180,7 @@ function Backdrop({ children, className }: { children: ReactNode; className?: st
 }
 
 function Specimens() {
+  const messages = { en, hi };
   const id = useId();
   return (
     <div className="space-y-12 @container">
