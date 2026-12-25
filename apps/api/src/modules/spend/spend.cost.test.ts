@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { stepCostCents } from "./claude-cost.js";
+import { stepCostCents } from "./spend.cost.js";
 
 const none = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 const million = 1_000_000;

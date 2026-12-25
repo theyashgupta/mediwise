@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { doneReportsOf } from "../../db/fragments.js";
+import { doneReportsOf, markerLabName, reportFileNames } from "../../db/fragments.js";
 import {
   episodes,
   profiles,
@@ -11,7 +11,6 @@ import {
   studyMeasurements,
 } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
-import { markerLabName, reportFileNames } from "../reports/index.js";
 
 const reportDate = sql`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)`;
 

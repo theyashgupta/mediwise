@@ -13,6 +13,12 @@ vi.mock("./admin.repo.js", () => ({
   sumLedger: async () => [],
   countChargedQuestions: async () => 0,
   findReportOwner: async () => undefined,
+  listAbandonedReportIds: async () => [abandonedId],
+}));
+
+vi.mock("../credits/credits.repo.js", () => ({ refundReportCredit: async () => {} }));
+vi.mock("../reports/reports.repo.js", () => ({
+  updateReportStatus: async () => {},
 }));
 
 vi.mock("../spend/spend.repo.js", () => ({
@@ -30,6 +36,8 @@ const app = new Hono<AuthEnv>()
 app.onError(handleError);
 
 const reportId = "6f1c2b9e-1d2a-4c3b-9e8f-0a1b2c3d4e5f";
+
+const abandonedId = "6f1c2b9e-1d2a-4c3b-9e8f-0a1b2c3d4e60";
 
 const adminPaths = ["/admin/credits", "/admin/failed-reports"];
 
@@ -71,4 +79,19 @@ test("a date filter that is not a day answers 400", async () => {
     headers: { "x-user": "admin-user" },
   });
   expect(res.status).toBe(400);
+});
+
+test("the admin can release only an abandoned report", async () => {
+  env.ADMIN_USER_ID = "admin-user";
+  const release = (id: string) =>
+    app.request(`/admin/reports/${id}/release`, {
+      method: "POST",
+      headers: { "x-user": "admin-user" },
+    });
+  expect((await release(abandonedId)).status).toBe(204);
+  for (const id of [reportId, "6f1c2b9e-1d2a-4c3b-9e8f-0a1b2c3d4e61"]) {
+    const res = await release(id);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ title: "We could not find this report" });
+  }
 });

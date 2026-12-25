@@ -42,6 +42,9 @@ const envSchema = z
     ANTHROPIC_NARRATIVE_MODEL: z.string().min(1).default("claude-haiku-5-5"),
     ANTHROPIC_FINDINGS_MODEL: z.string().min(1).default("claude-haiku-5-5"),
     ANTHROPIC_ASSISTANT_MODEL: z.string().min(1).default("claude-haiku-5-5"),
+    MEDGEMMA_MODEL: z.string().optional(),
+    MEDGEMMA_BASE_URL: z.string().optional(),
+    MEDGEMMA_CONTEXT: z.string().optional(),
     ASSISTANT_ENABLED: z.stringbool().default(false),
     ASSISTANT_REVIEW: z.stringbool().default(false),
     RUN_WORKER: z.stringbool().default(false),
@@ -80,5 +83,9 @@ const envSchema = z
   }));
 
 export const env = envSchema.parse(
-  Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== "")),
+  Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key, value]) => value !== "" || key.startsWith("MEDGEMMA_"),
+    ),
+  ),
 );

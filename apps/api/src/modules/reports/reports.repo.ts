@@ -1,4 +1,4 @@
-import type { Narrative } from "@mediwise/shared";
+import type { Narrative, ReportStatus } from "@mediwise/shared";
 import {
   and,
   asc,
@@ -17,7 +17,14 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
 import { isAccountDeleted, lockActiveAccount, lockUserCredits } from "../../db/deleted-accounts.js";
 import {
-  creditsLedger,
+  findCreditUsage,
+  markerLabName,
+  openReport,
+  refundHeldCredits,
+  reportColumns,
+  reportFileNames,
+} from "../../db/fragments.js";
+import {
   findings,
   followUps,
   type ReportTranslations,
@@ -30,8 +37,7 @@ import {
   studies,
   studyMeasurements,
 } from "../../db/schema.js";
-import { type Cipher, cipherFor, cipherForProfile, cipherForReport } from "../../db/user-keys.js";
-import { findCreditUsage } from "../credits/index.js";
+import { cipherFor, cipherForProfile, cipherForReport } from "../../db/user-keys.js";
 import type { StepUsage } from "../extraction/index.js";
 
 const ownedBy = (ownerUserId: string) =>
@@ -46,53 +52,6 @@ const unfinishedJobsOf = (reportIds: string[]) =>
     inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
     inArray(jobs.status, ["queued", "running", "paused_budget"]),
   );
-
-export const reportColumns = {
-  id: reports.id,
-  profileId: reports.profileId,
-  status: reports.status,
-  error: reports.error,
-  labName: reports.labName,
-  title: reports.title,
-  titleEdited: reports.titleEdited,
-  collectedAt: reports.collectedAt,
-  reportedAt: reports.reportedAt,
-  dateAmbiguous: reports.dateAmbiguous,
-  score: reports.score,
-  tier: reports.tier,
-  coverage: reports.coverage,
-  verdict: reports.verdict,
-  note: reports.note,
-  markerCount: sql<number>`(select (count(distinct ${reportMarkers}.${sql.identifier("marker_key")}) + count(*) filter (where ${reportMarkers}.${sql.identifier("marker_key")} is null))::int from ${reportMarkers} where ${reportMarkers}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")})`,
-  createdAt: reports.createdAt,
-};
-
-export const openReport =
-  (cipher: Cipher) =>
-  <
-    T extends {
-      title: string | null;
-      note?: string | null;
-      error?: string | null;
-      fileNames?: string[];
-    },
-  >(
-    row: T,
-  ) => ({
-    ...row,
-    title: cipher.decrypt(row.title),
-    ...(row.note !== undefined && { note: cipher.decrypt(row.note) }),
-    ...(row.error !== undefined && { error: cipher.decrypt(row.error) }),
-    ...(row.fileNames && { fileNames: row.fileNames.map(cipher.decrypt) }),
-  });
-
-export const markerLabName = sql<
-  string | null
->`case when ${reportMarkers.reportFileId} is null then ${reports.labName} else ${reportFiles.labName} end`;
-
-export const reportFileNames = sql<
-  string[]
->`coalesce((select array_agg(${reportFiles}.${sql.identifier("name")} order by ${reportFiles}.${sql.identifier("page_index")}) from ${reportFiles} where ${reportFiles}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")} and ${reportFiles}.${sql.identifier("name")} is not null and ${reportFiles}.${sql.identifier("skip_reason")} is null), '{}')`;
 
 export async function findReportById(ownerUserId: string, id: string) {
   const [row] = await db
@@ -598,7 +557,13 @@ export async function queueDraftReport(ownerUserId: string, id: string) {
   });
 }
 
-async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
+type IsUnfinished = (status: ReportStatus) => boolean;
+
+async function deleteOwnedReports(
+  ownerUserId: string,
+  where: SQL | undefined,
+  isUnfinished: IsUnfinished,
+) {
   return db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
     const match = and(where, ownedBy(ownerUserId));
@@ -606,43 +571,31 @@ async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
       .delete(reports)
       .where(match)
       .returning({ id: reports.id, status: reports.status });
-    const unfinished = deleted
-      .filter(({ status }) => status === "queued" || status === "paused" || status === "failed")
-      .map(({ id }) => id);
-    if (unfinished.length > 0) {
-      const charged = await tx
-        .select({ reportId: creditsLedger.reportId })
-        .from(creditsLedger)
-        .where(
-          and(eq(creditsLedger.userId, ownerUserId), inArray(creditsLedger.reportId, unfinished)),
-        )
-        .groupBy(creditsLedger.reportId)
-        .having(sql`sum(${creditsLedger.delta}) < 0`);
-      if (charged.length > 0) {
-        await tx.insert(creditsLedger).values(
-          charged.map(({ reportId }) => ({
-            userId: ownerUserId,
-            reportId,
-            delta: 1,
-            reason: "refund" as const,
-          })),
-        );
-      }
-    }
+    const unfinished = deleted.filter(({ status }) => isUnfinished(status)).map(({ id }) => id);
+    await refundHeldCredits(tx, ownerUserId, unfinished);
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
     return { deletedCount: ids.length };
   });
 }
 
-export async function deleteReport(ownerUserId: string, id: string) {
-  return deleteOwnedReports(ownerUserId, and(eq(reports.id, id), ne(reports.status, "processing")));
+export async function deleteReport(ownerUserId: string, id: string, isUnfinished: IsUnfinished) {
+  return deleteOwnedReports(
+    ownerUserId,
+    and(eq(reports.id, id), ne(reports.status, "processing")),
+    isUnfinished,
+  );
 }
 
-export async function deleteDraftsCreatedBefore(ownerUserId: string, before: Date) {
+export async function deleteDraftsCreatedBefore(
+  ownerUserId: string,
+  before: Date,
+  isUnfinished: IsUnfinished,
+) {
   return deleteOwnedReports(
     ownerUserId,
     and(eq(reports.status, "draft"), lt(reports.createdAt, before)),
+    isUnfinished,
   );
 }
 

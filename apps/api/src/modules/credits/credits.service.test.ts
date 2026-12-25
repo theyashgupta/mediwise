@@ -1,6 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 const edge = vi.hoisted(() => ({
+  held: 0,
+  balance: 0,
   pages: [] as { users: { id: string; email?: string }[] }[],
   error: null as Error | null,
   grants: [] as { userId: string; delta: number; note: string }[],
@@ -19,12 +21,26 @@ vi.mock("../../lib/supabase.js", () => ({
   },
 }));
 vi.mock("./credits.repo.js", () => ({
+  debitReportCredit: async (
+    _reportId: string,
+    isHeld: (held: number) => boolean,
+    insufficientBalance: (balance: number) => boolean,
+  ) => {
+    if (isHeld(edge.held)) return true;
+    if (insufficientBalance(edge.balance)) return false;
+    edge.balance--;
+    return true;
+  },
+  refundReportCredit: async (_reportId: string, skipRefund: (held: number) => boolean) => {
+    if (!skipRefund(edge.held)) edge.balance++;
+  },
   insertGrant: async (userId: string, delta: number, note: string) => {
     edge.grants.push({ userId, delta, note });
   },
 }));
 
-const { findUserIdByEmail, grantCredits } = await import("./credits.service.js");
+const { findUserIdByEmail } = await import("../../lib/supabase-users.js");
+const { chargeReport, grantCredits, refundReport } = await import("./credits.service.js");
 
 /** Makes a full page of 1000 accounts, so the lookup asks for the next page. */
 function fullPage(prefix: string) {
@@ -37,6 +53,8 @@ function fullPage(prefix: string) {
 }
 
 beforeEach(() => {
+  edge.balance = 0;
+  edge.held = 0;
   edge.pages = [];
   edge.error = null;
   edge.grants = [];
@@ -61,4 +79,26 @@ test("a Supabase error stops the lookup", async () => {
   edge.error = new Error("service unavailable");
 
   await expect(findUserIdByEmail("arjun.demo@example.com")).rejects.toThrow("service unavailable");
+});
+
+test("a retry reuses a held credit even with no balance left", async () => {
+  edge.held = -1;
+  expect(await chargeReport("report")).toBe(true);
+  expect(edge.balance).toBe(0);
+});
+
+test("a new read requires a credit and can use the last one", async () => {
+  await expect(chargeReport("report")).rejects.toThrow("You have no report credits left.");
+  edge.balance = 1;
+  expect(await chargeReport("report")).toBe(true);
+  expect(edge.balance).toBe(0);
+});
+
+test("a refund restores a held credit only while the report has a net debit", async () => {
+  edge.held = -1;
+  await refundReport("report");
+  expect(edge.balance).toBe(1);
+  edge.held = 0;
+  await refundReport("report");
+  expect(edge.balance).toBe(1);
 });

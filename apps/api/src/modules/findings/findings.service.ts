@@ -11,6 +11,19 @@ import {
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
 import { diagnosisWords } from "../narrative/index.js";
+import * as repo from "./findings.repo.js";
+
+export function findEarlierVisits(profileId: string, reportId: string, date: string) {
+  return repo.findEarlierVisits(profileId, reportId, date);
+}
+
+export function findVisit(reportId: string) {
+  return repo.findVisit(reportId);
+}
+
+export function listFindings(reportId: string) {
+  return repo.listFindings(reportId);
+}
 
 const maxWords = 20;
 const maxSentences = 3;

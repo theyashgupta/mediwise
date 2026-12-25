@@ -105,7 +105,7 @@ This table covers `mediwise-api`. For `mediwise-api-dev`, see [Test builds use d
 | `ANTHROPIC_FINDINGS_MODEL` | no | Default `claude-haiku-5-5`. Writes the text of each finding. |
 | `CLAUDE_MONTHLY_CAP_CENTS` | no | Default `2000` (20 USD). Over the cap, the worker pauses every read and logs one warning per hour. Raise it and restart the service to resume the paused reads. |
 | `CLAUDE_HARD_STOP` | no | Default `false`. Set `true` to refuse every new upload with a 503. Reads already in the queue still run. |
-| `ADMIN_USER_ID` | no | Supabase user id that can open `/admin`, call `GET /admin/spend`, `GET /admin/credits`, `GET /admin/failed-reports` and `POST /admin/reports/:id/retry`, and that gets `costCents` in `GET /reports/:id`. Empty means the route answers 404 for everyone and no report shows a cost. |
+| `ADMIN_USER_ID` | no | Supabase user id that can open `/admin`, call `GET /admin/spend`, `GET /admin/credits`, `GET /admin/failed-reports`, `POST /admin/reports/:id/retry` and `POST /admin/reports/:id/release`, and that gets `costCents` in `GET /reports/:id`. Empty means the route answers 404 for everyone and no report shows a cost. |
 | `ASSISTANT_ENABLED` | no | Default `false`. When `false`, every assistant route answers 404 and the web hides the Ask page entry points. |
 | `ASSISTANT_REVIEW` | no | Default `false`. With `ASSISTANT_ENABLED=true`, only accounts that agree to the review on the Ask page can ask. The web reads it from `GET /me`, so no web variable exists. |
 | `PAYMENTS_ENABLED` | no | Default `false`. When `false`, every `/payments` route answers 404. Set `true` only when the maintainer says enable. |
@@ -736,7 +736,29 @@ Content:
 - Failed reads show the date, the start of the report id and an error class. They show no title, lab, profile name or error text.
 - "Re-read" calls `POST /admin/reports/:id/retry`. The report goes to the queue again and uses one credit of its owner, the same as the owner's own retry.
 
-Alerts: the worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. If the newest read job failed while the report remains queued, processing or paused, a credit may still be held. Each check with such reports logs `alert kind=abandoned reports=<count> ids=<first 10 comma-separated report IDs>`. A newer retry supersedes the earlier failure. These warnings appear only in the worker log. The admin page does not show them. No email is sent.
+The worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. Only the worker log shows these warnings. The worker sends no email.
+
+### Return a held credit
+
+Look in the worker log for `alert kind=abandoned reports=<count> ids=...`. The newest read job failed, but the report is still queued, processing or paused. The report may still hold a credit. The log shows only the first 10 report IDs.
+
+1. Sign in to the web app with the `ADMIN_USER_ID` account.
+2. Open the Network tab in the browser developer tools.
+3. Reload `/admin`.
+4. Select the `GET /admin/failed-reports` request.
+5. Set `API_URL` to the request URL without `/admin/failed-reports`.
+6. Copy the Supabase access token after `Bearer ` in the `Authorization` request header.
+7. Set `ADMIN_TOKEN` to that token in your shell.
+8. Set `REPORT_ID` to one ID from the log.
+9. Run this command.
+
+```sh
+curl -i -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$API_URL/admin/reports/$REPORT_ID/release"
+```
+
+A 204 response means the API marked the report as failed. The API returns the credit only if the report still holds it. A second release or a newer retry gives a 404 response.
+
+Repeat steps 8 and 9 for each remaining ID in the log. After you release the first 10 reports, the next check shows up to 10 more IDs.
 
 ## Payments (Cashfree)
 

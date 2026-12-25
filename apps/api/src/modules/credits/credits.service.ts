@@ -1,6 +1,7 @@
 import { AppError } from "../../common/errors.js";
 import { env } from "../../config/env.js";
-import { supabase } from "../../lib/supabase.js";
+import type { CreditUsage, QuestionCounts } from "../../db/fragments.js";
+import { findUserIdByEmail } from "../../lib/supabase-users.js";
 import * as repo from "./credits.repo.js";
 
 const noCreditsMessage = "You have no report credits left.";
@@ -8,34 +9,41 @@ const noFreeCreditMessage = "You have no free credits.";
 const readsPerDay = 5;
 const questionsPerRead = 5;
 const questionsPerPack = 20;
-const usersPerPage = 1000;
 
 export async function getCreditBalance(userId: string) {
   return repo.findBalance(userId);
 }
 
 /** Reserve credit while a report waits for its job to debit. */
-function hasFreeCredit(usage: repo.CreditUsage) {
+function hasFreeCredit(usage: CreditUsage) {
   return usage.balance - usage.waiting >= 1;
 }
 
 /** Count pending debits against both limits to prevent bursts from overspending. */
-export function assertCanAddReport(usage: repo.CreditUsage) {
+export function assertCanAddReport(usage: CreditUsage) {
   if (!hasFreeCredit(usage)) throw new AppError(402, noCreditsMessage);
   if (usage.readsToday + usage.waiting >= readsPerDay) {
     throw new AppError(429, `You can add ${readsPerDay} reports in one day. Try again tomorrow.`);
   }
 }
 
+export function debitReportCredit(reportId: string) {
+  return repo.debitReportCredit(
+    reportId,
+    (held) => held < 0,
+    (balance) => balance < 1,
+  );
+}
+
 /** A deleted owner stops the job quietly, while insufficient credit still fails the read. */
 export async function chargeReport(reportId: string) {
-  const result = await repo.debitReportCredit(reportId);
+  const result = await debitReportCredit(reportId);
   if (!result) throw new AppError(402, noCreditsMessage);
   return result !== "deleted";
 }
 
 export async function refundReport(reportId: string) {
-  await repo.refundReportCredit(reportId);
+  await repo.refundReportCredit(reportId, (held) => held >= 0);
 }
 
 type QuestionsNextStep = "use_credit" | "buy" | "add_report";
@@ -53,7 +61,7 @@ const noQuestionsMessage: Record<QuestionsNextStep, string> = {
 };
 
 /** Clamp at zero because a refunded read can revoke questions already spent. */
-export function questionsLeftOf(counts: repo.QuestionCounts) {
+export function questionsLeftOf(counts: QuestionCounts) {
   return Math.max(
     0,
     counts.reads * questionsPerRead + counts.packs * questionsPerPack - counts.charged,
@@ -91,17 +99,6 @@ export async function takeQuestionPack(userId: string) {
     );
   }
   return { credits, questionsLeft: await getQuestionsLeft(userId) };
-}
-
-export async function findUserIdByEmail(email: string) {
-  const wanted = email.trim().toLowerCase();
-  for (let page = 1; ; page++) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: usersPerPage });
-    if (error) throw error;
-    const user = data.users.find((candidate) => candidate.email?.toLowerCase() === wanted);
-    if (user) return user.id;
-    if (data.users.length < usersPerPage) throw new Error(`No account has the email ${email}`);
-  }
 }
 
 export async function grantCredits(email: string, credits: number, note: string) {

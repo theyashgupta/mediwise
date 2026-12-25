@@ -8,7 +8,11 @@ import { env } from "../config/env.js";
 import { pdfPageTexts } from "../lib/poppler.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { processReport } from "../modules/reports/index.js";
-import { failProcessReport, handleProcessReport } from "./process-report.job.js";
+import {
+  failProcessReport,
+  handleProcessReport,
+  pauseProcessReport,
+} from "./process-report.job.js";
 
 const reportId = "0b8f7a52-2a4e-4f3c-9d5e-6f1a2b3c4d5e";
 /** Builds a valid PDF with one Courier text line per entry, one page per array, so poppler reads it like a lab PDF. */
@@ -310,6 +314,13 @@ beforeEach(() => {
   edge.near.length = 0;
   edge.links.length = 0;
   addFile(0, labPdf);
+});
+
+test("pausing an existing report keeps its credit held", async () => {
+  edge.credits = { balance: 0, held: -1 };
+  await pauseProcessReport({ reportId });
+  expect(edge.statuses).toEqual([[reportId, "paused"]]);
+  expect(edge.credits).toEqual({ balance: 0, held: -1 });
 });
 
 test("a report is extracted, mapped, scored, narrated and written in one save", async () => {

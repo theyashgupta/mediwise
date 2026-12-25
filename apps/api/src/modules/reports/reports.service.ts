@@ -21,7 +21,7 @@ import {
   studyMarkers,
   type TextLocale,
 } from "@mediwise/engine";
-import type { CreateReportInput, PageClass, ReportMime } from "@mediwise/shared";
+import type { CreateReportInput, PageClass, ReportMime, ReportStatus } from "@mediwise/shared";
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { AppError } from "../../common/errors.js";
@@ -594,16 +594,28 @@ export async function retryReport(userId: string, id: string) {
   return getReport(userId, id);
 }
 
+export function isUnfinished(status: ReportStatus) {
+  return status === "queued" || status === "paused" || status === "failed";
+}
+
+export function deleteReportById(userId: string, id: string) {
+  return repo.deleteReport(userId, id, isUnfinished);
+}
+
+export function deleteDraftsCreatedBefore(userId: string, before: Date) {
+  return repo.deleteDraftsCreatedBefore(userId, before, isUnfinished);
+}
+
 export async function deleteReport(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status === "processing") throw new AppError(409, "We are reading this report");
-  const { deletedCount } = await repo.deleteReport(userId, id);
+  const { deletedCount } = await deleteReportById(userId, id);
   if (deletedCount === 0) throw new AppError(409, "We are reading this report");
   await drainStorageDeletions();
 }
 
 async function deleteStaleDrafts(userId: string) {
-  const { deletedCount } = await repo.deleteDraftsCreatedBefore(
+  const { deletedCount } = await deleteDraftsCreatedBefore(
     userId,
     new Date(Date.now() - draftLifetimeMs),
   );

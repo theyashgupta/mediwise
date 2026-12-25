@@ -1,8 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { lockActiveAccount } from "../../db/deleted-accounts.js";
+import { lockActiveAccount, type Tx } from "../../db/deleted-accounts.js";
 import { creditsLedger, paymentOrders } from "../../db/schema.js";
-import type { Tx } from "../credits/index.js";
 
 type PaymentOrder = typeof paymentOrders.$inferSelect;
 

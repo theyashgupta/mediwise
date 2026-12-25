@@ -228,3 +228,60 @@ test("the admin retry reads a failed report of another user again", async () => 
     .where(sql`${jobs.payload}->>'reportId' = ${duplicateId}`);
   expect(queued.map((job) => job.status)).toEqual(["queued"]);
 });
+
+async function abandonedRead() {
+  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerUserId, userB));
+  const reportId = randomUUID();
+  await db.insert(reports).values({
+    id: reportId,
+    profileId: profile!.id,
+    sourceKind: "pdf",
+    status: "processing",
+  });
+  const job = { kind: "process_report", userId: userB, payload: { reportId } };
+  await db.insert(jobs).values({ ...job, status: "failed", createdAt: new Date("2026-01-01") });
+  await db.insert(creditsLedger).values({ userId: userB, reportId, delta: -1, reason: "upload" });
+  const release = (user = admin) =>
+    app.request(`/admin/reports/${reportId}/release`, { method: "POST", ...user });
+  const state = async () => {
+    const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+    const ledger = await db
+      .select()
+      .from(creditsLedger)
+      .where(eq(creditsLedger.reportId, reportId));
+    return { status: report?.status, deltas: ledger.map((row) => row.delta).sort() };
+  };
+  return { reportId, job, release, state };
+}
+
+test("only the admin can release a held credit and a second release returns 404", async () => {
+  const { release, state } = await abandonedRead();
+  expect((await release({ headers: { "x-user": userB } })).status).toBe(404);
+  expect(await state()).toEqual({ status: "processing", deltas: [-1] });
+  expect((await release()).status).toBe(204);
+  expect((await release()).status).toBe(404);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});
+
+test("release marks a refunded read failed without another credit", async () => {
+  const { reportId, release, state } = await abandonedRead();
+  await db.insert(creditsLedger).values({ userId: userB, reportId, delta: 1, reason: "refund" });
+  expect((await release()).status).toBe(204);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});
+
+test.each(["queued", "running"] as const)("a newer %s job prevents release", async (status) => {
+  const { job, release, state } = await abandonedRead();
+  await db.insert(jobs).values({ ...job, status });
+  expect((await release()).status).toBe(404);
+  expect(await state()).toEqual({ status: "processing", deltas: [-1] });
+});
+
+test("two simultaneous releases return the held credit once", async () => {
+  const { reportId, release, state } = await abandonedRead();
+  const responses = await Promise.all([release(), release()]);
+  for (const response of responses) expect([204, 404]).toContain(response.status);
+  const rows = await db.select().from(creditsLedger).where(eq(creditsLedger.reportId, reportId));
+  expect(rows.filter((row) => row.reason === "refund")).toHaveLength(1);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});

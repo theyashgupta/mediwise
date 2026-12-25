@@ -1,14 +1,7 @@
 export {
-  findCreditUsage,
-  findQuestionCounts,
-  type QuestionCounts,
-  type Tx,
-} from "./credits.repo.js";
-export {
   assertCanAddReport,
   assertQuestionLeft,
   chargeReport,
-  findUserIdByEmail,
   getCreditBalance,
   getQuestionsLeft,
   getQuestionState,

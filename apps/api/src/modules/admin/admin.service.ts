@@ -1,7 +1,7 @@
 import { AppError } from "../../common/errors.js";
 import { dayMs } from "../../config/constants.js";
 import { errorMessage, log } from "../../middleware/logger.js";
-import { retryReport } from "../reports/index.js";
+import { failReport, retryReport } from "../reports/index.js";
 import { getSpendSummary } from "../spend/index.js";
 import * as repo from "./admin.repo.js";
 import type { CreditsQuery } from "./admin.schemas.js";
@@ -153,4 +153,10 @@ export async function retryFailedReport(id: string) {
   const owner = await repo.findReportOwner(id);
   if (!owner) throw new AppError(404, "We could not find this report");
   await retryReport(owner, id);
+}
+
+export async function releaseAbandonedReport(id: string) {
+  const abandoned = await repo.listAbandonedReportIds();
+  if (!abandoned.includes(id)) throw new AppError(404, "We could not find this report");
+  await failReport(id, undefined);
 }

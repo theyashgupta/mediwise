@@ -132,6 +132,7 @@ const store = vi.hoisted(() => {
         _owner: string,
         reportId: string,
         episode: { id: string; date: string } | null,
+        leftEpisode: (previousId: string | null | undefined) => previousId is string,
       ) => {
         const report = reports.find((r) => r.id === reportId)!;
         const left = episodes.find((row) => row.id === report.episodeId);
@@ -141,7 +142,7 @@ const store = vi.hoisted(() => {
             .filter((r) => r.episodeId === id)
             .map((r) => r.date)
             .sort()[0];
-        if (left && left.id !== episode?.id) left.startedOn = oldest(left.id) ?? left.startedOn;
+        if (leftEpisode(left?.id) && left) left.startedOn = oldest(left.id) ?? left.startedOn;
         const target = episodes.find((row) => row.id === episode?.id);
         if (target && episode && episode.date < target.startedOn) target.startedOn = episode.date;
       },
@@ -398,6 +399,14 @@ describe("changes", () => {
     expect(store.episodes[0]?.startedOn).toBe("2024-09-10");
     await call("PUT", `/reports/${ids.yearly}/episode`, { episodeId: null });
     expect(store.episodes[0]?.startedOn).toBe("2025-02-03");
+  });
+
+  test("assigning a report to its current episode preserves an earlier start date", async () => {
+    const id = await createWorkup();
+    store.episodes[0]!.startedOn = "2025-01-01";
+    const result = await call("PUT", `/reports/${ids.reports[0]}/episode`, { episodeId: id });
+    expect(result.body).toEqual({ episodeId: id });
+    expect(store.episodes[0]?.startedOn).toBe("2025-01-01");
   });
 
   test("a deleted episode frees its reports", async () => {

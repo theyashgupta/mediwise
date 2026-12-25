@@ -14,8 +14,13 @@ const forbidden = vi.hoisted(() =>
   }),
 );
 vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create: forbidden } } }));
+const medgemma = {
+  MEDGEMMA_MODEL: env.MEDGEMMA_MODEL,
+  MEDGEMMA_BASE_URL: env.MEDGEMMA_BASE_URL,
+  MEDGEMMA_CONTEXT: env.MEDGEMMA_CONTEXT,
+};
 afterEach(() => {
-  vi.unstubAllEnvs();
+  Object.assign(env, medgemma);
   expect(forbidden).not.toHaveBeenCalled();
 });
 const budget = { spent: 0, largest: 0 };
@@ -61,15 +66,24 @@ async function stub(...answers: unknown[]) {
 }
 
 test("Table-only mode bypasses model and endpoint configuration", () => {
-  vi.stubEnv("MEDGEMMA_MODEL", undefined);
-  vi.stubEnv("MEDGEMMA_BASE_URL", undefined);
-  vi.stubEnv("MEDGEMMA_CONTEXT", "invalid");
+  env.MEDGEMMA_MODEL = undefined;
+  env.MEDGEMMA_BASE_URL = undefined;
+  env.MEDGEMMA_CONTEXT = "invalid";
   expect(options(["--table-only"])).toEqual({ tableOnly: true });
 });
 
+test("An empty MedGemma context fails validation only when the evaluator uses it", () => {
+  env.MEDGEMMA_MODEL = "e4b";
+  env.MEDGEMMA_BASE_URL = "http://test.invalid";
+  env.MEDGEMMA_CONTEXT = "";
+  expect(options(["--table-only"])).toEqual({ tableOnly: true });
+  expect(() => options([])).toThrow();
+});
+
 test("Default options select all three MedGemma inputs", () => {
-  vi.stubEnv("MEDGEMMA_MODEL", "e4b");
-  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
+  env.MEDGEMMA_MODEL = "e4b";
+  env.MEDGEMMA_BASE_URL = "http://test.invalid";
+  env.MEDGEMMA_CONTEXT = undefined;
   expect(options([])).toMatchObject({
     inputs: ["text", "image", "narrative"],
     config: { backend: "medgemma", endpoint: { mode: "tools" } },
@@ -182,13 +196,13 @@ test("Sample selection preserves the full fixture index and rejects unknown name
 });
 
 test("Thinking and context default to direct answers and 32768 tokens", () => {
-  vi.stubEnv("MEDGEMMA_MODEL", "model");
-  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
-  vi.stubEnv("MEDGEMMA_CONTEXT", undefined);
+  env.MEDGEMMA_MODEL = "model";
+  env.MEDGEMMA_BASE_URL = "http://test.invalid";
+  env.MEDGEMMA_CONTEXT = undefined;
   expect(options([]).config).toMatchObject({
     endpoint: { thinking: "off", context: 32768, mode: "tools" },
   });
-  vi.stubEnv("MEDGEMMA_CONTEXT", "64000");
+  env.MEDGEMMA_CONTEXT = "64000";
   expect(options(["--sample=full-panel", "--thinking=on"])).toMatchObject({
     sample: "full-panel",
     config: { endpoint: { thinking: "on", context: 64000 } },
@@ -308,8 +322,9 @@ test("The fixed source alternates examples with the matching marker keys", () =>
 });
 
 test("A labelled run accepts zero temperature and required headers", () => {
-  vi.stubEnv("MEDGEMMA_MODEL", "e4b");
-  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
+  env.MEDGEMMA_MODEL = "e4b";
+  env.MEDGEMMA_BASE_URL = "http://test.invalid";
+  env.MEDGEMMA_CONTEXT = undefined;
   expect(options(["--temperature=0", "--require-header", "--run=check-1"])).toMatchObject({
     label: "check-1",
     config: { endpoint: { temperature: 0, requireHeader: true } },
@@ -335,7 +350,8 @@ test.each([
   "--temperature=Infinity",
   "--table-only",
 ])("Rerun options reject %s", (flag) => {
-  vi.stubEnv("MEDGEMMA_MODEL", "e4b");
-  vi.stubEnv("MEDGEMMA_BASE_URL", "http://test.invalid");
+  env.MEDGEMMA_MODEL = "e4b";
+  env.MEDGEMMA_BASE_URL = "http://test.invalid";
+  env.MEDGEMMA_CONTEXT = undefined;
   expect(() => options(flag.startsWith("--run=") ? [flag] : [flag, "--run=test"])).toThrow();
 });
