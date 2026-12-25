@@ -62,10 +62,14 @@ const reference = String.raw`(?:(?:male|female|men|women|normal|desirable|ref(?:
 const qualitative = String.raw`(?:non[ -]?reactive|reactive|negative|positive|absent|present|normal|trace|nil)`;
 const flag = String.raw`(?:high|low|hh?|ll?|\*+|↑|↓)`;
 const multiplier = String.raw`(?:10\^\d+|x1000)`;
-const unit = String.raw`(?:${multiplier}(?:/[a-z]+)?|[a-z]+/[a-z]+(?:/1\.73m2| creatinine)?|/[a-z]+|%|ph|ratio|fl|pg|mmhg|bpm|kg|cm|mm|seconds?|sec)`;
+const denominator = String.raw`(?:[a-z]+(?:\.[a-z]+)*|\d+(?:\.\d+)?(?:st|nd|rd|th)? ?[a-z]+\d*)`;
+const quotient = String.raw`(?:[a-z]+|${multiplier})?(?:/${denominator})+(?: (?:[a-z]{2,3}|creatinine|\([a-z]{2,8}\)))??`;
+const unit = String.raw`(?:${quotient}|${multiplier}|(?:[a-z]+ ?)?%|ph|ratio|fl|pg|mmhg|bpm|kg|cm|mm|seconds?|secs?)`;
 const resultStart = new RegExp(`^${measured}`);
 const textResult = new RegExp(`^${qualitative}$`, "i");
 const wholeUnit = new RegExp(`^${unit}$`, "i");
+const comparator = /^[<>≤≥]/;
+const historicalValue = new RegExp(String.raw`^${measured}(?:\s*${flag})?$`, "i");
 const pair = new RegExp(String.raw`^(${measured})\s*(${unit})\s+(${measured})\s*(${unit})$`, "i");
 const standaloneRange = new RegExp(`^${reference}$`, "i");
 const tail = new RegExp(
@@ -114,17 +118,34 @@ function rangeLines(lines: string[], i: number) {
 }
 
 /** Require the entire result block so a previous reading or a comment cannot become evidence. */
-function parse(name: string, body: string, source: Line, lines: string[]): Entry {
+function parse(
+  name: string,
+  body: string,
+  source: Line,
+  lines: string[],
+  header: Columns | undefined,
+  aligned: boolean,
+): Entry {
   const invalid: Entry = { results: [], failure: "L2" };
   const conflict: Entry = { results: [], failure: "L5" };
   const next = lines[source.line]?.trim() ?? "";
   const previous = lines[source.line - 2]?.trim() ?? "";
   if (/^\d{1,2}$/.test(previous) && /^10\s*\//.test(body)) return invalid;
   if (/\d\s*[-–—]$/.test(body) && /^-?\d+([.,]\d+)?$/.test(next)) body += " " + next;
-  else if (/^(?:[.,]\d|\d+(?:\s|$))/.test(next) && !standaloneRange.test(next)) return invalid;
+  else if (/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(next)) return invalid;
+  const cells = body.split(gap);
+  if (
+    textResult.test(cells[0]!) &&
+    textResult.test(cells[1] ?? "") &&
+    fold(cells[0]!) !== fold(cells[1]!)
+  ) {
+    if (!header || header.reference < 0 || header.result < 0) return invalid;
+    if (header.reference < header.result) body = [cells[1], cells[0], ...cells.slice(2)].join("  ");
+  }
   const dual = pair.exec(unitKey(body));
   if (dual) {
     if (dual[2] === dual[4]) return conflict;
+    if (comparator.test(dual[1]!) || comparator.test(dual[3]!)) return invalid;
     return {
       failure: "L2",
       results: [1, 3].map((i) => ({
@@ -155,6 +176,7 @@ function parse(name: string, body: string, source: Line, lines: string[]): Entry
   const range = fields?.[2] ?? reversed?.[1];
   const ranges = rangeLines(lines, source.line - 1);
   if (range) ranges.unshift(range);
+  if (comparator.test(value) && printedUnit && !ranges.length && !aligned) return invalid;
   const bare = ranges.map((r) =>
     r
       .replace(/^(?:male|female|men|women|normal|desirable|ref(?:erence)?(?: range)?)\s*:?\s*/i, "")
@@ -206,17 +228,72 @@ function isTextResult(name: string, value: string) {
   );
 }
 
-function namePart(line = "") {
-  const text = line.trim();
-  const [name, value] = text.split(gap);
-  if (textResult.test(text) || (name && value && isTextResult(name, value))) return "";
-  if (
-    !/\p{L}/u.test(text) ||
-    /\d|[.:]$/u.test(text) ||
-    /\b(?:result|test name|units?|range|reference|ergebnis|einheit|untersuchung)\b/i.test(text)
-  )
-    return "";
-  return text;
+function hasValue(line: string) {
+  const fields = splitLine(line.trim());
+  return (
+    fields &&
+    (resultStart.test(fields.body) || isTextResult(fields.name, fields.body.split(gap)[0]!))
+  );
+}
+
+function joinedName(lines: string[], index: number, name: string) {
+  let joined = name;
+  for (const offset of [-1, 1]) {
+    const part = lines[index + offset]?.trim();
+    if (
+      !part ||
+      !/\p{L}/u.test(part) ||
+      standaloneRange.test(part) ||
+      hasValue(part) ||
+      textResult.test(part) ||
+      tableHeader(part) ||
+      /\d+[./-]\d+[./-]\d+/.test(part)
+    )
+      continue;
+    const candidate = offset < 0 ? part + " " + name : name + " " + part;
+    const marker = findMarker(candidate);
+    const qualifier =
+      /\b(?:free|total|direct|indirect|reverse|urine|urinary|fetal|hdl|ldl)\b|\d|:$|^\(.+\)$/i.test(
+        part,
+      );
+    if (!qualifier && (!marker || marker.key === findMarker(name)?.key)) continue;
+    if (hasValue(lines[index + 2 * offset] ?? "")) return;
+    joined = offset < 0 ? part + " " + joined : joined + " " + part;
+  }
+  return joined;
+}
+
+type Columns = { result: number; previous: number; reference: number; unit: number };
+function tableHeader(line: string): Columns | undefined {
+  const result = line.search(/\b(?:result|ergebnis)\b/i);
+  const previous = line.search(/\b(?:previous|prior|vorwert)\b/i);
+  const reference = line.search(/\b(?:ref(?:erence)?|range|referenzbereich)\b/i);
+  const unit = line.search(/\b(?:units?|einheit)\b/i);
+  if (!/\b(?:test|analyte|investigation|parameter|untersuchung)\b/i.test(line) && result < 0)
+    return;
+  if (Math.max(result, previous, reference, unit) < 0) return;
+  return { result, previous, reference, unit };
+}
+
+function inResultColumn({ result, previous, reference, unit }: Columns, position: number) {
+  return (
+    result >= 0 &&
+    position >= result &&
+    [previous, reference, unit].every((start) => start <= result || position < start)
+  );
+}
+
+/** Preserve horizontal offsets so a blank result cannot shift history into its place. */
+function currentBlock(raw: string, header: Columns | undefined) {
+  if (!header || header.previous < 0) return raw;
+  const end = Math.min(
+    ...Object.values(header).filter((start) => start > header.previous),
+    raw.length,
+  );
+  if (end <= header.previous || !/\s{2}$/.test(raw.slice(0, header.previous))) return raw;
+  const old = raw.slice(header.previous, end).trim();
+  if (!historicalValue.test(old)) return raw;
+  return raw.slice(0, header.previous) + " ".repeat(end - header.previous) + raw.slice(end);
 }
 
 function needsRow(line: string, next: string) {
@@ -256,29 +333,43 @@ const months =
   );
 
 const labels = {
-  collectedAt:
-    /(?:^| {2,}|\t)(?:sample drawn|date taken|prélèvement|collected|collection|entnahme(?:datum)?)(?: (?:date(?: & time)?|time|at|on))?\s*:?\s*/i,
+  collectedAt: /(?:sample drawn|date taken|prélèvement|collected|collection|entnahme(?:datum)?)/,
   reportedAt:
-    /(?:^| {2,}|\t)(?:report(?: date| print time| released)|reporting time|reported|befunddatum|édité le)(?: (?:date|at|on))?\s*:?\s*/i,
+    /(?:report(?: date| print time| released)|reporting time|reported|befunddatum|édité le)/,
 };
 
-function dateMatches(page: string, field: DateField, iso: string, ambiguous: boolean) {
+function dateOrder(document: string) {
+  const orders = new Set<string>();
+  for (const d of document.matchAll(/\b(\d{1,2})([./-])(\d{1,2})\2\d{4}\b/g)) {
+    const a = Number(d[1]),
+      b = Number(d[3]);
+    if (a > 12 && a <= 31 && b >= 1 && b <= 12) orders.add("day");
+    if (b > 12 && b <= 31 && a >= 1 && a <= 12) orders.add("month");
+  }
+  return orders.size > 1 ? "conflict" : orders.values().next().value;
+}
+
+function dateMatches(pages: readonly string[], field: DateField, iso: string, ambiguous: boolean) {
   if (!/^\d{4}-\d\d-\d\d$/.test(iso)) return false;
   const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
   if (!month || month > 12 || !day || day > new Date(Date.UTC(year, month, 0)).getUTCDate())
     return false;
-  let dayFirst = false,
-    monthFirst = false;
-  for (const d of page.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-]\d{4}\b/g)) {
-    const a = Number(d[1]),
-      b = Number(d[2]);
-    if (a > 12 && a <= 31 && b >= 1 && b <= 12) dayFirst = true;
-    if (b > 12 && b <= 31 && a >= 1 && a <= 12) monthFirst = true;
+  let order = dateOrder(pages.join("\n"));
+  const pattern = new RegExp(
+    String.raw`(?:^[ \t]*| {2,}|\t)(?:(?:date(?: of)?|sample|specimen|final) )?${labels[field].source}(?: (?:date(?: & time)?|time|at|on))?[ \t]*:?[ \t]*(?=\d|[a-z]+ +\d)`,
+    "gim",
+  );
+  let found = false;
+  for (const [i, page] of pages.entries()) {
+    for (const label of page.matchAll(pattern)) {
+      const raw = page.slice(label.index + label[0].length);
+      if (!matches(raw)) return false;
+      if (i < 2) found = true;
+    }
   }
-  return page.split("\n").some((line) => {
-    const label = labels[field].exec(line.trim());
-    if (!label) return false;
-    const raw = line.trim().slice(label.index + label[0].length);
+  return found;
+
+  function matches(raw: string) {
     if (/^\d{4}-\d\d-\d\d(?:\b|T\d\d:\d\d)/.test(raw)) return raw.startsWith(iso);
     const names = [months[month - 1]!, months[month - 1]!.slice(0, 3)];
     const named = /^([a-z]+)\s+(\d{1,2}),?\s+(\d{4})\b/i.exec(raw);
@@ -288,14 +379,19 @@ function dateMatches(page: string, field: DateField, iso: string, ambiguous: boo
         Number(named[2]) === day &&
         Number(named[3]) === year
       );
-    const d = /^(\d{1,2})[./ -]([a-z]+|\d{1,2})[./ -](\d{4})\b/i.exec(raw);
-    if (!d || Number(d[3]) !== year) return false;
+    const d = /^(\d{1,2})([./ -])([a-z]+|\d{1,2})\2(\d{4})\b/i.exec(raw);
+    if (!d || Number(d[4]) !== year) return false;
     const a = Number(d[1]),
-      b = Number(d[2]);
-    if (Number.isNaN(b)) return day === a && names.includes(d[2]!.toLowerCase());
-    if (!dayFirst && !monthFirst && a !== b && !ambiguous) return false;
-    return (!monthFirst && a === day && b === month) || (!dayFirst && a === month && b === day);
-  });
+      b = Number(d[3]);
+    if (Number.isNaN(b)) return day === a && names.includes(d[3]!.toLowerCase());
+    if (d[2] === ".") return a === day && b === month;
+    if (a === b) return a === day && b === month;
+    if (!order && ambiguous) order = a === day ? "day" : "month";
+    return (
+      (order === "day" && a === day && b === month) ||
+      (order === "month" && a === month && b === day)
+    );
+  }
 }
 
 function hasLab(page: string, lab: string) {
@@ -311,10 +407,38 @@ function hasLab(page: string, lab: string) {
   });
 }
 
+/** Adjacent results can occupy separate rows in one table. Distant readings may belong to different visits. */
+function conflictingResults(groups: Map<string, Result[]>, ambiguousPoint: boolean) {
+  const conflicts = new Set<Result>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const plain = group.filter((r) => !comparator.test(r.value));
+    const numeric = plain.some((r) => resultStart.test(r.value));
+    const canonical = (r: Result) => decimal(r.value, ambiguousPoint) ?? r.value;
+    for (const result of group) {
+      if (comparator.test(result.value)) {
+        if (numeric) conflicts.add(result);
+        continue;
+      }
+      const { page, line } = result.source;
+      if (
+        plain.some(
+          (other) =>
+            (other.source.page !== page || Math.abs(other.source.line - line) !== 1) &&
+            canonical(other) !== canonical(result),
+        )
+      )
+        conflicts.add(result);
+    }
+  }
+  return conflicts;
+}
+
 /** Reuse the same evidence across alternative reads while keeping ownership local to each read. */
 export function preparePrintedCheck(pages: readonly string[]) {
   const byName = new Map<string, Entry>();
   const required: Line[] = [];
+  const groups = new Map<string, Result[]>();
   const unsupported = pages.some((page) => devanagari.test(page));
   let point = false;
   const comma = pages.some((page) =>
@@ -322,27 +446,43 @@ export function preparePrintedCheck(pages: readonly string[]) {
   );
   pages.forEach((page, p) => {
     const lines = page.split(/\r?\n/);
-    let history = -1;
+    let header: Columns | undefined;
     lines.forEach((raw, i) => {
-      const heading = /(?: {2,}|\t)(vorwert|previous(?: result)?|prior result)\b/i.exec(raw);
-      if (heading) history = heading.index + heading[0].length - heading[1]!.length;
-      if (!raw.trim()) history = -1;
-      const text =
-        history > 0 &&
-        /\s{2}$/.test(raw.slice(0, history)) &&
-        /^-?\d+(?:[.,]\d+)?$/.test(raw.slice(history).trim())
-          ? raw.slice(0, history)
-          : raw;
-      for (const block of blocks(text.trim())) {
+      const heading = tableHeader(raw);
+      if (heading) {
+        header = heading;
+        return;
+      }
+      const text = currentBlock(raw, header);
+      const parts = blocks(text.trim());
+      for (const block of parts) {
         const source = { page: p + 1, line: i + 1 };
-        if (needsRow(block, lines[i + 1] ?? "")) required.push(source);
+        if (needsRow(parts.length === 1 ? raw.trim() : block, lines[i + 1] ?? ""))
+          required.push(source);
         const fields = splitLine(block);
         if (!fields || unsupported) continue;
-        const name = namePart(lines[i - 1]) + fields.name + namePart(lines[i + 1]);
+        if (parts.length > 1 && !gap.test(block) && /^\d+$/.test(fields.body)) continue;
+        const name = joinedName(lines, i, fields.name);
+        if (!name) continue;
         const id = source.page + ":" + key(name);
-        const entry = parse(fields.name, fields.body, source, lines);
-        for (const { value } of entry.results) {
-          if (/^[-<>]?\d+\.\d{1,2}$/.test(value)) point = true;
+        const aligned =
+          !!header &&
+          inResultColumn(header, text.indexOf(block) + block.length - fields.body.length);
+        const entry: Entry =
+          header && header.previous >= 0 && !aligned
+            ? { results: [], failure: "L2" }
+            : parse(fields.name, fields.body, source, lines, header, aligned);
+        for (const result of entry.results) {
+          if (
+            /^[-<>]?(?:\d+\.\d{1,2}|0\.\d+)$/.test(result.value) ||
+            (result.ranges.length && /(?:^|[^\d.])0\.\d/.test(fields.body)) ||
+            result.ranges.some((r) => /(?:^|[^\d.])0\.\d/.test(r))
+          )
+            point = true;
+          const group = key(name) + "|" + (result.units[0] ?? "");
+          const prior = groups.get(group) ?? [];
+          prior.push(result);
+          groups.set(group, prior);
         }
         const known = byName.get(id);
         if (known) known.results.push(...entry.results);
@@ -351,6 +491,7 @@ export function preparePrintedCheck(pages: readonly string[]) {
     });
   });
   const ambiguousPoint = !point || comma;
+  const conflicts = conflictingResults(groups, ambiguousPoint);
   return (read: PrintedRead) => {
     const rejectedRows: { index: number; reason: "text_mismatch"; rule: RowRule }[] = [];
     const rejectedDates: { field: DateField; reason: "text_mismatch"; rule: "L6" }[] = [];
@@ -377,7 +518,7 @@ export function preparePrintedCheck(pages: readonly string[]) {
         (c) => range === null || c.ranges.includes(rangeKey(range)),
       );
       if (!withRange.length) return "L4";
-      const owner = withRange.find((c) => !used.has(c));
+      const owner = withRange.find((c) => !used.has(c) && !conflicts.has(c));
       if (!owner) return "L5";
       used.add(owner);
       covered.add(owner.source);
@@ -392,7 +533,7 @@ export function preparePrintedCheck(pages: readonly string[]) {
         date != null &&
         (unsupported ||
           (read.collectedAt && read.reportedAt && read.reportedAt < read.collectedAt) ||
-          !pages.slice(0, 2).some((page) => dateMatches(page, field, date, !!read.dateAmbiguous)))
+          !dateMatches(pages, field, date, !!read.dateAmbiguous))
       )
         rejectedDates.push({ field, reason: "text_mismatch", rule: "L6" });
     }

@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { checkPrinted, preparePrintedCheck, type PrintedRow } from "./printed-check.js";
+import {
+  checkPrinted,
+  preparePrintedCheck,
+  type PrintedRead,
+  type PrintedRow,
+} from "./printed-check.js";
 
 type Marker = {
   name: string;
@@ -53,7 +58,6 @@ const reports = samples.map((sample) => {
     rows,
     collectedAt: truth.collectedAt,
     reportedAt: truth.reportedAt,
-    dateAmbiguous: sample === "intl-de-decimal-comma",
     labName: sample === "sample-2024" ? "Sunrise Diagnostics" : undefined,
   };
 });
@@ -648,4 +652,188 @@ test("R2 tracks serials, specimen prefixes, split values and both column blocks 
     misses: [],
     labNameRemoved: false,
   });
+});
+
+test("document conflicts, column headings and neighbouring lines decide which readings have printed evidence", () => {
+  type Case = [
+    text: string,
+    read: PrintedRead,
+    expected: "pass" | "L1" | "L2" | "L3" | "L4" | "L5" | "L6",
+  ];
+  const row = (
+    name: string,
+    value: string | number,
+    unit: string | null = null,
+    range: string | null = null,
+    page = 1,
+  ): PrintedRead => ({ rows: [[name, value, unit, range, page]] });
+  const reported = (reportedAt: string): PrintedRead => ({ rows: [], reportedAt });
+  const collected = (collectedAt: string): PrintedRead => ({ rows: [], collectedAt });
+  const current = "Creatinine 2.1 mg/dL 0.7 - 1.3";
+  const old = "Creatinine 1.1 mg/dL";
+  const history = current + "\n\nPrevious results (10/01/2024)\n" + old;
+  const limit = "HbA1c 8.4 % 4.0 - 5.6\nHbA1c < 5.7 %";
+  const dates = "Reported: 14-Mar-2025\nSummary of earlier report\nReported: 10-Jan-2024";
+  const serology = "HBsAg   Non Reactive   Reactive";
+  const titre = "Anti Hbs Titre  <2.0  mIU/mL";
+  const columns = "Test            Result      Previous    Unit";
+  const cases: Case[] = [
+    [limit, row("HbA1c", "<5.7", "%"), "L2"],
+    [limit, row("HbA1c", 8.4, "%"), "pass"],
+    ["HbA1c 8.4 %\nHbA1c <5.7 % 4-6", row("HbA1c", "<5.7", "%"), "L5"],
+    [history, row("Creatinine", 2.1, "mg/dL"), "L5"],
+    [history, row("Creatinine", 1.1), "L5"],
+    [current + "\fCreatinine 1.1 mg/dl", row("Creatinine", 1.1, "mg/dL", null, 2), "L5"],
+    [
+      current + "\n" + old,
+      {
+        rows: [
+          ["Creatinine", 2.1, "mg/dL", null, 1],
+          ["Creatinine", 1.1, "mg/dL", null, 1],
+        ],
+      },
+      "pass",
+    ],
+    [current + "\n\nCreatinine 2.10 mg/dL", row("Creatinine", 2.1), "pass"],
+    [dates, reported("2025-03-14"), "L6"],
+    [
+      "Reported: 04/03/2025\nReported: 03/04/2025",
+      { ...reported("2025-03-04"), dateAmbiguous: true },
+      "L6",
+    ],
+    [" Date of Collection : 14-Mar-2025", collected("2025-03-14"), "pass"],
+    [dates, reported("2024-01-10"), "L6"],
+    ["Collected: 14-Mar-2025\fSample Collected On : 10-Jan-2024", collected("2025-03-14"), "L6"],
+    ["Reported: 14-Mar-2025\fDate Reported: 2025-03-14", reported("2025-03-14"), "pass"],
+    ["VLDL\nCholesterol 45 mg/dL", row("Cholesterol", 45), "L1"],
+    ["VLDL\nCholesterol 45 mg/dL", row("VLDL Cholesterol", 45), "pass"],
+    ["CA 125          Calcium    9.5    mg/dL", row("CA", 125), "L1"],
+    ["CA 125          Calcium    9.5    mg/dL", row("Calcium", 9.5, "mg/dL"), "pass"],
+    [serology, row("HBsAg", "Reactive"), "L2"],
+    [serology, row("HBsAg", "Non Reactive"), "L2"],
+    ["Test Reference Result\n" + serology, row("HBsAg", "Reactive", null, "Non Reactive"), "pass"],
+    ["Test Reference Result\n" + serology, row("HBsAg", "Non Reactive"), "L2"],
+    ["Test Result Reference\n" + serology, row("HBsAg", "Non Reactive", null, "Reactive"), "pass"],
+    [titre, row("Anti Hbs Titre", "<2.0", "mIU/mL"), "L2"],
+    [
+      "Test      Result   Reference   Unit\nUrea               <5          mg/L",
+      row("Urea", "<5", "mg/L"),
+      "L2",
+    ],
+    [
+      "Test      Result   Unit\nUrea      30       mg/L\nUrea      <5       mg/l",
+      row("Urea", "<5", "mg/L"),
+      "L5",
+    ],
+    ["Test            Result   Unit\n" + titre, row("Anti Hbs Titre", "<2.0", "mIU/mL"), "pass"],
+    [
+      "Test            Result   Unit\nTest            Reference   Unit\n" + titre,
+      row("Anti Hbs Titre", "<2.0", "mIU/mL"),
+      "L2",
+    ],
+    ["Cholesterol <200 mg/dL", row("Cholesterol", "<200", "mg/dL"), "L2"],
+    ["Cholesterol <200 mg/dL 100 - 210", row("Cholesterol", "<200", "mg/dL"), "pass"],
+    ["Cholesterol <200", row("Cholesterol", "<200"), "pass"],
+    ["DOB: 23/03/2001\fCollected: 04/03/2025", collected("2025-03-04"), "pass"],
+    ["DOB: 03/23/2001\fCollected: 04/03/2025", collected("2025-04-03"), "pass"],
+    [
+      "DOB: 03/23/2001\fCollected: 04/03/2025",
+      { ...collected("2025-03-04"), dateAmbiguous: true },
+      "L6",
+    ],
+    ["Collected: 04.03.2025", collected("2025-03-04"), "pass"],
+    ["Collected: 04.03.2025", { ...collected("2025-04-03"), dateAmbiguous: true }, "L6"],
+    ["TSH 2.345 uIU/mL 0.350 - 4.940", row("TSH", 2.345, "uIU/mL", "0.350 - 4.940"), "pass"],
+    ["TSH 2.345 uIU/mL\nIron 0.350 mg/dL", row("TSH", 2.345), "pass"],
+    [
+      "Urea 30.5 mg/dL 10 - 50\n25 Hydroxy Vitamin D 11.8 ng/mL",
+      row("Urea", 30.5, "mg/dL", "10 - 50"),
+      "pass",
+    ],
+    ["Urea 30.5 mg/dL 10 - 50\n25", row("Urea", 30.5), "L2"],
+    ["Urea 30.5 unknown", row("Urea", 30.5), "L2"],
+  ];
+  for (const [name, qualifier] of [
+    ["Sodium", "24 Hour Urine"],
+    ["Sodium", "Urine:"],
+    ["Vitamin D", "1,25-Dihydroxy"],
+    ["T4", "Free"],
+    ["Cholesterol", "Total"],
+    ["Bilirubin", "Indirect"],
+    ["Cholesterol", "LDL"],
+    ["Hemoglobin", "Fetal"],
+    ["T3", "Reverse"],
+    ["Sodium", "Urinary"],
+    ["Cholesterol", "(HDL)"],
+  ] as const) {
+    const page = qualifier + "\n" + name + "  4.2  mg/L";
+    cases.push([page, row(name, 4.2), "L1"], [page, row(qualifier + " " + name, 4.2), "pass"]);
+  }
+  for (const [name, part] of [
+    ["Cholesterol", "HDL"],
+    ["Bilirubin", "Direct"],
+    ["T4", "Free"],
+  ] as const) {
+    const page = name + " 180 mg/dL < 200\n" + part + "\n" + name + " 45 mg/dL > 40";
+    cases.push(
+      [page, row(name, 180), "L1"],
+      [page, row(name, 45), "L1"],
+      [page, row(part + " " + name, 45), "L1"],
+      [page, row(name + " " + part, 180), "L1"],
+    );
+  }
+  for (const neighbour of ["LIVER FUNCTION TEST", "Urease UV", "End of report"]) {
+    cases.push(
+      [neighbour + "\nUrea 30 mg/dL", row("Urea", 30), "pass"],
+      ["Urea 30 mg/dL\n" + neighbour, row("Urea", 30), "pass"],
+    );
+  }
+  for (const oldValue of ["28", "28 L", "<5"]) {
+    const suffix = oldValue.padEnd(12) + "mg/dL";
+    cases.push(
+      [
+        columns + "\n\n" + "Urea".padEnd(28) + suffix,
+        row("Urea", oldValue === "<5" ? "<5" : 28, "mg/dL"),
+        "L2",
+      ],
+      [
+        columns + "\n" + "Urea".padEnd(16) + "30".padEnd(12) + suffix,
+        row("Urea", 30, "mg/dL"),
+        "pass",
+      ],
+    );
+  }
+  for (const label of [
+    "Date Collected:",
+    "Sample Collected On :",
+    "Date of Collection :",
+    "Specimen Collected:",
+    "Sample Collection Date :",
+  ])
+    cases.push([label + " 14-Mar-2025", collected("2025-03-14"), "pass"]);
+  for (const label of ["Date Reported:", "Final Report Date:"])
+    cases.push([label + " 14-Mar-2025", reported("2025-03-14"), "pass"]);
+  for (const unit of [
+    "mg %",
+    "mL/min/1.73 m²",
+    "mm/1st hr",
+    "/cu.mm",
+    "lakhs/cu.mm",
+    "mg/24 hrs",
+    "mg/g Cr",
+    "gm%",
+    "secs",
+    "µg/mL FEU",
+    "mg/dL (calc)",
+  ])
+    cases.push(["Urea 30 " + unit, row("Urea", 30, unit), "pass"]);
+  for (const [text, read, expected] of cases) {
+    const result = checkPrinted(text.split("\f"), read);
+    expect
+      .soft(
+        [...result.rejectedRows, ...result.rejectedDates].map((r) => r.rule),
+        JSON.stringify({ text, read }),
+      )
+      .toEqual(expected === "pass" ? [] : [expected]);
+  }
 });
