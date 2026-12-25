@@ -24,6 +24,22 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "@mediwise/api#test": {
+      "dependsOn": ["transit"],
+      "cache": false
+    },
+    "@mediwise/api#coverage": {
+      "dependsOn": ["transit"],
+      "cache": false
+    },
+    "@mediwise/web#test": {
+      "dependsOn": ["transit"],
+      "cache": false
+    },
+    "@mediwise/web#coverage": {
+      "dependsOn": ["transit"],
+      "cache": false
     }
   }
 }
