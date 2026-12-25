@@ -140,7 +140,9 @@ test("the app registers routes and middleware in the expected order", () => {
     GET /admin/credits
     GET /admin/failed-reports
     POST /admin/reports/:id/retry
-    POST /admin/reports/:id/retry"
+    POST /admin/reports/:id/retry
+    POST /admin/reports/:id/release
+    POST /admin/reports/:id/release"
   `);
 });
 
