@@ -103,9 +103,10 @@ test("an unreadable image fails on the first attempt and refunds the credit once
   await startWorker().stop();
 
   const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
-  const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+  const report = await reportsRepo.findReportById(userId, reportId);
   expect(job).toMatchObject({ status: "failed", attempts: 1, inputTokens: 12 });
   expect(report?.status).toBe("failed");
+  expect(report?.error).toBe("We could not open the photos. Upload JPEG or PNG photos.");
   expect(update.mock.calls.filter(([, status]) => status === "failed")).toHaveLength(1);
   expect(await findBalance(userId)).toBe(1);
   const entries = await db
@@ -119,11 +120,64 @@ test("an unreadable image fails on the first attempt and refunds the credit once
   ]);
 });
 
+test("reclaim retries the failed status write without reading the image again", async () => {
+  const { id, userId, reportId, download } = await filmJob(0);
+  download.mockResolvedValueOnce(Buffer.from("invalid image"));
+  const original = reportsRepo.updateReportStatus;
+  let rejectWrite = true;
+  const update = vi.spyOn(reportsRepo, "updateReportStatus").mockImplementation(async (...args) => {
+    if (args[1] === "failed" && rejectWrite) {
+      rejectWrite = false;
+      throw new Error("Write failed");
+    }
+    return original(...args);
+  });
+  onTestFinished(() => update.mockRestore());
+
+  await startWorker().stop();
+  const [pending] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(pending).toMatchObject({ status: "running", attempts: 3 });
+
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '11 minutes'` })
+    .where(eq(jobs.id, id));
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(job).toMatchObject({ status: "failed", attempts: 4 });
+  expect(report?.status).toBe("failed");
+  expect(await findBalance(userId)).toBe(1);
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, reportId))
+    .orderBy(creditsLedger.delta);
+  expect(entries).toEqual([
+    { reason: "upload", delta: -1 },
+    { reason: "refund", delta: 1 },
+  ]);
+});
+
+test.each([402, 409] as const)("AppError %i fails on the first attempt", async (status) => {
+  const { id, userId, download } = await filmJob(0);
+  download.mockRejectedValueOnce(new AppError(status, "Download rejected"));
+
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ status: "failed", attempts: 1 });
+  expect(await findBalance(userId)).toBe(1);
+});
+
 test.each([
   new Error("Download failed"),
   new AppError(503, "Storage unavailable"),
   Object.assign(new Error("Provider rate limit"), { status: 429 }),
 ])("the first attempt queues a retry and keeps the debit for %s", async (error) => {
+  const started = Date.now();
   const { id, userId, reportId, download } = await filmJob(0);
   download.mockRejectedValueOnce(error);
 
@@ -132,8 +186,9 @@ test.each([
   const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
   const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
   expect(job).toMatchObject({ status: "queued", attempts: 1 });
+  expect(job?.runAfter.getTime()).toBeGreaterThan(started);
   expect(await findBalance(userId)).toBe(0);
-  expect(report?.status).not.toBe("failed");
+  expect(report?.status).toBe("processing");
 });
 
 test("a failed job update on attempt three preserves the completed read and job", async () => {

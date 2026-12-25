@@ -34,7 +34,8 @@ export async function claimJob() {
 
 export async function updateJob(
   id: string,
-  result: Pick<Job, "status" | "error" | "usage" | "inputTokens" | "outputTokens">,
+  result: Pick<Job, "status" | "error" | "usage" | "inputTokens" | "outputTokens"> &
+    Partial<Pick<Job, "attempts">>,
   retry: boolean,
 ) {
   await db

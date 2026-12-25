@@ -72,7 +72,16 @@ async function runJob(job: Job) {
       log.warn(`${line} report=done error=${detail}`);
       return finish();
     }
-    await updateJob(job.id, { status, error: message, ...tokens() }, !final);
+    await updateJob(
+      job.id,
+      {
+        status,
+        error: message,
+        ...tokens(),
+        ...(status === "running" && { attempts: Math.max(job.attempts, maxAttempts) }),
+      },
+      !final,
+    );
     if (job.attempts > lastFailureAttempt && handler) {
       try {
         await handler.fail(job.payload, error);
