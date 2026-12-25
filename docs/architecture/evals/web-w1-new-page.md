@@ -32,3 +32,13 @@ Each check is a command or a fixed text test on the files of the worktree. A che
 | C11 | Each new user string is in both catalogs. | `pnpm --filter @mediwise/web test src/config/messages` |
 | C12 | The files are formatted, and knip and the comment ratchet pass. | `pnpm exec prettier --check .`, `pnpm deadcode`, `pnpm comment:ratchet` |
 | C13 | Typecheck passes and `apps/api` and `packages/shared` have no change. | `pnpm typecheck`, `git diff --quiet <base> -- apps/api packages/shared` |
+
+## Scoring since MEDI-239
+
+The runner is `scripts/eval-pattern.mjs` with the flag `--web`. The checks are in `scripts/eval-web.mjs`.
+The score uses vitest and file checks only. Static checks run only in GitHub CI, so the score marks them `NOT SCORED`.
+
+- `NOT SCORED`: C1, C6, C12 and the typecheck part of C13. WL2 and WL4 are ESLint rules, so C6 has no score.
+- C3: the runner updates the inline snapshots. The only new lines are the entries of `/report-dates`.
+- C5: a page that uses the existing `useReports` hook also passes, because it adds no second request.
+- C8: the test may use `renderApp`, as the module to copy does.

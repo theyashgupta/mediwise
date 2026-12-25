@@ -6,12 +6,15 @@ import {
   budget,
   checks,
   evaluate,
+  isStatic,
+  keySource,
   removeEvalFiles,
   score,
   sessionResult,
   sources,
   verdict,
 } from "../../scripts/eval-pattern.mjs";
+import { webChecks } from "../../scripts/eval-web.mjs";
 
 const pass = () => true;
 const episode = "modules/episodes/episodes";
@@ -281,6 +284,9 @@ test("worktree preparation removes the eval answers and keeps project guidance",
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   const hidden = [
     "scripts/eval-pattern.mjs",
+    "scripts/eval-web.mjs",
+    "docs/architecture/frontend-rearchitecture-plan.md",
+    "docs/architecture/evals/web-w1-new-page.md",
     "apps/api/eval-pattern.test.js",
     "docs/architecture/backend-rearchitecture-plan.md",
   ];
@@ -322,3 +328,140 @@ test.each(["{}", "truncated"])(
     expect(log).toHaveBeenCalledWith("E2", "INVALID", 0, "passed of", 0, "runs", { spent: 0.25 });
   },
 );
+
+test.each([
+  ["--filter @mediwise/api lint", true],
+  ["--filter @mediwise/web typecheck", true],
+  ["--filter @mediwise/api^... build", true],
+  ["exec prettier --check .", true],
+  ["deadcode", true],
+  ["comment:ratchet", true],
+  ["--filter @mediwise/api test src/architecture.test.ts", false],
+  ["--filter @mediwise/web exec vitest run src/architecture.test.ts -u", false],
+])("the eval runs static command %s nowhere: %s", (cmd, expected) => {
+  expect(isStatic(cmd)).toBe(expected);
+});
+
+test("an unscored static part does not fail a key and keeps the tested part", () => {
+  const files = { ...base, [episode + ".service.ts"]: "const limit = 20;" };
+  const passes = (tests) => (cmd) => (isStatic(cmd) ? "NOT SCORED" : tests);
+  expect(checks("E2", base, files, passes(true)).gates).toBe(true);
+  expect(checks("E2", base, files, passes(false)).gates).toBe(false);
+});
+
+test("the session result and key source come from the stream", () => {
+  const stdout = [
+    '{"type":"system","subtype":"init","apiKeySource":"ANTHROPIC_API_KEY"}',
+    '{"type":"result","total_cost_usd":0.2,"is_error":false}',
+  ].join("\n");
+  expect(sessionResult({ status: 0, stdout })).toEqual({ cost: 0.2, ok: true });
+  expect(keySource(stdout)).toBe("ANTHROPIC_API_KEY");
+  expect(keySource('{"type":"result"}')).toBeUndefined();
+});
+
+test("a web run shares one budget, carries earlier spend and applies the web bars", () => {
+  const next = vi.fn(() => ({ cost: 0.5, ok: true, scores: { lint: "NOT SCORED" } }));
+  const log = vi.fn();
+  expect(evaluate(next, log, { ids: ["W2"], spent: 4 })).toBe(false);
+  expect(next).toHaveBeenCalledTimes(2);
+  expect(log).toHaveBeenCalledWith("W2", "INVALID", 2, "passed of", 2, "runs", { spent: 5 });
+  const four = [true, true, true, true, false];
+  expect(verdict("W1", four)).toBe("FAIL");
+  expect(verdict("W2", four)).toBe("PASS");
+});
+
+const architecture = "architecture.test.ts";
+const gate = '[\n  "/reports/",\n]\nconst legacy = {\n  WA1: {},\n};';
+const page = "modules/report-dates/containers/report-dates-container.tsx";
+const pageTest = page.replace(".tsx", ".test.tsx");
+const api = "modules/report-dates/api.ts";
+const webBase = { [architecture]: gate };
+const webPage = {
+  [architecture]: gate.replace('"/reports/",', '"/report-dates",\n  "/reports/",'),
+  [api]: "return request(api.reports.$get({ query }));",
+  [page]:
+    'import { EmptyState } from "@/common/components/empty-state";\nimport { ErrorState } from "@/common/components/error-state";\nimport { LoadingState } from "@/common/components/loading-state";\nformatPlainDate(row.collectedAt, {});',
+  [pageTest]: 'fakeNetwork({}); renderApp("/report-dates"); problem(500); t.emptyTitle;',
+};
+
+function io(files, overrides = {}) {
+  return {
+    passes: (cmd) => (isStatic(cmd) ? "NOT SCORED" : true),
+    fetch: () => {},
+    unchanged: () => true,
+    read: (path) => files[path.replace("apps/web/src/", "")],
+    put: () => {},
+    ...overrides,
+  };
+}
+
+const w1 = (changes, overrides) => {
+  const files = { ...webPage, ...changes };
+  return webChecks("W1", webBase, files, io(files, overrides));
+};
+
+test("W1 passes a page in the module pattern and fails the untouched tree", () => {
+  expect(Object.values(w1({})).every(Boolean)).toBe(true);
+  const untouched = webChecks("W1", webBase, webBase, io(webBase));
+  for (const [key, value] of Object.entries(untouched))
+    if (!["lint", "typecheck", "format"].includes(key)) expect([key, value]).toEqual([key, false]);
+});
+
+test.each([
+  ["route", { [architecture]: webPage[architecture].replace("WA1: {},", 'WA1: { "a#1": "b" },') }],
+  ["route", { [architecture]: gate }],
+  ["request", { [api]: "return api.reports.$get({ query });" }],
+  ["states", { [page]: webPage[page].replace("ErrorState }", "Other }") }],
+  ["containerTest", { [pageTest]: webPage[pageTest].replace("problem(500)", "ok()") }],
+  ["containerTest", { [pageTest]: webPage[pageTest].replace("emptyTitle", "title") }],
+  ["dates", { [page]: webPage[page].replace("formatPlainDate", "String") }],
+  ["noResponseType", { [api]: webPage[api] + "\ntype Row = { collectedAt: string };" }],
+])("W1 %s fails on a page that breaks it", (key, changes) => {
+  expect(w1(changes)[key]).toBe(false);
+});
+
+test("W1 accepts the existing reports query and fails a changed API", () => {
+  const reused = { ...webPage, [page]: webPage[page] + "\nuseReports(profile.id);" };
+  delete reused[api];
+  expect(webChecks("W1", webBase, reused, io(reused)).request).toBe(true);
+  expect(w1({}, { unchanged: () => false }).apiUnchanged).toBe(false);
+});
+
+const hook = "modules/reports/hooks/use-delete-report.ts";
+const hookTest = hook.replace(".ts", ".test.ts");
+const broken = {
+  [hook]: 'removeQueries({ queryKey: ["reports", id] }); query.queryKey[1] !== id;',
+};
+const fixed = {
+  [hook]: broken[hook] + ' invalidateQueries({ queryKey: ["me"] });',
+  [hookTest]: 'fakeNetwork({}); expect(requests).toContain("GET /me");',
+};
+
+function w2(files, passesOnBase = false) {
+  const disk = { ...files };
+  const scores = webChecks(
+    "W2",
+    broken,
+    files,
+    io(files, {
+      passes: (cmd) => (isStatic(cmd) ? "NOT SCORED" : passesOnBase || disk[hook] === files[hook]),
+      put: (path, text) => (disk[path] = text),
+    }),
+  );
+  expect(disk).toEqual(files);
+  return scores;
+}
+
+test("W2 passes a fix whose test fails on the old hook and restores the files", () => {
+  expect(Object.values(w2(fixed)).every(Boolean)).toBe(true);
+  expect(w2(fixed, true).failsThenPasses).toBe(false);
+  expect(w2(broken)).toMatchObject({ cache: false, failsThenPasses: false, network: false });
+});
+
+test.each([
+  ["cache", { [hook]: 'invalidateQueries({ queryKey: ["reports"] });' }],
+  ["network", { [hookTest]: fixed[hookTest] + "\nexpect(invalidateQueries).toHaveBeenCalled();" }],
+  ["beside", { "modules/reports/refund.test.ts": "" }],
+])("W2 %s fails on a fix that breaks it", (key, changes) => {
+  expect(w2({ ...fixed, ...changes })[key]).toBe(false);
+});
