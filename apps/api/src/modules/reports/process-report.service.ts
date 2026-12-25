@@ -31,7 +31,7 @@ import {
   type ReportUsage,
   type StepUsage,
 } from "../extraction/index.js";
-import { refundReport } from "../credits/index.js";
+import { refundReport, skipReportJob } from "../credits/index.js";
 import {
   fallbackFindings,
   findEarlierVisits,
@@ -497,7 +497,7 @@ export async function processReport(
   if (report === null) return false;
   if (!report && source === "job") return false;
   if (!report) throw new Error(`Report ${reportId} not found`);
-  const skip = (status: string) => source === "job" && (status === "done" || status === "failed");
+  const skip = (status: string) => source === "job" && skipReportJob(status);
   const started = await repo.updateReportStatus(reportId, "processing", null, skip);
   if (started === "missing") return false;
   if (started === "skipped") return true;
@@ -650,6 +650,7 @@ async function readReportFiles(
     reportId,
     {
       title,
+      birth: read?.birth,
       labName: read?.extraction.lab?.name ?? null,
       collectedAt,
       reportedAt: read?.extraction.reportedAt ?? null,
@@ -679,9 +680,6 @@ async function readReportFiles(
     step("discarded");
     return false;
   }
-  if (read?.birth) {
-    await repo.fillDateOfBirth(report.profileId, read.birth.dateOfBirth, read.birth.approximate);
-  }
   step("save", ` studies=${studyRows.length}`);
   return true;
 }
@@ -691,13 +689,7 @@ export const readFailureMessage = "We could not read this report. Try again in a
 /** Refund failures but expose only AppError messages so provider and billing details stay private. */
 export async function failReport(reportId: string, error: unknown) {
   const message = error instanceof AppError ? error.message : readFailureMessage;
-  const result = await repo.updateReportStatus(
-    reportId,
-    "failed",
-    message,
-    isDone,
-    (next) => next === "failed",
-  );
+  const result = await repo.updateReportStatus(reportId, "failed", message, isDone, [reportId]);
   if (result === "missing") await refundReport(reportId);
 }
 

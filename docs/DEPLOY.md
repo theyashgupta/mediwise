@@ -738,7 +738,7 @@ Content:
 
 The worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. Only the worker log shows these warnings. The worker sends no email.
 
-The scheduled Keep-alive workflow checks `GET /health/reads` twice a day. GitHub emails the maintainer if the run fails. An abandoned read or a database error gives a 503 response. The API caches the result for five minutes per process. The response contains no report IDs or counts. Render still checks `/health`.
+The scheduled Keep-alive workflow checks `GET /health/reads` twice a day. GitHub emails the maintainer if the run fails. An abandoned read or a database error gives a 503 response. Each API process caches successful database answers for five minutes. If the query fails, the API logs the error name and retries the query on the next request. The response contains no report IDs or counts. Render still checks `/health`.
 
 ### Return a held credit
 

@@ -15,7 +15,12 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
-import { isAccountDeleted, lockActiveAccount, lockUserCredits } from "../../db/deleted-accounts.js";
+import {
+  isAccountDeleted,
+  lockActiveAccount,
+  lockUserCredits,
+  type Tx,
+} from "../../db/deleted-accounts.js";
 import {
   findCreditUsage,
   markerLabName,
@@ -38,7 +43,7 @@ import {
   studies,
   studyMeasurements,
 } from "../../db/schema.js";
-import { cipherFor, cipherForProfile, cipherForReport } from "../../db/user-keys.js";
+import { cipherFor, cipherForReport } from "../../db/user-keys.js";
 import type { StepUsage } from "../extraction/index.js";
 
 const ownedBy = (ownerUserId: string) =>
@@ -360,20 +365,6 @@ export async function updateReportFile(
   return updated.count > 0;
 }
 
-/** Check null inside the update so concurrent birth date edits win. */
-export async function fillDateOfBirth(
-  profileId: string,
-  dateOfBirth: string,
-  approximate: boolean,
-) {
-  const cipher = await cipherForProfile(profileId);
-  if (!cipher) return;
-  await db
-    .update(profiles)
-    .set({ dateOfBirth: cipher.encrypt(dateOfBirth), dateOfBirthApproximate: approximate })
-    .where(and(eq(profiles.id, profileId), isNull(profiles.dateOfBirth)));
-}
-
 export async function findReportStatus(id: string) {
   const [row] = await db.select({ status: reports.status }).from(reports).where(eq(reports.id, id));
   return row?.status;
@@ -384,7 +375,7 @@ export async function updateReportStatus(
   status: "processing" | "paused" | "failed",
   error: string | null = null,
   skip: (current: ReportStatus) => boolean = () => false,
-  refund: (next: ReportStatus) => boolean = () => false,
+  refundIds: string[] = [],
 ) {
   const [owner] = await db
     .select({ userId: profiles.ownerUserId })
@@ -403,7 +394,7 @@ export async function updateReportStatus(
       .for("no key update");
     if (!row) return "missing" as const;
     if (skip(row.status)) return "skipped" as const;
-    if (refund(status)) await refundHeldCredits(tx, owner.userId, [id]);
+    await refundHeldCredits(tx, owner.userId, refundIds);
     await change.write(tx);
     return "updated" as const;
   });
@@ -414,7 +405,21 @@ export async function updateReportStatus(
 type ReportResult = Omit<
   typeof reports.$inferInsert,
   "id" | "profileId" | "sourceKind" | "status" | "doctorQuestions" | "narrative" | "translations"
-> & { doctorQuestions?: string[] | null; narrative?: Narrative | null };
+> & {
+  doctorQuestions?: string[] | null;
+  narrative?: Narrative | null;
+  birth?: { dateOfBirth: string; approximate: boolean };
+};
+
+/** Match the profile deletion lock order when the read can fill a birth date. */
+async function lockBirthProfile(tx: Tx, profileId: string, birth: ReportResult["birth"]) {
+  if (!birth) return;
+  await tx
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .for("no key update");
+}
 
 /** Atomic replacement prevents duplicate rows on retry while preserving user titles. */
 export async function saveReportResult(
@@ -433,7 +438,7 @@ export async function saveReportResult(
 ): Promise<boolean | "skipped"> {
   const cipher = await cipherForReport(id);
   if (!cipher) return false;
-  const { title: plainTitle, doctorQuestions, narrative, ...rest } = report;
+  const { title: plainTitle, doctorQuestions, narrative, birth, ...rest } = report;
   const title = cipher.encrypt(plainTitle);
   const sealedFindings = findingRows.map((row) => ({
     ...row,
@@ -442,13 +447,14 @@ export async function saveReportResult(
   }));
   return db.transaction(async (tx) => {
     const [owner] = await tx
-      .select({ userId: profiles.ownerUserId })
+      .select({ userId: profiles.ownerUserId, profileId: profiles.id })
       .from(reports)
       .innerJoin(profiles, eq(profiles.id, reports.profileId))
       .where(eq(reports.id, id));
     if (!owner) return false;
     await lockUserCredits(tx, owner.userId);
     if (await isAccountDeleted(owner.userId, tx)) return false;
+    await lockBirthProfile(tx, owner.profileId, birth);
     const [locked] = await tx
       .select({ status: reports.status })
       .from(reports)
@@ -490,6 +496,14 @@ export async function saveReportResult(
         translations: null,
       })
       .where(eq(reports.id, id));
+    if (!birth) return true;
+    await tx
+      .update(profiles)
+      .set({
+        dateOfBirth: cipher.encrypt(birth.dateOfBirth),
+        dateOfBirthApproximate: birth.approximate,
+      })
+      .where(and(eq(profiles.id, owner.profileId), isNull(profiles.dateOfBirth)));
     return true;
   });
 }

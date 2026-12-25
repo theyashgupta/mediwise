@@ -550,10 +550,10 @@ function totals({ A1, A2, A3, A4, A8, hits }: ReturnType<typeof scan>, baseline:
 }
 
 const overrideFile = "ratchet-override.json";
-const overrides = z.array(
+const overridesSchema = z.array(
   z.object({ total: z.string(), from: z.int(), to: z.int(), reason: z.string() }),
 );
-type Overrides = z.infer<typeof overrides>;
+type Overrides = z.infer<typeof overridesSchema>;
 
 function ratchet(
   base: Record<string, number>,
@@ -641,7 +641,7 @@ function baseTotals(ref = "origin/main") {
       scan(files, (file) => blobs.get("src/" + file)!),
       baseline(blobs.get("comment-baseline.json")!),
     ),
-    entries: overrides.parse(JSON.parse(blobs.get(overrideFile) ?? "[]")),
+    entries: overridesSchema.parse(JSON.parse(blobs.get(overrideFile) ?? "[]")),
   };
 }
 
@@ -650,7 +650,7 @@ test("no gate total increases over the merge base with origin/main", () => {
   ratchet(
     base.counts,
     totals(current, baseline(readFileSync(join(root, "../comment-baseline.json"), "utf8"))),
-    overrides.parse(JSON.parse(readFileSync(join(root, "..", overrideFile), "utf8"))),
+    overridesSchema.parse(JSON.parse(readFileSync(join(root, "..", overrideFile), "utf8"))),
     base.entries,
   );
 }, 30_000);

@@ -27,12 +27,16 @@ export function assertCanAddReport(usage: CreditUsage) {
   }
 }
 
+export function skipReportJob(status: string) {
+  return status === "done" || status === "failed";
+}
+
 export function debitReportCredit(reportId: string, source?: "job") {
   return repo.debitReportCredit(
     reportId,
     (held) => held < 0,
     (balance) => balance < 1,
-    (status) => source === "job" && (status === "done" || status === "failed"),
+    (status) => source === "job" && skipReportJob(status),
   );
 }
 

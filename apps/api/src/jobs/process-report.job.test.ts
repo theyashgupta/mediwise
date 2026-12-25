@@ -111,7 +111,6 @@ const edge = vi.hoisted(() => ({
   status: "queued",
   credits: { balance: 1, held: 0 },
   dateOfBirth: "1986-05-20" as string | null,
-  filledBirths: [] as unknown[][],
   earlier: [] as Visit[],
   note: null as string | null,
   visits: new Map<string, Visit>(),
@@ -195,21 +194,20 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
     status: string,
     error: string | null,
     skip: (status: string) => boolean,
-    refund?: (next: string) => boolean,
+    refundIds: string[] = [],
   ) => {
     if (skip(edge.status)) return Promise.resolve("skipped");
     edge.statuses.push(error ? [id, status, error] : [id, status]);
-    if (refund?.(status) && edge.credits.held < 0) {
+    if (refundIds.includes(id) && edge.credits.held < 0) {
       edge.credits.balance++;
       edge.credits.held++;
     }
     return Promise.resolve("updated");
   },
-  saveReportResult: async (...args: unknown[]) => {
+  saveReportResult: (...args: unknown[]) => {
     edge.saved.push(args);
-    return true;
+    return Promise.resolve(true);
   },
-  fillDateOfBirth: async (...args: unknown[]) => edge.filledBirths.push(args),
 }));
 
 vi.mock("../modules/findings/findings.repo.js", () => ({
@@ -329,7 +327,6 @@ beforeEach(() => {
   edge.status = "queued";
   edge.credits = { balance: 1, held: 0 };
   edge.dateOfBirth = "1986-05-20";
-  edge.filledBirths.length = 0;
   edge.earlier = [];
   edge.note = null;
   edge.visits.clear();
@@ -456,7 +453,9 @@ test("a profile without a date of birth gets the collection date minus the print
 
   const engineAge = await readWithAge("24 Y 8 M 21 D /M", "2024-01-13");
 
-  expect(edge.filledBirths).toEqual([["profile-1", "1999-04-22", false]]);
+  expect(edge.saved[0]?.[1]).toMatchObject({
+    birth: { dateOfBirth: "1999-04-22", approximate: false },
+  });
   expect(engineAge).toBe("24");
 });
 
@@ -465,7 +464,9 @@ test("a report that prints only years fills an approximate date of birth, clampe
 
   const engineAge = await readWithAge("47 Y /F", "2024-02-29");
 
-  expect(edge.filledBirths).toEqual([["profile-1", "1977-02-28", true]]);
+  expect(edge.saved[0]?.[1]).toMatchObject({
+    birth: { dateOfBirth: "1977-02-28", approximate: true },
+  });
   expect(engineAge).toBe("47");
 });
 
@@ -474,7 +475,7 @@ test("a date of birth already on the profile is kept and scores the report", asy
 
   const engineAge = await readWithAge("24 Y 8 M 21 D /M", "2024-01-13");
 
-  expect(edge.filledBirths).toEqual([]);
+  expect(edge.saved[0]?.[1]).toMatchObject({ birth: undefined });
   expect(engineAge).toBe("24");
 });
 

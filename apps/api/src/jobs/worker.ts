@@ -34,14 +34,17 @@ async function runJob(job: Job) {
   const usage = job.usage ?? reportUsage();
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
+  const finish = async () => {
+    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
+    log.info(`${line} status=done`);
+  };
   try {
     if (!handler) throw new Error(`No handler for job kind ${job.kind}`);
     if (job.attempts > maxAttempts) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
     await handler.run(job.payload, usage);
-    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
-    log.info(`${line} status=done`);
+    await finish();
   } catch (error) {
     const message = errorMessage(error);
     const final = !handler || job.attempts >= maxAttempts;
@@ -60,6 +63,9 @@ async function runJob(job: Job) {
           log.error(`${line} step=fail error=${errorMessage(failure)}`);
         }
       }
+    }
+    if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      return finish();
     }
     await updateJob(job.id, { status, error: message, ...tokens() }, !final);
     if (job.attempts > lastFailureAttempt && handler) {

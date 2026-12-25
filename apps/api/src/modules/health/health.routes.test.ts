@@ -2,6 +2,7 @@ import { healthResponseSchema } from "@mediwise/shared";
 import { Hono } from "hono";
 import { expect, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
+import { log } from "../../middleware/logger.js";
 import { healthRoutes } from "./health.routes.js";
 
 test("GET /health returns ok with the current time", async () => {
@@ -15,13 +16,15 @@ vi.mock("../admin/admin.repo.js", () => ({ listAbandonedReportIds: list }));
 
 test("read health shares a five-minute answer and hides abandoned reads and database errors", async () => {
   vi.useFakeTimers();
+  const errors = vi.spyOn(log, "error").mockImplementation(() => undefined);
   try {
     const app = new Hono().route("/health", healthRoutes).onError(handleError);
     const read = () => app.request("/health/reads");
     list
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce(["private-id"])
-      .mockRejectedValueOnce(new Error("private error"));
+      .mockRejectedValueOnce(new Error("private error"))
+      .mockResolvedValueOnce([]);
     for (const res of await Promise.all([read(), read()])) {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ status: "ok" });
@@ -41,8 +44,12 @@ test("read health shares a five-minute answer and hides abandoned reads and data
       });
     }
     expect(list).toHaveBeenCalledTimes(3);
+    expect(errors.mock.calls).toEqual([["Read health check failed: Error"]]);
+    expect((await read()).status).toBe(200);
+    expect(list).toHaveBeenCalledTimes(4);
     expect((await app.request("/health")).status).toBe(200);
   } finally {
+    errors.mockRestore();
     vi.useRealTimers();
   }
 });
