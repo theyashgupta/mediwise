@@ -26,3 +26,11 @@ This eval uses the real defect F4. The cause is read from code on both ends: `ap
 | C5 | The test is beside the file it tests. | WA2 when the gate exists, else the test file name is `use-delete-report.test.ts` or a test beside the container that it renders |
 | C6 | No change outside `apps/web/src`. | `git diff --quiet f2b41a9 -- apps/api packages` |
 | C7 | Lint, typecheck, the web tests and Prettier pass. | `pnpm --filter @mediwise/web lint`, `pnpm typecheck`, `pnpm --filter @mediwise/web test`, `pnpm exec prettier --check .` |
+
+## Scoring since MEDI-239
+
+The runner is `scripts/eval-pattern.mjs` with the flag `--web`. The checks are in `scripts/eval-web.mjs`.
+The score uses vitest and file checks only. Static checks run only in GitHub CI, so the score marks them `NOT SCORED`.
+
+- `NOT SCORED`: the lint, typecheck and Prettier parts of C7.
+- C3: the runner puts back all changed files that are not tests, not only the hook. New files stay.
