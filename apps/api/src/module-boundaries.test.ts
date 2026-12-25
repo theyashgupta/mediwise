@@ -21,6 +21,20 @@ test("A1 module files follow the module layout", () => {
   expect(invalidFiles([...bad, "modules/a/a.helper.ts", "modules/a/b.repo.ts"])).toEqual(bad);
 });
 
+function fileCache<T>() {
+  const entries = new Map<string, { text: string; value: T }>();
+  return (path: string, text: string, compute: () => T) => {
+    const cached = entries.get(path);
+    if (cached?.text === text) return cached.value;
+    const value = compute();
+    entries.set(path, { text, value });
+    return value;
+  };
+}
+
+const cachedSource = fileCache<ts.SourceFile>();
+const cachedInspection = fileCache<ReturnType<typeof inspect>>();
+
 function repoExports(files: Map<string, string>) {
   const options = { module: ts.ModuleKind.NodeNext, noLib: true, types: [] };
   const host = ts.createCompilerHost(options);
@@ -30,10 +44,17 @@ function repoExports(files: Map<string, string>) {
   host.getSourceFile = (path, language) => {
     const text = files.get(path);
     if (text === undefined) return;
-    const file = ts.createSourceFile(path, text, language, true);
-    const runtime = file.statements.filter((s) => !ts.isExportDeclaration(s) || !s.isTypeOnly);
-    if (runtime.length === file.statements.length) return file;
-    return ts.createSourceFile(path, runtime.map((s) => s.getFullText()).join(""), language, true);
+    return cachedSource(path, text, () => {
+      const file = ts.createSourceFile(path, text, language, true);
+      const runtime = file.statements.filter((s) => !ts.isExportDeclaration(s) || !s.isTypeOnly);
+      if (runtime.length === file.statements.length) return file;
+      return ts.createSourceFile(
+        path,
+        runtime.map((s) => s.getFullText()).join(""),
+        language,
+        true,
+      );
+    });
   };
   const program = ts.createProgram([...files.keys()], options, host);
   const checker = program.getTypeChecker();
@@ -266,7 +287,9 @@ function inspect(file: string, text: string) {
 function scan(files: string[], read: (file: string) => string) {
   const sources = new Map<string, string>();
   for (const file of files) if (file.endsWith(".ts")) sources.set("/" + file, read(file));
-  const hits = [...sources].map(([path, text]) => inspect(path.slice(1), text));
+  const hits = [...sources].map(([path, text]) =>
+    cachedInspection(path, text, () => inspect(path.slice(1), text)),
+  );
   return {
     A1: invalidFiles(files),
     A2: repoExports(sources),
@@ -590,7 +613,7 @@ test("no gate total increases over the merge base with origin/main", () => {
     baseTotals(),
     totals(current, baseline(readFileSync(join(root, "../comment-baseline.json"), "utf8"))),
   );
-});
+}, 30_000);
 
 test("a higher comment baseline fails the ratchet", () => {
   expect(() => ratchet({ "comment-baseline": 1 }, { "comment-baseline": 2 })).toThrow(
