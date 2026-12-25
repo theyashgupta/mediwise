@@ -5,8 +5,7 @@ import { runCommand } from "../run-command";
 
 type Failure = { key?: string; message: string };
 
-/** Only known defects belong here. The list only shrinks. */
-const LEGACY = Object.entries({
+const legacy = Object.entries({
   "MEDI-232-O1": [
     "320px /profiles html scrollWidth",
     "320px /profiles #content > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) outside viewport",
@@ -46,9 +45,6 @@ const LEGACY = Object.entries({
     '390px /profiles edit [data-testid="mobile-tab-bar"] outside viewport',
     "390px /profiles edit html > body:nth-child(2) > div:nth-child(4) outside viewport",
     "390px /profiles edit html > body:nth-child(2) > div:nth-child(5) outside viewport",
-  ],
-  "MEDI-232-O2": [
-    "320px /trends/$markerKey #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(4) > table:nth-child(1) outside #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(4)",
   ],
   "MEDI-232-O3": [
     "320px /compare #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(2) > tr:nth-child(2) > td:nth-child(3) > span:nth-child(1) > span:nth-child(2) outside #content > div:nth-child(2) > div:nth-child(2) > div:nth-child(3)",
@@ -127,8 +123,8 @@ function measureOverflow() {
     );
   }
 
-  type Card = { node: Element; bounds: DOMRect };
-  function inspect(node: Element, cards: Card[], skipViewport: boolean) {
+  type Boundary = { node: Element | "viewport"; left: number; right: number };
+  function inspect(node: Element, boundaries: Boundary[]) {
     const style = getComputedStyle(node);
     if (
       style.display === "none" ||
@@ -140,26 +136,28 @@ function measureOverflow() {
     const box = node.getBoundingClientRect();
     if (isPrintCopy(node, style, box)) return;
     if (box.width && box.height && style.visibility === "visible") {
-      skipViewport ||= check(node, box, 0, width, "viewport");
-      cards = cards.filter(
-        ({ node: card, bounds }) => !check(node, box, bounds.left, bounds.right, card),
+      const remaining = boundaries.filter(
+        (boundary) => !check(node, box, boundary.left, boundary.right, boundary.node),
       );
+      const protrudes = remaining.length !== boundaries.length;
       if (
+        !protrudes &&
         node !== document.body &&
+        node.matches(".overflow-x-auto, .overflow-x-scroll") &&
         (style.overflowX === "auto" || style.overflowX === "scroll") &&
         node.scrollWidth > node.clientWidth &&
         box.left >= 0 &&
         box.right <= width &&
-        cards.every(({ bounds }) => box.left >= bounds.left && box.right <= bounds.right)
+        boundaries.every(({ left, right }) => box.left >= left && box.right <= right)
       ) {
-        skipViewport = true;
-        cards = [];
+        boundaries = [];
+      } else if (protrudes || node.matches('[data-slot="card"], .bg-card')) {
+        boundaries = [...remaining, { node, left: box.left, right: box.right }];
       }
-      if (node.matches('[data-slot="card"], .bg-card')) cards = [...cards, { node, bounds: box }];
     }
-    for (const child of Array.from(node.children)) inspect(child, cards, skipViewport);
+    for (const child of Array.from(node.children)) inspect(child, boundaries);
   }
-  inspect(document.body, [], false);
+  inspect(document.body, [{ node: "viewport", left: 0, right: width }]);
   return failures;
 }
 
@@ -170,7 +168,11 @@ test("the gate detects document overflow, clipped content and a protruding card 
   <div id="wide" style="width:calc(100vw + 20px)"><div id="nested"></div></div>
   <div style="position:relative;left:-0.5px"></div>
   <div style="overflow:hidden"><div id="clipped" style="width:calc(100vw + 10px)"></div></div>
-  <div style="width:100px;overflow-x:auto"><div style="width:200vw"></div></div>
+  <div class="overflow-x-auto bg-card" style="width:100px;overflow-x:auto"><div id="table" style="width:200vw"></div></div>
+  <div style="overflow-y:auto"><div id="vertical-child" style="width:calc(100vw + 6px)"></div></div>
+  <div id="sheet" style="position:fixed;left:0;width:calc(100vw + 8px)">
+    <div><div id="sheet-child" style="width:calc(100% + 7px)"></div></div>
+  </div>
   <div id="card" class="bg-card" style="width:100px;overflow:hidden"><div id="child" style="width:105px"></div></div>`);
   const issues = await page.evaluate(measureOverflow);
   expect(issues.filter(({ key }) => key.includes("#wide") || key.includes("#nested"))).toHaveLength(
@@ -180,6 +182,9 @@ test("the gate detects document overflow, clipped content and a protruding card 
     { key: "html scrollWidth", pixels: 20 },
     { key: "#wide outside viewport", pixels: 20 },
     { key: "#clipped outside viewport", pixels: 10 },
+    { key: "#vertical-child outside viewport", pixels: 6 },
+    { key: "#sheet outside viewport", pixels: 8 },
+    { key: "#sheet-child outside #sheet", pixels: 7 },
     { key: "#child outside #card", pixels: 5 },
   ]);
 });
@@ -252,6 +257,9 @@ async function share(page: Page, report: string) {
 
 async function settled(page: Page, route: string, ready: Locator) {
   await expect(ready).toBeVisible();
+  if (route === "/admin") {
+    await expect(page.getByRole("heading", { name: "Failed reads", exact: true })).toBeVisible();
+  }
   if (route !== "/dev/kitchen-sink") {
     await expect(
       page.locator('[data-slot="skeleton"]:visible, [role="alert"]:visible'),
@@ -385,7 +393,7 @@ async function sweep(page: Page, width: number, failures: Failure[]) {
 }
 
 test("every phone route and edit form fits its viewport and cards", async ({ browser }) => {
-  test.setTimeout(900_000);
+  test.setTimeout(480_000);
   const failures: Failure[] = [];
   for (const width of [320, 390]) {
     const page = await browser.newPage({
@@ -403,7 +411,7 @@ test("every phone route and edit form fits its viewport and cards", async ({ bro
       await page.close();
     }
   }
-  for (const { key, defect } of LEGACY) {
+  for (const { key, defect } of legacy) {
     const index = failures.findIndex((failure) => failure.key === key);
     if (index === -1) failures.push({ message: `Remove resolved ${defect}: ${key}` });
     else failures.splice(index, 1);

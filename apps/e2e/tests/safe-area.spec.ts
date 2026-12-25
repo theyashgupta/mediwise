@@ -203,7 +203,7 @@ for (const bottom of [0, 34]) {
   });
 }
 
-test("the long report picker stays between the status and home bars", async ({ page }) => {
+test("the long report picker stays below the status bar", async ({ page }) => {
   const bottom = 34;
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom } });
