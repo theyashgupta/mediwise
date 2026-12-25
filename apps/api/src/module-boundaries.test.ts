@@ -75,7 +75,6 @@ test("A2 module indexes keep repo values private", () => {
     "reports#openReport": "Decrypts shared report rows.",
     "reports#reportColumns": "Shares the report column selection.",
     "reports#reportFileNames": "Loads filenames for report output.",
-    "storage-deletions#queueStorageDeletion": "Queues cleanup inside the caller's transaction.",
   };
   expect(current.A2).toEqual(Object.keys(legacy).sort());
   const index = `
@@ -283,7 +282,6 @@ const pinned = {
     "modules/credits/index.ts": "Exports usage and question counts.",
     "modules/findings/index.ts": "Exports visits and findings.",
     "modules/reports/index.ts": "Exports report selection and decryption helpers.",
-    "modules/storage-deletions/index.ts": "Exports the cleanup queue writer.",
   },
   sdk: {
     "eval/eval-assistant.ts": "Counts tokens for assistant evaluation.",
