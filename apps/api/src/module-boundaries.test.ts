@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
 import ts from "typescript";
@@ -8,17 +9,16 @@ const paths = readdirSync(root, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && !entry.name.endsWith(".test.ts"))
   .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"))
   .sort();
-const sources = new Map<string, string>();
-for (const file of paths)
-  if (file.endsWith(".ts")) sources.set("/" + file, readFileSync(join(root, file), "utf8"));
-
 const layout =
   /^modules\/([a-z0-9-]+)\/(index|[a-z0-9-]+\.(routes|service|repo|schemas)|\1\.[a-z0-9-]+)\.ts$/;
 const invalidFiles = (files: string[]) =>
   files.filter((f) => f.startsWith("modules/") && !layout.test(f));
 
 test("A1 module files follow the module layout", () => {
-  expect(invalidFiles(paths)).toEqual(["modules/spend/claude-cost.ts"]);
+  const legacy: Record<string, string> = {
+    "modules/spend/claude-cost.ts": "Prices Claude usage by model for spend reports.",
+  };
+  expect(current.A1).toEqual(Object.keys(legacy));
   const bad = ["modules/a/foo.ts", "modules/a/b.helper.ts", "modules/a/parts/a.repo.ts"];
   expect(invalidFiles([...bad, "modules/a/a.helper.ts", "modules/a/b.repo.ts"])).toEqual(bad);
 });
@@ -65,11 +65,19 @@ function repoExports(files: Map<string, string>) {
 }
 
 test("A2 module indexes keep repo values private", () => {
-  const legacy = `credits#findCreditUsage credits#findQuestionCounts
-    findings#findEarlierVisits findings#findVisit findings#listFindings
-    reports#markerLabName reports#openReport reports#reportColumns reports#reportFileNames
-    storage-deletions#queueStorageDeletion`;
-  expect(repoExports(sources)).toEqual(legacy.split(/\s+/));
+  const legacy: Record<string, string> = {
+    "credits#findCreditUsage": "Shares ledger usage with other modules.",
+    "credits#findQuestionCounts": "Supplies counts for assistant charges.",
+    "findings#findEarlierVisits": "Provides visit history for comparisons.",
+    "findings#findVisit": "Loads the current report as a visit.",
+    "findings#listFindings": "Reads stored findings for reports.",
+    "reports#markerLabName": "Selects the lab for a marker across report files.",
+    "reports#openReport": "Decrypts shared report rows.",
+    "reports#reportColumns": "Shares the report column selection.",
+    "reports#reportFileNames": "Loads filenames for report output.",
+    "storage-deletions#queueStorageDeletion": "Queues cleanup inside the caller's transaction.",
+  };
+  expect(current.A2).toEqual(Object.keys(legacy).sort());
   const index = `
     export * from "./a.repo.js";
     export {viaService} from "./a.service.js";
@@ -104,6 +112,8 @@ function sdkValue(node: ts.Statement) {
 
 const operators = new Set(["===", "!==", "==", "!=", "<", ">", "<=", ">="]);
 
+const routeMethods = new Set(["map", "filter", "reduce", "forEach", "some", "every", "find"]);
+
 function inspect(file: string, text: string) {
   const { importedFiles } = ts.preProcessFile(text);
   const imports = importedFiles.map(({ fileName: n }) =>
@@ -115,6 +125,9 @@ function inspect(file: string, text: string) {
   const supabase = imports.filter((p) => !file.startsWith("lib/") && p === "lib/supabase.js");
   let environment = imports.filter((path) => /^(node:)?process$/.test(path)).length;
   let comparisons = 0;
+  let decisions = 0;
+  const route = file.endsWith(".routes.ts");
+  const watch = file.startsWith("modules/") && (repo || route);
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   const local = /^modules\/([^/]+)\/(?:[^/]+\.service|\1\.(?!routes\.|schemas\.)[\w-]+)\.ts$/.test(
     file,
@@ -130,6 +143,65 @@ function inspect(file: string, text: string) {
   }
   const directives: string[] = [];
   const disable = /\/[/*]\s*eslint-disable(?:-next-line|-line)?\b([^\n*]*)/g;
+  function comparison(node: ts.Node) {
+    return (
+      repo &&
+      ts.isBinaryExpression(node) &&
+      operators.has(node.operatorToken.getText(tree)) &&
+      !zeroCheck(node.left, node.right) &&
+      !zeroCheck(node.right, node.left)
+    );
+  }
+  function hasComparison(node: ts.Node): boolean {
+    return comparison(node) || (!ts.isFunctionLike(node) && !!ts.forEachChild(node, hasComparison));
+  }
+  let checker: ts.TypeChecker | undefined;
+  function parameterCall(condition: ts.Expression): boolean {
+    while (ts.isParenthesizedExpression(condition)) condition = condition.expression;
+    if (
+      ts.isPrefixUnaryExpression(condition) &&
+      condition.operator === ts.SyntaxKind.ExclamationToken
+    ) {
+      condition = condition.operand;
+      while (ts.isParenthesizedExpression(condition)) condition = condition.expression;
+    }
+    if (!ts.isCallExpression(condition) || !ts.isIdentifier(condition.expression)) return false;
+    if (!checker) {
+      const options = { noLib: true, noResolve: true, types: [] };
+      const host = ts.createCompilerHost(options);
+      host.getSourceFile = () => tree;
+      checker = ts.createProgram([file], options, host).getTypeChecker();
+    }
+    const declaration = checker.getSymbolAtLocation(condition.expression)?.valueDeclaration;
+    return !!declaration && ts.isParameter(declaration);
+  }
+  function decisionCount(node: ts.Node) {
+    if (ts.isIfStatement(node) || ts.isConditionalExpression(node)) {
+      const condition = ts.isIfStatement(node) ? node.expression : node.condition;
+      return hasComparison(condition) || parameterCall(condition) ? 0 : 1;
+    }
+    if (ts.isSwitchStatement(node)) return hasComparison(node.expression) ? 0 : 1;
+    if (route && ts.isIterationStatement(node, false)) return 1;
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const method = node.expression.name.text;
+      if (["includes", "has", "having"].includes(method) || (route && routeMethods.has(method)))
+        return 1;
+    }
+    if (
+      ts.isTaggedTemplateExpression(node) &&
+      ts.isIdentifier(node.tag) &&
+      node.tag.text === "sql"
+    ) {
+      const template = node.template;
+      const sql = ts.isTemplateExpression(template)
+        ? [template.head.text, ...template.templateSpans.map((span) => span.literal.text)].join(
+            " ? ",
+          )
+        : template.text;
+      return sql.match(/\bcase\b[^;]*?\bwhen\b/gi)?.length ?? 0;
+    }
+    return 0;
+  }
   function visit(node: ts.Node) {
     if (ts.isToken(node)) {
       const trivia = text.slice(node.pos, node.getStart(tree));
@@ -147,43 +219,86 @@ function inspect(file: string, text: string) {
         : ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text;
       if (node.expression.getText(tree) === "process" && key === "env") environment++;
     }
-    if (
-      repo &&
-      ts.isBinaryExpression(node) &&
-      operators.has(node.operatorToken.getText(tree)) &&
-      !zeroCheck(node.left, node.right) &&
-      !zeroCheck(node.right, node.left)
-    )
-      comparisons++;
+    if (comparison(node)) comparisons++;
+    if (watch) decisions += decisionCount(node);
     for (const child of node.getChildren(tree)) visit(child);
   }
   visit(tree);
   if (file === "config/env.ts") environment = 0;
-  return { file, kinds, database, supabase, environment, directives, comparisons };
+  return { file, kinds, database, supabase, environment, directives, comparisons, decisions };
 }
 
-const hits = [...sources].map(([path, text]) => inspect(path.slice(1), text));
-function counts(key: "environment" | "comparisons") {
-  return Object.fromEntries(hits.filter((hit) => hit[key]).map((hit) => [hit.file, hit[key]]));
+function scan(files: string[], read: (file: string) => string) {
+  const sources = new Map<string, string>();
+  for (const file of files) if (file.endsWith(".ts")) sources.set("/" + file, read(file));
+  const hits = [...sources].map(([path, text]) => inspect(path.slice(1), text));
+  return {
+    A1: invalidFiles(files),
+    A2: repoExports(sources),
+    A3: hits.flatMap((h) => h.database.map((path) => h.file + "#" + path)),
+    A4: hits.flatMap((h) => h.supabase.map(() => h.file)),
+    A8: hits.flatMap((h) => h.directives),
+    hits,
+  };
+}
+const current = scan(paths, (file) => readFileSync(join(root, file), "utf8"));
+function counts(key: "environment" | "comparisons" | "decisions", hits = current.hits) {
+  return hits
+    .filter((h) => h[key])
+    .map((h) => h.file + "#" + h[key])
+    .sort();
 }
 
 const pinned = {
-  drizzle: `db/claim-dev-data.ts db/client.ts db/deleted-accounts.ts db/encrypted-columns.ts
-    db/fragments.ts db/reread-reports.ts db/schema.ts db/user-keys.ts eval/eval-findings.ts jobs/worker.ts`,
-  client: `db/backfill-report-titles.ts db/claim-dev-data.ts db/count-orphan-files.ts db/deleted-accounts.ts
-    db/dense-history.ts db/encrypt-backfill.ts db/encrypted-columns.ts db/grant-credits.ts db/reread-reports.ts
-    db/rewrap-keys.ts db/seed-history.ts db/user-keys.ts eval/eval-findings.ts eval/review-assistant.ts jobs/worker.ts`,
-  repo: `modules/credits/index.ts modules/findings/index.ts modules/reports/index.ts modules/storage-deletions/index.ts`,
-  sdk: "eval/eval-assistant.ts lib/anthropic.ts modules/assistant/assistant.service.ts",
-};
+  drizzle: {
+    "db/claim-dev-data.ts": "Counts and matches development rows.",
+    "db/client.ts": "Creates the Drizzle client.",
+    "db/deleted-accounts.ts": "Queries account deletion records.",
+    "db/encrypted-columns.ts": "Builds SQL for encrypted column scans.",
+    "db/fragments.ts": "Defines shared query fragments.",
+    "db/reread-reports.ts": "Filters reports by status and ID.",
+    "db/schema.ts": "Defines tables and SQL defaults.",
+    "db/user-keys.ts": "Filters stored encryption keys.",
+    "eval/eval-findings.ts": "Selects reports for findings evaluation.",
+    "jobs/worker.ts": "Builds job claim predicates.",
+  },
+  client: {
+    "db/backfill-report-titles.ts": "Closes the pool after the title backfill.",
+    "db/claim-dev-data.ts": "Moves development data between accounts.",
+    "db/count-orphan-files.ts": "Closes the pool after counting orphans.",
+    "db/deleted-accounts.ts": "Checks for deleted accounts.",
+    "db/dense-history.ts": "Seeds dense report history.",
+    "db/encrypt-backfill.ts": "Closes the pool after encryption.",
+    "db/encrypted-columns.ts": "Scans rows for encryption backfills.",
+    "db/grant-credits.ts": "Closes the pool after credit grants.",
+    "db/reread-reports.ts": "Loads completed reports for rereading.",
+    "db/rewrap-keys.ts": "Closes the pool after key rotation.",
+    "db/seed-history.ts": "Closes the pool after seeding.",
+    "db/user-keys.ts": "Reads and writes user keys.",
+    "eval/eval-findings.ts": "Reads stored evaluation reports.",
+    "eval/review-assistant.ts": "Closes the pool after review.",
+    "jobs/worker.ts": "Claims jobs in a transaction.",
+  },
+  repo: {
+    "modules/credits/index.ts": "Exports usage and question counts.",
+    "modules/findings/index.ts": "Exports visits and findings.",
+    "modules/reports/index.ts": "Exports report selection and decryption helpers.",
+    "modules/storage-deletions/index.ts": "Exports the cleanup queue writer.",
+  },
+  sdk: {
+    "eval/eval-assistant.ts": "Counts tokens for assistant evaluation.",
+    "lib/anthropic.ts": "Creates the Anthropic client.",
+    "modules/assistant/assistant.service.ts": "Checks APIError to record failure status.",
+  },
+} satisfies Record<string, Record<string, string>>;
 test.each([
   ["drizzle", 'import "drizzle-orm/sql";'],
   ["client", 'import "../db/client.js";'],
   ["repo", 'import "../modules/shares/shares.repo.js";'],
   ["sdk", 'import SDK from "@anthropic-ai/sdk";'],
 ] as const)("pins non-repo importers of %s", (kind, code) => {
-  const files = hits.filter((h) => h.kinds.includes(kind)).map((h) => h.file);
-  expect(files).toEqual(pinned[kind].split(/\s+/));
+  const files = current.hits.filter((h) => h.kinds.includes(kind)).map((h) => h.file);
+  expect(files).toEqual(Object.keys(pinned[kind]).sort());
   expect(inspect("common/x.ts", code).kinds).toEqual([kind]);
 });
 test("module helpers may use local repos and SDK types", () => {
@@ -192,11 +307,12 @@ test("module helpers may use local repos and SDK types", () => {
 });
 
 test("A3 jobs outside repos do not import database code", () => {
-  expect(hits.flatMap((h) => h.database.map((path) => h.file + "#" + path))).toEqual([
-    "jobs/worker.ts#drizzle-orm",
-    "jobs/worker.ts#db/client.js",
-    "jobs/worker.ts#db/schema.js",
-  ]);
+  const legacy: Record<string, string> = {
+    "jobs/worker.ts#drizzle-orm": "Filters jobs eligible for processing.",
+    "jobs/worker.ts#db/client.js": "Runs the claim transaction.",
+    "jobs/worker.ts#db/schema.js": "Uses the jobs table.",
+  };
+  expect(current.A3).toEqual(Object.keys(legacy));
   const code = 'import "../db/client.js"; import "drizzle-orm/sql";';
   expect(inspect("jobs/task.ts", code).database).toHaveLength(2);
   expect(inspect("jobs/jobs.repo.ts", code).database).toEqual([]);
@@ -206,38 +322,251 @@ test("A3 jobs outside repos do not import database code", () => {
 });
 
 test("A4 only lib imports the Supabase client", () => {
-  expect(hits.flatMap((h) => h.supabase.map(() => h.file))).toEqual([
-    "modules/credits/credits.service.ts",
-  ]);
+  const legacy: Record<string, string> = {
+    "modules/credits/credits.service.ts": "Looks up users by email through Auth admin.",
+  };
+  expect(current.A4).toEqual(Object.keys(legacy));
   expect(inspect("example.ts", 'import "./lib/supabase.js";').supabase).toHaveLength(1);
 });
 
 test("A7 environment reads stay in config/env.ts", () => {
-  expect(counts("environment")).toEqual({ "eval/eval-medgemma.ts": 3 });
+  const legacy: Record<string, string> = {
+    "eval/eval-medgemma.ts#3": "Reads model, base URL and context for MedGemma.",
+  };
+  expect(counts("environment")).toEqual(Object.keys(legacy));
   const code = 'import "node:process"; import "process"; process["env"]; process.env;';
   expect(inspect("example.ts", code).environment).toBe(4);
 });
 
 test("A8 source files do not disable ESLint", () => {
-  expect(hits.flatMap((h) => h.directives)).toEqual(["eval/review.ts#no-control-regex"]);
+  const legacy: Record<string, string> = {
+    "eval/review.ts#no-control-regex": "Strips control characters from review text.",
+  };
+  expect(current.A8).toEqual(Object.keys(legacy));
   expect(inspect("a.ts", "/* eslint-disable foo */").directives).toEqual(["a.ts#foo"]);
   expect(inspect("a.ts", "/* eslint foo: off */").directives).toEqual(["a.ts#foo"]);
 });
 
 test("A9 repo comparison counts cannot drift", () => {
-  expect(counts("comparisons")).toEqual({
-    "modules/admin/admin.repo.ts": 1,
-    "modules/assistant/assistant.repo.ts": 2,
-    "modules/credits/credits.repo.ts": 3,
-    "modules/episodes/episodes.repo.ts": 1,
-    "modules/findings/findings.repo.ts": 1,
-    "modules/links/links.repo.ts": 2,
-    "modules/reports/reports.repo.ts": 7,
-    "modules/storage-deletions/storage-deletions.repo.ts": 1,
-  });
+  const legacy: Record<string, string> = {
+    "modules/admin/admin.repo.ts#1": "Checks for an optional user filter.",
+    "modules/assistant/assistant.repo.ts#2": "Matches study rows and checks row existence.",
+    "modules/credits/credits.repo.ts#3": "Checks holds and balance for charges and refunds.",
+    "modules/episodes/episodes.repo.ts#1": "Checks whether a report left its episode.",
+    "modules/findings/findings.repo.ts#1": "Matches measurements to studies.",
+    "modules/links/links.repo.ts#2": "Identifies the other linked report.",
+    "modules/reports/reports.repo.ts#7": "Checks optional fields, study IDs and job states.",
+    "modules/storage-deletions/storage-deletions.repo.ts#1": "Checks for a path cursor.",
+  };
+  expect(counts("comparisons")).toEqual(Object.keys(legacy).sort());
   for (const operator of ["===", "!==", "==", "!=", "<", ">", "<=", ">="])
     expect(inspect("example.repo.ts", `sql\`x = \${a ${operator} b}\``).comparisons).toBe(1);
   const code =
     "a === b; x <= y; a.count > 1; 1 != b.length; 0 < a.count; b.length == 0; eq(a,b); sql`a > b`;";
   expect(inspect("example.repo.ts", code).comparisons).toBe(4);
+});
+
+test("A9b module repo and route decisions cannot drift", () => {
+  const legacy: Record<string, string> = {
+    "modules/admin/admin.repo.ts#1": "Converts the oldest queue timestamp when present.",
+    "modules/admin/admin.routes.ts#1": "Restricts the route to the configured admin.",
+    "modules/assistant/assistant.repo.ts#10": "Checks IDs, keys and charge callback.",
+    "modules/assistant/assistant.routes.ts#1": "Checks the assistant flag.",
+    "modules/credits/credits.repo.ts#6": "Checks deletion and missing rows.",
+    "modules/dashboard/dashboard.repo.ts#2": "Guards report IDs and marker keys.",
+    "modules/episodes/episodes.repo.ts#8": "Checks ciphers and episode rows before use.",
+    "modules/findings/findings.repo.ts#5": "Checks report, study rows and marker keys.",
+    "modules/links/links.repo.ts#4": "Guards empty batches and missing linked rows.",
+    "modules/me/me.repo.ts#1": "Adds the job filter only for known report IDs.",
+    "modules/payments/payments.repo.ts#2": "Detects duplicate purchase and refund inserts.",
+    "modules/payments/payments.routes.ts#1": "Checks the payments flag.",
+    "modules/profiles/profiles.repo.ts#3": "Checks profile changes and picks the marker lab.",
+    "modules/reports/reports.repo.ts#31": "Guards keys and batches, selects lab and title.",
+    "modules/shares/shares.repo.ts#1": "Requires a row from the share insert.",
+    "modules/spend/spend.routes.ts#1": "Restricts spend to the configured admin.",
+    "modules/trends/trends.repo.ts#2": "Applies optional marker filters.",
+    "modules/year-review/year-review.repo.ts#1": "Skips decryption without a cipher.",
+  };
+  expect(counts("decisions")).toEqual(Object.keys(legacy).sort());
+});
+
+test.each([
+  "switch (kind) {case 1: break;}",
+  "if (row.flag) save();",
+  "x ? a : b",
+  "ids.includes(id)",
+  "ids.has(id)",
+  "query.having(predicate)",
+  "sql`case when x then 1 end`",
+  "sql<number>`CASE ${column} WHEN 1 THEN 2 END`",
+])("A9b detects %s", (code) => {
+  for (const layer of ["repo", "routes"])
+    expect(inspect(`modules/a/a.${layer}.ts`, code).decisions).toBe(1);
+});
+
+test("A9b counts loops and collection operations only in module routes", () => {
+  const code =
+    "for (const row of rows) save(row); rows.map(f).filter(f).reduce(f); rows.forEach(f); rows.some(f); rows.every(f); rows.find(f);";
+  expect(inspect("modules/a/a.routes.ts", code).decisions).toBe(8);
+  expect(inspect("modules/a/a.repo.ts", code).decisions).toBe(0);
+  expect(inspect("jobs/a.routes.ts", code).decisions).toBe(0);
+});
+
+test("A9b allows direct parameter calls inside nested transactions", () => {
+  const code = `function save(rule) {
+    return transaction(() => {
+      if (!rule(row)) return;
+      return rule(other) ? write() : skip();
+    });
+  }`;
+  expect(inspect("modules/a/a.repo.ts", code).decisions).toBe(0);
+});
+
+test.each([
+  "function rule(x) { return x; } if (rule(x)) save();",
+  'import { rule } from "./rules.js"; rule(x) ? save() : skip();',
+  "function save(rule) { if (rule(x) && row.flag) write(); }",
+  "function save(row) { if (row.check()) write(); }",
+  "function save(rule) { switch (rule(x)) { case true: write(); } }",
+  "function save(rule) { return () => { const rule = local; if (rule(x)) write(); }; }",
+])("A9b still counts %s", (code) => {
+  expect(inspect("modules/a/a.repo.ts", code).decisions).toBe(1);
+});
+
+test("A9b skips comparisons covered by A9", () => {
+  const code =
+    "if (a < b) return; x === y ? a : b; if (rows.length === 0) return; if (flag) return a > b;";
+  expect(inspect("modules/a/a.repo.ts", code)).toMatchObject({ comparisons: 3, decisions: 2 });
+  expect(inspect("modules/a/a.routes.ts", code)).toMatchObject({ comparisons: 0, decisions: 4 });
+});
+
+function totals({ A1, A2, A3, A4, A8, hits }: ReturnType<typeof scan>, baseline: number) {
+  const sum = (key: "environment" | "comparisons" | "decisions") =>
+    hits.reduce((n, h) => n + h[key], 0);
+  const importers = hits.filter((h) => !/^(db|eval)\//.test(h.file));
+  return {
+    A1: A1.length,
+    A2: A2.length,
+    A3: A3.length,
+    A4: A4.length,
+    A7: sum("environment"),
+    A8: A8.length,
+    A9: sum("comparisons"),
+    A9b: sum("decisions"),
+    ...Object.fromEntries(
+      Object.keys(pinned).map((kind) => [
+        `importer pins (${kind})`,
+        importers.filter((h) => h.kinds.includes(kind)).length,
+      ]),
+    ),
+    "comment-baseline": baseline,
+  };
+}
+
+function ratchet(base: Record<string, number>, head: Record<string, number>) {
+  const failures = Object.entries(head)
+    .filter(([rule, n]) => n > base[rule]!)
+    .map(([rule, n]) => `${rule}: HEAD ${n} > origin/main ${base[rule]}`);
+  if (failures.length) throw new Error(failures.join("\n"));
+}
+
+function baseline(text: string) {
+  const { baseline } = JSON.parse(text) as { baseline: number };
+  if (!Number.isInteger(baseline)) throw new Error("Expected an integer in comment-baseline.json");
+  return baseline;
+}
+
+function baseTotals(ref = "origin/main") {
+  const cwd = join(root, "..");
+  let listing: string;
+  try {
+    listing = execFileSync("git", ["ls-tree", "-rz", ref, "--", "src", "comment-baseline.json"], {
+      cwd,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+  } catch (cause) {
+    throw new Error("Cannot read origin/main, run: git fetch origin main", { cause });
+  }
+  const files: string[] = [];
+  const blobs = new Map<string, string>();
+  for (const entry of listing.split("\0")) {
+    if (!entry || entry.endsWith(".test.ts")) continue;
+    const tab = entry.indexOf("\t");
+    const path = entry.slice(tab + 1);
+    if (path.startsWith("src/")) files.push(path.slice(4));
+    if (path.endsWith(".ts") || path === "comment-baseline.json")
+      blobs.set(path, entry.slice(0, tab).split(" ")[2]!);
+  }
+  const data = execFileSync("git", ["cat-file", "--batch"], {
+    cwd,
+    input: [...blobs.values()].join("\n") + "\n",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  let offset = 0;
+  for (const path of blobs.keys()) {
+    const end = data.indexOf(10, offset);
+    const size = Number(data.toString("ascii", offset, end).split(" ")[2]);
+    if (!Number.isInteger(size)) throw new Error("Cannot read " + path);
+    offset = end + 1;
+    blobs.set(path, data.toString("utf8", offset, offset + size));
+    offset += size + 1;
+  }
+  return totals(
+    scan(files, (file) => blobs.get("src/" + file)!),
+    baseline(blobs.get("comment-baseline.json")!),
+  );
+}
+
+test("no gate total increases over origin/main", () => {
+  ratchet(
+    baseTotals(),
+    totals(current, baseline(readFileSync(join(root, "../comment-baseline.json"), "utf8"))),
+  );
+});
+
+test("a higher comment baseline fails the ratchet", () => {
+  expect(() => ratchet({ "comment-baseline": 1 }, { "comment-baseline": 2 })).toThrow(
+    "comment-baseline: HEAD 2 > origin/main 1",
+  );
+});
+
+test("editing the pins to match a new violation still fails the ratchet", () => {
+  const file = "modules/a/a.repo.ts";
+  const base = scan([file], () => "if (row) save();");
+  const head = scan([file, "modules/b/b.repo.ts"], () => "if (row) save();");
+  const edited = {
+    "modules/a/a.repo.ts#1": "Checks the first row.",
+    "modules/b/b.repo.ts#1": "Checks the second row.",
+  };
+  expect(counts("decisions", head.hits)).toEqual(Object.keys(edited));
+  expect(() => ratchet(totals(base, 1), totals(head, 1))).toThrow("A9b: HEAD 2 > origin/main 1");
+});
+
+test("renaming a repo preserves the ratchet totals", () => {
+  const fixture = (name: string) =>
+    totals(
+      scan([`modules/a/${name}.repo.ts`], () => "if (row) save();"),
+      1,
+    );
+  expect(() => ratchet(fixture("old"), fixture("new"))).not.toThrow();
+});
+
+test("a missing base ref fails with fetch instructions", () => {
+  expect(() => baseTotals("refs/remotes/origin/missing-gate-fixture")).toThrow(
+    "run: git fetch origin main",
+  );
+});
+
+test("importer totals exclude db and eval scripts but catch a new job importer", () => {
+  const fixture = (paths: string[]) =>
+    totals(
+      scan(paths, () => 'import "../db/client.js";'),
+      1,
+    );
+  const scripts = ["db/script.ts", "eval/script.ts"];
+  expect(() => ratchet(fixture([]), fixture(scripts))).not.toThrow();
+  expect(() => ratchet(fixture(scripts), fixture([...scripts, "jobs/task.ts"]))).toThrow(
+    "importer pins (client): HEAD 1 > origin/main 0",
+  );
 });

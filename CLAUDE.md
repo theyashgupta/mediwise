@@ -36,12 +36,13 @@ See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
 
 ## API gates
 
-| Gate                                              | What it stops                                                                                                    |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`                                       | An import or a request read that the layer does not permit.                                                      |
-| `module-boundaries.test.ts`                       | A wrong file name, a repo value in an `index.ts`, a query outside a repo, a new repo comparison or lint disable. |
-| `architecture.test.ts`, `routes.snapshot.test.ts` | A write with no account lock, a new public route.                                                                |
-| `pnpm deadcode`, `pnpm comment:ratchet`           | Unused code, more comment lines.                                                                                 |
+| Gate                                              | What it stops                                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                                       | An import or a request read that the layer does not permit.                                                                              |
+| `module-boundaries.test.ts`                       | Wrong file names, repo exports, restricted imports, env reads, lint disables, repo comparisons, repo or route decisions and route loops. |
+| `module-boundaries.test.ts` against `origin/main` | A higher total for any of these rules or a higher comment baseline.                                                                      |
+| `architecture.test.ts`, `routes.snapshot.test.ts` | A write with no account lock, a new public route.                                                                                        |
+| `pnpm deadcode`, `pnpm comment:ratchet`           | Unused code, more comment lines.                                                                                                         |
 
 ## Personal data
 
