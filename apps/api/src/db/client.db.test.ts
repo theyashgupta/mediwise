@@ -69,8 +69,14 @@ const proxy = await vi.hoisted(async () => {
       outstanding.add(id);
       peak = Math.max(peak, outstanding.size);
     });
+    let ready = false;
     const response = frames(false, (type) => {
-      if (!started || type !== "Z") return;
+      if (type !== "Z") return;
+      if (!ready) {
+        ready = true;
+        return;
+      }
+      if (!started) return;
       queries++;
       outstanding.delete(id);
     });
@@ -127,10 +133,10 @@ const proxy = await vi.hoisted(async () => {
     snapshot() {
       return { queries, depth: Math.round((performance.now() - started) / delay), peak };
     },
-    stop() {
+    stop(newConnections = 0) {
       started = 0;
       expect([...outstanding]).toEqual([]);
-      expect(connections).toBe(initialConnections);
+      expect(connections).toBe(initialConnections + newConnections);
       return { queries, pipelined: [...pipelined] };
     },
   };
@@ -349,3 +355,17 @@ test("report and assistant reads run without pipelining", async () => {
   await Promise.all([ask(), detail(), detail(), detail()]);
   expect(proxy.stop().pipelined).toEqual([]);
 }, 120_000);
+
+test("the first parameterized Drizzle query skips the type lookup", async () => {
+  vi.resetModules();
+  const { db: fresh } = await import("./client.js");
+  proxy.start();
+  try {
+    const [row] = await fresh.execute(sql`select ${"sample"}::text as label`);
+    expect(row).toEqual({ label: "sample" });
+    expect(proxy.flushes).toBe(0);
+  } finally {
+    await fresh.$client.end({ timeout: 2 });
+    expect(proxy.stop(1).queries).toBe(1);
+  }
+});

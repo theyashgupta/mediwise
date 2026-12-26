@@ -5,12 +5,13 @@ import { env } from "../config/env.js";
 import * as schema from "./schema.js";
 
 const client = postgres(env.DATABASE_URL, { prepare: false, max_pipeline: 1 });
+client.options.serializers[705] = String;
 
-/** The Supabase transaction pooler requires prepare: false and no pipelining. OID 705 avoids the extra Describe round trip. */
+/** Supabase transaction pooling requires prepare off and no pipelining. OID 705 skips an extra Describe round trip. Its serializer keeps a new pool from delaying the first query for a type lookup. */
 function parameter(value: unknown) {
-  if (typeof value === "string") return client.typed(value, 705);
-  if (typeof value === "number") return client.typed(String(value), 705);
-  if (typeof value === "boolean") return client.typed(value ? "t" : "f", 705);
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return client.typed(String(value), 705);
+  }
   return value;
 }
 
