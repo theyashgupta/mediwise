@@ -243,8 +243,8 @@ async function clickInTurn(controls: Locator[]) {
  * Clicks every category, direction and status chip and both sort buttons twice, then closes the sheet.
  *
  * @remarks
- * From the `md` width the category chips sit in a row on the page and the modal Sort and filter sheet holds the rest,
- * so the row goes first.
+ * The category chip row appears from 768 px and must be clicked before the sheet opens.
+ * Only the 1440 px INP run covers it. The 390 px run uses the sheet alone.
  *
  * @param full - Clicks each direction and status chip twice in a row, so the full list returns after each chip.
  */
