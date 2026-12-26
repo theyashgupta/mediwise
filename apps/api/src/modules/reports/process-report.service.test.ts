@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 import { beforeEach, expect, test, vi } from "vitest";
 import { reportUsage } from "../extraction/index.js";
@@ -7,7 +8,9 @@ const edge = vi.hoisted(() => ({ create: vi.fn() }));
 
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
 
-beforeEach(() => edge.create.mockReset());
+beforeEach(() => {
+  edge.create.mockReset();
+});
 
 test("each row keeps the printed value and unit beside the canonical value, and HbA1c in two units is one row with the other unit in its note", async () => {
   edge.create.mockResolvedValueOnce({
@@ -137,7 +140,15 @@ test("the AU fixture stores one HbA1c row with the mmol/mol print kept as the al
 });
 
 const files = vi.hoisted(() => ({
-  raw: Buffer.alloc(0) as Buffer,
+  rows: [] as {
+    id: string;
+    storagePath: string;
+    mime: string;
+    sha256?: string;
+    pageClasses?: string[];
+  }[],
+  raw: new Map<string, Buffer>(),
+  skipped: new Map<string, string>(),
   known: false,
   queued: new Set<string>(),
   events: [] as string[],
@@ -149,20 +160,21 @@ vi.mock("./reports.repo.js", () => ({
     id: "r",
     ownerUserId: "owner",
     profileId: "p",
-    files: [{ id: "f", storagePath: "path", mime: "image/jpeg", sha256: "hash" }],
+    files: files.rows,
   }),
   updateReportStatus: async () => {},
   listProfileFileHashes: async () => (files.known ? ["hash"] : []),
-  updateReportFile: async (_: string, row: { skipReason?: string }) => {
-    if (!row.skipReason) return false;
+  updateReportFile: async (id: string, row: { skipReason?: string }) => {
+    if (!row.skipReason) return true;
+    files.skipped.set(id, row.skipReason);
     files.events.push(row.skipReason);
-    files.queued.add("path");
+    files.queued.add(files.rows.find((file) => file.id === id)!.storagePath);
     return true;
   },
 }));
 
 vi.mock("../../lib/storage.js", () => ({
-  download: async () => files.raw,
+  download: async (path: string) => files.raw.get(path),
   remove: files.remove,
 }));
 
@@ -171,14 +183,10 @@ vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
   finishDeletions: async () => {},
 }));
 
-function classify(...pages: string[]) {
-  edge.create.mockResolvedValueOnce({
-    content: [{ type: "tool_use", id: "toolu_1", name: "classify_pages", input: { pages } }],
-    stop_reason: "tool_use",
-    usage: { input_tokens: 100, output_tokens: 10 },
-  });
-}
 beforeEach(() => {
+  files.rows.length = 0;
+  files.raw.clear();
+  files.skipped.clear();
   files.known = false;
   files.events.length = 0;
   files.queued.clear();
@@ -190,13 +198,10 @@ beforeEach(() => {
 test.each(["identity", "duplicate"])(
   "%s files are marked before removal and retried after a storage outage",
   async (reason) => {
-    files.raw = await sharp({
-      create: { width: 40, height: 25, channels: 3, background: "#ffffff" },
-    })
-      .jpeg()
-      .toBuffer();
+    await photos([1]);
     files.known = reason === "duplicate";
-    if (!files.known) classify("identity_document");
+    if (files.known) files.rows[0]!.sha256 = "hash";
+    stubClassification(() => "identity_document");
     files.remove.mockImplementationOnce(async () => {
       files.events.push("failed");
       throw new Error("offline");
@@ -205,8 +210,190 @@ test.each(["identity", "duplicate"])(
       status: files.known ? 409 : 422,
     });
     expect(files.events).toEqual([reason, "failed"]);
+    if (files.known) expect(edge.create).not.toHaveBeenCalled();
     const { drainStorageDeletions } = await import("../storage-deletions/index.js");
     await drainStorageDeletions();
-    expect(files.remove).toHaveBeenNthCalledWith(2, ["path"]);
+    expect(files.remove).toHaveBeenNthCalledWith(2, ["path-0"]);
   },
 );
+
+async function photos(numbers: number[]) {
+  for (const [index, number] of numbers.entries()) {
+    const storagePath = `path-${index}`;
+    const shade = number * 20;
+    const background = { r: shade, g: shade, b: shade };
+    const raw = await sharp({ create: { width: 40, height: 25, channels: 3, background } })
+      .jpeg()
+      .toBuffer();
+    files.rows.push({ id: `file-${index}`, storagePath, mime: "image/jpeg" });
+    files.raw.set(storagePath, raw);
+  }
+}
+
+type ToolRequest = {
+  tools: [{ name: string }];
+  messages: [{ content: ({ type: "text" } | { type: "image"; source: { data: string } })[] }];
+};
+
+const extractionError = new Error("Stop at extraction");
+
+type Classify = (photo: number) => string | Promise<string>;
+
+function stubClassification(answer: Classify = () => "lab_panel") {
+  const calls: number[] = [];
+  const extracted: number[] = [];
+  const timing = { start: Infinity, end: 0, peak: 0 };
+  let active = 0;
+  edge.create.mockImplementation(async ({ tools, messages }: ToolRequest) => {
+    const { name } = tools[0];
+    if (name === "classify_pages") {
+      timing.start = Math.min(timing.start, performance.now());
+      active++;
+      timing.peak = Math.max(timing.peak, active);
+    }
+    const images: number[] = [];
+    for (const block of messages[0].content) {
+      if (block.type !== "image") continue;
+      const pixels = await sharp(Buffer.from(block.source.data, "base64")).raw().toBuffer();
+      images.push(Math.round(pixels[0]! / 20));
+    }
+    if (name === "record_extraction") {
+      extracted.push(...images);
+      throw extractionError;
+    }
+    expect(name).toBe("classify_pages");
+    expect(images).toHaveLength(1);
+    const photo = images[0]!;
+    calls.push(photo);
+    const result = await answer(photo);
+    active--;
+    timing.end = performance.now();
+    return {
+      content: [{ type: "tool_use", id: "toolu_1", name, input: { pages: [result] } }],
+      stop_reason: result === "refusal" ? "refusal" : "tool_use",
+      usage: { input_tokens: 100 * photo, output_tokens: 10 * photo },
+    };
+  });
+  return { calls, extracted, timing };
+}
+
+test("the first classification ends before the second one starts", async () => {
+  await photos([1, 2, 3]);
+  files.known = true;
+  files.rows[0]!.sha256 = "hash";
+  const { calls, timing } = stubClassification(async () => {
+    await delay(30);
+    return "lab_panel";
+  });
+  await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
+  expect(calls).toEqual([2, 3]);
+  expect(timing.peak).toBe(1);
+});
+
+test("extraction keeps upload order when later photos finish classification first", async () => {
+  await photos([1, 2, 3]);
+  const finished: number[] = [];
+  const { extracted } = stubClassification(async (photo) => {
+    if (photo === 2) await delay(50);
+    finished.push(photo);
+    return "lab_panel";
+  });
+  const usage = reportUsage();
+  await expect(processReport("r", usage)).rejects.toBe(extractionError);
+  expect(finished).toEqual([1, 3, 2]);
+  expect(extracted).toEqual([1, 2, 3]);
+  expect(usage.classify).toMatchObject({ inputTokens: 600, outputTokens: 60 });
+});
+
+test("photos with stored classes are reclassified in parallel and keep their order", async () => {
+  await photos([1, 2, 3, 4]);
+  for (const file of files.rows) {
+    file.pageClasses = ["other"];
+    file.sha256 = `hash-${file.id}`;
+  }
+  const { extracted, timing } = stubClassification(async (photo) => {
+    if (photo === 2) await delay(50);
+    return "lab_panel";
+  });
+  await expect(processReport("r", reportUsage(), true)).rejects.toBe(extractionError);
+  expect(timing.peak).toBeGreaterThan(1);
+  expect(extracted).toEqual([1, 2, 3, 4]);
+});
+
+test("a second copy in the same upload is skipped before classification", async () => {
+  await photos([1, 1]);
+  const { calls, extracted } = stubClassification();
+  await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
+  expect(calls).toEqual([1]);
+  expect(files.skipped.get("file-1")).toBe("duplicate");
+  expect(extracted).toEqual([1]);
+});
+
+test("an identity photo is removed and the surrounding lab photos keep their order", async () => {
+  await photos([1, 2, 3, 4]);
+  const { extracted } = stubClassification(async (photo) => {
+    if (photo === 2) await delay(50);
+    return photo === 3 ? "identity_document" : "lab_panel";
+  });
+  await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
+  expect(files.skipped.get("file-2")).toBe("identity");
+  expect(files.remove).toHaveBeenCalledWith(["path-2"]);
+  expect(extracted).toEqual([1, 2, 4]);
+});
+
+const tenPhotos = Array.from({ length: 10 }, (_, index) => index + 1);
+
+test("classification of ten photos peaks at four concurrent calls", async () => {
+  await photos(tenPhotos);
+  const { calls, timing } = stubClassification(async () => {
+    await delay(30);
+    return "lab_panel";
+  });
+  await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
+  expect(calls).toHaveLength(10);
+  expect(timing.peak).toBe(4);
+});
+
+test("a refusal preserves usage from slower siblings and stops the next batch", async () => {
+  await photos([1, 2, 3, 4, 5, 6]);
+  const { calls } = stubClassification(async (photo) => {
+    if (photo === 2) return "refusal";
+    if (photo === 5) {
+      await delay(50);
+      return "identity_document";
+    }
+    return "lab_panel";
+  });
+  const usage = reportUsage();
+  await expect(processReport("r", usage)).rejects.toThrow(
+    "Claude declined the classify_pages call",
+  );
+  expect(usage.classify).toMatchObject({ inputTokens: 1500, outputTokens: 150 });
+  expect(calls.sort()).toEqual([1, 2, 3, 4, 5]);
+  expect(files.skipped.get("file-4")).toBe("identity");
+});
+
+test("ten 200 ms classifications finish in under 1500 ms", async () => {
+  await photos(tenPhotos);
+  const { calls, timing } = stubClassification(async () => {
+    await delay(200);
+    return "lab_panel";
+  });
+  await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
+  const elapsed = timing.end - timing.start;
+  process.stdout.write(`classify_ms=${Math.round(elapsed)}\n`);
+  expect(calls).toHaveLength(10);
+  expect(elapsed).toBeLessThan(1500);
+});
+
+test("an identity photo is marked before the next damaged photo causes a 422", async () => {
+  await photos([1, 2, 3]);
+  files.raw.set("path-2", Buffer.from("broken image"));
+  const { calls } = stubClassification((n) => (n === 2 ? "identity_document" : "lab_panel"));
+  await expect(processReport("r", reportUsage())).rejects.toMatchObject({
+    status: 422,
+    message: "We could not open the photos. Upload JPEG or PNG photos.",
+  });
+  expect(files.skipped.get("file-1")).toBe("identity");
+  expect(calls).toEqual([1, 2]);
+});
