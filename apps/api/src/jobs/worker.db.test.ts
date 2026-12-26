@@ -306,7 +306,10 @@ test.each([
 test("an older unfinished job blocks an operator reread even when the newest job is done", async () => {
   const { id, userId, reportId, download } = await filmJob(3);
   await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
-  await db.update(jobs).set({ createdAt: new Date(0) }).where(eq(jobs.id, id));
+  await db
+    .update(jobs)
+    .set({ createdAt: new Date(0) })
+    .where(eq(jobs.id, id));
   const latestId = randomUUID();
   onTestFinished(async () => {
     await db.delete(jobs).where(eq(jobs.id, latestId));
