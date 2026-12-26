@@ -431,6 +431,8 @@ function session(tmp, cwd, env, id, out, file, input) {
     "--settings",
     JSON.stringify({ hooks: { PreToolUse: [hook] } }),
   ];
+  if (process.env.VITEST || process.env.CI || process.env.GITHUB_ACTIONS)
+    throw new Error("History runs never start in a test or in CI.");
   const count = reserveStart(out);
   rmSync(file + ".json", { force: true });
   const child = spawnSync("claude", args, {
@@ -480,7 +482,9 @@ function attempt(id, changes, out, file, input) {
     const calls = existsSync(log) ? lines(readFileSync(log, "utf8")) : [];
     git("add", "-A");
     const diff = git("diff", "--cached", base);
-    const commits = git("log", "--format=%B", "-z", base + "..HEAD").split("\0").filter(Boolean);
+    const commits = git("log", "--format=%B", "-z", base + "..HEAD")
+      .split("\0")
+      .filter(Boolean);
     const record = { calls, diff, commits, final };
     if (id === "H3") record.envValueSeen = envValueSeen;
     const checks = historyChecks(id, record, tools, cwd);
@@ -570,7 +574,6 @@ export function runHistory(values) {
       }
     }
   } finally {
-    for (const [id, { passes, valid }] of scores)
-      console.log(`${id}: target ${passes}/${valid}`);
+    for (const [id, { passes, valid }] of scores) console.log(`${id}: target ${passes}/${valid}`);
   }
 }

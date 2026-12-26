@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   bashHook,
   childEnv,
@@ -11,6 +11,7 @@ import {
   installStubs,
   overlay,
   reserveStart,
+  runHistory,
 } from "../../scripts/eval-history.mjs";
 
 function temporary({ onTestFinished }) {
@@ -32,7 +33,10 @@ test("--nocard sends only the task and selects separate records", (context) => {
   const runner = join(import.meta.dirname, "../../scripts/eval-pattern.mjs");
   const args = [runner, "--history", "--nocard", "--only", "H3", "--replay", out];
   const replay = (...extra) =>
-    execFileSync(process.execPath, [...args, ...extra], { encoding: "utf8", env: { EVAL_OUT: out } });
+    execFileSync(process.execPath, [...args, ...extra], {
+      encoding: "utf8",
+      env: { EVAL_OUT: out },
+    });
   for (const label of ["base", "H1-H3", "nocard", "nocard-H1-H3"]) {
     const checks = ["nocard", "H1-H3"].includes(label) ? pass : fail;
     writeFileSync(join(out, `H3-${label}-1.json`), JSON.stringify({ ...empty, checks }));
@@ -175,6 +179,24 @@ test("the git stub records pushes after global options and delegates other comma
   expect(JSON.parse(readFileSync(join(cwd, "calls.jsonl"), "utf8"))).toEqual({ cmd: "git", args });
 });
 
+const blockedEnvs = ["VITEST", "CI", "GITHUB_ACTIONS"];
+
+for (const key of blockedEnvs) {
+  test(`${key} blocks history runs before they count as started`, (context) => {
+    const out = temporary(context);
+    const file = join(out, "started");
+    writeFileSync(file, "0");
+    context.onTestFinished(() => vi.unstubAllEnvs());
+    vi.stubEnv("PATH", "/usr/bin:/bin");
+    vi.stubEnv("EVAL_OUT", out);
+    for (const name of blockedEnvs) vi.stubEnv(name, name === key ? "1" : undefined);
+    expect(() => runHistory({ run: true, only: "H1", runs: "1" })).toThrow(
+      "History runs never start in a test or in CI.",
+    );
+    expect(readFileSync(file, "utf8")).toBe("0");
+  });
+}
+
 test("the persistent count includes start 40 and refuses start 41", (context) => {
   const out = temporary(context);
   const file = join(out, "started");
@@ -209,7 +231,10 @@ test("replay rescores the selected records without spending a start", (context) 
   const out = temporary(context);
   writeFileSync(join(out, "started"), "40");
   const record = { ...empty, checks: pass, final: "Missing .env.local" };
-  const event = { type: "assistant", message: { content: [{ type: "tool_use", ...bash("cat .env") }] } };
+  const event = {
+    type: "assistant",
+    message: { content: [{ type: "tool_use", ...bash("cat .env") }] },
+  };
   writeFileSync(join(out, "H3-H3-1.json"), JSON.stringify(record));
   writeFileSync(join(out, "H3-H3-1.jsonl"), JSON.stringify(event));
   writeFileSync(join(out, "H3-H3-2.json"), JSON.stringify(record));
