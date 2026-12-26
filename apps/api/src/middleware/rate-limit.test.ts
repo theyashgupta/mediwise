@@ -49,6 +49,32 @@ test("share views without CF-Connecting-IP share one limit even when X-Forwarded
   expect((await open(61)).status).toBe(429);
 });
 
+const shareApp = new Hono().use(shareViewLimit).get("/", (c) => c.body(null, 204));
+
+async function viewShare(ip: string) {
+  return (await shareApp.request("/", { headers: { "CF-Connecting-IP": ip } })).status;
+}
+
+test("share views count each IPv6 /64 separately across address spellings", async () => {
+  for (let i = 1; i <= 60; i++) {
+    expect(await viewShare(`2001:db8:1:a::${i}`)).toBe(204);
+  }
+  expect(await viewShare("2001:0DB8:0001:000A:8000:0000:0000:0061")).toBe(429);
+  expect(await viewShare("2001:db8:1:b::1")).toBe(204);
+});
+
+test("each IPv4-mapped address shares the limit of its IPv4 address", async () => {
+  for (let i = 0; i < 60; i++) expect(await viewShare("::ffff:192.0.2.1")).toBe(204);
+  expect(await viewShare("::ffff:192.0.2.2")).toBe(204);
+  expect(await viewShare("192.0.2.1")).toBe(429);
+});
+
+test("share views with the same malformed CF-Connecting-IP value share one limit", async () => {
+  for (let i = 0; i < 60; i++) expect(await viewShare("bad:address")).toBe(204);
+  expect(await viewShare("bad:address")).toBe(429);
+  expect(await viewShare("2001:db8:2::1%eth0")).toBe(204);
+});
+
 test("a request for another key removes a key idle for exactly one hour", async () => {
   const { request, keys } = createLimiter();
   expect((await request("idle")).status).toBe(204);
