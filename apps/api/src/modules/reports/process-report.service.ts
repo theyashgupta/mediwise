@@ -160,13 +160,16 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         !file.pageClasses || reclassify ? classifyPages(pages, usage) : undefined,
       ),
     );
-    try {
-      let firstFailure: { error: unknown } | undefined;
-      for (const [i, result] of results.entries()) {
-        if (result.status === "rejected") {
-          firstFailure ??= { error: result.reason };
-          continue;
-        }
+    let firstFailure: { error: unknown } | undefined;
+    let stopped: ReadStoppedError | undefined;
+    const saveErrors: string[] = [];
+    for (const [i, result] of results.entries()) {
+      if (result.status === "rejected") {
+        if (result.reason instanceof ReadStoppedError) stopped ??= result.reason;
+        firstFailure ??= { error: result.reason };
+        continue;
+      }
+      try {
         const { file, sha256, pages } = prepared[i]!;
         let classes: PageClass[] | undefined = file.pageClasses?.filter(
           (pageClass) => pageClass !== "identity_document",
@@ -219,16 +222,18 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         if (sorted.length > 0 && sorted.every(({ pageClass }) => pageClass === "raw_image")) {
           films.push(file.id);
         }
+      } catch (error) {
+        firstFailure ??= { error };
+        saveErrors.push(error instanceof Error ? error.name : "unknown");
       }
-      if (firstFailure) throw firstFailure.error;
-    } catch (error) {
-      for (const result of results) {
-        if (result.status === "rejected" && result.reason instanceof ReadStoppedError) {
-          throw result.reason;
-        }
-      }
-      throw error;
     }
+    if (stopped) {
+      for (const name of saveErrors) {
+        log.error(`process_report report=${report.id} step=sort error=${name}`);
+      }
+      throw stopped;
+    }
+    if (firstFailure) throw firstFailure.error;
     if (preparationFailure) throw preparationFailure.error;
   }
   if (lab.length + studyFiles.length + films.length === 0) {
