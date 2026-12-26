@@ -318,6 +318,20 @@ test.each([503, "throws"])(
   },
 );
 
+test("plain local sign-out emits SIGNED_OUT once on a rejected refresh", async () => {
+  const { auth, listener } = await prepareSignOut();
+  const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 10 };
+  localStorage.setItem(key, JSON.stringify(expired));
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ message: "Invalid refresh token" }, { status: 400 }),
+  );
+
+  const { error } = await auth.signOut({ scope: "local" });
+  expect(listener).toHaveBeenCalledExactlyOnceWith("SIGNED_OUT", null);
+  expect(stored()).toBeNull();
+  expect(error?.status).toBe(400);
+});
+
 test("signing out other sessions keeps this browser signed in", async () => {
   const auth = await loadClient();
   await auth.signInWithPassword(credentials);
