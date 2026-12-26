@@ -64,7 +64,8 @@ const store = vi.hoisted(() => {
           : [],
       countReportsInProgress: async (owner: string, id: string) =>
         owned(owner, id)
-          ? reports.filter((report) => ["queued", "processing"].includes(report.status)).length
+          ? reports.filter((report) => ["queued", "processing", "paused"].includes(report.status))
+              .length
           : 0,
       listAssessedMarkers: async (reportId: string) => markers.get(reportId) ?? [],
       listMarkerHistory: async (owner: string, id: string) =>
@@ -195,16 +196,17 @@ beforeEach(() => {
   store.alerts.clear();
 });
 
-test("dashboard status returns only the number of queued and processing reports", async () => {
+test("dashboard status counts only queued, processing and paused reports", async () => {
   store.reports.push(
     done("d", "2026-10-10", 80),
     { ...done("f", "2026-10-11", 0), status: "failed", score: null },
     { ...done("q", "2026-10-12", 0), status: "queued", score: null },
     { ...done("p", "2026-10-12", 0), status: "processing", score: null },
+    { ...done("paused", "2026-10-12", 0), status: "paused", score: null },
   );
   const res = await app.request(`/dashboard/status?profileId=${profileId}`);
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ processingCount: 2 });
+  expect(await res.json()).toEqual({ processingCount: 3 });
 });
 
 test("dashboard status returns a 404 problem for another user's profile", async () => {

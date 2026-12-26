@@ -9,6 +9,7 @@ import {
   fakeNetwork,
   memberProfile,
   me,
+  never,
   problem,
   renderApp,
   resetApp,
@@ -265,7 +266,11 @@ describe("returning Home within 30 seconds", () => {
 
   afterEach(() => queryClient.setDefaultOptions(defaults));
 
-  async function openReport(initialStatus: "failed" | "processing") {
+  async function renderHome(
+    initialStatus: "failed" | "processing",
+    destination: "list" | "detail",
+    retry?: Promise<void>,
+  ) {
     queryClient.setDefaultOptions({
       ...defaults,
       queries: { ...defaults.queries, staleTime: 30_000 },
@@ -294,15 +299,21 @@ describe("returning Home within 30 seconds", () => {
         processingCount: count(),
       }),
       "GET /dashboard/family": () => [],
-      "GET /dashboard/status": () => ({ processingCount: count() }),
-      "GET /reports": () => ({ items: [], nextCursor: null }),
+      "GET /dashboard/status": destination === "list" ? never : () => ({ processingCount: count() }),
+      "GET /reports": () => ({ items: destination === "list" ? [report] : [], nextCursor: null }),
       [`GET /reports/${reportId}`]: () => report,
-      [`POST /reports/${reportId}/retry`]: () => {
+      [`POST /reports/${reportId}/retry`]: async () => {
+        if (retry) await retry;
         report.status = "processing";
         return { id: reportId };
       },
     });
     await renderApp("/");
+    return { report, requests };
+  }
+
+  async function openReport(initialStatus: "failed" | "processing", retry?: Promise<void>) {
+    const { report, requests } = await renderHome(initialStatus, "detail", retry);
     await userEvent.click(await screen.findByTestId("recent-report-link"));
     await screen.findByTestId("report-status");
     expect(dashboardCount(requests)).toBe(1);
@@ -319,6 +330,46 @@ describe("returning Home within 30 seconds", () => {
     await waitFor(() => expect(dashboardCount(requests)).toBe(2));
     expect(await screen.findByText(messages.en.dashboard.processing.titleOne)).toBeTruthy();
     expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  test("Home shows the new read when a retry completes after the user returns", async () => {
+    let finishRetry: () => void = () => undefined;
+    const retry = new Promise<void>((resolve) => {
+      finishRetry = resolve;
+    });
+    const { requests } = await openReport("failed", retry);
+    await userEvent.click(screen.getByRole("button", { name: messages.en.report.readAgain }));
+    await waitFor(() =>
+      expect(requests).toContainEqual(
+        expect.objectContaining({ method: "POST", path: `/reports/${reportId}/retry` }),
+      ),
+    );
+    await userEvent.click(screen.getByRole("link", { name: messages.en.shell.home }));
+    await screen.findByTestId("recent-report-link");
+    expect(screen.getByText(failure)).toBeTruthy();
+    expect(dashboardCount(requests)).toBe(1);
+
+    finishRetry();
+    expect(await screen.findByText(messages.en.dashboard.processing.titleOne)).toBeTruthy();
+    expect(screen.queryByText(failure)).toBeNull();
+    expect(dashboardCount(requests)).toBe(2);
+  });
+
+  test("Home refetches after the Reports list sees a read fail", async () => {
+    const { report, requests } = await renderHome("processing", "list");
+    const { dashboard, report: detail, shell } = messages.en;
+    await userEvent.click(await screen.findByRole("link", { name: dashboard.recent.all }));
+    await screen.findByRole("heading", { name: detail.status.processing });
+    report.status = "failed";
+    await advance(10_100);
+    await screen.findByRole("heading", { name: detail.status.failed });
+    expect(dashboardCount(requests)).toBe(1);
+
+    await userEvent.click(screen.getByRole("link", { name: shell.home }));
+    await screen.findByTestId("recent-report-link");
+    await waitFor(() => expect(dashboardCount(requests)).toBe(2));
+    expect(await screen.findByText(failure)).toBeTruthy();
+    expect(screen.queryByText(dashboard.processing.titleOne)).toBeNull();
   });
 
   test("Home refetches after the report page sees a read fail", async () => {

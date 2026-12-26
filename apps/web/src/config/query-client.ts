@@ -1,7 +1,8 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 
-function markQueriesStale(): Promise<void> {
-  return queryClient.invalidateQueries({ refetchType: "none" });
+function markQueriesStale() {
+  void queryClient.invalidateQueries({ refetchType: "none" });
+  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
 }
 
 export const queryClient = new QueryClient({
