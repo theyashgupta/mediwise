@@ -1,12 +1,13 @@
 import { policyVersion, requiredConsentKinds } from "@mediwise/shared";
 import type { AuthError } from "@supabase/auth-js";
 import { useMutation } from "@tanstack/react-query";
-import type { MouseEventHandler } from "react";
+import { type MouseEventHandler, useEffect } from "react";
 import { toast } from "sonner";
 import { getNativeBridge } from "@/common/platform/native";
 import { env } from "@/config/env";
 import { supabase } from "@/lib/supabase";
 import { giveConsents } from "@/modules/me";
+import { wakeApi } from "../api";
 import { authErrorMessage } from "../config/messages";
 import type { Credentials, EmailInput } from "../config/schemas";
 
@@ -14,6 +15,10 @@ async function unwrap<T extends { error: AuthError | null }>(call: Promise<T>) {
   const result = await call;
   if (result.error) throw new Error(authErrorMessage(result.error));
   return result;
+}
+
+export function useWakeApi() {
+  useEffect(wakeApi, []);
 }
 
 export function useSignIn() {

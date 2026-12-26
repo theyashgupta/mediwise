@@ -7,9 +7,10 @@ import { CredentialsForm } from "../components/credentials-form";
 import { GoogleButton } from "../components/google-button";
 import { safeNext } from "../config/callback";
 import { authErrorMessage } from "../config/messages";
-import { useForgotPasswordLink, useGoogleSignIn, useSignIn } from "../hooks/use-auth";
+import { useForgotPasswordLink, useGoogleSignIn, useSignIn, useWakeApi } from "../hooks/use-auth";
 
 export function LoginContainer() {
+  useWakeApi();
   const t = useT();
   const search = useSearch({ from: "/_auth/login" });
   const next = safeNext(search.next, window.location.origin);
