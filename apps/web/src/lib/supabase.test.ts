@@ -344,11 +344,11 @@ function pauseResponse() {
   return { pending, release };
 }
 
-async function startUpdate(expired = false) {
+async function startUpdate({ expired = false, initial = session } = {}) {
   const { auth, listener } = await prepareSignOut();
   const current = expired
-    ? { ...session, expires_at: Math.floor(Date.now() / 1000) - 10 }
-    : session;
+    ? { ...initial, expires_at: Math.floor(Date.now() / 1000) - 10 }
+    : initial;
   localStorage.setItem(key, JSON.stringify(current));
   const response = pauseResponse();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -359,7 +359,9 @@ async function startUpdate(expired = false) {
       await response.pending;
       return Response.json(updatedUser);
     }
+    if (url.pathname === "/auth/v1/recover") return Response.json({});
     if (url.pathname === "/auth/v1/token") {
+      if (url.searchParams.get("grant_type") === "pkce") return Response.json(session);
       const password = url.searchParams.get("grant_type") === "password";
       return Response.json(password ? otherSession : freshSession);
     }
@@ -388,7 +390,7 @@ test.each([
   { action: "another tab signs out", anotherTab: true, expired: false },
   { action: "sign-out follows an expired token refresh", anotherTab: false, expired: true },
 ])("a pending update cannot restore the session when $action", async ({ anotherTab, expired }) => {
-  const { auth, listener, finishUpdate } = await startUpdate(expired);
+  const { auth, listener, finishUpdate } = await startUpdate({ expired });
   const signingOut = anotherTab ? await loadClient() : auth;
   await signingOut.initialize();
   await signingOut.signOutThisDevice();
@@ -401,6 +403,20 @@ test.each([
   expect.soft(localStorage.getItem(key)).toBeNull();
   expect.soft((await auth.getSession()).data.session).toBeNull();
   expect(calls.slice(index + 1).filter(([, value]) => value !== null)).toEqual([]);
+});
+
+test("a reset link still works when an earlier update finishes after sign-out", async () => {
+  const { auth, finishUpdate } = await startUpdate();
+  await auth.signOutThisDevice();
+  expect((await auth.resetPasswordForEmail(credentials.email)).error).toBeNull();
+  const verifier = String(stored(verifierKey));
+  expect(verifier).toMatch(/^.+\/recovery$/);
+  expect((await finishUpdate()).error?.name).toBe("AuthSessionMissingError");
+
+  history.replaceState(null, "", "/reset-password?code=reset");
+  const callback = await loadClient();
+  expect((await callback.getSession()).data.session).toStrictEqual(session);
+  await checkExchange("reset", verifier.replace("/recovery", ""));
 });
 
 test("a pending update leaves an unreadable session untouched", async () => {
@@ -431,8 +447,13 @@ test("a user update saves the new user and emits USER_UPDATED", async () => {
   expect(listener).toHaveBeenCalledWith("USER_UPDATED", updated);
 });
 
-test("a user update succeeds when the access token refreshes during the request", async () => {
-  const { auth, listener, finishUpdate } = await startUpdate();
+test("a pending update keeps the refreshed session without restoring provider tokens", async () => {
+  const initial = {
+    ...session,
+    provider_token: "sample-provider-access",
+    provider_refresh_token: "sample-provider-refresh",
+  };
+  const { auth, listener, finishUpdate } = await startUpdate({ initial });
   expect((await auth.refreshSession()).error).toBeNull();
   expect(stored()).toStrictEqual(freshSession);
   const result = await finishUpdate();

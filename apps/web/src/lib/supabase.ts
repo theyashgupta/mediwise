@@ -7,6 +7,9 @@ const anonKey = env.supabaseAnonKey;
 if (!anonKey) throw new Error("supabaseKey is required.");
 
 class BrowserAuthClient extends AuthClient {
+  private readonly verifierKey = this.storageKey + "-code-verifier";
+  private readonly verifiers = new WeakMap<Error, string>();
+
   constructor(options: ConstructorParameters<typeof AuthClient>[0]) {
     const updateBearers = new Set<string>();
     super({
@@ -34,7 +37,7 @@ class BrowserAuthClient extends AuthClient {
         const stored = await this.storage.getItem(this.storageKey);
         current = stored ? JSON.parse(stored) : null;
       } catch {
-        throw new AuthSessionMissingError();
+        current = null;
       }
       if (
         typeof current?.access_token !== "string" ||
@@ -44,11 +47,26 @@ class BrowserAuthClient extends AuthClient {
         !current.user?.id ||
         current.user.id !== session.user.id
       ) {
-        throw new AuthSessionMissingError();
+        const error = new AuthSessionMissingError();
+        const verifier = await this.storage.getItem(this.verifierKey);
+        if (verifier) this.verifiers.set(error, verifier);
+        throw error;
+      }
+      for (const key of Object.keys(session)) {
+        if (!Object.hasOwn(current, key)) Reflect.deleteProperty(session, key);
       }
       Object.assign(session, current, { user: session.user });
       return saveSession(session);
     };
+  }
+
+  override async updateUser(...args: Parameters<AuthClient["updateUser"]>) {
+    const result = await super.updateUser(...args);
+    const verifier = result.error && this.verifiers.get(result.error);
+    if (verifier && !(await this.storage.getItem(this.verifierKey))) {
+      await this.storage.setItem(this.verifierKey, verifier);
+    }
+    return result;
   }
 
   async signOutThisDevice() {
