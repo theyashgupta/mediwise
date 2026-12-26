@@ -1,0 +1,125 @@
+# Negation in scan links (MEDI-266)
+
+A link finding says "The scan shows a fatty liver" or "The scan shows a kidney stone".
+This note records what the matcher in `packages/engine/src/patterns/run-patterns.ts` does, and what it does not do.
+The owner reviews the pull request. Do not merge it without that review.
+
+## Result
+
+- The ticket bug is fixed: "Liver free of fatty infiltration" and "Fatty infiltration: nil" give no link.
+- The branch is no worse than main: it gave 0 links that main does not give, on 448 written lines and 1,000,000 random ones.
+- A long run of spaces took about 7 seconds in an earlier version of this branch. It now takes milliseconds, and a test holds that.
+- The branch is not at zero: some lines still say "the scan shows" for a finding that is not there. Main does the same.
+- The study alerts did not change.
+
+## Rule
+
+- A sentence with "no", "not", "without", "negative for" or "absence of" never gives a link. These are the words of main.
+- Other negation words, for example "nil", "free of", "absent" and "none", stop the link when they refer to the finding.
+- If such a word is elsewhere in the sentence, the link needs a grade or a measured size next to the finding.
+
+## Lines where main and the branch both say "the scan shows" for a finding that is not there
+
+A vertical bar is a line break.
+
+```text
+No evidence of:|1. Hydronephrosis|2. Renal calculus|3. Mass
+No evidence of the following:|- Hydronephrosis|- Renal calculus
+The following are not seen:|- Hydronephrosis|- Renal calculus
+No evidence of any|renal calculus
+No obvious|renal calculus
+No hydronephrosis, hydroureter|renal calculus or mass
+Post PCNL for renal calculus
+Old renal calculus
+Renal calculus expelled
+Fatty liver has normalised
+Fatty liver has disappeared
+Fatty liver has regressed completely
+Fatty liver seen on last scan. Liver is normal now
+Query fatty liver
+Screening for fatty liver
+K/c/o renal calculus
+Clinical details: renal calculus
+Fatty liver.|Not demonstrated
+Renal calculus was|not demonstrated
+Fatty liver: NAD
+Fatty liver|Normal
+Fatty liver grade 0
+Kidneys are normal without any|renal calculus
+No evidence of hydronephrosis /|renal calculus
+No hydronephrosis. Or renal calculus
+Fatty liver seen in 2021 has cleared
+Renal calculus treated with lithotripsy
+Complaint: renal calculus
+Clinical suspicion of renal calculus. Normal kidneys
+To look for renal calculus
+Fatty liver: 0
+Fatty liver: false
+Fatty liver: normal liver
+Fatty liver was considered. Liver is normal
+Differential for renal calculus
+```
+
+## True links lost against main
+
+These lines have a real finding. Main gave the link, and the branch does not.
+
+```text
+Fatty liver, ascites: nil
+Fatty liver, ascites absent
+Mild fatty liver, gall bladder absent
+Diffuse hepatic steatosis, focal lesion: nil
+Right renal calculus, hydronephrosis: nil
+Left renal calculus, right kidney absent
+Moderate fatty liver, GB calculi: none
+Grade 1 fatty liver.|Nil
+Grade 1 fatty liver.|None
+Fatty liver, otherwise nil
+Fatty liver, nil else
+Fatty liver, nil
+Absent gall bladder with fatty liver
+Fatty liver with absent gall bladder
+Post cholecystectomy status with absent gall bladder and fatty liver
+Fatty liver, Hepatitis B negative
+Fatty liver, rule out hepatitis
+Fatty liver;|no focal lesion
+Grade 1 fatty liver with nil focal lesion
+Fatty liver with negative Murphy's sign
+Grade 1 fatty liver. Nil.
+Ascites: No|Grade 1 fatty liver
+Hydronephrosis: no|Right renal calculus 5 mm
+Nil ascites, grade 1 fatty liver
+Gall bladder free of calculi, grade 1 fatty liver
+Right renal calculus, measuring 5 mm, hydronephrosis: nil
+Bilateral renal calculi, largest 7 mm, hydronephrosis nil
+Fatty liver, Gr I, ascites: nil
+Hepatic steatosis S2, focal lesion absent
+Right renal calculus 5 mm unchanged from previous scan
+Known case of diabetes with fatty liver
+Grade 1 fatty liver ? NAFLD
+Fatty liver with gall bladder removed
+Renal calculus:|Right: nil|Left: 5 mm
+```
+
+## True links that neither main nor the branch gives
+
+The ticket first asked for a link on "Grade 1 fatty liver, no focal lesion". That requirement was removed.
+
+```text
+Grade 1 fatty liver, no focal lesion
+Renal calculus 5 mm, hydronephrosis not seen
+Right renal calculus 5 mm, not obstructing
+Right renal calculus 6 mm; not causing hydronephrosis
+Left kidney shows 5 mm renal calculus, right kidney not visualised, not in renal fossa
+```
+
+## Other open cases
+
+- Terms that the catalog does not know: "fatty change", "fatty hepatic infiltration", "NAFLD", "calculus in right kidney", "VUJ calculus", "ureteral calculus".
+- A term that is split over two lines is missed.
+- The word lists are open. New wording can give a wrong link, as it does on main.
+- A regular expression on free text cannot reach zero wrong links. A structured negation field from the extraction step is a possible next step. It is not designed.
+
+## All lines that lost the link
+
+See [scan-link-negation-lines.txt](scan-link-negation-lines.txt).
