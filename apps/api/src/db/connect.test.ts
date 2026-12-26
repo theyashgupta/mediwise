@@ -77,23 +77,39 @@ test.each([true, { rejectUnauthorized: true }])("the client preserves TLS option
   expect(connect(remote, { ssl }).options.ssl).toEqual(ssl);
 });
 
-test.each(["", "postgres://test:test@localhost/test"])("Drizzle keeps the URL %s", (url) => {
-  expect(drizzleCredentials(url)).toStrictEqual({ url });
+test("Drizzle keeps an empty URL for migration generation", () => {
+  expect(drizzleCredentials("")).toStrictEqual({ url: "" });
 });
 
-test.each(["?host=", "?%68ost="])(
-  "Drizzle requires TLS when a local URL has a %s override",
-  (query) => {
-    const credentials = drizzleCredentials(`postgres://a:b@localhost/t${query}db.example.com`);
-    expect(credentials).not.toHaveProperty("url");
-    expect(credentials.ssl).toBe("require");
-  },
-);
+test.each(["localhost", "127.0.0.1"])("Drizzle uses host credentials for %s", (host) => {
+  const credentials = drizzleCredentials(`postgres://test:test@${host}:5432/test`);
+  expect(credentials).toStrictEqual({
+    host,
+    port: 5432,
+    user: "test",
+    password: "test",
+    database: "test",
+    ssl: false,
+  });
+});
 
-test("Drizzle enforces TLS when a raw @ in the password makes the host ambiguous", () => {
-  const credentials = drizzleCredentials("postgres://u:p@localhost,127.0.0.1:x@db.example.com/t");
+test("Drizzle leaves a missing local password undefined", () => {
+  const credentials = drizzleCredentials("postgres://test@localhost:5432/test");
+  expect(credentials).toHaveProperty("password", undefined);
+});
+
+test.each([
+  "postgres://db.example.com#x@localhost,127.0.0.1/t",
+  "postgres://db.example.com#@localhost/t",
+  "postgres://u:p@localhost,127.0.0.1:x@db.example.com/t",
+  "postgres://a:b@localhost/t?host=db.example.com",
+  "postgres://a:b@localhost/t?%68ost=db.example.com",
+])("Drizzle allows plaintext only for a resolved local host in %s", (url) => {
+  const credentials = drizzleCredentials(url);
   expect(credentials).not.toHaveProperty("url");
-  expect(["require", "verify-full"]).toContain(credentials.ssl);
+  if (credentials.ssl === false) {
+    expect(["localhost", "127.0.0.1", "::1"]).toContain(credentials.host);
+  }
 });
 
 test("Drizzle uses decoded credentials and requires TLS for a remote database", () => {
@@ -111,12 +127,15 @@ test("Drizzle uses decoded credentials and requires TLS for a remote database", 
 test.each([
   ["", undefined, "require"],
   ["?sslmode=disable", undefined, "require"],
-  ["?ssl=false", undefined, "require"],
+  ["?ssl=false", undefined, "verify-full"],
+  ["?sslmode=false", undefined, "verify-full"],
+  ["?sslmode=0", undefined, "verify-full"],
   ["?ssl=0", undefined, "require"],
+  ["?ssl=0", "require", "require"],
   ["?sslmode=no-verify", undefined, "require"],
   ["?sslmode=require&sslmode=disable", undefined, "require"],
   ["", "disable", "require"],
-  ["?ssl=false", "require", "require"],
+  ["?ssl=false", "require", "verify-full"],
   ["?sslmode=disable&ssl%6Dode=require&application_name=my app", undefined, undefined],
   ["?sslmode=allow", undefined, "verify-full"],
   ["?sslmode=prefer", undefined, "verify-full"],

@@ -12,12 +12,19 @@ test("Drizzle Kit requires TLS for a remote database", async () => {
   expect(config.dbCredentials.ssl).toBe("require");
 });
 
-test("Drizzle Kit keeps the URL for a local database", async () => {
+test("Drizzle Kit uses host credentials for a local database", async () => {
   vi.stubEnv("PGSSLMODE", "");
   const url = "postgres://test:test@localhost:5432/test";
   vi.stubEnv("DATABASE_URL", url);
   const { default: config } = await import("./drizzle.config.ts");
-  expect(config.dbCredentials).toStrictEqual({ url });
+  expect(config.dbCredentials).toStrictEqual({
+    host: "localhost",
+    port: 5432,
+    user: "test",
+    password: "test",
+    database: "test",
+    ssl: false,
+  });
 });
 
 test("Drizzle Kit verifies the remote certificate when PGSSLMODE requires TLS", async () => {
