@@ -1,0 +1,22 @@
+name: pnpm store
+description: Restore the pnpm store. Only a run on main saves it.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        path=$(pnpm store path --silent)
+        echo "PNPM_STORE_PATH=$path" >> "$GITHUB_ENV"
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.PNPM_STORE_PATH }}
+        key: node-cache-${{ runner.os }}-x64-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+    # A branch cannot save, so a changed lockfile starts from an older store of main.
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.PNPM_STORE_PATH }}
+        key: node-cache-${{ runner.os }}-x64-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: node-cache-${{ runner.os }}-x64-pnpm-
