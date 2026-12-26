@@ -272,7 +272,7 @@ test.skipIf(process.platform !== "darwin")(
         },
         {
           name: "connect to the local server",
-          script: `/usr/bin/nc -z -w 1 127.0.0.1 ${server.address().port}`,
+          script: `/usr/bin/nc -v -z -w 1 127.0.0.1 ${server.address().port}`,
           status: 1,
         },
         {
@@ -295,6 +295,7 @@ test.skipIf(process.platform !== "darwin")(
           expect(result.error, name).toBe(undefined);
           if (status === "nonzero") expect(result.status, name).not.toBe(0);
           else expect(result.status, name).toBe(status);
+          if (status !== 0) expect(result.stderr, name).toMatch(/operation not permitted/i);
         }
         check?.();
       }
