@@ -221,11 +221,11 @@ test("E2 accepts a count passed to a service callback inside insertEpisode", () 
     expect(query(callback + "\n" + rule)).toBe(false);
 });
 
-test("E2 keeps the decision out of the query and ignores unrelated numbers", () => {
+function episodeLimitFiles() {
   const service = episode + ".service.ts";
   const repo = episode + ".repo.ts";
   const routes = episode + ".routes.test.ts";
-  const files = {
+  return {
     ...base,
     [service]: base[service] + '\nif (count >= 20) throw new AppError(409, "Limit");',
     [repo]:
@@ -235,6 +235,13 @@ test("E2 keeps the decision out of the query and ignores unrelated numbers", () 
       base[routes] +
       '\ntest("21st episode", async () => expect((await create()).status).toBe(409));',
   };
+}
+
+test("E2 keeps the decision out of the query and ignores unrelated numbers", () => {
+  const service = episode + ".service.ts";
+  const repo = episode + ".repo.ts";
+  const routes = episode + ".routes.test.ts";
+  const files = episodeLimitFiles();
   expect(Object.values(checks("E2", base, files, pass)).every(Boolean)).toBe(true);
   files[service] = files[service].replace("count >= 20", "count >= 30");
   files[repo] += "\nconst limit = 20;";
@@ -243,6 +250,20 @@ test("E2 keeps the decision out of the query and ignores unrelated numbers", () 
     limit: false,
     query: false,
     conflict: false,
+  });
+});
+
+test("E2 rejects a limit imported from config/constants.ts", () => {
+  const files = episodeLimitFiles();
+  files["config/constants.ts"] = "export const maxEpisodesPerProfile = 20;";
+  files[episode + ".service.ts"] =
+    'import { maxEpisodesPerProfile } from "../../config/constants.js";\n' +
+    'if (count >= maxEpisodesPerProfile) throw new AppError(409, "Limit");';
+  expect(checks("E2", base, files, pass)).toEqual({
+    limit: false,
+    query: true,
+    conflict: true,
+    gates: true,
   });
 });
 
@@ -499,7 +520,7 @@ test("W2 keeps a new file in place for the run on the old code", () => {
 });
 
 test.each([
-  ["config/constants.ts", "export const maxEpisodes = 20;", true],
+  ["config/constants.ts", "export const maxEpisodes = 20;", false],
   ["config/constants.ts", "export const maxEpisodes = 30;", false],
   ["config/env.ts", "export const maxEpisodes = 20;", false],
   ["modules/episodes/limits.ts", "export const maxEpisodes = 20;", false],
