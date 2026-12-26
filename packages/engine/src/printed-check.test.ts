@@ -263,27 +263,36 @@ function trueRow([name, value, unit, range, page]: PrintedRow, rows: PrintedRow[
   );
 }
 
-test("every single-row mutation fails in its full report", () => {
+test("every single-row mutation fails when the read ends at the changed row", () => {
   let seed = 251,
     count = 0;
   const passed: PrintedRow[] = [];
   for (const { rows, pages } of reports) {
     const check = preparePrintedCheck(pages);
     for (let i = 0; i < rows.length; i++) {
+      const earlier = rows.slice(0, i);
+
+      /**
+       * Keep earlier claims because check assigns printed results in row order.
+       *
+       * @remarks
+       * Later rows with the same name and page can trigger the `ordered` check.
+       * These mutations must fail even without that extra check.
+       */
+      function checkMutation(row: PrintedRow) {
+        count++;
+        const result = check({ rows: [...earlier, row] });
+        if (!result.rejectedRows.some((r) => r.index === i)) passed.push(row);
+      }
+
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       for (const row of mutations(rows, i, seed % rows.length)) {
         if (trueRow(row, rows)) continue;
         if (row[1] !== rows[i]![1]) {
           const bare: PrintedRow = [row[0], row[1], null, null, row[4]];
-          if (!trueRow(bare, rows)) {
-            count++;
-            if (!check({ rows: rows.with(i, bare) }).rejectedRows.some((r) => r.index === i))
-              passed.push(bare);
-          }
+          if (!trueRow(bare, rows)) checkMutation(bare);
         }
-        count++;
-        const result = check({ rows: rows.with(i, row) });
-        if (!result.rejectedRows.some((r) => r.index === i)) passed.push(row);
+        checkMutation(row);
       }
     }
   }
