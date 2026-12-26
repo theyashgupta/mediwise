@@ -36,8 +36,8 @@ export type JobClaim = Pick<Job, "id" | "attempts">;
 
 export async function updateJob(
   job: JobClaim,
-  result: Pick<Job, "status" | "error" | "usage" | "inputTokens" | "outputTokens"> &
-    Partial<Pick<Job, "attempts">>,
+  result: Pick<Job, "status" | "error"> &
+    Partial<Pick<Job, "attempts" | "usage" | "inputTokens" | "outputTokens">>,
   retry: boolean,
 ) {
   const claim = and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts));

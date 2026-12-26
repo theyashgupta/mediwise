@@ -227,8 +227,8 @@ async function reportCostCents(id: string) {
     repo.findReadJobTokens(id),
     repo.listTranslationJobTokens(id),
   ]);
-  if (!job && !translations.length) return null;
-  const read = job ? claudeCostCents(job) : 0;
+  if (!job) return null;
+  const read = claudeCostCents(job);
   const total = translations.reduce((sum, row) => sum + claudeCostCents(row), read);
   return Math.round(total * 100) / 100;
 }

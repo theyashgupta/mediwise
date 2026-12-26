@@ -9,6 +9,7 @@ import {
   creditsLedger,
   jobs,
   profiles,
+  readUsage,
   reportFiles,
   reports,
   storageDeletions,
@@ -255,6 +256,20 @@ test.each([false, true])(
     expect(await db.$count(creditsLedger, eq(creditsLedger.reportId, reportId))).toBe(1);
   },
 );
+
+test("the worker closes a finished report without replacing newer Hindi counts", async () => {
+  const { id, reportId, usage } = await filmJob(3);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  const translate = { ...usage.narrative, outputTokens: 500 };
+  await reportsRepo.saveTranslation(reportId, { hi: { status: "done", text: {} } }, translate);
+
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ status: "done", error: null, usage });
+  const [read] = await db.select().from(readUsage).where(eq(readUsage.id, id));
+  expect(read?.usage).toEqual({ ...usage, translate });
+});
 
 test("a report completed during download keeps the other worker's result and debit", async () => {
   const { id, userId, reportId, image, download } = await filmJob(0);
@@ -587,6 +602,8 @@ test("a lost done reply counts the read once and keeps a newer Hindi translation
     usage: { classify: { inputTokens: 11, outputTokens: 5 }, extract: { inputTokens: 12 } },
   });
   expect(read?.usage?.translate).toBeUndefined();
+  const [saved] = await db.select().from(readUsage).where(eq(readUsage.id, film.id));
+  expect(saved?.usage.translate).toEqual(translate);
   expect(rows.find((row) => row.kind === "lost_usage")).toMatchObject({
     status: "failed",
     payload: { userId: film.userId, translationOf: film.reportId },

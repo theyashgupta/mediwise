@@ -744,6 +744,8 @@ Run these from `apps/api` with the target environment loaded.
 
 ### Before a re-read
 
+A re-read counts toward the monthly cap. The command does not check the cap. A large run can pause user reads until the next month or until you increase the cap.
+
 First, update or stop each local API that runs an old build with `RUN_WORKER=true` on this database.
 
 After a deploy, wait for the old Render instance to log `worker stopped`.

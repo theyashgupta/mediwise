@@ -29,7 +29,7 @@ const preventResend: Middleware = async (request, next) => {
     }
     throw error;
   }
-  if (!response.ok && response.status !== 408 && response.status !== 504) return response;
+  if (!response.ok && ![408, 504, 524].includes(response.status)) return response;
 
   const headers = new Headers(response.headers);
   headers.set("x-should-retry", "false");

@@ -128,17 +128,7 @@ async function tick() {
     const job = await claimJob();
     if (!job) return;
     if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
-      await updateJob(
-        job,
-        {
-          status: "done",
-          error: null,
-          usage: job.usage,
-          inputTokens: job.inputTokens,
-          outputTokens: job.outputTokens,
-        },
-        false,
-      );
+      await updateJob(job, { status: "done", error: null }, false);
       return;
     }
     if (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job))) {

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, not, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, not, type SQL, sql } from "drizzle-orm";
 import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import {
   assistantQuestions,
@@ -114,6 +114,10 @@ export async function retireJobs(tx: Tx, match: SQL | undefined, userId: string 
   if (!match) return;
   const unused = and(isNull(jobs.usage), isNull(jobs.inputTokens), isNull(jobs.outputTokens));
   await tx.delete(jobs).where(and(match, unused));
+  await tx
+    .update(jobs)
+    .set({ usage: sql`${jobs.usage} #- '{translate,rejections}'` })
+    .where(and(match, isNotNull(sql`${jobs.usage} #> '{translate,rejections}'`)));
   const retired = await tx
     .update(jobs)
     .set({

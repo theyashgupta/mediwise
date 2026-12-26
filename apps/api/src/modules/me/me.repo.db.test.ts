@@ -11,6 +11,7 @@ import {
   deletionLog,
   jobs,
   profiles,
+  readUsage,
   reportFiles,
   reports,
   userKeys,
@@ -211,8 +212,7 @@ test("account deletion leaves no jobs row for the user, in any status, and keeps
   expect(left).toEqual([{ userId: other }]);
 });
 
-function deletionJobs() {
-  const createdAt = new Date("2001-02-03T04:05:06.789Z");
+function deletionJobs(createdAt = new Date("2001-02-03T04:05:06.789Z")) {
   const fixture = eq(jobs.createdAt, createdAt);
   onTestFinished(async () => {
     await db.delete(jobs).where(fixture);
@@ -274,6 +274,68 @@ test("account deletion keeps monthly spend and read counts without job identifie
     });
   }
 });
+
+test.each([true, false])(
+  "account deletion removes Hindi rejection text and keeps one read (legacy Hindi = %s)",
+  async (legacy) => {
+    const userId = randomUUID();
+    const reportId = randomUUID();
+    const { createdAt, remaining } = deletionJobs(new Date("2002-02-03T04:05:06.789Z"));
+    const translate = { ...reportUsage().narrative, outputTokens: 500 };
+    const rejected = { ...translate, rejections: ["changes the numbers 12 to 15"] };
+    const usage = reportUsage();
+    usage.extract.inputTokens = 1000;
+    const [read] = await db
+      .insert(jobs)
+      .values([
+        {
+          createdAt,
+          userId,
+          kind: "process_report",
+          payload: { userId, reportId },
+          status: "done",
+          usage: legacy ? { ...usage, translate: rejected } : usage,
+        },
+        {
+          createdAt,
+          userId,
+          kind: "lost_usage",
+          payload: { userId, translationOf: reportId },
+          status: "failed",
+          usage: { ...reportUsage(), translate: rejected },
+        },
+        { createdAt, userId, kind: "process_report", payload: { userId, reportId }, usage: null },
+      ])
+      .returning();
+    const fixture = eq(readUsage.createdAt, createdAt);
+    onTestFinished(async () => {
+      await db.delete(readUsage).where(fixture);
+    });
+    const translated = { ...usage, translate };
+    if (!legacy) {
+      await db.update(readUsage).set({ usage: translated }).where(eq(readUsage.id, read!.id));
+    }
+
+    await deleteAllByOwner(userId, { userIdHash: randomUUID() });
+
+    const kept = await remaining();
+    expect(kept).toHaveLength(2);
+    expect(kept.find((row) => row.kind === "process_report")?.usage).toEqual(
+      legacy ? translated : usage,
+    );
+    expect(kept.find((row) => row.kind === "lost_usage")?.usage).toEqual({
+      ...reportUsage(),
+      translate,
+    });
+    for (const row of kept) {
+      expect(row.userId).toBeNull();
+      expect(row.payload).toEqual({});
+    }
+    expect(await db.select().from(readUsage).where(fixture)).toEqual([
+      { id: read!.id, reportId, createdAt, usage: translated },
+    ]);
+  },
+);
 
 test.each(["queued", "running", "paused_budget"] as const)(
   "account deletion retires a %s job without moving its tokens into this month",

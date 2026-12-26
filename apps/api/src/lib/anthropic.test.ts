@@ -54,7 +54,7 @@ test.each([
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-test.each([408, 504])("the Claude client does not resend after HTTP %i", async (status) => {
+test.each([408, 504, 524])("the Claude client does not resend after HTTP %i", async (status) => {
   const { fetch, create } = await setup();
   fetch
     .mockResolvedValueOnce(new Response(null, { status, headers: { "retry-after-ms": "1" } }))

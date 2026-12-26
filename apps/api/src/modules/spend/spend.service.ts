@@ -1,6 +1,6 @@
 import { env } from "../../config/env.js";
 import { errorMessage, log } from "../../middleware/logger.js";
-import { type ReportUsage, usageTotals } from "../extraction/index.js";
+import { type ReportUsage, usageDifference, usageTotals } from "../extraction/index.js";
 import { claudeCostCents, stepCostCents } from "./spend.cost.js";
 import * as repo from "./spend.repo.js";
 
@@ -17,9 +17,12 @@ export async function recordUsage(
   const totals = usageTotals(usage);
   if (!totals.inputTokens && !totals.outputTokens) return;
   try {
-    await repo.insertLostUsage(ownerUserId, { usage, ...totals }, translationOf);
+    const tokens = { usage: usageDifference(usage, null), ...totals };
+    await repo.insertLostUsage(ownerUserId, tokens, translationOf);
   } catch (error) {
-    log.error(`${context} step=lost_usage error=${errorMessage(error)}`);
+    log.error(
+      `${context} step=lost_usage input_tokens=${totals.inputTokens} output_tokens=${totals.outputTokens} error=${errorMessage(error)}`,
+    );
   }
 }
 

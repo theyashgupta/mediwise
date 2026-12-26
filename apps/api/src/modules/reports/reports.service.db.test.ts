@@ -6,6 +6,7 @@ import { db } from "../../db/client.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
 import { jobs, reports } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
+import { log } from "../../middleware/logger.js";
 import { reportUsage, stepUsage, usageTotals } from "../extraction/index.js";
 import { getSpendSummary, stepCostCents } from "../spend/index.js";
 import * as spendRepo from "../spend/spend.repo.js";
@@ -150,13 +151,29 @@ test.each([true, false])(
       .where(sql`${jobs.payload}->>'translationOf' = ${id}`);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: "lost_usage", status: "failed", userId });
+    expect(rows[0]?.usage?.translate).not.toHaveProperty("rejections");
     expect(rows[0]?.payload).toEqual({ userId, translationOf: id });
   },
 );
 
+test("the admin report cost is null when only Hindi usage remains", async () => {
+  const id = ids[5]!;
+  await prepareTranslation(id);
+  const admin = env.ADMIN_USER_ID;
+  env.ADMIN_USER_ID = userId;
+  onTestFinished(() => {
+    env.ADMIN_USER_ID = admin;
+  });
+
+  await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
+  expect(await getReportDetail(userId, id)).toMatchObject({ costCents: null });
+});
+
 test("a failed cost insert leaves the Hindi translation available", async () => {
   const id = ids[4]!;
   await prepareTranslation(id);
+  const errors = vi.spyOn(log, "error").mockImplementation(() => {});
+  onTestFinished(() => errors.mockRestore());
   const insert = vi.spyOn(spendRepo, "insertLostUsage");
   insert.mockRejectedValueOnce(new Error("Offline"));
   onTestFinished(() => insert.mockRestore());
@@ -164,5 +181,8 @@ test("a failed cost insert leaves the Hindi translation available", async () => 
   await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
   await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
   expect(insert).toHaveBeenCalledOnce();
+  expect(errors).toHaveBeenCalledWith(
+    "spend step=lost_usage input_tokens=10000 output_tokens=0 error=Offline",
+  );
   expect(create).toHaveBeenCalledOnce();
 });
