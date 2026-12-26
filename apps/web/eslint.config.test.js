@@ -66,7 +66,7 @@ async function violations(filePath, code) {
     .filter(
       (m) =>
         m.ruleId?.startsWith("no-restricted-") ||
-        m.ruleId === "web/data-layer" ||
+        m.ruleId?.startsWith("web/") ||
         m.ruleId === "local/comments-jsdoc-only",
     )
     .map((m) => m.ruleId);
@@ -83,6 +83,7 @@ const containerTest = "modules/a/containers/page-container.test.tsx";
 const hook = "modules/a/hooks/use-data.ts";
 const api = 'import { api as client } from "@/lib/api";';
 const auth = 'import { supabase } from "@/lib/supabase";';
+const authClient = 'import { AuthClient } from "@supabase/auth-js";';
 const render = 'import { render as mount } from "@testing-library/react";';
 
 test.each([
@@ -207,7 +208,54 @@ test.each([
       "new Intl.DateTimeFormat(undefined)",
     ].map((code) => [file, code]),
   ),
-  [component, 'const x = "#abc";'],
+  ...[hook, component].flatMap((file) =>
+    [
+      'const x = "#abc";',
+      'const x="#abcd"',
+      'const x="#12345678"',
+      'const x="text-rose-50"',
+      'const x="bg-sky-900"',
+      'const x="border: 1px solid #123456";',
+      "const x=`#fff ${size}`",
+      'const x="hover:bg-red-500/20"',
+      'const x="ring-offset-slate-950"',
+      ...["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch"].map(
+        (fn) => `const x="${fn}(0 0 0)"`,
+      ),
+      'Intl.NumberFormat("en")',
+      'new Intl.DateTimeFormat(["hi"])',
+      "d.toLocaleString(`en`)",
+      "d.toLocaleTimeString(navigator.language)",
+      "new Intl.ListFormat(navigator.languages)",
+      "new Intl.DateTimeFormat(navigator.languages[0])",
+      'n.toLocaleString(navigator.language ?? "en")',
+      "d.toLocaleLowerCase()",
+      "d.toLocaleUpperCase()",
+      "d.toDateString()",
+      "d.toTimeString()",
+      "const F=Intl.NumberFormat",
+      "const {DateTimeFormat:F}=Intl",
+      "new XMLHttpRequest()",
+    ].map((code) => [file, code]),
+  ),
+  [component, 'const x="#FBFAF7"'],
+  [container, "fetch(url)"],
+  [container, "window.XMLHttpRequest"],
+  ["lib/x.ts", "new WebSocket(url)"],
+  ["app/router.ts", "new window.EventSource(url)"],
+  [hook, "navigator.sendBeacon(url)"],
+  [hook, "const {sendBeacon}=navigator"],
+  ["lib/rpc.ts", 'export { hc } from "hono/client"'],
+  ["lib/api.ts", 'export * from "hono/client"'],
+  ["lib/api.ts", 'import {hc as client} from "hono/client"; export {client}'],
+  ["lib/api.ts", 'import {hc} from "hono/client"; const other=hc'],
+  ["lib/supabase.ts", authClient + "export class X extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "export default class extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "export const X = class extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "class X extends AuthClient { client = AuthClient }"],
+  ["lib/x.ts", authClient + "class X extends AuthClient {}"],
+  ["lib/x.ts", 'import {hc} from "hono/client"; hc()'],
+  ...clients.map((pkg) => [hook, `import {x} from "${pkg}/utils"`]),
   [google, 'const x = "#000000";'],
   [component, 'const x = "#EA4335";'],
   [google, "<div style={{}} />"],
@@ -263,7 +311,22 @@ test.each([
   [component, "function show(fetch){fetch()}"],
   [component, "new Intl.Collator(); new Intl.NumberFormat(locale); d.toLocaleString(locale);"],
   [google, '<path fill="#EA4335" />'],
-  [hook, 'const x = "#abc";'],
+  [hook, 'const x = "#FBFAF7", y="#181715";'],
+  [hook, 'const x="#default", y="java&#115;cript:", z="rose-2026"'],
+  [component, 'const label="Lab (optional)"'],
+  [hook, "new Intl.DateTimeFormat(tags[0]); n.toLocaleString(tag ?? getIntlTag())"],
+  [component, 'const x="#abc-id #abcde #abcdef0 #123_ text-red-150"'],
+  [hook, 'Intl.supportedValuesOf("currency"); Intl.getCanonicalLocales(["en"])'],
+  [hook, "sendBeacon(url)"],
+  [hook, 'export type {ClientResponse} from "hono/client"'],
+  ["lib/api.ts", 'export type {ClientResponse} from "hono/client"'],
+  [component, 'const x="bg-black/10 text-white text-primary"'],
+  [hook, "fetch(url); x.localeCompare(y); x.toLocaleLowerCase(tag); new Intl.Segmenter(undefined)"],
+  ["modules/a/api.ts", "new XMLHttpRequest()"],
+  ["lib/api.ts", 'import {hc} from "hono/client"; type C=typeof hc; hc()'],
+  ["lib/supabase.ts", authClient + "class BrowserAuthClient extends AuthClient {}"],
+  ["lib/supabase.ts", authClient + "const X = class extends AuthClient {}"],
+  ["lib/x.test.ts", 'import {AuthClient} from "@supabase/auth-js"; new AuthClient()'],
   ["components/ui/x.tsx", '<div style={{color:"#abc"}} />'],
   [containerTest, 'import { screen } from "@testing-library/react";'],
   ["modules/a/components/view.test.tsx", render],
@@ -272,6 +335,14 @@ test.each([
   "%s permits %s",
   async (file, code) => {
     expect(await violations(file, code)).toEqual([]);
+  },
+  30000,
+);
+
+test.each(["n.toLocaleString()", "s.toLocaleLowerCase()", "new Intl.DateTimeFormat()"])(
+  "%s reports a missing locale once",
+  async (code) => {
+    expect(await violations(hook, code)).toEqual(["no-restricted-syntax"]);
   },
   30000,
 );

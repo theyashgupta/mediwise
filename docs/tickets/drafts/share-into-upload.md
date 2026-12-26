@@ -27,6 +27,6 @@ Acceptance:
 - A check shows that `/api` responses do not enter Cache Storage.
 - `pnpm build` gives a `dist` with `sw.js` at the root, and `_redirects` does not shadow it.
 - Write in the PR how the maintainer tests the share from WhatsApp on an Android phone after deploy.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Read `docs/tickets/NOTES.md` before you start. It overrides this text and holds the env copy step.

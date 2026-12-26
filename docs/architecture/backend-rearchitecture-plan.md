@@ -27,7 +27,7 @@ All numbers come from `HEAD` `c37436d` on 2026-12-24. Paths are relative to `app
 
 **Proof bar.** For each pull request:
 
-- `pnpm check` passes. In CI, the `check` and `e2e` jobs pass: coverage with the db tests, then the Playwright suite.
+- The tests of the changed packages pass on the lab Mac. Static checks run only in CI. The `check` and `e2e` jobs pass: coverage with the db tests, then the Playwright suite.
 - Comment-only commits: the built JavaScript is byte-identical (see section 5.3).
 - Move-only commits: `git diff -M` shows renames and import edits only.
 - The route surface snapshot test (new, section 4.4) passes with no change.
@@ -161,7 +161,7 @@ It does not prove:
 
 Other facts:
 
-- `main` requires signed commits and **no status checks**. A red CI can merge.
+- `main` requires signed commits and the status check `check` (read on 2026-12-26). It does not require `e2e`, so a red `e2e` job can merge.
 - Husky runs `commit-msg` only. No pre-commit hook.
 - Dispatch card sessions do not run repo Claude hooks (board key `repoHooks` is off). Git hooks and CI do run.
 
@@ -309,7 +309,7 @@ All 13 audited cases are resolved. `insertGrant` and `saveReportResult` now lock
 | G1 | `pnpm deadcode` runs knip on `apps/api` (config in section 5.1). | `pnpm check` (root script, after turbo) |
 | G2 | `node scripts/comment-ratchet.mjs` fails when the comment line count in non-test `.ts` files under `apps/api/src` differs from the integer baseline in `apps/api/comment-baseline.json`. | `pnpm check` |
 | G3 | Removed by MEDI-257. Static checks run in CI only. | `pnpm check` in CI |
-| G4 | Required status checks `check` and `e2e` on `main`. | GitHub (waits for Yash, section 9) |
+| G4 | Required status checks on `main`: `check` is on, `e2e` is not. | GitHub (`e2e` waits for Yash, section 9) |
 
 Claude Code hooks: none in this work. Card sessions do not run them while `repoHooks` is off, so CI is the gate that holds.
 
@@ -362,7 +362,7 @@ Why each part:
 
 At `c37436d` this config reports exactly 32 items and exits 1: 15 unused exports and 17 unused exported types, all in the step 3 tables, and no unused file or dependency. The other 3 items of step 3 (`DeletionCounts`, `assistantReviewVerdicts`, `updateTable`) sit in entry files, which knip does not check. They have grep proof only. If knip lists anything else, stop and compare with step 3.
 
-Step 3. Delete unused exports. Proof for each: knip lists it (or, for the 3 entry-file items, grep only), and `grep -rnw <name> apps packages scripts` finds no importer outside its own file. After this step `pnpm deadcode` exits 0.
+Step 3. Delete unused exports. Proof for each: knip lists it (or, for the 3 entry-file items, grep only), and `grep -rnw <name> apps packages scripts` finds no importer outside its own file. After this step the deadcode part of the CI `check` job passes.
 
 Delete the whole line:
 
@@ -393,7 +393,7 @@ Remove the `export` keyword only (the file uses the symbol):
 
 Delete the 2 type-dead branches: `eval/assistant-red-team.ts:52` (`?? null`), `:185` (`shown === null`).
 
-Step 4. Merge byte-identical duplicates. Proof: the bodies are the same text (shown in the pull request), `pnpm check` and the route snapshot pass.
+Step 4. Merge byte-identical duplicates. Proof: the bodies are the same text (shown in the pull request), the route snapshot test and the CI `check` job pass.
 
 | Helper | Copies | New home |
 |---|---|---|
@@ -407,7 +407,7 @@ Step 4. Merge byte-identical duplicates. Proof: the bodies are the same text (sh
 
 Do not merge `reportDate`, `plural` or the range text. They differ.
 
-Check: `pnpm check`, then the CI `check` and `e2e` jobs. Record the new line and file count in the pull request.
+Check: the tests of the changed packages on the lab Mac, then the CI `check` and `e2e` jobs. Record the new line and file count in the pull request.
 
 ### 5.2 Pull request 2: comments
 
@@ -448,9 +448,9 @@ Target: 6.0 comment lines per 100 code lines. If the pass stops above 6.0, recor
 | Change | Proof |
 |---|---|
 | Comment only | Build output with `removeComments` is identical (`diff -r`) |
-| `export` keyword removed | `pnpm typecheck` (includes `apps/web`, so `AppType` holds), knip clean |
-| Whole line or file deleted | knip, a grep over the whole repo, `pnpm check` |
-| Identical helper merged | Same text side by side, `pnpm check`, route snapshot, CI e2e |
+| `export` keyword removed | CI `check` (typecheck includes `apps/web`, so `AppType` holds, and knip is clean) |
+| Whole line or file deleted | A grep over the whole repo, CI `check` |
+| Identical helper merged | Same text side by side, route snapshot, CI `check` and `e2e` |
 | File moved | `git diff -M` shows renames only, tests unchanged except import paths |
 | Code moved between layers | The tests of the module pass unchanged, db tests in CI, route snapshot |
 
@@ -511,7 +511,7 @@ Decisions taken (each one: to change it, tell the orchestrator):
 
 Waits for Yash (the exceptions only):
 
-1. **Required status checks on `main`** (`check`, `e2e`). It is a security setting.
+1. **Required status check `e2e` on `main`.** `check` is required already (2026-12-26). It is a security setting.
 2. **A real run of the agent evals** in section 10, cap 5 USD.
 
 Not in the deletion card, because each needs a production read first: `db/backfill-report-titles.ts` and its service path (needs a count of reports with no title), the `WEB_ORIGIN` fallback in `config/env.ts` (needs the env of each service).
@@ -552,6 +552,6 @@ The web card uses the same block. First the baseline: files, lines and comment d
 - **Knip sees only non-entry files.** Exports in entry files (`src/db/schema.ts`, the `tsx` scripts) need a grep. The tested config in section 5.1 reports the 32 known items and nothing else.
 - **The comment target can remove a needed why.** The ratchet holds the value the pass reaches. It does not force 6.0.
 - **The defect history is small:** 7 API pull requests and 31 fix commits.
-- **A red CI can merge** until G4 is on.
+- **A red `e2e` job can merge** until `e2e` is a required check.
 - **The assistant flag values on Render are not visible here.** This does not change the plan, because no flag is deleted.
-- **8 GB of RAM:** do not run knip, ESLint and `pnpm check` with `pnpm dev`.
+- **8 GB of RAM:** do not run the tests with `pnpm dev`. Static checks run only in CI.

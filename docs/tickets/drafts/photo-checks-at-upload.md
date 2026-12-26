@@ -26,6 +26,6 @@ Acceptance:
 - Tests of the pure function pass: a sharp checkerboard gives no flag, a flat grey image gives `blurred`, a black image gives `dark`, an 800 x 600 photo gives `small`.
 - On the upload page, a dark photo shows the dark warning, and the upload still starts.
 - Add a light and a phone screenshot of the upload page with one warning to `docs/design/pages`, and update the Upload row in `docs/DESIGN.md`.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Read `docs/tickets/NOTES.md` before you start. It overrides this text and holds the env copy step.

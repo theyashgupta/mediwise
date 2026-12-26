@@ -594,13 +594,13 @@ Each phase is one Dispatch card. **Sim** = Xcode simulator on the lab Mac. **Pho
 | --- | --- | --- | --- | --- |
 | P0 | Phone spike: bench screen, one build, results in `docs/research/medgemma-phone-spike.md` | The bench runs end to end in the simulator with the model on the Mac (correctness only, no timing) | One run of the bench (section 11.2) | Every number of section 11.3 for both models, one verdict line |
 | P1 | Measure today: per-step cost from production `jobs.usage` (30 days), alias miss rate from `eval:mapping` | None | None | Section 3 with no estimate left, counts only |
-| P2 | Printed-line check in `packages/engine`, mutation, replay and acceptance tests | None (pure TypeScript) | None | Acceptance 264 of 264, mutation 0 passes, replay catches every invented row, `pnpm check` passes |
+| P2 | Printed-line check in `packages/engine`, mutation, replay and acceptance tests | None (pure TypeScript) | None | Acceptance 264 of 264, mutation 0 passes, replay catches every invented row, CI `check` passes |
 | P3 | Measure the check on Claude reads: `eval:extraction` prints check failures | None | None | 0 false rejects on the made-up set, each real-sample failure fixed with a made-up fixture |
 | P4 | Cheaper Claude: the levers that P1 ranks (section 5) | None | None | Cost per step lower on `eval:extraction`, `eval:narrative` or `eval:assistant`, with the same pass rate |
 | P5 | API chain: `extraction.chain.ts`, both adapters, the uploaded body, the approved migration, `jobs.usage.readers`, the allowance | None | None | One test per failure condition, route snapshot unchanged, all API gates |
 | P6 | pdf.js line builder (dynamic import, native build only), and an `eval:medgemma` row on pdf.js lines (a model run on the desktop, with the word of the orchestrator) | Line builder runs in the simulator web view on the made-up PDFs | None | Acceptance 264 of 264 on pdf.js lines for the check. E4B on pdf.js lines within 4 rows of its `pdftotext` row. `pnpm size` passes |
 | P7 | Native plugin and download: capability, download with resume, delete, update, `read(lines)` | Plugin calls, download resume after an app kill (local file server), storage check, delete, device rule with a faked model identifier | One download of the real model on the installed app over Wi-Fi, one read of a made-up PDF | Simulator flow green. Phone: SHA-256 passes, the read passes the API check |
-| P8 | Web module: offer card, consent, settings (delete, update), progress, badges, "Add Claude", fallback dialogs, English and Hindi | Every screen in the simulator with a stub reader, container tests, e2e with the stub | One flow from upload to report page on a made-up PDF | Copy check, `pnpm check`, simulator screenshots in both themes |
+| P8 | Web module: offer card, consent, settings (delete, update), progress, badges, "Add Claude", fallback dialogs, English and Hindi | Every screen in the simulator with a stub reader, container tests, e2e with the stub | One flow from upload to report page on a made-up PDF | Copy check, CI `check`, simulator screenshots in both themes |
 | P9 | Release switch `PHONE_READ_ENABLED` in `GET /me`, eval gate, beta | None | The bars of section 12 on the phone | Bars met. The switch stays off in production until Yash says on |
 
 P1 to P5 do not depend on P0 and help Claude reads. P6 to P9 start only after a GO or a GO WITH A ROW CAP.
@@ -632,7 +632,7 @@ Recommended pick first. These picks do not wait for approval. Yash can redirect 
 - **The narrative, findings and assistant stay on Claude.** The MEDI-215 E4B narrative passed the strict check 4 of 8 times in English and 3 of 8 in Hindi.
 - **A free-tier report cannot be read again** after a prompt change, because the API deletes the PDF.
 - **The phone text differs from `pdftotext`.** pdf.js builds lines in another way. That changes what the model sees, so it can raise the fallback rate. The P6 eval row measures it.
-- **8 GB of RAM on the build Mac:** do not run `pnpm check` with `pnpm dev`.
+- **8 GB of RAM on the build Mac:** do not run the tests with `pnpm dev`.
 
 ## 17. Sources
 

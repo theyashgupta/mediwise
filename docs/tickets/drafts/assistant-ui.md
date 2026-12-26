@@ -28,7 +28,7 @@ Acceptance:
 - An e2e test with `CLAUDE_STUB=true`: ask from the report page, open a chip, go back, and the chat is still there.
 - An e2e test: the quota state shows "Use 1 credit" and one tap debits one credit.
 - Screenshots of `/ask` at 390, 1440 and 1920 px, light and dark, with the demo account, in `docs/design/pages`, and a row in the Pages table of `docs/DESIGN.md`.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Depends on: [assistant-grounding](assistant-grounding.md) and [assistant-quota](assistant-quota.md).
 

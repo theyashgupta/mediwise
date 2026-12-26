@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { TextLocale } from "@mediwise/engine";
 import type { Context, Next } from "hono";
 import { requestLocale } from "../common/locale.js";
@@ -5,6 +6,7 @@ import { problem } from "../common/problem.js";
 import type { AuthEnv } from "./auth.js";
 
 const hourMs = 60 * 60 * 1000;
+const maxKeys = 10_000;
 
 type HourlyLimit<C extends Context> = {
   perHour: number;
@@ -14,21 +16,33 @@ type HourlyLimit<C extends Context> = {
 };
 
 /** ponytail: Counts live in this process, so move them to Postgres before running multiple API instances. */
-function hourlyLimit<C extends Context>({ perHour, method, key, detail }: HourlyLimit<C>) {
+export function hourlyLimit<C extends Context>({ perHour, method, key, detail }: HourlyLimit<C>) {
   const seenAt = new Map<string, number[]>();
-  return async (c: C, next: Next) => {
+  const limit = async (c: C, next: Next) => {
     if (c.req.method !== method) return next();
     const now = Date.now();
-    const id = key(c);
-    const recent = (seenAt.get(id) ?? []).filter((at) => at > now - hourMs);
+    const cutoff = now - hourMs;
+    for (const [storedId, timestamps] of seenAt) {
+      const newest = timestamps.at(-1);
+      if (newest !== undefined && newest > cutoff) break;
+      seenAt.delete(storedId);
+    }
+    const id = createHash("sha256").update(key(c)).digest("hex");
+    const recent = (seenAt.get(id) ?? []).filter((at) => at > cutoff);
     const oldest = recent[0];
     if (oldest !== undefined && recent.length >= perHour) {
       c.header("Retry-After", String(Math.ceil((oldest + hourMs - now) / 1000)));
       return problem(c, 429, "Too Many Requests", detail[requestLocale(c)]);
     }
+    seenAt.delete(id);
     seenAt.set(id, [...recent, now]);
+    if (seenAt.size > maxKeys) {
+      const first = seenAt.keys().next();
+      if (!first.done) seenAt.delete(first.value);
+    }
     await next();
   };
+  return Object.assign(limit, { keys: () => [...seenAt.keys()] });
 }
 
 /** Render appends to spoofable forwarded headers, so throttling only slows scraping and secrecy relies on 256-bit tokens. */

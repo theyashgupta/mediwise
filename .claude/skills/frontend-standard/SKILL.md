@@ -126,4 +126,4 @@ Test all four states in each list or detail view.
 ## Before you finish
 
 1. Check the changes against the [web module rules](../../rules/web-modules.md).
-2. Run `pnpm check` from the repository root.
+2. Run `pnpm --filter @mediwise/web test`. After the pull request opens, read the CI `check` job. Do not run static checks on a machine.

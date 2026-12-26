@@ -114,13 +114,30 @@ test("the APK job caches Gradle dependencies", () => {
   expect(findStep(apk, "actions/setup-java")).toContain("cache: gradle");
 });
 
+function expectIosTriggers(workflow) {
+  const triggers = workflow.split("\non:\n")[1].split(/^[^\s#]/m)[0];
+  expect(triggers.match(/^ {2}[^\s#][^:]*/gm)).toEqual(["  push", "  workflow_dispatch"]);
+  expect(triggers).toMatch(/^ {4}branches: \[main\]$/m);
+  expect(triggers.split("paths:")[1]).toMatch(/^ {6}- "\.github\/workflows\/ios\.yml"$/m);
+}
+
+test("iOS runs on main and by hand, not on pull requests", () => {
+  expectIosTriggers(ios);
+});
+
 test.each([
-  ["ios", "pull_request"],
-  ["android", "pull_request"],
-  ["android", "push"],
-])("%s runs on %s changes to its own workflow", (platform, event) => {
-  const trigger = readWorkflow(platform)
+  ["a pull_request trigger", "\n  push:\n", "\n  pull_request:\n  push:\n"],
+  ["push paths without its own workflow", '      - ".github/workflows/ios.yml"\n', ""],
+  ["a commented out path", '- ".github/workflows/ios.yml"', '# - ".github/workflows/ios.yml"'],
+])("the iOS trigger check rejects %s", (_case, from, to) => {
+  const workflow = ios.replace(from, to);
+  expect(workflow).not.toBe(ios);
+  expect(() => expectIosTriggers(workflow)).toThrow();
+});
+
+test.each(["pull_request", "push"])("android runs on %s changes to its own workflow", (event) => {
+  const trigger = readWorkflow("android")
     .split(`\n  ${event}:\n`)[1]
     .split(/\n {2}\S/)[0];
-  expect(trigger.split("paths:")[1]).toContain(`- ".github/workflows/${platform}.yml"`);
+  expect(trigger.split("paths:")[1]).toContain('- ".github/workflows/android.yml"');
 });

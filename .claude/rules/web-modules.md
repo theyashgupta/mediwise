@@ -19,12 +19,20 @@ See `architecture.test.ts` for the numbered checks and snapshots.
 - `web/data-layer` checks imports and exports with literal paths, including dynamic imports with literal paths.
   In `modules/`, only test files can import from `test/`.
   Files in `app/` and `layouts/` import a module only through its `index.ts`.
-- `no-restricted-syntax` checks for missing locale arguments in specific formatting calls.
-  It does not check which locale you select.
-  In `.tsx` files, it checks JSX `style` attributes and whole literals that match `^#[0-9a-fA-F]{3,8}$`.
-  It misses hex colours inside longer strings.
-  These checks exclude `components/ui/`.
-  The colour check permits four Google colours in `modules/auth/components/google-button.tsx`.
+- ESLint checks locale arguments in formatting calls and case conversions.
+  Use the app locale. Avoid literal locales, locale arrays and browser language properties.
+  ESLint also checks indexed browser languages and locale fallbacks.
+  Call `Intl` members directly. Do not use `toDateString` or `toTimeString`.
+  The checks permit `new Intl.Collator()` and `new Intl.Segmenter(undefined)`.
+- ESLint checks JSX `style` attributes in TSX.
+  In TS and TSX, it checks strings and templates for hex colours, colour functions and numbered Tailwind palettes.
+  The colour function check requires `(` immediately after the name.
+  TS permits `#FBFAF7` and `#181715` for the manifest and theme.
+  The Google button can use its four logo colours.
+  The locale and style checks exclude `components/ui/`.
+- ESLint blocks `WebSocket`, `EventSource` and access to `sendBeacon` members across source files.
+  It blocks `fetch` only in containers and components.
+  It blocks `XMLHttpRequest` in containers, components and hooks.
 - `WA1` checks module file names and locations.
 - `WA2` checks for a source file beside each test with the same base name.
 - `WA6` counts each ESLint rule in a disable directive.
@@ -57,6 +65,9 @@ A container connects hooks to components.
   Do not import `render` from `@testing-library/react` in these tests.
 - Copy: `modules/year-review/containers/year-review-container.tsx`.
 - Gates: `WA1`, `WA2`, `WA3`, `WA4`, `web/data-layer` and `no-restricted-imports`.
+  `apiExports` blocks API values from any module index in containers and their tests.
+  This includes the container's own module.
+  It checks named imports, aliases, namespace imports and literal dynamic imports.
   `WA3` permits at most eight JSX elements with lowercase tag names per container file.
   It counts each opening or self-closing tag once.
   `WA4` permits at most 200 lines per container file.
@@ -78,6 +89,8 @@ A component renders props as JSX.
   Use named imports from module indexes.
 - Copy: `modules/year-review/components/year-review-view.tsx`.
 - Gates: `WA1`, `no-restricted-imports`, `web/data-layer`, `no-restricted-globals` and `no-restricted-syntax`.
+  `apiExports` blocks API values from any module index in module components and their tests.
+  This includes the component's own module.
 
 ## Hooks
 
@@ -89,6 +102,12 @@ A hook manages feature state or cached data.
 - Do not put here: JSX, HTTP requests or explicit type arguments for `useQuery` or `useMutation`.
 - Copy: `modules/year-review/hooks/use-year-review.ts`.
 - Gates: `WA1`, `WA9`, `no-restricted-imports` and `web/data-layer`.
+
+  `WA9` rejects inline object types and local types in query data calls.
+  It checks object properties and methods named `queryFn`, `mutationFn` or `select`.
+  It rejects explicit return types on these callbacks.
+  It also rejects annotations on standalone variables and functions named `queryFn` or `mutationFn`.
+  Standalone `select` variables and functions can specify a return type.
 
 ## Module API (`api.ts`)
 
@@ -104,7 +123,9 @@ This file contains the API calls for one feature.
 - Copy: `modules/year-review/api.ts`.
 - Gates: `WA1`, `WA9`, `no-restricted-imports` and `web/data-layer`.
 
-  The `json` check records direct `.json()` calls in module API files.
+  `WA9` rejects type aliases and interfaces in module API files.
+  The `json` check counts access to `json` and `text` members, destructuring and the `JSON` identifier.
+  It permits `JSON.stringify` and destructuring in parameters with a type annotation.
   Three legacy functions throw an HTTP status error before they read JSON.
   They keep that error because `request()` would parse the problem body.
 
@@ -141,7 +162,13 @@ This file defines the public interface of one module.
 - Put here: named exports that a route or another module needs.
 - Do not put here: implementation code, private helpers or unused exports.
 - Copy: `modules/year-review/index.ts`.
-- Gates: `WA1`, `import/no-restricted-paths` and `pnpm deadcode`.
+- Gates: `WA1`, `apiExports`, `import/no-restricted-paths` and `pnpm deadcode`.
+
+  The index can contain only imports, re-exports and export lists.
+  Only the index can re-export values from the module API.
+  No module file can re-export a value from another module.
+  The check includes exported variables that refer to imported values or their members.
+  Routes can import guards from the index.
 
 ## Shared code (`common/`)
 
@@ -166,7 +193,11 @@ This folder connects the app to libraries and services.
 - Do not put here: feature requests or imports from modules, routes, layouts or `app/`.
 - Copy: `lib/api.ts`.
 - Gates: `import/no-restricted-paths`, `no-restricted-imports` and `web/data-layer`.
-  Outside `lib/`, import only types from `@supabase/supabase-js`, `@supabase/auth-js` and `hono/client`.
+  The client restrictions cover `@supabase/supabase-js`, `@supabase/auth-js`, `hono/client` and their subpaths.
+  Only `lib/api.ts`, `lib/supabase.ts` and library tests can import client values.
+  Call the client directly, construct it with `new` or extend it in a local class.
+  Do not export the subclass in its declaration. Re-export only types from client packages.
+  The architecture test pins library files, their exports and the packages that production code imports by value.
   Only `modules/auth/`, `app/router.ts` and `common/hooks/use-locale.ts` can import `@/lib/supabase` in production outside `lib/`.
   The component restrictions also apply to `modules/auth/components/`.
   `WL5` checks the existing import in `app/router.test.tsx`.
@@ -193,6 +224,18 @@ The shadcn CLI generates these components.
   The snapshot detects additions, changes and deletions.
   It cannot tell who changed a file or whether the CLI generated it.
 
+## What these checks cannot see
+
+- Computed member names and import paths that depend on runtime values.
+- A helper that reads the response body.
+- A wrapper in `config/` or `hooks/`.
+- A wrapper or subclass method behind an existing library export.
+- Named CSS colours, CSS files, black and white classes, and colours split across expressions.
+- ESLint can mistake a number such as `#1234` in text for a hex colour.
+- `localeCompare` and the value of a locale variable.
+- `fetch` in hooks and network calls through indirect references.
+- Handwritten copies of response fields in `types.ts` or `config/`.
+
 ## No pattern fits? STOP
 
 Do not create a new file kind, folder or layer.
@@ -212,6 +255,9 @@ Give one reason for each entry that remains.
 These checks reject new and stale entries.
 
 Use `git merge-base HEAD origin/main` for the comparison.
+`turbo run test` alone can replay old results for the merge-base checks and the repository source scan.
+Use `pnpm test:gates`. It does not read the Turbo cache.
+This runs both merge-base checks and `printed-check-unconnected.test.ts` against the current source.
 The architecture test applies the current rules to both trees.
 Do not increase any architecture rule total above the merge base.
 Apply the same limit to the production Knip total and the web comment baseline.
