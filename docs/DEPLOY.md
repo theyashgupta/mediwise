@@ -611,7 +611,7 @@ where c.user_id is not null
   and not exists (select 1 from auth.users u where u.id::text = c.user_id);
 ```
 
-A count above 0 can indicate accounts deleted before the deletion log existed or accounts whose log entries expired. Repeating step 3 cannot clear those account IDs. The maintainer decides whether to set them to null by hand.
+A count above 0 can indicate accounts deleted before the deletion log existed or accounts whose log entries expired. Repeating step 3 cannot clear those account IDs. The maintainer decides whether to clear them by hand. In `credits_ledger`, set `user_id` and `note` to null in the same statement.
 
 ## Roll back
 
