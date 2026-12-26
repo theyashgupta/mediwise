@@ -132,7 +132,7 @@ export function checks(id, base, files, passes, readSnapshot = () => files[snaps
   const sharedLimits = [];
   const code = service.replace(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g, "");
   for (const path of Object.keys(files)) {
-    if (!path.startsWith(shared) && path !== "config/constants.ts") continue;
+    if (!path.startsWith(shared)) continue;
     const constants = added(path).matchAll(
       /^\s*export\s+const\s+(\w+)\s*=\s*20(?:\s+as const)?\s*(?=;|$)/gm,
     );
