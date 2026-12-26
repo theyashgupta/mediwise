@@ -11,7 +11,7 @@ export async function handleProcessReport(payload: unknown, usage: ReportUsage, 
   const { reportId } = payloadSchema.parse(payload);
   const charged = await chargeReport(reportId, "job");
   if (charged === "skipped") return;
-  if (!charged || !(await processReport(reportId, usage, false, "job"))) {
+  if (!charged || !(await processReport(reportId, usage, false, "job", claim?.id))) {
     await refundReport(reportId, claim);
   }
 }

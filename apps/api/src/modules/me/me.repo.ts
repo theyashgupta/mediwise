@@ -2,7 +2,7 @@ import type { AssistantAnswer, Narrative } from "@mediwise/shared";
 import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockUserCredits, type Tx } from "../../db/deleted-accounts.js";
-import { isSelfOf } from "../../db/fragments.js";
+import { isSelfOf, retireJobs } from "../../db/fragments.js";
 import {
   assistantQuestions,
   assistantReviews,
@@ -113,18 +113,7 @@ export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: s
       eq(sql`${jobs.payload}->>'userId'`, ownerUserId),
       inArray(sql`${jobs.payload}->>'reportId'`, ids),
     );
-    const unused = and(isNull(jobs.usage), isNull(jobs.inputTokens), isNull(jobs.outputTokens));
-    await tx.delete(jobs).where(and(ownedJobs, unused));
-    await tx
-      .update(jobs)
-      .set({
-        id: sql`default`,
-        userId: null,
-        payload: {},
-        error: null,
-        status: sql`case when ${jobs.status} = 'done' then ${jobs.status} else 'failed' end`,
-      })
-      .where(ownedJobs);
+    await retireJobs(tx, ownedJobs, null);
     const files = await tx
       .delete(reportFiles)
       .where(inArray(reportFiles.reportId, ownedReportIds(tx, ownerUserId)));

@@ -24,6 +24,7 @@ vi.mock("../modules/spend/spend.repo.js", () => ({
 }));
 vi.mock("../modules/reports/reports.repo.js", () => ({
   updateReportStatus: edge.updateReportStatus,
+  findReportStatus: async () => "paused",
 }));
 vi.mock("../middleware/logger.js", () => ({
   log: {

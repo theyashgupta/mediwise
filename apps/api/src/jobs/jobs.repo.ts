@@ -41,25 +41,25 @@ export async function updateJob(
     Partial<Pick<Job, "attempts">>,
   retry: boolean,
 ) {
+  const claim = and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts));
   const resultRows = await db
     .update(jobs)
     .set({ ...result, updatedAt: sql`now()`, ...(retry && { runAfter: retryDelay }) })
+    .where(and(claim, eq(jobs.status, "running")));
+  if (resultRows.count) return true;
+  const [committed] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
     .where(
       and(
-        eq(jobs.id, job.id),
-        eq(jobs.attempts, job.attempts),
-        or(
-          eq(jobs.status, "running"),
-          and(
-            eq(jobs.status, "done"),
-            eq(jobs.status, result.status),
-            eq(jobs.inputTokens, result.inputTokens ?? 0),
-            eq(jobs.outputTokens, result.outputTokens ?? 0),
-          ),
-        ),
+        claim,
+        eq(jobs.status, "done"),
+        eq(jobs.status, result.status),
+        eq(jobs.inputTokens, result.inputTokens ?? 0),
+        eq(jobs.outputTokens, result.outputTokens ?? 0),
       ),
     );
-  return Boolean(resultRows.count);
+  return Boolean(committed);
 }
 
 export async function insertLostUsage(

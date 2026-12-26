@@ -534,6 +534,7 @@ export async function processReport(
   usage: ReportUsage,
   reclassify = false,
   source: "job" | "operator" = "operator",
+  jobId?: string,
 ) {
   const report = await repo.findReportForProcessing(reportId);
   if (report === null) return false;
@@ -547,10 +548,14 @@ export async function processReport(
     skip,
     [],
     source === "operator" ? checkRereadJobs : undefined,
+    undefined,
+    jobId,
   );
   if (started === "missing") return false;
   if (started === "skipped") return true;
-  return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify, skip));
+  return claudeUser.run(report.ownerUserId, () =>
+    readReportFiles(report, usage, reclassify, skip, jobId),
+  );
 }
 
 /** Study-only reads succeed without scores and changed page categories require explicit reclassification. */
@@ -559,6 +564,7 @@ async function readReportFiles(
   usage: ReportUsage,
   reclassify: boolean,
   skip: (status: string) => boolean,
+  jobId?: string,
 ) {
   const reportId = report.id;
   const step = stepLogger(reportId);
@@ -723,6 +729,7 @@ async function readReportFiles(
     findings.map((finding) => ({ ...finding, reportId })),
     labs,
     skip,
+    jobId,
   );
   if (saved === "skipped") return true;
   if (!saved) {

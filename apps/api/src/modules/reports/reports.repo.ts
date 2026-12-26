@@ -24,6 +24,7 @@ import {
   type Tx,
 } from "../../db/deleted-accounts.js";
 import {
+  balance,
   closeReportJobs,
   expiredDraft,
   findCreditUsage,
@@ -33,6 +34,7 @@ import {
   refundHeldCredits,
   reportColumns,
   reportFileNames,
+  retireJobs,
   unfinishedJobsOf,
 } from "../../db/fragments.js";
 import {
@@ -401,6 +403,26 @@ async function lockJobClaim(tx: Tx, claim?: JobClaim) {
   return Boolean(job);
 }
 
+/** An earlier attempt can finish the same funded job during a pause, even after a reclaim. */
+async function hasFundedJob(tx: Tx, reportId: string, jobId?: string) {
+  if (!jobId) return true;
+  const [job] = await tx
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, jobId),
+        eq(jobs.kind, "process_report"),
+        unfinishedJobsOf([reportId]),
+        sql`(
+          select ${balance} from ${creditsLedger}
+          where ${creditsLedger.reportId} = ${reportId}
+        ) = -1`,
+      ),
+    );
+  return Boolean(job);
+}
+
 export async function updateReportStatus(
   id: string,
   status: "processing" | "paused" | "failed",
@@ -409,6 +431,7 @@ export async function updateReportStatus(
   refundIds: string[] = [],
   checkJobs?: (state: Awaited<ReturnType<typeof readJobState>>) => void,
   claim?: JobClaim,
+  jobId?: string,
 ) {
   const [owner] = await db
     .select({ userId: profiles.ownerUserId })
@@ -427,6 +450,8 @@ export async function updateReportStatus(
       .for("no key update");
     if (!row) return "missing" as const;
     if (skip(row.status)) return "skipped" as const;
+    const funded = await hasFundedJob(tx, id, jobId);
+    if (!funded) return "skipped" as const;
     const current = await lockJobClaim(tx, claim);
     if (!current) return "skipped" as const;
     checkJobs?.(await readJobState(tx, id));
@@ -471,6 +496,7 @@ export async function saveReportResult(
   findingRows: (typeof findings.$inferInsert)[] = [],
   fileLabs: { id: string; labName: string | null }[] = [],
   skip: (current: ReportStatus) => boolean = () => false,
+  jobId?: string,
 ): Promise<boolean | "skipped"> {
   const cipher = await cipherForReport(id);
   if (!cipher) return false;
@@ -498,6 +524,8 @@ export async function saveReportResult(
       .for("no key update");
     if (!locked) return false;
     if (skip(locked.status)) return "skipped" as const;
+    const funded = await hasFundedJob(tx, id, jobId);
+    if (!funded) return "skipped" as const;
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)
@@ -568,7 +596,7 @@ export async function requeueFailedReport(
       .returning({ id: reports.id });
     if (updated.length === 0) return;
     check(uploads, waiting);
-    await tx.delete(jobs).where(unfinishedJobsOf([id]));
+    await retireJobs(tx, unfinishedJobsOf([id]), ownerUserId);
     await tx.insert(jobs).values({
       kind: "process_report",
       userId: ownerUserId,
@@ -674,7 +702,7 @@ async function deleteOwnedReports(
     await closeReportJobs(tx, completed);
     await refundHeldCredits(tx, ownerUserId, unfinished);
     const ids = deleted.map((row) => row.id);
-    if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
+    if (ids.length > 0) await retireJobs(tx, unfinishedJobsOf(ids), ownerUserId);
     return { deletedCount: ids.length };
   });
 }
