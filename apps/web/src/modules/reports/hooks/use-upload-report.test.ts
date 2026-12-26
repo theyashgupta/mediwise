@@ -109,18 +109,16 @@ test("a stalled deletion releases the upload error within ten seconds and retrie
   });
   const { result } = renderUpload();
   vi.useFakeTimers();
-  try {
-    await act(async () => {
-      const outcome = result.current.mutateAsync(input).catch((error: unknown) => error);
-      await vi.waitFor(() => expect(first()).toEqual(["POST /reports", remove]));
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(await Promise.race([outcome, "still pending"])).toEqual(
-        new Error(getT().reports.upload.errors.notUploaded(file.name)),
-      );
-    });
-  } finally {
-    vi.useRealTimers();
-  }
+  await act(async () => {
+    const outcome = result.current.mutateAsync(input).catch((error: unknown) => error);
+    await vi.waitFor(() => expect(first()).toEqual(["POST /reports", remove]));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await Promise.race([outcome, "still pending"])).toEqual(
+      new Error(getT().reports.upload.errors.notUploaded(file.name)),
+    );
+  });
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
 
   const nextId = "00000000-0000-4000-8000-000000000125";
   const nextConfirm = `POST /reports/${nextId}/uploaded`;

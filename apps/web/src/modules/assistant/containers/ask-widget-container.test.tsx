@@ -119,15 +119,11 @@ test("the mascot listens while the user types, thinks while the question runs, t
   expect(within(panel).getByRole("status").textContent).toBe(t.writing);
 
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    answer(reply);
-    expect(await within(panel).findByText(reply.sentences[0]!.text)).toBeTruthy();
-    expect(mascotIn(panel)?.getAttribute("data-state")).toBe("talking");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2400);
-    });
-    expect(mascotIn(panel)?.getAttribute("data-state")).toBe("idle");
-  } finally {
-    vi.useRealTimers();
-  }
+  answer(reply);
+  expect(await within(panel).findByText(reply.sentences[0]!.text)).toBeTruthy();
+  expect(mascotIn(panel)?.getAttribute("data-state")).toBe("talking");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2400);
+  });
+  expect(mascotIn(panel)?.getAttribute("data-state")).toBe("idle");
 });
