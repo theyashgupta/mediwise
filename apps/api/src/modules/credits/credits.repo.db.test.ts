@@ -175,6 +175,16 @@ test("a requeued report reserves one credit and uses one daily place", async () 
   await expectDailyPlaces(userId, 1, 1);
 });
 
+test("retrying a report refunded over 24 hours ago uses one daily place", async () => {
+  const { userId, reportId } = await failedReport();
+  await db
+    .update(creditsLedger)
+    .set({ createdAt: sql`${creditsLedger.createdAt} - interval '25 hours'` })
+    .where(eq(creditsLedger.reportId, reportId));
+  await retryReport(userId, reportId);
+  await expectDailyPlaces(userId, 1, 1);
+});
+
 test("charging a retried report again uses one credit and one daily place", async () => {
   const { userId, reportId } = await failedReport();
   await retryReport(userId, reportId);
