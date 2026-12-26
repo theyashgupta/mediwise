@@ -370,12 +370,26 @@ export async function findReportStatus(id: string) {
   return row?.status;
 }
 
+async function readJobState(tx: Tx, reportId: string) {
+  const [state] = await tx
+    .select({
+      latest: jobs.status,
+      hasUnfinished: sql<boolean>`bool_or(${unfinishedJobsOf([reportId])}) over ()`,
+    })
+    .from(jobs)
+    .where(and(eq(jobs.kind, "process_report"), sql`${jobs.payload}->>'reportId' = ${reportId}`))
+    .orderBy(desc(jobs.createdAt), desc(jobs.id))
+    .limit(1);
+  return state;
+}
+
 export async function updateReportStatus(
   id: string,
   status: "processing" | "paused" | "failed",
   error: string | null = null,
   skip: (current: ReportStatus) => boolean = () => false,
   refundIds: string[] = [],
+  checkJobs?: (state: Awaited<ReturnType<typeof readJobState>>) => void,
 ) {
   const [owner] = await db
     .select({ userId: profiles.ownerUserId })
@@ -394,6 +408,7 @@ export async function updateReportStatus(
       .for("no key update");
     if (!row) return "missing" as const;
     if (skip(row.status)) return "skipped" as const;
+    checkJobs?.(await readJobState(tx, id));
     await refundHeldCredits(tx, owner.userId, refundIds);
     await change.write(tx);
     return "updated" as const;
