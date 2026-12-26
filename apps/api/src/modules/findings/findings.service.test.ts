@@ -148,6 +148,12 @@ describe("validateFindingBody", () => {
     "The ultrasound also shows a kidney stone.",
     "The ultrasound of your liver shows fatty liver.",
     "The ultrasound of the right kidney shows a stone.",
+    "The scan result shows a fatty liver.",
+    "Your scan results show a kidney stone.",
+    "Your ultrasounds show a kidney stone.",
+    "The X-rays show a stone.",
+    "The ultrasound of both kidneys shows a stone.",
+    "The scan clearly shows a stone.",
   ])('only scan_claim rejects "%s"', (body) => {
     const problems = validateFindingBody({ body, citedKeys: ["study_1"] }, scanKeys);
     expect(problems.map(({ rule }) => rule)).toEqual(["scan_claim"]);

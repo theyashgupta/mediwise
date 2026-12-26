@@ -320,7 +320,7 @@ export const links: Pattern[] = [
       kinds: ["ultrasound", "ct", "mri"],
       says:
         "fatty liver|^(?=.*\\b(?:liver\\b|hepat))" +
-        "(?!.*\\b(?:pancrea|muscles?\\b|muscul|myosteat)).*(?:fatty infiltration|steatosis)",
+        "(?!.*(?:pancrea|\\bmuscles?\\b|muscul|\\bmyosteat)).*(?:fatty infiltration|steatosis)",
     },
     conditions: ["alt", "ast", "ggt", "triglycerides", "hba1c", "glucose_fasting"].map(measured),
     minMatches: 1,

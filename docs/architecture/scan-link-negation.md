@@ -150,7 +150,8 @@ Left kidney shows 5 mm renal calculus, right kidney not visualised, not in renal
   The data download keeps the original stored text.
 - Hindi translations use the exact English text as the lookup key.
   If a report already has a Hindi translation, MediWise reuses it without translating the new keys.
-  The rewritten titles, bodies and questions therefore stay in English permanently on that report.
+  The rewritten titles, bodies and questions stay in English until MediWise reads the report again.
+  A new read clears the stored translation.
 - Terms that the catalog does not know: "fatty change", "fatty hepatic infiltration", "NAFLD", "calculus in right kidney", "VUJ calculus", "ureteral calculus".
 - A term that is split over two lines is missed.
 - The word lists are open. New wording can give a wrong link, as it does on main.

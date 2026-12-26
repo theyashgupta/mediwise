@@ -399,6 +399,8 @@ describe("runLinks", () => {
     "Liver is normal and paraspinal muscles show fatty infiltration",
     "Hepatic cyst and fatty infiltration of the musculature",
     "Myosteatosis with normal liver",
+    "Intramuscular fatty infiltration with normal liver",
+    "Liver is normal and peripancreatic fatty infiltration",
     "Liver is normal, pancreas shows fatty infiltration",
     "Pancreatic steatosis; liver is normal",
     "Grade I fatty infiltration",
