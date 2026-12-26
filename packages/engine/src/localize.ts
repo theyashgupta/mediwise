@@ -1,12 +1,8 @@
-import { categories, derived, markers, studyMarkers } from "./catalog/index.js";
+import { catalogWithStudiesByKey, categories } from "./catalog/index.js";
 import type { Category, Marker } from "./catalog/schema.js";
 import { type FollowUpText, markerText, type TextLocale } from "./catalog/text.js";
 import { alertHeadlineStart } from "./findings.js";
 import type { FollowUpKind } from "./types.js";
-
-const catalog = new Map(
-  [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
-);
 
 const hindiCategoryLabels: Record<Category, string> = {
   metabolic: "ब्लड शुगर",
@@ -104,7 +100,7 @@ const hindiFollowUps: Record<FollowUpKind, (marker: Marker) => FollowUpText> = {
 export function localizeFollowUp<
   T extends FollowUpText & { kind: FollowUpKind; markerKey: string | null },
 >(followUp: T, locale: TextLocale): T {
-  const marker = followUp.markerKey ? catalog.get(followUp.markerKey) : undefined;
+  const marker = followUp.markerKey ? catalogWithStudiesByKey.get(followUp.markerKey) : undefined;
   if (locale !== "hi" || !marker) return followUp;
   const rules = markerText(marker, "en").textRuleFollowUps ?? [];
   const rule = rules.findIndex(({ title }) => title === followUp.title);

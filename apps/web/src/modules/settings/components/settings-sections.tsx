@@ -6,7 +6,7 @@ import { LoadingState } from "@/common/components/loading-state";
 import { Select, SelectItem } from "@/common/components/controls/select";
 import { useT } from "@/common/hooks/use-locale";
 import type { Theme } from "@/common/hooks/use-theme";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { isLocale, localeNames, locales, type Locale } from "@/config/messages";
 import { creditsLeftLabel } from "@/modules/credits";
 import { contact } from "@/modules/payments";
@@ -58,7 +58,7 @@ export function ProfileSettings({
                 "dateOfBirth",
                 t.profiles.form.dateOfBirth,
                 self.dateOfBirth &&
-                  `${formatPlainDate(self.dateOfBirth, { day: "numeric", month: "short", year: "numeric" })}${self.dateOfBirthApproximate ? ` (${t.profiles.approximate})` : ""}`,
+                  `${formatShortPlainDate(self.dateOfBirth)}${self.dateOfBirthApproximate ? ` (${t.profiles.approximate})` : ""}`,
               ],
               ["sex", t.profiles.form.sex, self.sex && t.profiles.sex[self.sex]],
               ["ancestry", t.profiles.form.ancestry, t.profiles.ancestry[self.ancestry]],

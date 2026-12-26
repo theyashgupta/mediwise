@@ -1,13 +1,11 @@
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
-import { dateOptions } from "../config/export";
+import { formatShortPlainDate as date } from "@/common/utils/date";
 import type { FindingSequence } from "../types";
 
 type SequenceStepsProps = { sequence: FindingSequence };
 
 export function SequenceSteps({ sequence }: SequenceStepsProps) {
   const t = useT();
-  const date = (value: string) => formatPlainDate(value, dateOptions);
   const later = date(sequence.later.date);
   const lab = sequence.later.labName;
   return (

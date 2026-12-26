@@ -4,9 +4,8 @@ import {
   buildAttention,
   buildPatternTrends,
   buildSuggestions,
-  derived,
+  catalogByKey,
   deviation,
-  markers,
   markerText,
   patternText,
   retestDueDate,
@@ -26,7 +25,6 @@ const moveFirstLimit = 3;
 const latestLimit = 60;
 const leadMinMarkers = 10;
 const newSinceLimit = 3;
-const catalogByKey = new Map([...markers, ...derived].map((entry) => [entry.key, entry]));
 
 type AssessedMarker = Awaited<ReturnType<typeof repo.listAssessedMarkers>>[number];
 type LatestByMarker = Awaited<ReturnType<typeof repo.listLatestAssessedByMarker>>[number];

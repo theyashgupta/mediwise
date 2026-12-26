@@ -5,7 +5,7 @@ import { CappedList } from "@/common/components/capped-list";
 import { Section } from "@/common/components/section";
 import { StatusBadge } from "@/common/components/status-badge";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { formatDelta } from "@/modules/markers";
 import { MarkerValue } from "@/modules/reports";
 import type { WatchItem } from "../types";
@@ -14,15 +14,13 @@ type WatchListProps = {
   items: WatchItem[];
 };
 
-const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
-
 function WatchRow({ item }: { item: WatchItem }) {
   const text = useT().trends.watch;
   const change =
     item.previous &&
     text.change(
       formatDelta(item.value, item.previous.value, item.precision),
-      formatPlainDate(item.previous.date, dateOptions),
+      formatShortPlainDate(item.previous.date),
     );
   const detail = change && item.direction === "worsening" ? text.worsening(change) : change;
   return (
@@ -35,7 +33,7 @@ function WatchRow({ item }: { item: WatchItem }) {
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 font-medium">{item.name}</span>
         <span className="block text-sm text-muted-foreground">
-          {formatPlainDate(item.date, dateOptions)}
+          {formatShortPlainDate(item.date)}
           {detail && ` · ${detail}`}
         </span>
       </span>

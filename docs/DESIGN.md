@@ -422,12 +422,11 @@ Verdict: MediWise uses **frosted glass on the frame, solid surfaces on the resul
 | Output | File | Used by |
 | - | - | - |
 | CSS custom properties | `build/tokens.css` | `apps/web`, through `@import "@mediwise/design-tokens/tokens.css"` in `globals.css` |
-| TypeScript | `build/tokens.ts` (`import { tokens } from "@mediwise/design-tokens"`) | The Expo app later. Colours are hex or `rgba()`, sizes are px numbers, durations are ms numbers, and each theme is its own object, because React Native reads neither `oklch()` nor `light-dark()`. |
 
 - **Change a token:** edit `tokens/*.json`, then run `pnpm --filter @mediwise/design-tokens build` and commit `build/`. A test fails when `build/` does not match the JSON. `pnpm build` also runs it before the web build.
 - **Names did not change.** Every variable shadcn and `globals.css` used before (`--background`, `--primary`, `--radius`, `--shadow-overlay`, `--text-*`, `--font-*`) has the same name and value, so every component works as before.
 - **Status colours did not change.** A test fails when a status colour or its soft fill gets an alpha.
-- **Style Dictionary 5.5.5** is a dev dependency of the token package only. It reads the JSON and resolves references. Two small formats in `src/formats.ts` write the CSS and the TypeScript. `apps/web` has no new runtime dependency.
+- **Style Dictionary** is a dev dependency of the token package only. It reads the JSON and resolves references. The format in `src/formats.ts` writes the CSS. `apps/web` has no new runtime dependency.
 
 New tokens:
 
