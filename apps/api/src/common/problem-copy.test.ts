@@ -11,6 +11,11 @@ test("AppError rejects messages without a translation at compile time", () => {
   expect(problemText(error.message, "hi")).toBe(error.message);
 });
 
+test("the expired upload message tells Hindi readers to upload the report again", () => {
+  const message = "This upload is too old. Upload the report again.";
+  expect(problemText(message, "hi")).toContain("रिपोर्ट फिर से अपलोड करें");
+});
+
 function missingTranslations(source: string) {
   if (!source.includes("problem")) return [];
   const file = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest);
