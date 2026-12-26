@@ -101,6 +101,7 @@ export const report = {
     steps: "Results in date order",
   },
   links: {
+    loadError: "We could not load all your reports.",
     title: "Linked reports",
     description:
       "A repeat or a second opinion of a report. A later report can settle a line of an earlier report.",

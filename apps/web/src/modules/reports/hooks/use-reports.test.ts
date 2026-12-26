@@ -37,3 +37,32 @@ test("a report finishing on page two invalidates cached trends on refetch", asyn
   await waitFor(() => expect(result.current.data?.[1]?.status).toBe("done"));
   expect(queryClient.getQueryState(["trends"])?.isInvalidated).toBe(true);
 });
+
+test("a failed second page on refetch keeps the complete list without a load error", async () => {
+  const first = { id: "00000000-0000-4000-8000-000000000123", status: "done" };
+  const second = { id: "00000000-0000-4000-8000-000000000124", status: "done" };
+  let refetching = false;
+  fakeNetwork({
+    "GET /reports": ({ path }) => {
+      if (!new URL(path, window.location.origin).searchParams.has("cursor")) {
+        return { items: [first], nextCursor: "older-reports" };
+      }
+      return refetching
+        ? new Response(null, { status: 500 })
+        : { items: [second], nextCursor: null };
+    },
+  });
+  const { result, rerender } = renderHook(() => useAllReports(selfProfile.id), {
+    wrapper: ({ children }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
+  });
+  await waitFor(() => expect(result.current.data).toEqual([first, second]));
+
+  refetching = true;
+  await act(async () => {
+    await result.current.refetch();
+  });
+  rerender();
+  expect(result.current.data).toEqual([first, second]);
+  expect(result.current.failed).toBe(false);
+});

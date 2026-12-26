@@ -50,24 +50,36 @@ export function useReports(profileId: string | undefined) {
 }
 
 export function useAllReports(profileId: string | undefined) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["reports", "list", profileId, "all"],
     queryFn: async ({ client, queryKey }) => {
-      if (!profileId) return [];
+      if (!profileId) return { items: [], complete: true };
       let page = await getReports(profileId);
-      const items = [...page.items];
+      const result = { items: [...page.items], complete: true };
+      const cached = client.getQueryData<typeof result>(queryKey);
       while (page.nextCursor !== null) {
-        page = await getReports(profileId, page.nextCursor);
-        items.push(...page.items);
+        try {
+          page = await getReports(profileId, page.nextCursor);
+        } catch (error) {
+          if (cached?.complete) throw error;
+          result.complete = false;
+          break;
+        }
+        result.items.push(...page.items);
       }
-      const cached = client.getQueryData<ReportSummary[]>(queryKey);
-      await invalidateIfReportFinished(client, cached, items);
-      return items;
+      await invalidateIfReportFinished(client, cached?.items, result.items);
+      return result;
     },
     enabled: Boolean(profileId),
     refetchInterval: (query) =>
-      query.state.data?.some((item) => inProgress(item.status)) ? 10_000 : false,
+      query.state.data?.items.some((item) => inProgress(item.status)) ? 10_000 : false,
   });
+
+  return {
+    data: query.data?.items,
+    failed: query.data ? !query.data.complete : query.errorUpdateCount > 0,
+    refetch: () => query.refetch(),
+  };
 }
 
 export function useReport(id: string) {
