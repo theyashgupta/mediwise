@@ -390,12 +390,36 @@ describe("episode page", () => {
     expect(prompt).not.toContain("Thyroid workup");
   });
 
+  test("parallel opens of one episode get the same summary with one Claude call", async () => {
+    const id = await createWorkup();
+    const responses = await Promise.all([
+      call("GET", `/episodes/${id}`),
+      call("GET", `/episodes/${id}`),
+    ]);
+
+    expect(store.create).toHaveBeenCalledTimes(1);
+    for (const { status, body } of responses) {
+      expect(status).toBe(200);
+      expect(body.summary).toEqual(goodSummary.map(({ text }) => text));
+    }
+  });
+
   test("parallel episode opens for one account call Claude once near the monthly cap", async () => {
     const id = await createWorkup();
+    const reports = store.reports.filter((row) => row.episodeId === id);
+    for (const prefix of ["8", "9"]) {
+      const episodeId = `${prefix}2000000-0000-4000-8000-000000000001`;
+      store.episodes.push({ ...store.episodes[0]!, id: episodeId });
+      for (const row of reports) {
+        const reportId = prefix + row.id.slice(1);
+        store.reports.push({ ...row, id: reportId, episodeId });
+        store.markers.set(reportId, store.markers.get(row.id)!);
+      }
+    }
     store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
 
     const responses = await Promise.all(
-      Array.from({ length: 3 }, () => call("GET", `/episodes/${id}`)),
+      store.episodes.map((episode) => call("GET", `/episodes/${episode.id}`)),
     );
 
     expect(store.create).toHaveBeenCalledTimes(1);

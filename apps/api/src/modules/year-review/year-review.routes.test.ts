@@ -27,13 +27,15 @@ const store = vi.hoisted(() => {
   const reports: Report[] = [];
   const rows: Row[] = [];
   const intros = new Map<string, { hash: string; sentences: string[] | null }>();
-  const owned = (owner: string, id: string) => owner === "alice" && id === profileId;
+  const profiles = new Set<string>();
+  const owned = (owner: string, id: string) => owner === "alice" && profiles.has(id);
   const done = (owner: string, id: string) =>
     owned(owner, id) ? [...reports].sort((a, b) => a.collectedAt.localeCompare(b.collectedAt)) : [];
   return {
     reports,
     rows,
     intros,
+    profiles,
     jobs: [] as { outputTokens: number }[],
     create: vi.fn(),
     profilesRepo: {
@@ -116,8 +118,8 @@ async function getReview(user = "alice") {
   return { status: res.status, body: (await res.json()) as Review };
 }
 
-async function writeIntro(user = "alice") {
-  const res = await app.request(`/profiles/${profileId}/year-review/intro`, {
+async function writeIntro(user = "alice", id = profileId) {
+  const res = await app.request(`/profiles/${id}/year-review/intro`, {
     method: "POST",
     headers: { "x-user": user },
   });
@@ -152,6 +154,8 @@ beforeEach(() => {
   store.reports.splice(0);
   store.rows.splice(0);
   store.intros.clear();
+  store.profiles.clear();
+  store.profiles.add(profileId);
   store.jobs.length = 0;
   store.create.mockReset();
   store.create.mockResolvedValue(intro(goodIntro));
@@ -419,10 +423,22 @@ describe("cache", () => {
   });
 });
 
+test("parallel requests for one profile get the same intro with one Claude call", async () => {
+  const responses = await Promise.all([writeIntro(), writeIntro()]);
+
+  expect(store.create).toHaveBeenCalledTimes(1);
+  for (const { status, body } of responses) {
+    expect(status).toBe(200);
+    expect(body.intro).toEqual(goodIntro.map(({ text }) => text));
+  }
+});
+
 test("parallel intro requests for one account call Claude once near the monthly cap", async () => {
+  store.profiles.add("5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a11");
+  store.profiles.add("5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a12");
   store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
 
-  const responses = await Promise.all([writeIntro(), writeIntro(), writeIntro()]);
+  const responses = await Promise.all([...store.profiles].map((id) => writeIntro("alice", id)));
 
   expect(store.create).toHaveBeenCalledTimes(1);
   expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);

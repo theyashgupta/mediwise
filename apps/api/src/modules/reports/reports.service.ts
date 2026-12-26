@@ -693,6 +693,9 @@ export async function translateReport(userId: string, id: string) {
     ),
   ];
   return runPaidCall(userId, async () => {
+    const fresh = await repo.findReportInsights(id);
+    if (!fresh) throw new AppError(404, "We could not find this report");
+    if (fresh.translations?.hi) return { status: fresh.translations.hi.status };
     if (env.CLAUDE_HARD_STOP || (await isOverBudget())) {
       throw new AppError(503, "We cannot write the Hindi text at the moment. Try again later.");
     }
@@ -702,7 +705,7 @@ export async function translateReport(userId: string, id: string) {
       const translation = hindi
         ? { status: "done" as const, text: Object.fromEntries(hindi) }
         : { status: "failed" as const, text: {} };
-      await repo.saveTranslation(id, { ...insights?.translations, hi: translation }, usage);
+      await repo.saveTranslation(id, { ...fresh.translations, hi: translation }, usage);
       return { status: translation.status };
     } finally {
       await recordUsage(userId, { ...reportUsage(), translate: usage }, id);

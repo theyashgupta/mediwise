@@ -1,5 +1,5 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { env } from "../../config/env.js";
 import * as storage from "../../lib/storage.js";
 import { assertCanRetryReport } from "../credits/index.js";
@@ -15,6 +15,8 @@ import {
 } from "./reports.service.js";
 
 const edge = vi.hoisted(() => {
+  type Translations = { hi: { status: string; text: Record<string, string> } };
+  const translations = new Map<string, Translations>();
   const queued = new Set<string>();
   const drop = async () => {
     queued.add("file");
@@ -25,7 +27,10 @@ const edge = vi.hoisted(() => {
     drop,
     remove: vi.fn(),
     create: vi.fn(),
-    saveTranslation: vi.fn(),
+    translations,
+    saveTranslation: vi.fn(async (id: string, value: Translations) => {
+      translations.set(id, value);
+    }),
     insertLostUsage: vi.fn(),
     jobs: [] as { outputTokens: number }[],
     findReportById: vi.fn(async () => ({ status: "draft" })),
@@ -81,7 +86,7 @@ vi.mock("./reports.repo.js", () => ({
   listFollowUps: async () => [],
   findReportInsights: async (id: string) => ({
     doctorQuestions: [oldQuestion],
-    translations: id === "translated" ? { hi: { status: "done", text: hindi } } : undefined,
+    translations: edge.translations.get(id),
   }),
   saveTranslation: edge.saveTranslation,
   queueDraftReport: async () => {},
@@ -115,6 +120,11 @@ vi.mock("../../lib/storage.js", () => ({
   list: async () => [{ name: "0.pdf", metadata: { size: 1 } }],
   createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
 }));
+
+beforeEach(() => {
+  edge.translations.clear();
+  edge.translations.set("translated", { hi: { status: "done", text: hindi } });
+});
 
 test("a failed report is requeued with the owner's daily retry check", async () => {
   edge.findReportById
@@ -191,6 +201,26 @@ test("two concurrent Hindi misses both count even when one save fails", async ()
   for (const [, tokens] of edge.insertLostUsage.mock.calls) {
     expect(tokens).toMatchObject({ inputTokens: 400, outputTokens: 80 });
   }
+});
+
+test("two parallel translations of the same report both finish with one Claude call", async ({
+  onTestFinished,
+}) => {
+  edge.create.mockClear();
+  onTestFinished(() => {
+    edge.create.mockReset();
+  });
+  mockHindiDraft();
+  mockHindiDraft();
+
+  const results = await Promise.all([
+    translateReport("owner", "old"),
+    translateReport("owner", "old"),
+  ]);
+
+  expect(edge.create).toHaveBeenCalledTimes(1);
+  expect(results).toEqual([{ status: "done" }, { status: "done" }]);
+  expect(edge.translations.get("old")).toEqual({ hi: { status: "done", text: hindi } });
 });
 
 test("parallel Hindi translations for one account call Claude once near the monthly cap", async ({

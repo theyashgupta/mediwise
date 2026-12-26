@@ -305,6 +305,9 @@ async function summaryFor(
     ...episode.studies.map((_, index) => studyKey(index)),
   ];
   return runPaidCall(userId, async () => {
+    const stored = await repo.findOwnedEpisode(userId, id);
+    if (!stored) throw notFound();
+    if (stored.summary?.hash === hash) return stored.summary.sentences ?? engineSummary(episode);
     if (await isOverBudget()) return engineSummary(episode);
     const usage = stepUsage(model);
     try {

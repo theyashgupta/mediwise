@@ -277,6 +277,9 @@ export async function writeYearReviewIntro(userId: string, profileId: string) {
     ({ markerKey }) => markerKey,
   );
   return runPaidCall(userId, async () => {
+    await loadReview(userId, profileId);
+    const stored = await cachedIntro(profileId, review, hash);
+    if (stored) return { ...review, intro: stored };
     if (await isOverBudget()) return { ...review, intro: engineIntro(review) };
     const usage = stepUsage(model);
     try {
