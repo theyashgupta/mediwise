@@ -21,8 +21,25 @@ function createLimiter() {
     detail: { en: "Try again later.", hi: "बाद में फिर से कोशिश करें।" },
   });
   const app = new Hono().use(limit).get("*", (c) => c.body(null, 204));
-  return { request: (key: string) => app.request(`/${key}`), keys: limit.keys };
+  return {
+    request: (key: string, method = "GET") => app.request(`/${key}`, { method }),
+    keys: limit.keys,
+  };
 }
+
+test("a HEAD request returns 429 after two GET requests for the same key", async () => {
+  const { request } = createLimiter();
+  expect((await request("same")).status).toBe(204);
+  expect((await request("same")).status).toBe(204);
+  expect((await request("same", "HEAD")).status).toBe(429);
+});
+
+test("a HEAD request and a GET request together exhaust the same limit", async () => {
+  const { request } = createLimiter();
+  expect((await request("same", "HEAD")).status).toBe(204);
+  expect((await request("same")).status).toBe(204);
+  expect((await request("same")).status).toBe(429);
+});
 
 test("share views without CF-Connecting-IP share one limit even when X-Forwarded-For changes", async () => {
   const app = new Hono().use(shareViewLimit).get("/", (c) => c.body(null, 204));

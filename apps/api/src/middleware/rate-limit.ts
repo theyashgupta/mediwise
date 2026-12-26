@@ -19,7 +19,7 @@ type HourlyLimit<C extends Context> = {
 export function hourlyLimit<C extends Context>({ perHour, method, key, detail }: HourlyLimit<C>) {
   const seenAt = new Map<string, number[]>();
   const limit = async (c: C, next: Next) => {
-    if (c.req.method !== method) return next();
+    if ((c.req.method === "HEAD" ? "GET" : c.req.method) !== method) return next();
     const now = Date.now();
     const cutoff = now - hourMs;
     for (const [storedId, timestamps] of seenAt) {
