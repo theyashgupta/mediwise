@@ -8,6 +8,7 @@ import * as repo from "./credits.repo.js";
 const noCreditsMessage = "You have no report credits left.";
 const noFreeCreditMessage = "You have no free credits.";
 const readsPerDay = 5;
+const dailyReadLimitForRetry = 10;
 const questionsPerRead = 5;
 const questionsPerPack = 20;
 
@@ -25,6 +26,15 @@ export function assertCanAddReport(usage: CreditUsage) {
   if (!hasFreeCredit(usage)) throw new AppError(402, noCreditsMessage);
   if (usage.readsToday + usage.waiting >= readsPerDay) {
     throw new AppError(429, `You can add ${readsPerDay} reports in one day. Try again tomorrow.`);
+  }
+}
+
+export function assertCanRetryReport(uploads: number, waiting: number) {
+  if (uploads + waiting >= dailyReadLimitForRetry) {
+    throw new AppError(
+      429,
+      `MediWise can read your reports ${dailyReadLimitForRetry} times in one day. Try again tomorrow.`,
+    );
   }
 }
 

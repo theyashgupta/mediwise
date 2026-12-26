@@ -4,6 +4,7 @@ import {
   asc,
   desc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -33,6 +34,7 @@ import {
   reportFileNames,
 } from "../../db/fragments.js";
 import {
+  creditsLedger,
   findings,
   followUps,
   type ReportTranslations,
@@ -548,15 +550,29 @@ export async function saveReportResult(
 }
 
 /** Guard the status in the update so racing retries enqueue only once. */
-export async function requeueFailedReport(ownerUserId: string, id: string) {
+export async function requeueFailedReport(
+  ownerUserId: string,
+  id: string,
+  check: (uploads: number, waiting: number) => void,
+) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
+    const uploads = await tx.$count(
+      creditsLedger,
+      and(
+        eq(creditsLedger.userId, ownerUserId),
+        eq(creditsLedger.reason, "upload"),
+        gt(creditsLedger.createdAt, sql`now() - interval '1 day'`),
+      ),
+    );
+    const { waiting } = await findCreditUsage(ownerUserId, tx);
     const updated = await tx
       .update(reports)
       .set({ status: "queued", error: null })
       .where(and(eq(reports.id, id), eq(reports.status, "failed"), ownedBy(ownerUserId)))
       .returning({ id: reports.id });
     if (updated.length === 0) return;
+    check(uploads, waiting);
     await tx.delete(jobs).where(unfinishedJobsOf([id]));
     await tx.insert(jobs).values({
       kind: "process_report",

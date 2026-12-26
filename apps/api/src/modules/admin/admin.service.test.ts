@@ -1,3 +1,4 @@
+import { policyVersion } from "@mediwise/shared";
 import { afterEach, expect, test, vi } from "vitest";
 import { log } from "../../middleware/logger.js";
 import {
@@ -59,7 +60,21 @@ vi.mock("./admin.repo.js", () => ({
     { reason: "questions", fromReport: false, events: 2, credits: -2, amountPaise: 0 },
   ],
   countChargedQuestions: async () => 7,
-  findReportOwner: async () => undefined,
+  findReportOwner: async (id: string) => (id === "r1" ? "user-a" : undefined),
+}));
+
+vi.mock("../consents/consents.repo.js", () => ({
+  listConsentsByUser: async () => [{ kind: "health_data", policyVersion, withdrawnAt: null }],
+}));
+
+const requeueFailedReport = vi.hoisted(() =>
+  vi.fn(async (_owner: string, _id: string, check: (uploads: number, waiting: number) => void) =>
+    check(10, 0),
+  ),
+);
+vi.mock("../reports/reports.repo.js", () => ({
+  findReportById: async () => ({ status: "failed" }),
+  requeueFailedReport,
 }));
 
 const listJobsThisMonth = vi.hoisted(() => vi.fn().mockResolvedValue([]));
@@ -181,6 +196,11 @@ test("a failed abandoned report query logs a safe error and preserves spend and 
     ["alert kind=spend month_cents=1600 cap_cents=2000 share=0.80"],
     ["alert kind=queue depth=1 oldest_minutes=60"],
   ]);
+});
+
+test("an operator can retry a failed report at the owner's daily limit", async () => {
+  await retryFailedReport("r1");
+  expect(requeueFailedReport).toHaveBeenCalledWith("user-a", "r1", expect.any(Function));
 });
 
 test("a retry of a report that does not exist is a 404", async () => {
