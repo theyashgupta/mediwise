@@ -84,16 +84,27 @@ async function hasSubmit(port) {
   }
 }
 
-function backgrounded() {
-  const dump = adb("shell", "dumpsys", "activity", "activities");
-  const resumed = dump
+function resumedLines() {
+  return adb("shell", "dumpsys", "activity", "activities")
     .split("\n")
-    .filter((line) =>
-      /\b(?:topResumedActivity|mResumedActivity)[:=]\s*ActivityRecord\{/.test(line),
-    );
-  return (
-    resumed.some((line) => line.includes("/")) && resumed.every((line) => !line.includes(app + "/"))
-  );
+    .filter((line) => /\b(?:topResumedActivity|mResumedActivity)[:=]/.test(line));
+}
+
+/** Android reports boot completed before the launcher is up, and with no home behind the app Back cannot background it. */
+function launcherResumed() {
+  const resumed = resumedLines();
+  if (resumed.some((line) => /launcher/i.test(line))) return true;
+  throw new Error(resumed.join(" "));
+}
+
+function backgrounded() {
+  const resumed = resumedLines();
+  if (
+    resumed.some((line) => line.includes("/")) &&
+    resumed.every((line) => !line.includes(app + "/"))
+  )
+    return true;
+  throw new Error(resumed.join(" "));
 }
 
 export async function smoke(apk) {
@@ -101,6 +112,7 @@ export async function smoke(apk) {
   try {
     if (!apk) throw new Error("Usage: node apps/mobile/scripts/smoke.mjs <apk>");
     adb("install", apk);
+    await until(launcherResumed, 120_000, "No launcher on screen before the app start");
     adb("shell", "am", "start", "-W", "-n", `${app}/me.theyashgupta.mediwise.MainActivity`);
     original = pid();
     if (!original) throw new Error(`No PID for ${app}`);
