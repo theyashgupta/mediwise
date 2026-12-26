@@ -40,7 +40,19 @@ vi.mock("./credits.repo.js", () => ({
 }));
 
 const { findUserIdByEmail } = await import("../../lib/supabase-users.js");
-const { chargeReport, grantCredits, refundReport } = await import("./credits.service.js");
+const { assertCanRetryReport, chargeReport, grantCredits, refundReport } =
+  await import("./credits.service.js");
+
+test("a retry counts waiting reports toward the daily limit of ten reads", () => {
+  expect(() => assertCanRetryReport(8, 1)).not.toThrow();
+  expect(() => assertCanRetryReport(9, 1)).toThrow(
+    expect.objectContaining({
+      status: 429,
+      message: "MediWise can read your reports 10 times in one day. Try again tomorrow.",
+    }),
+  );
+  expect(() => assertCanRetryReport(11, 0)).toThrow();
+});
 
 /** Makes a full page of 1000 accounts, so the lookup asks for the next page. */
 function fullPage(prefix: string) {

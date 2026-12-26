@@ -31,7 +31,7 @@ import { env } from "../../config/env.js";
 import { createSignedUploadUrl, list } from "../../lib/storage.js";
 import { log } from "../../middleware/logger.js";
 import { assertHealthDataConsent } from "../consents/index.js";
-import { assertCanAddReport } from "../credits/index.js";
+import { assertCanAddReport, assertCanRetryReport } from "../credits/index.js";
 import { listFindings } from "../findings/index.js";
 import { listReportLinks, loadSequence, settleStored } from "../links/index.js";
 import { stepUsage } from "../extraction/index.js";
@@ -611,12 +611,17 @@ export async function backfillReportTitles() {
   return ids.length;
 }
 
-export async function retryReport(userId: string, id: string, locale: TextLocale = "en") {
+export async function retryReport(
+  userId: string,
+  id: string,
+  locale: TextLocale = "en",
+  check = assertCanRetryReport,
+) {
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
   await assertHealthDataConsent(userId);
-  await repo.requeueFailedReport(userId, id);
+  await repo.requeueFailedReport(userId, id, check);
   return getReport(userId, id, locale);
 }
 
