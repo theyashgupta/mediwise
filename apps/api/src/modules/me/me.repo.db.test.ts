@@ -336,8 +336,8 @@ const exportedTables = [
   [
     schema.creditsLedger,
     "credits",
-    "id delta reason reportId paymentOrderId paymentRef note createdAt",
-    { userId: "Account filter" },
+    "id delta reason reportId paymentOrderId paymentRef createdAt",
+    { userId: "Account filter", note: "Free text from an operator" },
   ],
   [
     schema.paymentOrders,
@@ -501,8 +501,14 @@ async function seedAccount(userId: string, profileId: string, tag: string, ciphe
   const consentId = randomUUID();
   const payment = { id: paymentOrderId, packId: `pack-${tag}`, credits: 1, amount: 10 };
   await db.insert(schema.paymentOrders).values({ ...payment, userId });
-  const credit = { id: randomUUID(), paymentOrderId, delta: 1, note: `credit-${tag}` };
-  await db.insert(schema.creditsLedger).values({ ...credit, userId, reason: "purchase" });
+  const credit = { id: randomUUID(), paymentOrderId, delta: 1 };
+  const operatorNote = `credit-${tag}`;
+  await db.insert(schema.creditsLedger).values({
+    ...credit,
+    userId,
+    reason: "purchase",
+    note: operatorNote,
+  });
   const question = {
     id: randomUUID(),
     profileId,
@@ -522,6 +528,7 @@ async function seedAccount(userId: string, profileId: string, tag: string, ciphe
   return {
     rows: { payments: payment, credits: credit, questions: question, consents: consent },
     consentId,
+    operatorNote,
   };
 }
 
@@ -602,7 +609,7 @@ async function seedDownload(dateOfBirth: string) {
       tag,
       dateOfBirth,
     ],
-    secrets: [...study.secrets, tokenHash],
+    secrets: [...study.secrets, tokenHash, account.operatorNote],
   };
 }
 

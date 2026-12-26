@@ -100,7 +100,7 @@ This file records what MediWise does with consent, with the data of family membe
 
 The download includes questions and answers the user has kept. The `charged` field shows whether a question counted toward the quota. For assistant questions, the download omits `rules`, `model`, `usage` and `costCents`. It also omits the consent record `id`.
 
-The download also includes consent records, credit history, payment orders, report shares and the times people opened them. It omits storage paths, file hashes and share token hashes.
+The download also includes consent records, credit history, payment orders, report shares and the times people opened them. The credit history omits the operator note. The download omits storage paths, file hashes and share token hashes.
 
 The download leaves out six tables.
 

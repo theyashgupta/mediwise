@@ -212,7 +212,6 @@ async function exportBilling(ownerUserId: string) {
         reportId: creditsLedger.reportId,
         paymentOrderId: creditsLedger.paymentOrderId,
         paymentRef: creditsLedger.paymentRef,
-        note: creditsLedger.note,
         createdAt: creditsLedger.createdAt,
       })
       .from(creditsLedger)
