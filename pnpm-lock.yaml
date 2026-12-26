@@ -63,7 +63,7 @@ importers:
         version: 1.23.0(zod@4.6.7)
       '@hono/node-server':
         specifier: 2.1.13
-        version: 2.1.13(hono@4.13.26)
+        version: 2.1.13(hono@5.0.5)
       '@mediwise/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -80,8 +80,8 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@libsql/client@0.14.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(pg@8.20.0)(postgres@4.3.0)
       hono:
-        specifier: 4.13.26
-        version: 4.13.26
+        specifier: 5.0.5
+        version: 5.0.5
       jose:
         specifier: 6.3.1
         version: 6.3.1
@@ -196,8 +196,8 @@ importers:
         specifier: 0.5.2
         version: 0.5.2
       hono:
-        specifier: 4.13.26
-        version: 4.13.26
+        specifier: 5.0.5
+        version: 5.0.5
       lucide-react:
         specifier: 1.94.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -4576,9 +4576,9 @@ packages:
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
-  hono@4.13.26:
-    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.5:
+    resolution: {integrity: sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw==}
+    engines: {node: '>=22.12.0'}
 
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
@@ -7387,9 +7387,9 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@hono/node-server@2.1.13(hono@4.13.26)':
+  '@hono/node-server@2.1.13(hono@5.0.5)':
     dependencies:
-      hono: 4.13.26
+      hono: 5.0.5
 
   '@hookform/resolvers@7.0.22(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:
@@ -10727,7 +10727,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.25.1
 
-  hono@4.13.26: {}
+  hono@5.0.5: {}
 
   html-encoding-sniffer@7.0.0:
     dependencies:
