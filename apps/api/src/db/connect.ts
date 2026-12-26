@@ -22,13 +22,6 @@ function remoteSsl(ssl: boolean | string | object | undefined) {
   return ssl;
 }
 
-/**
- * Require TLS for every non-local database connection.
- *
- * @remarks
- * TLS must not depend on the URL or PGSSLMODE.
- * The "require" mode encrypts traffic without verifying the certificate.
- */
 export function connect(url: string, options?: Parameters<typeof postgres>[1]) {
   const client = postgres(url, options);
   const { host, ssl } = client.options;
@@ -37,17 +30,11 @@ export function connect(url: string, options?: Parameters<typeof postgres>[1]) {
   return postgres(url, { ...options, ssl: "require" });
 }
 
-/**
- * Use host credentials for remote migrations.
- *
- * @remarks
- * Drizzle Kit ignores `ssl` beside `url`.
- */
 export function drizzleCredentials(url: string) {
   if (!url) return { url };
 
   const { host, port, user, pass, database, ssl } = postgres(url).options;
-  if (isLocal(host)) return { url };
+  if (isLocal(host) && !/[?&]host=/.test(url)) return { url };
 
   const mode = remoteSsl(ssl);
   return {
@@ -56,6 +43,6 @@ export function drizzleCredentials(url: string) {
     user,
     password: typeof pass === "string" ? pass : undefined,
     database,
-    ssl: typeof mode === "string" && mode !== "require" ? "verify-full" : mode,
+    ssl: mode === "require" || mode === true || typeof mode === "object" ? mode : "verify-full",
   } as const;
 }

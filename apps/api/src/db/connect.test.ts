@@ -20,7 +20,8 @@ test.each(["localhost", "127.0.0.1", "localhost,127.0.0.1"])(
 );
 
 test("the client leaves TLS off when the driver resolves the host to ::1", () => {
-  expect(connect(remote, { host: ["::1"], port: [5432] }).options.ssl).toBeFalsy();
+  const options = { host: ["::1"], port: [5432] } as unknown as Parameters<typeof connect>[1];
+  expect(connect(remote, options).options.ssl).toBeFalsy();
 });
 
 test("the client preserves an explicit local TLS mode", () => {
@@ -63,6 +64,12 @@ test.each([true, { rejectUnauthorized: true }])("the client preserves TLS option
 
 test.each(["", "postgres://test:test@localhost/test"])("Drizzle keeps the URL %s", (url) => {
   expect(drizzleCredentials(url)).toStrictEqual({ url });
+});
+
+test("Drizzle requires TLS when a local URL has a host override", () => {
+  const credentials = drizzleCredentials("postgres://a:b@localhost/t?host=db.example.com");
+  expect(credentials).not.toHaveProperty("url");
+  expect(credentials.ssl).toBe("require");
 });
 
 test("Drizzle uses decoded credentials and requires TLS for a remote database", () => {
