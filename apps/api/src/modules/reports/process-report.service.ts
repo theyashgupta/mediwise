@@ -17,6 +17,7 @@ import sharp from "sharp";
 import { AppError, ClaimLostError, ReadStoppedError } from "../../common/errors.js";
 import { isAccountDeleted } from "../../db/deleted-accounts.js";
 import { claudeUser } from "../../lib/claude-user.js";
+import { assertJobClaim } from "../../lib/job-claim.js";
 import { keepPdfPages } from "../../lib/pdf-pages.js";
 import { download, upload } from "../../lib/storage.js";
 import { log } from "../../middleware/logger.js";
@@ -141,6 +142,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         const sha256 = file.sha256 ?? createHash("sha256").update(raw).digest("hex");
         if (!file.pageClasses) {
           if (known.has(sha256)) {
+            await assertJobClaim("write");
             await repo.updateReportFile(file.id, { sha256, skipReason: "duplicate" });
             await drainStorageDeletions();
             duplicates++;
@@ -152,6 +154,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         prepared.push({ file, sha256, pages });
       }
     } catch (error) {
+      if (error instanceof ClaimLostError) throw error;
       preparationFailure = { error };
     }
 
@@ -160,11 +163,15 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         !file.pageClasses || reclassify ? classifyPages(pages, usage) : undefined,
       ),
     );
+    for (const result of results) {
+      if (result.status === "rejected" && result.reason instanceof ClaimLostError) {
+        throw result.reason;
+      }
+    }
     let firstFailure: { error: unknown } | undefined;
-    let stopped: ClaimLostError | ReadStoppedError | undefined;
+    let stopped: ReadStoppedError | undefined;
     for (const [i, result] of results.entries()) {
       if (result.status === "rejected") {
-        if (result.reason instanceof ClaimLostError) stopped = result.reason;
         if (result.reason instanceof ReadStoppedError) stopped ??= result.reason;
         firstFailure ??= { error: result.reason };
         continue;
@@ -189,6 +196,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
             pageClass === "identity_document" ? [] : [index],
           );
           if (kept.length === 0) {
+            await assertJobClaim("write");
             await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
             await drainStorageDeletions();
             continue;
@@ -196,11 +204,15 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
           const rewritten = kept.length < fresh.length;
           if (rewritten) {
             const raw = await download(file.storagePath);
-            await upload(file.storagePath, await keepPdfPages(raw, kept), file.mime);
+            const trimmed = await keepPdfPages(raw, kept);
+            await assertJobClaim("write");
+            await upload(file.storagePath, trimmed, file.mime);
           }
+          await assertJobClaim("write");
           const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
           if (!updated) {
             if (rewritten) {
+              await assertJobClaim("write");
               await queueStorageDeletion(file.storagePath);
               await drainStorageDeletions();
             }
@@ -223,6 +235,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
           films.push(file.id);
         }
       } catch (error) {
+        if (error instanceof ClaimLostError) throw error;
         firstFailure ??= { error };
         const name = error instanceof Error ? error.name : "unknown";
         log.error(`process_report report=${report.id} step=sort error=${name}`);
@@ -259,6 +272,7 @@ async function narrate(
     return await writeNarrative(output, profile, usage);
   } catch (error) {
     if (error instanceof ClaimLostError) throw error;
+    await assertJobClaim("write");
     const name = error instanceof Error ? error.name : "unknown";
     log.error(`process_report report=${reportId} step=narrative error=${name}`);
     return null;
@@ -276,6 +290,7 @@ async function describeFindings(
     return await writeFindings(drafts, [current], usage);
   } catch (error) {
     if (error instanceof ClaimLostError) throw error;
+    await assertJobClaim("write");
     const name = error instanceof Error ? error.name : "unknown";
     log.error(`process_report report=${reportId} step=findings error=${name}`);
     return fallbackFindings(drafts);
@@ -569,11 +584,20 @@ export async function processReport(
   if (started === "missing") return false;
   if (started === "skipped") return true;
   const read = () => readReportFiles(report, usage, reclassify, skip, claim?.id);
-  return claudeUser.run(report.ownerUserId, () =>
-    source === "job"
-      ? withJobRead(report.ownerUserId, usage, read, { operatorRetry, jobId: claim?.id, saveUsage })
-      : read(),
-  );
+  try {
+    return await claudeUser.run(report.ownerUserId, () =>
+      source === "job"
+        ? withJobRead(report.ownerUserId, usage, read, {
+            operatorRetry,
+            jobId: claim?.id,
+            saveUsage,
+          })
+        : read(),
+    );
+  } catch (error) {
+    if (error instanceof ClaimLostError && error.reportStatus === "missing") return false;
+    throw error;
+  }
 }
 
 /** Study-only reads succeed without scores and changed page categories require explicit reclassification. */
@@ -786,8 +810,10 @@ function isDone(status: string | undefined) {
   return status === "done";
 }
 
-export async function isReportDone(reportId: string) {
-  return isDone(await repo.findReportStatus(reportId));
+export async function reportReadState(reportId: string): Promise<"missing" | "done" | "pending"> {
+  const status = await repo.findReportStatus(reportId);
+  if (status === undefined) return "missing";
+  return isDone(status) ? "done" : "pending";
 }
 
 export async function pauseReport(reportId: string, claim?: { id: string; attempts: number }) {

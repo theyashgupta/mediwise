@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import { ReadStoppedError } from "../../common/errors.js";
+import { ClaimLostError, ReadStoppedError } from "../../common/errors.js";
+import { jobClaim } from "../../lib/job-claim.js";
 import { log } from "../../middleware/logger.js";
 import { reportUsage } from "../extraction/index.js";
 import { processReport, readReport } from "./process-report.service.js";
@@ -159,6 +161,10 @@ const files = vi.hoisted(() => ({
   known: false,
   queued: new Set<string>(),
   events: [] as string[],
+  saved: [] as string[],
+  missing: false,
+  downloads: 0,
+  upload: vi.fn(),
   remove: vi.fn(),
 }));
 
@@ -172,6 +178,8 @@ vi.mock("./reports.repo.js", () => ({
   updateReportStatus: async () => {},
   listProfileFileHashes: async () => (files.known ? ["hash"] : []),
   updateReportFile: async (id: string, row: { skipReason?: string }) => {
+    files.saved.push(id);
+    if (files.missing) return false;
     const error = files.saveErrors.get(id);
     if (error) throw error;
     if (!row.skipReason) return true;
@@ -183,11 +191,18 @@ vi.mock("./reports.repo.js", () => ({
 }));
 
 vi.mock("../../lib/storage.js", () => ({
-  download: async (path: string) => files.raw.get(path),
+  download: async (path: string) => {
+    files.downloads++;
+    return files.raw.get(path);
+  },
+  upload: files.upload,
   remove: files.remove,
 }));
 
 vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
+  queueStorageDeletion: async (path: string) => {
+    files.queued.add(path);
+  },
   listRemovablePaths: async (after?: string) => (after ? [] : [...files.queued]),
   finishDeletions: async () => {},
 }));
@@ -195,6 +210,10 @@ vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
 beforeEach(() => {
   files.rows.length = 0;
   files.raw.clear();
+  files.saved.length = 0;
+  files.missing = false;
+  files.downloads = 0;
+  files.upload.mockReset();
   files.skipped.clear();
   files.saveErrors.clear();
   files.known = false;
@@ -286,6 +305,140 @@ function stubClassification(answer: Classify = () => "lab_panel") {
   });
   return { calls, extracted, timing };
 }
+
+test("a failed narrative call cannot return a fallback after claim loss", async () => {
+  let live = true;
+  const calls: string[] = [];
+  edge.create.mockImplementation(async ({ tools }: ToolRequest) => {
+    const { name } = tools[0];
+    calls.push(name);
+    if (name === "write_narrative") {
+      live = false;
+      throw new Error("Provider unavailable");
+    }
+    const input = {
+      age: 37,
+      panels: [{ name: null, rows: [["Haemoglobin", 13.5, "g/dL", null, 1]] }],
+    };
+    return {
+      content: [{ type: "tool_use", name, input }],
+      usage: { input_tokens: 7, output_tokens: 5 },
+    };
+  });
+  const person = { dateOfBirth: "1988-01-01", sex: "female", ancestry: "unknown" } as const;
+  const read = jobClaim.run(
+    async () => live,
+    () => readReport("r", [{ text: "Haemoglobin" }], person, reportUsage()),
+  );
+
+  await expect(read).rejects.toBeInstanceOf(ClaimLostError);
+  expect(calls).toEqual(["record_extraction", "write_narrative"]);
+});
+
+test.each(["duplicate", "identity", "page classes"])(
+  "a lost claim prevents the %s write and file removal",
+  async (step) => {
+    await photos([1]);
+    files.known = step === "duplicate";
+    if (files.known) files.rows[0]!.sha256 = "hash";
+    let live = true;
+    stubClassification(() => {
+      live = false;
+      return step === "identity" ? "identity_document" : "lab_panel";
+    });
+
+    const renew = async () => (files.known ? files.downloads === 0 : live);
+    const read = jobClaim.run(renew, () => processReport("r", reportUsage()));
+
+    await expect(read).rejects.toBeInstanceOf(ClaimLostError);
+    expect(files.saved).toEqual([]);
+    expect(files.queued.size).toBe(0);
+    expect(files.remove).not.toHaveBeenCalled();
+  },
+);
+
+test("a renewal error after classification blocks the file write", async () => {
+  await photos([1]);
+  let classified = false;
+  stubClassification(() => {
+    classified = true;
+    return "identity_document";
+  });
+  const renew = async () => {
+    if (classified) throw new Error("Renewal unavailable");
+    return true;
+  };
+
+  await expect(jobClaim.run(renew, () => processReport("r", reportUsage()))).rejects.toThrow();
+  expect(classified).toBe(true);
+  expect(files.saved).toEqual([]);
+  expect(files.queued.size).toBe(0);
+  expect(files.remove).not.toHaveBeenCalled();
+});
+
+test.each(["upload", "page classes", "deletion"])(
+  "a claim lost before %s stops changes to a trimmed PDF",
+  async (step) => {
+    const pdf = await readFile(new URL("../../../fixtures/two-pages.pdf", import.meta.url));
+    files.rows.push({ id: "file-0", storagePath: "path-0", mime: "application/pdf" });
+    files.raw.set("path-0", pdf);
+    edge.create.mockResolvedValue({
+      content: [
+        {
+          type: "tool_use",
+          name: "classify_pages",
+          input: { pages: ["lab_panel", "identity_document"] },
+        },
+      ],
+      usage: { input_tokens: 10, output_tokens: 1 },
+    });
+    files.missing = true;
+    const renew = async () => {
+      if (step === "upload") return files.downloads < 2;
+      if (step === "page classes") return files.upload.mock.calls.length === 0;
+      return files.saved.length === 0;
+    };
+
+    const read = jobClaim.run(renew, () => processReport("r", reportUsage()));
+
+    await expect(read).rejects.toBeInstanceOf(ClaimLostError);
+    expect(files.upload).toHaveBeenCalledTimes(step === "upload" ? 0 : 1);
+    expect(files.saved).toEqual(step === "deletion" ? ["file-0"] : []);
+    expect(files.queued.size).toBe(0);
+    expect(files.remove).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  { step: "classification", sibling: "read stop" },
+  { step: "file write", sibling: "read stop" },
+  { step: "file write", sibling: "network error" },
+])(
+  "claim loss during $step takes precedence over a sibling $sibling",
+  async ({ step, sibling }) => {
+    await photos([1, 2, 3]);
+    let live = true;
+    stubClassification((photo) => {
+      if (photo === 2) {
+        if (sibling === "network error") throw new Error("Connection lost");
+        throw new ReadStoppedError("refusal");
+      }
+      if (photo === 3) {
+        if (step === "classification") throw new ClaimLostError();
+        live = false;
+      }
+      return "lab_panel";
+    });
+
+    const read = jobClaim.run(
+      async () => live,
+      () => processReport("r", reportUsage()),
+    );
+
+    await expect(read).rejects.toBeInstanceOf(ClaimLostError);
+    expect(files.saved).toEqual(["file-0"]);
+  },
+);
 
 test("the first classification ends before the second one starts", async () => {
   await photos([1, 2, 3]);

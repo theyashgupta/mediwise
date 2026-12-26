@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
 import { setImmediate } from "node:timers/promises";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import * as poppler from "../../lib/poppler.js";
 import {
   callTool,
   extractReport,
@@ -167,6 +168,39 @@ test.each([
   [undefined, undefined],
 ])("the printed age %j gives %j", (age, parts) => {
   expect(printedAge(age)).toEqual(parts);
+});
+
+test("a PDF keeps page order and its header with at most four concurrent renders", async () => {
+  const texts = ["Lab", null, null, null, null, "Notes", null, null, null, null, null];
+  let active = 0;
+  let peak = 0;
+  const render = async (index: number) => {
+    active++;
+    peak = Math.max(peak, active);
+    await setImmediate();
+    if (index === 1) await setImmediate();
+    active--;
+    return Buffer.from([index]);
+  };
+  const pages = vi.spyOn(poppler, "pdfPageTexts").mockResolvedValue(texts);
+  const header = vi.spyOn(poppler, "renderPdfHeader").mockImplementation(() => render(0));
+  const page = vi.spyOn(poppler, "renderPdfPage").mockImplementation((_, index) => render(index));
+  onTestFinished(() => {
+    pages.mockRestore();
+    header.mockRestore();
+    page.mockRestore();
+  });
+
+  const result = await readPages({ mime: "application/pdf", data: Buffer.from("%PDF-1.7") });
+
+  expect(result).toEqual(
+    texts.map((text, index) => {
+      if (index === 0) return { text, header: Buffer.from([0]) };
+      if (text !== null) return { text };
+      return { mime: "image/jpeg", image: Buffer.from([index]) };
+    }),
+  );
+  expect(peak).toBeLessThanOrEqual(4);
 });
 
 test("a PDF page with text goes to Claude as text, a page without text as an image, and tuples come back as markers with plain numbers parsed", async () => {

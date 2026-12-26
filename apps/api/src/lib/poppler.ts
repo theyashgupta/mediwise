@@ -4,10 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-const run = promisify(execFile);
+const execute = promisify(execFile);
 const minPageChars = 100;
 const minRepeatPages = 3;
 const minRepeatChars = 30;
+
+export function runPdfTool(tool: string, args: string[], options?: { maxBuffer: number }) {
+  return execute(tool, args, { ...options, timeout: 60_000, killSignal: "SIGKILL" });
+}
 
 async function withPdf<T>(data: Buffer, read: (path: string, dir: string) => Promise<T>) {
   const dir = await mkdtemp(join(tmpdir(), "mediwise-pdf-"));
@@ -24,7 +28,9 @@ async function withPdf<T>(data: Buffer, read: (path: string, dir: string) => Pro
 export async function pdfPageTexts(data: Buffer): Promise<(string | null)[] | undefined> {
   try {
     const { stdout } = await withPdf(data, (path) =>
-      run("pdftotext", ["-layout", "-enc", "UTF-8", path, "-"], { maxBuffer: 64 * 1024 * 1024 }),
+      runPdfTool("pdftotext", ["-layout", "-enc", "UTF-8", path, "-"], {
+        maxBuffer: 64 * 1024 * 1024,
+      }),
     );
     return stdout
       .split("\f")
@@ -40,7 +46,7 @@ export async function renderPdfPage(data: Buffer, pageIndex: number) {
   return withPdf(data, async (path, dir) => {
     const page = String(pageIndex + 1);
     const out = join(dir, "page");
-    await run("pdftoppm", [
+    await runPdfTool("pdftoppm", [
       "-jpeg",
       "-scale-to",
       "1568",
@@ -60,7 +66,7 @@ export async function renderPdfPage(data: Buffer, pageIndex: number) {
 export async function renderPdfHeader(data: Buffer) {
   return withPdf(data, async (path, dir) => {
     const out = join(dir, "header");
-    await run("pdftoppm", [
+    await runPdfTool("pdftoppm", [
       "-jpeg",
       "-scale-to-x",
       "800",

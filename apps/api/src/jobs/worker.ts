@@ -25,6 +25,7 @@ import {
   failProcessReport,
   finishedProcessReport,
   handleProcessReport,
+  processReportState,
 } from "./process-report.job.js";
 
 type Handler = {
@@ -99,14 +100,23 @@ async function runJob(job: Job) {
       if (isProblemText(stored)) throw new AppError(422, stored);
       throw new Error(stored);
     }
-    const renew = () => renewClaim(job);
     const timer = setInterval(() => {
-      void renew().catch((error: unknown) => {
+      void renewClaim(job).catch((error: unknown) => {
         log.error(`${line} step=renew error=${errorMessage(error)}`);
       });
     }, renewMs);
     try {
-      await jobClaim.run(renew, () => handler.run(job.payload, usage, job, saveUsage));
+      await jobClaim.run(
+        async (purpose) => {
+          if (!(await renewClaim(job))) return false;
+          if (purpose === "paid" && job.kind === "process_report") {
+            const state = await processReportState(job.payload);
+            if (state !== "pending") throw new ClaimLostError(state);
+          }
+          return true;
+        },
+        () => handler.run(job.payload, usage, job, saveUsage),
+      );
     } finally {
       clearInterval(timer);
     }
@@ -114,6 +124,7 @@ async function runJob(job: Job) {
     await finish();
   } catch (error) {
     if (error instanceof ClaimLostError) {
+      if (error.reportStatus === "done") return finish();
       await recordStaleUsage();
       log.info(`${line} status=stale`);
       return;
