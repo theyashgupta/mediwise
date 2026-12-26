@@ -149,8 +149,8 @@ This table covers `mediwise-api`. For `mediwise-api-dev`, see [Test builds use d
 | `ANTHROPIC_EXTRACT_MODEL` | no | Default `claude-haiku-5-5`. Reads the values off the report. |
 | `ANTHROPIC_NARRATIVE_MODEL` | no | Default `claude-haiku-5-5`. Writes the report narrative. |
 | `ANTHROPIC_FINDINGS_MODEL` | no | Default `claude-haiku-5-5`. Writes the text of each finding. |
-| `CLAUDE_MONTHLY_CAP_CENTS` | no | Default `2000` (20 USD). Over the cap, the worker pauses every read and logs one warning per hour. Raise it and restart the service to resume the paused reads. |
-| `CLAUDE_HARD_STOP` | no | Default `false`. Set `true` to refuse every new upload with a 503. Reads already in the queue still run. |
+| `CLAUDE_MONTHLY_CAP_CENTS` | no | Default `2000` (20 USD). At the cap, the worker pauses reads and logs one warning per hour. The API returns 503 for new Hindi translations. Cached Hindi stays available. Raise the cap and restart the service to resume paused reads. |
+| `CLAUDE_HARD_STOP` | no | Default `false`. Set `true` to return 503 for new uploads, manual retries of failed reports by owners or operators, and new Hindi translations. Cached Hindi stays available. Queued reads and automatic worker retries continue subject to the monthly cap. |
 | `ADMIN_USER_ID` | no | Supabase user id that can open `/admin`, call `GET /admin/spend`, `GET /admin/credits`, `GET /admin/failed-reports`, `POST /admin/reports/:id/retry` and `POST /admin/reports/:id/release`, and that gets `costCents` in `GET /reports/:id`. Empty means the route answers 404 for everyone and no report shows a cost. |
 | `ASSISTANT_ENABLED` | no | Default `false`. When `false`, every assistant route answers 404 and the web hides the Ask page entry points. |
 | `ASSISTANT_REVIEW` | no | Default `false`. With `ASSISTANT_ENABLED=true`, only accounts that agree to the review on the Ask page can ask. The web reads it from `GET /me`, so no web variable exists. |
@@ -836,7 +836,7 @@ Content:
 - Use "From" and "To" to filter by UTC day. Both days are included. Click a user id to show only that user.
 - Every amount is in rupees. The page shows no Claude spend and no cost per read.
 - Failed reads show the date, the start of the report id and an error class. They show no title, lab, profile name or error text.
-- "Re-read" calls `POST /admin/reports/:id/retry`. The report goes to the queue again and uses one credit of its owner, the same as the owner's own retry.
+- "Re-read" calls `POST /admin/reports/:id/retry`. Like an owner's retry, it queues the report again and uses one of the owner's credits. With `CLAUDE_HARD_STOP=true`, the API returns 503 and leaves the report failed without queuing a job or charging a credit.
 
 The worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. Only the worker log shows these warnings. The worker sends no email.
 

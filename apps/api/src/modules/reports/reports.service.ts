@@ -37,7 +37,7 @@ import { listReportLinks, loadSequence, settleStored } from "../links/index.js";
 import { stepUsage } from "../extraction/index.js";
 import { writeHindi } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { claudeCostCents } from "../spend/index.js";
+import { claudeCostCents, isOverBudget } from "../spend/index.js";
 import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./reports.repo.js";
 import { countMarkers, ruleTitle } from "./reports.title.js";
@@ -53,11 +53,15 @@ const extensions: Record<ReportMime, string> = {
   "image/webp": "webp",
 };
 
-/** Upload links follow input order and last two hours, but a draft expires after one. */
-export async function createReport(userId: string, input: CreateReportInput) {
+function assertReportReadsEnabled() {
   if (env.CLAUDE_HARD_STOP) {
     throw new AppError(503, "We do not accept new reports at the moment. Try again later.");
   }
+}
+
+/** Upload links follow input order and last two hours, but a draft expires after one. */
+export async function createReport(userId: string, input: CreateReportInput) {
+  assertReportReadsEnabled();
   await getOwnedProfile(userId, input.profileId);
   await assertHealthDataConsent(userId);
   const id = randomUUID();
@@ -620,6 +624,7 @@ export async function retryReport(
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
+  assertReportReadsEnabled();
   await assertHealthDataConsent(userId);
   await repo.requeueFailedReport(userId, id, check);
   return getReport(userId, id, locale);
@@ -666,7 +671,7 @@ export async function translateReport(userId: string, id: string) {
   ]);
   const stored = insights?.translations?.hi;
   if (stored) return { status: stored.status };
-  if (env.CLAUDE_HARD_STOP) {
+  if (env.CLAUDE_HARD_STOP || (await isOverBudget())) {
     throw new AppError(503, "We cannot write the Hindi text at the moment. Try again later.");
   }
   const english = [

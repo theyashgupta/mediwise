@@ -227,6 +227,11 @@ const aliceProfile = vi.hoisted(() => "5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a10");
 
 vi.mock("./reports.repo.js", () => store.repo);
 vi.mock("../profiles/profiles.repo.js", () => store.profilesRepo);
+vi.mock("../spend/spend.repo.js", () => ({
+  listJobsThisMonth: async () => [],
+  listQuestionsThisMonth: async () => [],
+}));
+
 vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
   listRemovablePaths: async (after?: string) => (after ? [] : store.queued.slice(0, 1000)),
   finishDeletions: async () => {},

@@ -96,6 +96,11 @@ vi.mock("../consents/consents.repo.js", () => ({
   listConsentsByUser: async () => [{ kind: "health_data", policyVersion, withdrawnAt: null }],
 }));
 
+vi.mock("../spend/spend.repo.js", () => ({
+  listJobsThisMonth: async () => [],
+  listQuestionsThisMonth: async () => [],
+}));
+
 vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
   listRemovablePaths: async (after?: string) => (after ? [] : [...edge.queued]),
   finishDeletions: async () => {},
