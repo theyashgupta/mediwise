@@ -55,10 +55,15 @@ describe("buildFindings on the 2024 and 2025 visits", () => {
   test("the fatty liver on the ultrasound links with the liver and sugar markers of the visit", () => {
     expect(findings[0]).toMatchObject({
       kind: "link",
-      title: "Fatty liver on the scan",
+      title: "Scan report mentions a fatty liver",
+      note: "The scan report mentions a fatty liver. Read the report to see what it says.",
       citedKeys: ["alt", "ast", "triglycerides", "hba1c", "glucose_fasting"],
       citedStudyIds: [ultrasound.id],
     });
+    expect(findings[0]?.facts.at(-1)).toBe(
+      "MediWise adds the sentence about the scan report itself. Write about the marker values. " +
+        "Do not write that the scan shows the finding or that the person has it.",
+    );
   });
 
   test("no finding cites a marker or a study that is not in either visit", () => {
@@ -143,7 +148,7 @@ describe("buildFindings rules", () => {
     };
     expect(buildFindings(current, [], []).findings).toMatchObject([
       { kind: "study_alert" },
-      { kind: "link", title: "Kidney stone on the scan", citedKeys: ["creatinine"] },
+      { kind: "link", title: "Scan report mentions a kidney stone", citedKeys: ["creatinine"] },
     ]);
   });
 
@@ -225,7 +230,7 @@ describe("buildFindings rules", () => {
     ] as PatternMatch[];
     const { doctorQuestions } = buildFindings(current, [previous], patterns);
     expect(doctorQuestions).toEqual([
-      "My scan shows a fatty liver. Which tests should I repeat, and when?",
+      "My scan report mentions a fatty liver. What does it say, and do I need more tests?",
       "My Thyroid stimulating hormone went from 5.55 µIU/mL to 10.23 µIU/mL. What could explain this change?",
       "My Vitamin B12 went from 402.3 pg/mL to 258 pg/mL. What could explain this change?",
       "Question A?",

@@ -210,7 +210,10 @@ function linkFinding(match: PatternMatch, current: Visit): Draft {
       }),
       match.whatItSuggests,
       match.whatToDo,
+      "MediWise adds the sentence about the scan report itself. Write about the marker values. " +
+        "Do not write that the scan shows the finding or that the person has it.",
     ],
+    note: match.description,
     ...(match.askDoctor[0] && { askDoctor: match.askDoctor[0] }),
   };
 }

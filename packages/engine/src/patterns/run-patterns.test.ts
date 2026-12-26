@@ -3,7 +3,7 @@ import fixture from "../../fixtures/patterns.json";
 import { derived, markers } from "../catalog/index.js";
 import { runEngine } from "../index.js";
 import type { EngineInput, EngineValue } from "../types.js";
-import { patterns } from "./catalog.js";
+import { links, patterns } from "./catalog.js";
 import { buildDoctorQuestions, runLinks } from "./run-patterns.js";
 
 const profile = fixture.profile as EngineInput["profile"];
@@ -338,6 +338,57 @@ describe("runLinks", () => {
   });
 
   test.each([
+    "No evidence of:\n1. Hydronephrosis\n2. Renal calculus\n3. Mass",
+    "No evidence of the following:\n- Hydronephrosis\n- Renal calculus",
+    "The following are not seen:\n- Hydronephrosis\n- Renal calculus",
+    "No evidence of any\nrenal calculus",
+    "No obvious\nrenal calculus",
+    "No hydronephrosis, hydroureter\nrenal calculus or mass",
+    "Post PCNL for renal calculus",
+    "Old renal calculus",
+    "Renal calculus expelled",
+    "Fatty liver has normalised",
+    "Fatty liver has disappeared",
+    "Fatty liver has regressed completely",
+    "Fatty liver seen on last scan. Liver is normal now",
+    "Query fatty liver",
+    "Screening for fatty liver",
+    "K/c/o renal calculus",
+    "Clinical details: renal calculus",
+    "Fatty liver.\nNot demonstrated",
+    "Renal calculus was\nnot demonstrated",
+    "Fatty liver: NAD",
+    "Fatty liver\nNormal",
+    "Fatty liver grade 0",
+    "Kidneys are normal without any\nrenal calculus",
+    "No evidence of hydronephrosis /\nrenal calculus",
+    "No hydronephrosis. Or renal calculus",
+    "Fatty liver seen in 2021 has cleared",
+    "Renal calculus treated with lithotripsy",
+    "Complaint: renal calculus",
+    "Clinical suspicion of renal calculus. Normal kidneys",
+    "To look for renal calculus",
+    "Fatty liver: 0",
+    "Fatty liver: false",
+    "Fatty liver: normal liver",
+    "Fatty liver was considered. Liver is normal",
+    "Differential for renal calculus",
+  ])('the link for "%s" says only that the report mentions the finding', (impression) => {
+    const matches = ultrasoundLinks(impression);
+    expect(matches.length).toBeGreaterThan(0);
+    const finding = /fatty liver/i.test(impression) ? "a fatty liver" : "a kidney stone";
+    for (const match of matches) {
+      expect(match.name).toBe(`Scan report mentions ${finding}`);
+      expect(match.description).toBe(
+        `The scan report mentions ${finding}. Read the report to see what it says.`,
+      );
+      expect(match.askDoctor).toEqual([
+        `My scan report mentions ${finding}. What does it say, and do I need more tests?`,
+      ]);
+    }
+  });
+
+  test.each([
     "Grade 1 fatty liver",
     "Grade 1 fatty liver, gall bladder free of calculi",
     "Grade 1 fatty liver; ascites: nil",
@@ -398,6 +449,21 @@ describe("doctor questions", () => {
 });
 
 describe("pattern catalog", () => {
+  const scanClaim = /scan shows|on the scan/i;
+
+  test("no scan link claims that the finding is present", () => {
+    for (const { key, name, description, askDoctor, whatItSuggests, whatToDo } of links) {
+      for (const text of [name, description, ...askDoctor, whatItSuggests, whatToDo]) {
+        expect(text, key).not.toMatch(scanClaim);
+      }
+    }
+  });
+
+  test("the guard catches both forms of the old scan claim", () => {
+    expect("The scan shows a fatty liver.").toMatch(scanClaim);
+    expect("Fatty liver on the scan").toMatch(scanClaim);
+  });
+
   test("the catalog has at least 15 patterns with unique keys", () => {
     const keys = patterns.map((pattern) => pattern.key);
     expect(keys.length).toBeGreaterThanOrEqual(15);

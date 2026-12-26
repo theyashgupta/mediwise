@@ -1,6 +1,7 @@
 # Negation in scan links (MEDI-266)
 
-A link finding says "The scan shows a fatty liver" or "The scan shows a kidney stone".
+A link now says that the scan report mentions a fatty liver or a kidney stone.
+It tells the user to read the report to see what it says.
 This note records what the matcher in `packages/engine/src/patterns/run-patterns.ts` does, and what it does not do.
 The owner reviews the pull request. Do not merge it without that review.
 
@@ -9,7 +10,8 @@ The owner reviews the pull request. Do not merge it without that review.
 - The ticket bug is fixed: "Liver free of fatty infiltration" and "Fatty infiltration: nil" give no link.
 - The branch is no worse than main: it gave 0 links that main does not give, on 448 written lines and 1,000,000 random ones.
 - A long run of spaces took about 7 seconds in an earlier version of this branch. It now takes milliseconds, and a test holds that.
-- The branch is not at zero: some lines still say "the scan shows" for a finding that is not there. Main does the same.
+- The matcher still links some lines that do not confirm a finding.
+  The link now says the scan report mentions the finding and tells the user to read the report.
 - The study alerts did not change.
 
 ## Rule
@@ -33,7 +35,10 @@ A limit such as "larger than 3 mm" is not a measured size.
 
 The matcher joins some wrapped lines before it reads them. It reads a bullet list under "no evidence of" as negated.
 
-## Lines where main and the branch both say "the scan shows" for a finding that is not there
+## 35 lines that still give a link
+
+The new sentence is true for each line because the report mentions "fatty liver" or "renal calculus".
+The link does not say that the person has the finding.
 
 A vertical bar is a line break.
 
@@ -130,6 +135,10 @@ Left kidney shows 5 mm renal calculus, right kidney not visualised, not in renal
 
 ## Other open cases
 
+- "Fatty infiltration of the pancreas" still gives a fatty liver link.
+  The sentence is wrong because the report mentions the pancreas.
+- Claude writes the finding body from the raw impression.
+  The engine asks Claude to avoid claiming the finding is present. It cannot enforce this rule.
 - Terms that the catalog does not know: "fatty change", "fatty hepatic infiltration", "NAFLD", "calculus in right kidney", "VUJ calculus", "ureteral calculus".
 - A term that is split over two lines is missed.
 - The word lists are open. New wording can give a wrong link, as it does on main.
