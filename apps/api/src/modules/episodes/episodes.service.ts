@@ -17,7 +17,7 @@ import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/
 import { findVisit } from "../findings/index.js";
 import { validateNarrative } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { isOverBudget, recordUsage, stepCostCents } from "../spend/index.js";
+import { isOverBudget, recordUsage, runPaidCall, stepCostCents } from "../spend/index.js";
 import * as repo from "./episodes.repo.js";
 
 const maxSummarySentences = 4;
@@ -298,25 +298,27 @@ async function summaryFor(
   const model = env.ANTHROPIC_NARRATIVE_MODEL;
   const hash = createHash("sha256").update(`${model}\n${system}\n${facts}`).digest("hex");
   if (cached?.hash === hash) return cached.sentences ?? engineSummary(episode);
-  if (await isOverBudget()) return engineSummary(episode);
 
   const keys = [
     ...episode.repeated.map(({ markerKey }) => markerKey),
     ...episode.outstanding.markers.map(({ markerKey }) => markerKey),
     ...episode.studies.map((_, index) => studyKey(index)),
   ];
-  const usage = stepUsage(model);
-  try {
-    const sentences = await writeSummary(facts, keys, usage);
-    await repo.saveSummary(id, { hash, sentences });
-    return sentences ?? engineSummary(episode);
-  } catch (error) {
-    log.warn("Episode summary failed", error);
-    return engineSummary(episode);
-  } finally {
-    log.info(`Episode summary cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
-    await recordUsage(userId, { ...reportUsage(), narrative: usage });
-  }
+  return runPaidCall(userId, async () => {
+    if (await isOverBudget()) return engineSummary(episode);
+    const usage = stepUsage(model);
+    try {
+      const sentences = await writeSummary(facts, keys, usage);
+      await repo.saveSummary(id, { hash, sentences });
+      return sentences ?? engineSummary(episode);
+    } catch (error) {
+      log.warn("Episode summary failed", error);
+      return engineSummary(episode);
+    } finally {
+      log.info(`Episode summary cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
+      await recordUsage(userId, { ...reportUsage(), narrative: usage });
+    }
+  });
 }
 
 export async function getEpisode(userId: string, id: string) {

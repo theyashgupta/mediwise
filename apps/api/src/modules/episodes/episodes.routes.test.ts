@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
@@ -50,6 +51,7 @@ const store = vi.hoisted(() => {
     dismissed,
     owners,
     create,
+    jobs: [] as { outputTokens: number }[],
     profilesRepo: {
       findProfileById: async (owner: string, id: string) =>
         ownerOf(id) === owner ? { id, isSelf: true } : undefined,
@@ -157,8 +159,10 @@ const store = vi.hoisted(() => {
 vi.mock("../profiles/profiles.repo.js", () => store.profilesRepo);
 vi.mock("../findings/findings.repo.js", () => store.findingsRepo);
 vi.mock("../spend/spend.repo.js", () => ({
-  insertLostUsage: vi.fn(),
-  listJobsThisMonth: async () => [],
+  insertLostUsage: async (_: string, tokens: { outputTokens: number }) => {
+    store.jobs.push(tokens);
+  },
+  listJobsThisMonth: async () => [...store.jobs],
   listQuestionsThisMonth: async () => [],
 }));
 vi.mock("./episodes.repo.js", () => store.repo);
@@ -231,6 +235,7 @@ async function createWorkup() {
 }
 
 beforeEach(() => {
+  store.jobs.length = 0;
   store.reports.splice(0);
   store.episodes.splice(0);
   store.markers.clear();
@@ -383,6 +388,20 @@ describe("episode page", () => {
     expect(prompt).toContain("tsh | Thyroid stimulating hormone");
     expect(prompt).not.toContain(note);
     expect(prompt).not.toContain("Thyroid workup");
+  });
+
+  test("parallel episode opens for one account call Claude once near the monthly cap", async () => {
+    const id = await createWorkup();
+    store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
+
+    const responses = await Promise.all(
+      Array.from({ length: 3 }, () => call("GET", `/episodes/${id}`)),
+    );
+
+    expect(store.create).toHaveBeenCalledTimes(1);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+    const fallback = "This episode has 5 reports over 42 days.";
+    expect(responses.filter(({ body }) => body.summary[0] === fallback)).toHaveLength(2);
   });
 
   test("a second open with the same facts uses the cached summary and makes no call", async () => {

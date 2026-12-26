@@ -6,6 +6,20 @@ import * as repo from "./spend.repo.js";
 
 export const userDailyCostCapCents = 200;
 
+const pendingCalls = new Map<string, Promise<void>>();
+
+export function runPaidCall<T>(userId: string, call: () => Promise<T>): Promise<T> {
+  const previous = pendingCalls.get(userId) ?? Promise.resolve();
+  const result = previous.then(call);
+  const tail = result.then(clear, clear);
+  pendingCalls.set(userId, tail);
+  return result;
+
+  function clear() {
+    if (pendingCalls.get(userId) === tail) pendingCalls.delete(userId);
+  }
+}
+
 export async function userCostCentsLastDay(userId: string) {
   const jobs = await repo.listUserJobsLastDay(userId);
   return jobs.reduce((sum, job) => sum + claudeCostCents(job), 0);

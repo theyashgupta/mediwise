@@ -4,6 +4,7 @@ export {
   parkJob,
   recordUsage,
   resumeParkedJobs,
+  runPaidCall,
   userCostCentsLastDay,
   userDailyCostCapCents,
 } from "./spend.service.js";

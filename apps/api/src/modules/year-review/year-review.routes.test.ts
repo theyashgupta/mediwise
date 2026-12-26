@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
@@ -26,7 +27,6 @@ const store = vi.hoisted(() => {
   const reports: Report[] = [];
   const rows: Row[] = [];
   const intros = new Map<string, { hash: string; sentences: string[] | null }>();
-  const spend = { overBudget: false };
   const owned = (owner: string, id: string) => owner === "alice" && id === profileId;
   const done = (owner: string, id: string) =>
     owned(owner, id) ? [...reports].sort((a, b) => a.collectedAt.localeCompare(b.collectedAt)) : [];
@@ -34,7 +34,7 @@ const store = vi.hoisted(() => {
     reports,
     rows,
     intros,
-    spend,
+    jobs: [] as { outputTokens: number }[],
     create: vi.fn(),
     profilesRepo: {
       findProfileById: async (owner: string, id: string) =>
@@ -80,10 +80,12 @@ vi.mock("../links/links.repo.js", () => ({
   listVisitDates: async () => [],
 }));
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
-vi.mock("../spend/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../spend/index.js")>()),
-  recordUsage: vi.fn(),
-  isOverBudget: async () => store.spend.overBudget,
+vi.mock("../spend/spend.repo.js", () => ({
+  insertLostUsage: async (_: string, tokens: { outputTokens: number }) => {
+    store.jobs.push(tokens);
+  },
+  listJobsThisMonth: async () => [...store.jobs],
+  listQuestionsThisMonth: async () => [],
 }));
 
 type Reading = { value: number; status: string; date: string };
@@ -150,7 +152,7 @@ beforeEach(() => {
   store.reports.splice(0);
   store.rows.splice(0);
   store.intros.clear();
-  store.spend.overBudget = false;
+  store.jobs.length = 0;
   store.create.mockReset();
   store.create.mockResolvedValue(intro(goodIntro));
   store.reports.push(
@@ -417,8 +419,18 @@ describe("cache", () => {
   });
 });
 
+test("parallel intro requests for one account call Claude once near the monthly cap", async () => {
+  store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
+
+  const responses = await Promise.all([writeIntro(), writeIntro(), writeIntro()]);
+
+  expect(store.create).toHaveBeenCalledTimes(1);
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+  expect(responses.filter(({ body }) => body.intro?.[0] === engineText[0])).toHaveLength(2);
+});
+
 test("over the monthly Claude cap the intro is the engine text, with no Claude call and nothing cached", async () => {
-  store.spend.overBudget = true;
+  store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 });
   const { status, body } = await writeIntro();
   expect(status).toBe(200);
   expect(body.intro).toEqual(engineText);

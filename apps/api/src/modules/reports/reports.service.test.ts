@@ -1,5 +1,6 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
+import { env } from "../../config/env.js";
 import * as storage from "../../lib/storage.js";
 import { assertCanRetryReport } from "../credits/index.js";
 import * as repo from "./reports.repo.js";
@@ -26,6 +27,7 @@ const edge = vi.hoisted(() => {
     create: vi.fn(),
     saveTranslation: vi.fn(),
     insertLostUsage: vi.fn(),
+    jobs: [] as { outputTokens: number }[],
     findReportById: vi.fn(async () => ({ status: "draft" })),
     listReportFiles: vi.fn(async () => [{ storagePath: "owner/id/0.pdf", size: 1 }]),
   };
@@ -99,7 +101,7 @@ vi.mock("../consents/consents.repo.js", () => ({
 
 vi.mock("../spend/spend.repo.js", () => ({
   insertLostUsage: edge.insertLostUsage,
-  listJobsThisMonth: async () => [],
+  listJobsThisMonth: async () => [...edge.jobs],
   listQuestionsThisMonth: async () => [],
 }));
 
@@ -188,6 +190,34 @@ test("two concurrent Hindi misses both count even when one save fails", async ()
   expect(edge.insertLostUsage).toHaveBeenCalledTimes(2);
   for (const [, tokens] of edge.insertLostUsage.mock.calls) {
     expect(tokens).toMatchObject({ inputTokens: 400, outputTokens: 80 });
+  }
+});
+
+test("parallel Hindi translations for one account call Claude once near the monthly cap", async ({
+  onTestFinished,
+}) => {
+  edge.create.mockClear();
+  edge.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
+  edge.insertLostUsage.mockImplementationOnce(async (_, tokens) => {
+    edge.jobs.push(tokens);
+  });
+  onTestFinished(() => {
+    edge.jobs.length = 0;
+    edge.create.mockReset();
+    edge.insertLostUsage.mockReset();
+  });
+
+  const results = await Promise.allSettled(
+    ["first", "second", "third"].map((id) => {
+      mockHindiDraft();
+      return translateReport("owner", id);
+    }),
+  );
+
+  expect(edge.create).toHaveBeenCalledTimes(1);
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  for (const result of results) {
+    if (result.status === "rejected") expect(result.reason).toMatchObject({ status: 503 });
   }
 });
 
