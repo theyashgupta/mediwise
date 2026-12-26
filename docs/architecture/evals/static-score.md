@@ -16,25 +16,31 @@ Send each saved diff to one manual workflow, and read the result of each step.
 4. The job checks out `base` with `fetch-depth: 0`, because the deadcode check needs `origin/main`.
 5. It applies the diff with `git apply --index --allow-empty`, then does the path check below.
 6. It installs with `pnpm install --frozen-lockfile --ignore-scripts`.
-7. It builds with `turbo run build --filter @mediwise/web^...` and then `pnpm --filter @mediwise/web exec vite build`. This writes `routeTree.gen.ts`, which an eval session cannot write.
-8. It runs `pnpm lint`, `pnpm typecheck`, `prettier --check .`, `pnpm deadcode` and `pnpm comment:ratchet`. Each is one step with `if: ${{ !cancelled() && steps.build.outcome == 'success' }}`.
+7. It builds with `pnpm exec turbo run build --filter @mediwise/web^...` and then `pnpm --filter @mediwise/web exec vite build`. This writes `routeTree.gen.ts`, which an eval session cannot write.
+8. It runs `pnpm lint`, `pnpm typecheck`, `pnpm exec prettier --check .`, `pnpm deadcode` and `pnpm comment:ratchet`. Each is one step with `if: ${{ !cancelled() && steps.build.outcome == 'success' }}`.
 9. A new script dispatches one run for each diff. It then reads the list of runs at most once in 2 minutes, and the steps of each finished run once.
 
-No branch, push or pull request is necessary. The inputs of a dispatch can hold 65,535 characters. The E1 and E2 diffs of MEDI-239 are less than 4,000 characters each after gzip and base64.
+No run needs a push or a pull request. One fixed branch is necessary (see Safety). The inputs of a dispatch can hold 65,535 characters. The E1 and E2 diffs of MEDI-239 are less than 4,000 characters each after gzip and base64.
 
 ## Safety
 
 The diff is code that a model wrote, and the repository is public, so its runs and logs are public.
 
-The job must never execute a file that the diff changed, and it runs no test.
+The build can execute a file of the diff, because some build tools load files from source folders. Thus safety does not depend on a path list.
 
+- Dispatch each run with `--ref eval-static`. Yash pushes this branch one time, from `main`. A cache that a run writes there is not visible to `main`, so it cannot reach the deploy workflow.
 - The job has `permissions: contents: read` and no secret. The checkout sets `persist-credentials: false`.
-- The job restores and saves no cache, so set `package-manager-cache: false`. A run on `main` could otherwise poison a cache that the deploy workflow reads.
+- The job restores and saves no cache, so set `package-manager-cache: false`. One run cannot change the next one.
 - The job reads `diff` from an environment variable, never from a `${{ }}` expression inside a script.
-- Path check: read the paths with `git diff --cached --name-only --no-renames`. Permit only `apps/api/src/`, `apps/web/src/` and `packages/shared/src/`.
-- In those folders, reject `apps/web/src/config/site-files.ts` (the Vite config imports it). Also reject a dot file, a `package.json`, a `package.yaml` and a `prettier.config.*` file, because Prettier loads them. A rejected diff is a FAIL.
-- Before the workflow ships, confirm that no other config file imports a file from those folders. If this is not possible, dispatch from a branch that is not `main`. That needs a push and Yash's word.
 - The eval sessions use made-up data only.
+
+## Path check
+
+The path check keeps a diff from changing a check. A rejected diff is a FAIL. The list is not proven complete.
+
+- Read the paths with `git diff --cached --name-only --no-renames`. Permit only `apps/api/src/`, `apps/web/src/` and `packages/shared/src/`.
+- Reject a dot file, a `package.json`, a `package.yaml` and a `prettier.config.*` file, because Prettier loads them.
+- Reject a file that the build executes: `apps/web/src/config/site-files.*`, `*__virtual.*` under `apps/web/src/routes/`, and a CSS file that adds `@plugin` or `@config`.
 
 ## Score
 
