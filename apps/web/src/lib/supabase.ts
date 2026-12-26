@@ -1,4 +1,9 @@
-import { AuthClient, AuthSessionMissingError, type Session } from "@supabase/auth-js";
+import {
+  AuthClient,
+  AuthSessionMissingError,
+  isAuthSessionMissingError,
+  type Session,
+} from "@supabase/auth-js";
 import { env } from "@/config/env";
 
 const url = env.supabaseUrl.trim();
@@ -72,7 +77,12 @@ class BrowserAuthClient extends AuthClient {
   override async signOut(...args: Parameters<InstanceType<typeof AuthClient>["signOut"]>) {
     if (args[0]?.scope === "local") {
       const { error } = await this.getSession();
-      if (error) return { error };
+      if (
+        error &&
+        !(isAuthSessionMissingError(error) && (await this.storage.getItem(this.storageKey)))
+      ) {
+        return { error };
+      }
     }
     return super.signOut(...args);
   }

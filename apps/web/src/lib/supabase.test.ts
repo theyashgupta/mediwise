@@ -322,14 +322,37 @@ test("plain local sign-out emits SIGNED_OUT once on a rejected refresh", async (
   const { auth, listener } = await prepareSignOut();
   const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 10 };
   localStorage.setItem(key, JSON.stringify(expired));
-  vi.stubGlobal("fetch", async () =>
-    Response.json({ message: "Invalid refresh token" }, { status: 400 }),
-  );
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push(new Request(input, init));
+    return Response.json({ message: "Invalid refresh token" }, { status: 400 });
+  });
 
   const { error } = await auth.signOut({ scope: "local" });
+  expect(requests.map(({ method, url }) => [method, url])).toEqual([
+    ["POST", host + "/auth/v1/token?grant_type=refresh_token"],
+  ]);
   expect(listener).toHaveBeenCalledExactlyOnceWith("SIGNED_OUT", null);
   expect(stored()).toBeNull();
   expect(error?.status).toBe(400);
+});
+
+test("local sign-out clears an expired session despite cached session_not_found", async () => {
+  const { auth, listener } = await prepareSignOut();
+  const expiring = { ...session, expires_at: Math.floor(Date.now() / 1000) + 30 };
+  localStorage.setItem(key, JSON.stringify(expiring));
+  vi.stubGlobal("fetch", async () =>
+    Response.json(
+      { code: "session_not_found", message: "Session not found" },
+      { status: 400, headers: { "X-Supabase-Api-Version": "2024-01-01" } },
+    ),
+  );
+
+  await auth.getSession();
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(stored()).toStrictEqual(expiring);
+  await auth.signOut({ scope: "local" });
+  expect(stored()).toBeNull();
+  expect(listener).toHaveBeenCalledExactlyOnceWith("SIGNED_OUT", null);
 });
 
 test("signing out other sessions keeps this browser signed in", async () => {
