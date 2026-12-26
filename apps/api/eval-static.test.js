@@ -1,18 +1,64 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
+import { clearMetadata } from "../../scripts/eval-pattern.mjs";
 import { rejectedPaths } from "../../scripts/eval-static-paths.mjs";
-import { checks, diffResult, runStatic, staticScore } from "../../scripts/eval-static.mjs";
+import {
+  checks,
+  diffResult,
+  preflight,
+  runStatic,
+  staticScore,
+} from "../../scripts/eval-static.mjs";
 
 function folder({ onTestFinished }) {
   const dir = mkdtempSync(join(tmpdir(), "eval-static-"));
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test("the first attempt clears only the numeric metadata of its eval", (context) => {
+  const dir = folder(context);
+  const keep = ["W1-1.diff", "W1-1.jsonl", "W1-old.json", "W2-1.json"];
+  for (const file of [...keep, "W1-1.json", "W1-12.json"]) writeFileSync(join(dir, file), "");
+  clearMetadata(dir, "W1", 1);
+  expect(readdirSync(dir).sort()).toEqual(keep);
+  writeFileSync(join(dir, "W1-1.json"), "");
+  writeFileSync(join(dir, "W1-2.json"), "");
+  clearMetadata(dir, "W1", 2);
+  expect(readdirSync(dir).sort()).toEqual([...keep, "W1-1.json"].sort());
+});
+
+test("a stale scoring branch tells the caller to update it", () => {
+  const git = (command) => {
+    if (command === "diff") throw Object.assign(new Error("diff"), { status: 1 });
+  };
+  expect(() => preflight(git)).toThrow("Update the branch eval-static. Stopping.");
+});
+
+test("the path gate rejects Tailwind directives in any extension and permits longer words", (context) => {
+  const cwd = folder(context);
+  execFileSync("git", ["init", "-q"], { cwd });
+  const src = join(cwd, "apps/web/src");
+  mkdirSync(src, { recursive: true });
+  writeFileSync(join(src, "style.txt"), "@plugin 'x';");
+  writeFileSync(join(src, "theme"), "@config 'x';");
+  writeFileSync(join(src, "ok.css"), "@plugins @configuration");
+  execFileSync("git", ["add", "apps"], { cwd });
+  expect(rejectedPaths(cwd)).toEqual(["apps/web/src/style.txt", "apps/web/src/theme"]);
+});
 
 test("the path gate checks staged paths, modes and CSS additions", (context) => {
   const cwd = folder(context);
@@ -164,6 +210,57 @@ test("each base has two controls and each completed title gets one view", async 
     expect(logs.includes(line)).toBe(true);
 });
 
+for (const failure of ["list", "view"]) {
+  test(`a failed ${failure} retries on the next poll and preserves completed runs`, async (context) => {
+    const dir = folder(context);
+    save(dir, "E1-1", "aaaaaaa");
+    const logs = [];
+    const runs = [];
+    const views = [];
+    let polls = 0;
+    const gh = async (...args) => {
+      if (args[0] === "workflow") {
+        const id = args.find((arg) => arg.startsWith("id=")).slice(3);
+        runs.push({
+          displayTitle: `eval-static ${id} aaaaaaa`,
+          databaseId: runs.length,
+          status: "completed",
+        });
+        return;
+      }
+      if (args[1] === "list") {
+        if (failure === "list" && polls === 1) throw new Error("list failed");
+        return JSON.stringify(runs);
+      }
+      const id = Number(args[2]);
+      views.push([polls, id]);
+      if (failure === "view" && polls === 1 && id === 1) throw new Error("view failed");
+      const result = runs[id].displayTitle.includes("must-fail@") ? broken : clean;
+      const steps = Object.entries(result).map(([name, conclusion]) => ({ name, conclusion }));
+      return JSON.stringify({ jobs: [{ steps }] });
+    };
+    await runStatic(dir, { gh, sleep: () => polls++, log: (line) => logs.push(line) });
+    expect(polls).toBe(2);
+    expect(views).toEqual(
+      failure === "list"
+        ? [
+            [2, 0],
+            [2, 1],
+            [2, 2],
+          ]
+        : [
+            [1, 0],
+            [1, 1],
+            [1, 2],
+            [2, 1],
+          ],
+    );
+    expect(logs.length).toBe(3);
+    expect(logs[0]).toMatch(new RegExp(failure));
+    expect(logs[1]).toBe("E1-1 PASS");
+  });
+}
+
 test("only a nonempty set of passing evals succeeds", async (context) => {
   const dir = folder(context);
   const titles = [];
@@ -219,12 +316,12 @@ const workflow = readFileSync(
 const condition = "if: ${{ !cancelled() && steps.build.outcome == 'success' }}";
 
 function safeWorkflow(text) {
-  const steps = text.split(/^      - /m);
+  const steps = text.split(/^ {6}- /m);
   const header = steps.shift();
   const scored = steps.slice(-5);
   const scripts = text.match(/^ *(?:- )?run:.*(?:\n(?: {10}.*| *$))*/gm) ?? [];
   return (
-    /^on:\n  workflow_dispatch:\n(?:    .*\n|\n)+permissions:\n  contents: read\n\njobs:\n/m.test(
+    /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n|\n)+permissions:\n {2}contents: read\n\njobs:\n/m.test(
       header,
     ) &&
     header.includes("    if: github.ref == 'refs/heads/eval-static'\n") &&
@@ -232,6 +329,12 @@ function safeWorkflow(text) {
     text.includes("persist-credentials: false") &&
     text.includes("package-manager-cache: false") &&
     !/actions\/cache|secrets\./i.test(text) &&
+    steps.at(-6)?.startsWith("id: build\n") &&
+    steps
+      .at(-6)
+      .includes(
+        "pnpm exec turbo run build --filter @mediwise/web^... --filter '!@mediwise/api'\n",
+      ) &&
     scripts.length === 11 &&
     scripts.every((script) => !script.includes("${{")) &&
     checks.length === 5 &&
@@ -254,6 +357,7 @@ test.each([
   ["package-manager-cache: false", "package-manager-cache: true"],
   ["actions/setup-node", "actions/cache"],
   ["inputs.diff", "secrets.TOKEN"],
+  [" --filter '!@mediwise/api'", ""],
   ["pnpm lint", "echo ${{ inputs.id }}"],
   ["cp scripts", "echo ${{ inputs.base }}\n          cp scripts"],
   ...checks.flatMap((name) => [

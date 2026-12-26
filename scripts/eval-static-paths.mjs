@@ -28,10 +28,10 @@ export function rejectedPaths(cwd = process.cwd()) {
     const path = fields[i + 1];
     if (special.has(before) || special.has(after) || forbidden(path)) {
       rejected.push(path);
-    } else if (path.endsWith(".css")) {
+    } else {
       const patch = diff("--no-renames", "--text", "-U0", "--", ":(literal)" + path);
       const additions = patch.slice(patch.indexOf("\n@@ "));
-      if (/^\+.*@(?:plugin|config)/m.test(additions)) rejected.push(path);
+      if (/^\+.*@(?:plugin|config)\b/m.test(additions)) rejected.push(path);
     }
   }
   return rejected;

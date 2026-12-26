@@ -267,6 +267,18 @@ export function score(id, base, files, passes, readSnapshot) {
   return checks(id, base, files, (cmd) => built && passes(cmd), readSnapshot);
 }
 
+export function clearMetadata(out, id, n) {
+  if (n !== 1) {
+    rmSync(join(out, `${id}-${n}.json`), { force: true });
+    return;
+  }
+  for (const file of readdirSync(out)) {
+    if (file.startsWith(id + "-") && /^\d+\.json$/.test(file.slice(id.length + 1))) {
+      rmSync(join(out, file), { force: true });
+    }
+  }
+}
+
 /**
  * Runs one session in a fresh worktree and scores it.
  *
@@ -282,7 +294,7 @@ function attempt(commit, id, n, allowance, replay) {
   const out = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
   mkdirSync(out, { recursive: true });
   const metadata = join(out, `${id}-${n}.json`);
-  rmSync(metadata, { force: true });
+  clearMetadata(out, id, n);
   const revision = webBases[id] ?? commit;
   worktree("add", "--detach", cwd, revision);
   try {

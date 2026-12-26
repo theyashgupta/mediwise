@@ -23,18 +23,26 @@ new file mode 100644
 +console.log(1);
 `;
 
-function preflight() {
-  const git = (...args) => execFileSync("git", args, { cwd: root });
+function gitCommand(...args) {
+  execFileSync("git", args, { cwd: root });
+}
+
+export function preflight(git = gitCommand) {
   git("fetch", "-q", "origin", branch);
-  git(
-    "diff",
-    "--quiet",
-    "FETCH_HEAD",
-    "HEAD",
-    "--",
-    ".github/workflows/" + workflow,
-    "scripts/eval-static-paths.mjs",
-  );
+  try {
+    git(
+      "diff",
+      "--quiet",
+      "FETCH_HEAD",
+      "HEAD",
+      "--",
+      ".github/workflows/" + workflow,
+      "scripts/eval-static-paths.mjs",
+    );
+  } catch (error) {
+    if (error.status !== 1) throw error;
+    throw new Error("Update the branch eval-static. Stopping.");
+  }
 }
 
 function success(steps, names) {
@@ -67,12 +75,20 @@ function readDiff(dir, name) {
   return { name, base, passed, diff };
 }
 
-async function poll(gh, sleep, pending) {
+async function poll(gh, sleep, pending, log) {
+  async function read(command, ...args) {
+    try {
+      return JSON.parse(await gh("run", command, ...args));
+    } catch {
+      const target = command === "view" ? " " + args[0] : "";
+      log(`gh run ${command}${target} failed. The next poll will retry.`);
+    }
+  }
+
   const results = new Map();
   for (let i = 0; i < 45 && pending.size; i++) {
     await sleep(120000);
-    const list = await gh(
-      "run",
+    const list = await read(
       "list",
       "--workflow",
       workflow,
@@ -83,10 +99,12 @@ async function poll(gh, sleep, pending) {
       "--json",
       "databaseId,displayTitle,status",
     );
-    for (const { databaseId, displayTitle, status } of JSON.parse(list)) {
-      if (status !== "completed" || !pending.delete(displayTitle)) continue;
-      const { jobs } = JSON.parse(await gh("run", "view", String(databaseId), "--json", "jobs"));
-      const steps = jobs[0]?.steps ?? [];
+    for (const { databaseId, displayTitle, status } of list ?? []) {
+      if (status !== "completed" || !pending.has(displayTitle)) continue;
+      const view = await read("view", String(databaseId), "--json", "jobs");
+      if (!view) continue;
+      const steps = view.jobs[0]?.steps ?? [];
+      pending.delete(displayTitle);
       results.set(displayTitle, Object.fromEntries(steps.map((s) => [s.name, s.conclusion])));
     }
   }
@@ -94,7 +112,7 @@ async function poll(gh, sleep, pending) {
 }
 
 function github(...args) {
-  return execFileSync("gh", args, { cwd: root, encoding: "utf8" });
+  return execFileSync("gh", args, { cwd: root, encoding: "utf8", stdio: "pipe" });
 }
 
 export async function runStatic(dir, { gh = github, sleep = setTimeout, log = console.log } = {}) {
@@ -138,7 +156,7 @@ export async function runStatic(dir, { gh = github, sleep = setTimeout, log = co
     entry.title = await dispatch(name, base, diff);
   }
 
-  const results = await poll(gh, sleep, pending);
+  const results = await poll(gh, sleep, pending, log);
   const groups = new Map();
   for (const { name, title, base, passed } of diffs) {
     const run = results.get(title) ?? {};

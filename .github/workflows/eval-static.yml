@@ -60,7 +60,7 @@ jobs:
       - id: build
         name: build
         run: |
-          pnpm exec turbo run build --filter @mediwise/web^...
+          pnpm exec turbo run build --filter @mediwise/web^... --filter '!@mediwise/api'
           pnpm --filter @mediwise/web exec vite build
       - id: lint
         name: lint

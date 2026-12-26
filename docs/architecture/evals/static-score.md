@@ -11,6 +11,7 @@ Lint, typecheck and the format check run only in GitHub CI. The session runner d
 After the workflow reaches `main`, create or update the branch from the latest `origin/main`.
 
 ```sh
+git fetch origin main
 git push origin origin/main:refs/heads/eval-static
 ```
 
@@ -33,7 +34,7 @@ Send each saved diff to one manual workflow, and read the result of each step.
 4. The job checks out `base` with `fetch-depth: 0`, because the deadcode check needs `origin/main`.
 5. It applies the diff with `git apply --index --allow-empty`, then does the path check below.
 6. It installs with `pnpm install --frozen-lockfile --ignore-scripts`.
-7. It builds with `pnpm exec turbo run build --filter @mediwise/web^...` and then `pnpm --filter @mediwise/web exec vite build`. This writes `routeTree.gen.ts`, which an eval session cannot write.
+7. It builds with `pnpm exec turbo run build --filter @mediwise/web^... --filter '!@mediwise/api'` and then `pnpm --filter @mediwise/web exec vite build`. This writes `routeTree.gen.ts`, which an eval session cannot write. The web reads API types directly from source. Skipping the API build lets typecheck score API type errors as `FAIL`. A type error in `packages/shared` still fails the build and leaves the static score `NOT SCORED`.
 8. It runs `pnpm lint`, `pnpm typecheck`, `pnpm exec prettier --check .`, `pnpm deadcode` and `pnpm comment:ratchet`. Each is one step with `if: ${{ !cancelled() && steps.build.outcome == 'success' }}`.
 9. A new script dispatches one run for each diff. It then reads the list of runs at most once in 2 minutes, and the steps of each finished run once.
 
@@ -58,7 +59,7 @@ The path check keeps a diff from changing a check. A rejected diff is a FAIL. Th
 
 - Read the paths with `git diff --cached --raw --no-renames -z`. Permit only `apps/api/src/`, `apps/web/src/` and `packages/shared/src/`.
 - Reject symlinks, submodules and paths with any segment that starts with a dot. Reject a `package.json`, a `package.yaml` and a `prettier.config.*` file, because Prettier loads them.
-- Reject a file that the build executes: `apps/web/src/config/site-files.*`, `*__virtual.*` under `apps/web/src/routes/`, and a CSS file that adds `@plugin` or `@config`.
+- Reject a file that the build executes: `apps/web/src/config/site-files.*`, `*__virtual.*` under `apps/web/src/routes/`, and any file that adds `@plugin` or `@config` as a directive. Tailwind can import files with any extension.
 
 ## Score
 
@@ -74,7 +75,7 @@ The path check keeps a diff from changing a check. A rejected diff is a FAIL. Th
 
 ## Web evals
 
-W1 runs again because the static score includes its ESLint layer rules. We keep W2 in the score on `f2b41a9`. Its score says nothing about the current web rules.
+W1 runs again because the static score includes its ESLint layer rules. W2 stays because it tests the fix of a real defect. Only `f2b41a9` still has that defect. Its score says nothing about the current web rules.
 
 ## Limits
 
