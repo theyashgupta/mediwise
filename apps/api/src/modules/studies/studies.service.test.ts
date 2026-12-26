@@ -3,7 +3,10 @@ import { stepUsage } from "../extraction/index.js";
 import { readStudies } from "./studies.service.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 test("two missing study calls return no studies or patient details after one retry", async () => {
   edge.create.mockResolvedValue({ content: [], usage: { input_tokens: 10, output_tokens: 0 } });

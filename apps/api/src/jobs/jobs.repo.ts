@@ -1,4 +1,4 @@
-import { and, eq, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { jobs } from "../db/schema.js";
 
@@ -67,6 +67,7 @@ export async function updateJob(
     .set({ ...result, updatedAt: sql`now()`, ...(retry && { runAfter: retryDelay }) })
     .where(and(claim, eq(jobs.status, "running")));
   if (resultRows.count) return true;
+  const usage = result.usage ? eq(jobs.usage, result.usage) : isNull(jobs.usage);
   const [committed] = await db
     .select({ id: jobs.id })
     .from(jobs)
@@ -77,6 +78,7 @@ export async function updateJob(
         eq(jobs.status, result.status),
         eq(jobs.inputTokens, result.inputTokens ?? 0),
         eq(jobs.outputTokens, result.outputTokens ?? 0),
+        "usage" in result ? usage : undefined,
       ),
     );
   return Boolean(committed);

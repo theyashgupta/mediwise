@@ -20,6 +20,37 @@ export function runPaidCall<T>(userId: string, call: () => Promise<T>): Promise<
   }
 }
 
+const hourMs = 60 * 60 * 1000;
+const failuresPerHour = 5;
+const maxUsers = 10_000;
+const failures = new Map<string, number[]>();
+
+function recentFailures(userId: string, now: number) {
+  const cutoff = now - hourMs;
+  for (const [id, times] of failures) {
+    if (times.at(-1)! > cutoff) break;
+    failures.delete(id);
+  }
+  return (failures.get(userId) ?? []).filter((time) => time > cutoff);
+}
+
+export function atClaudeFailureLimit(userId: string) {
+  return recentFailures(userId, Date.now()).length >= failuresPerHour;
+}
+
+export async function trackClaudeFailures<T>(userId: string, step: Promise<T>) {
+  try {
+    return await step;
+  } catch (error) {
+    const now = Date.now();
+    const recent = recentFailures(userId, now);
+    failures.delete(userId);
+    failures.set(userId, [...recent, now].slice(-failuresPerHour));
+    if (failures.size > maxUsers) failures.delete(failures.keys().next().value!);
+    throw error;
+  }
+}
+
 export async function userCostCentsLastDay(userId: string, excludeJobId?: string) {
   const jobs = await repo.listUserJobsLastDay(userId, excludeJobId);
   return jobs.reduce((sum, job) => sum + claudeCostCents(job), 0);
@@ -31,7 +62,7 @@ export async function isAtDailyCostLimit(userId: string, usage: ReportUsage, job
   return cost >= userDailyCostCapCents;
 }
 
-const warnEveryMs = 60 * 60 * 1000;
+const warnEveryMs = hourMs;
 const topUserCount = 10;
 let warnedAt = 0;
 

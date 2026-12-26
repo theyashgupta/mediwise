@@ -17,7 +17,10 @@ import {
 } from "./reports.service.js";
 
 const create = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create } },
+}));
 
 const dense = denseHistoryReports("2026-10-13");
 const moonLabs = dense.findIndex((report) => report.labName === "Moon Labs");

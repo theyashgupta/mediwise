@@ -11,7 +11,10 @@ import { insertEpisode } from "./episodes.repo.js";
 import { createEpisode, getEpisode, updateEpisode } from "./episodes.service.js";
 
 const create = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create } },
+}));
 
 beforeEach(() => {
   create.mockReset();
@@ -69,6 +72,39 @@ test("an empty patch returns the episode ID and leaves the stored episode unchan
 
   await expect(updateEpisode(userId, id, {})).resolves.toEqual({ id });
   expect(await readEpisode()).toEqual(before);
+});
+
+test("five failed episode summaries pause new calls for only that user for an hour", async () => {
+  const history = denseHistoryReports("2026-10-13").slice(0, 1);
+  async function reader() {
+    const userId = randomUUID();
+    const { profileId, reportIds } = await insertDenseHistory(userId, history);
+    const { id } = await createEpisode(userId, profileId, { name: "Autumn visit", reportIds });
+    return () => getEpisode(userId, id);
+  }
+  const read = await reader();
+  const other = await reader();
+  const cap = env.CLAUDE_MONTHLY_CAP_CENTS;
+  const hour = 3_600_000;
+  const start = Date.now() - 2 * hour;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  onTestFinished(() => {
+    clock.mockRestore();
+    env.CLAUDE_MONTHLY_CAP_CENTS = cap;
+    create.mockReset();
+  });
+  env.CLAUDE_MONTHLY_CAP_CENTS = Number.MAX_SAFE_INTEGER;
+  create.mockReset().mockRejectedValue(new TypeError("Offline"));
+
+  for (let i = 0; i < 5; i++) await read();
+  expect(create).toHaveBeenCalledTimes(5);
+  expect((await read()).summary[0]).toBe("This episode has 1 report from one day.");
+  expect(create).toHaveBeenCalledTimes(5);
+  await other();
+  expect(create).toHaveBeenCalledTimes(6);
+  clock.mockReturnValue(start + hour);
+  await read();
+  expect(create).toHaveBeenCalledTimes(7);
 });
 
 test("Monthly spend includes both rejected episode drafts.", async () => {

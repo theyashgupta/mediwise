@@ -1,4 +1,5 @@
 export {
+  atClaudeFailureLimit,
   getSpendSummary,
   isAtDailyCostLimit,
   isOverBudget,
@@ -6,6 +7,7 @@ export {
   recordUsage,
   resumeParkedJobs,
   runPaidCall,
+  trackClaudeFailures,
   userCostCentsLastDay,
   userDailyCostCapCents,
 } from "./spend.service.js";

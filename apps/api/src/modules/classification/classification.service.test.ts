@@ -3,7 +3,10 @@ import { stepUsage } from "../extraction/index.js";
 import { classifyPages } from "./classification.service.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 test("two incomplete classifications fail after one request for the exact page count", async () => {
   edge.create.mockResolvedValue({
