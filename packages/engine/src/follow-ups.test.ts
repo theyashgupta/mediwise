@@ -40,6 +40,20 @@ test("the prose check detects the old LDL retest instruction", () => {
   expect(catalogProse(next)).toEqual(expect.arrayContaining(hindiSentences(ldl.whatMovesIt)));
 });
 
+test("each Hindi template gives the fixed next step for LDL cholesterol", () => {
+  const ldl = markers.find((entry) => entry.key === "ldl_cholesterol")!;
+  const expected = {
+    supplement:
+      "डॉक्टर से पूछें कि क्या सप्लीमेंट आपके लिए ठीक है और कितनी खुराक लेनी है। 8 से 12 हफ़्ते में दोबारा टेस्ट करें।",
+    retest: "8 से 12 हफ़्ते में दोबारा टेस्ट बुक करें। दोनों रिपोर्ट अपने डॉक्टर को दिखाएँ।",
+    measure: "अपने अगले ब्लड टेस्ट में LDL cholesterol का टेस्ट माँगें।",
+  };
+  for (const kind of kinds) {
+    const row = { kind, markerKey: ldl.key, ...followUpTemplates[kind](ldl) };
+    expect(localizeFollowUp(row, "hi").next).toBe(expected[kind]);
+  }
+});
+
 test.each(entries)("$key needs only its name for the next step", (entry) => {
   const stub = { name: entry.name } as Marker;
   for (const template of Object.values(followUpTemplates)) {

@@ -76,12 +76,13 @@ describe("follow-ups", () => {
     expect(localizeFollowUp(stored, "en")).toEqual({ ...stored, next });
   });
 
-  test("an English text rule keeps its stored next step even after its title changes", () => {
+  test("both locales keep the stored instruction when a text rule title changes", () => {
     const rule = followUps.find((item) => item.markerKey === "anti_hbs")!;
-    for (const title of [rule.title, "Previous booster question"]) {
-      const stored = { ...rule, title, next: "Ask about a booster." };
-      expect(localizeFollowUp(stored, "en")).toBe(stored);
-    }
+    const stored = { ...rule, next: "Ask about a booster." };
+    const older = { ...stored, title: "Previous booster question" };
+    expect(localizeFollowUp(stored, "en")).toBe(stored);
+    expect(localizeFollowUp(older, "en")).toBe(older);
+    expect(localizeFollowUp(older, "hi")).toBe(older);
   });
 
   test("an English template still gets a new next step when its marker has text rules", () => {

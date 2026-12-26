@@ -96,11 +96,11 @@ const hindiFollowUps: Record<FollowUpKind, (marker: Marker) => FollowUpText> = {
 };
 
 /**
- * Refreshes the English template's next step or returns the Hindi follow-up for a known marker.
+ * Localizes a follow-up while preserving stored instructions for unrecognized text rules.
  *
  * @remarks
  * Older English templates included catalog prose that can name medicines.
- * A stored text rule can have an older title, so matching only current rule titles could erase its instructions.
+ * A text rule's title can change, so a missing title match alone cannot identify a template.
  */
 export function localizeFollowUp<
   T extends FollowUpText & { kind: FollowUpKind; markerKey: string | null },
@@ -108,17 +108,17 @@ export function localizeFollowUp<
   const marker = followUp.markerKey ? catalog.get(followUp.markerKey) : undefined;
   if (!marker) return followUp;
   const rules = markerText(marker, "en").textRuleFollowUps ?? [];
+  const { title, next } = followUpTemplates[followUp.kind](marker);
+  const isTemplate = rules.length === 0 || followUp.title === title;
   if (locale === "en") {
-    const { title, next } = followUpTemplates[followUp.kind](marker);
-    if (rules.length > 0 && followUp.title !== title) return followUp;
-    return followUp.next === next ? followUp : { ...followUp, next };
+    return !isTemplate || followUp.next === next ? followUp : { ...followUp, next };
   }
-  const rule = rules.findIndex(({ title }) => title === followUp.title);
-  const hindi =
-    rule >= 0
-      ? markerText(marker, "hi").textRuleFollowUps?.[rule]
-      : hindiFollowUps[followUp.kind](marker);
-  return hindi ? { ...followUp, ...hindi } : followUp;
+  const rule = rules.findIndex((item) => item.title === followUp.title);
+  if (rule >= 0) {
+    const hindi = markerText(marker, "hi").textRuleFollowUps?.[rule];
+    return hindi ? { ...followUp, ...hindi } : followUp;
+  }
+  return isTemplate ? { ...followUp, ...hindiFollowUps[followUp.kind](marker) } : followUp;
 }
 
 const hindiStudyKinds: Record<string, string> = {
