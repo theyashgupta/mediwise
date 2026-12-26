@@ -78,7 +78,7 @@ importers:
         version: 6.0.6(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(@libsql/client@0.14.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(pg@8.20.0)(postgres@4.1.0)
+        version: 0.45.4(@libsql/client@0.14.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(pg@8.20.0)(postgres@4.3.0)
       hono:
         specifier: 4.13.26
         version: 4.13.26
@@ -86,8 +86,8 @@ importers:
         specifier: 6.3.1
         version: 6.3.1
       postgres:
-        specifier: 4.1.0
-        version: 4.1.0
+        specifier: 4.3.0
+        version: 4.3.0
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@24.19.5)
@@ -5517,8 +5517,8 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
-  postgres@4.1.0:
-    resolution: {integrity: sha512-s+0WH67YAyLdBQUb6XczbziBhY+C9uiQsg9S8R5RHdZhk6sdyK6202E+T2tXpiInSEEjDLRSJ3OpYBe3PN6MsQ==}
+  postgres@4.3.0:
+    resolution: {integrity: sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w==}
     engines: {node: '>=18'}
 
   powershell-utils@0.2.1:
@@ -10021,13 +10021,13 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.4(@libsql/client@0.14.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(pg@8.20.0)(postgres@4.1.0):
+  drizzle-orm@0.45.4(@libsql/client@0.14.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(pg@8.20.0)(postgres@4.3.0):
     optionalDependencies:
       '@libsql/client': 0.14.0
       '@opentelemetry/api': 1.9.1
       '@types/pg': 8.20.0
       pg: 8.20.0
-      postgres: 4.1.0
+      postgres: 4.3.0
 
   dunder-proto@1.0.1:
     dependencies:
@@ -11684,7 +11684,7 @@ snapshots:
       xtend: 4.0.2
     optional: true
 
-  postgres@4.1.0: {}
+  postgres@4.3.0: {}
 
   powershell-utils@0.2.1: {}
 
