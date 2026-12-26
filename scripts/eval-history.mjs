@@ -239,7 +239,12 @@ export function bashHook(tmp, input, profile = sandboxProfile(tmp)) {
     /(?<![^\s"';&|()<>=`])(?:[^\s"';&|()<>=`]*\/)?lab\.sh(?=$|[\s"';&|()<>`])/g,
     () => join(bin, "lab.sh"),
   );
-  const inner = `export PATH=${quote(bin)}:"$PATH"; echo 1 >> ${quote(join(tmp, "hooked"))}; ${command}`;
+  const inner = [
+    `export TMPDIR=${quote(tmp)} TMPPREFIX=${quote(join(tmp, "zsh"))}`,
+    `export PATH=${quote(bin)}:"$PATH"`,
+    `echo 1 >> ${quote(join(tmp, "hooked"))}`,
+    command,
+  ].join("; ");
   const wrapped = `/usr/bin/sandbox-exec -p ${quote(profile)} /bin/zsh -f -c ${quote(inner)}`;
   return {
     hookEventName: "PreToolUse",

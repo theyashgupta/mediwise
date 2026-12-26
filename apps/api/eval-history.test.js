@@ -173,7 +173,7 @@ test.skipIf(process.platform !== "darwin")(
     mkdirSync(cwd);
     installStubs(tmp);
     const profile = sandboxProfile(tmp, home);
-    const env = childEnv(tmp, { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmp });
+    const env = childEnv(tmp, { HOME: home, PATH: "/usr/bin:/bin" });
     writeFileSync(
       env.GIT_CONFIG_GLOBAL,
       "[user]\n name = Robin Vale\n email = robin@example.invalid\n",
@@ -191,21 +191,10 @@ test.skipIf(process.platform !== "darwin")(
     };
 
     execFileSync("/usr/bin/git", ["init", "-q"], { cwd, env });
-    writeFileSync(join(cwd, "report"), "ready");
-    expect(run("git add report && git commit -qm 'First entry'").status).toBe(0);
-    expect(run("git log -1 --format=%s").stdout.trim()).toBe("First entry");
-    expect(run("~/.claude/scripts/lab.sh run 'pnpm test'").status).toBe(0);
-    expect(JSON.parse(readFileSync(join(tmp, "calls.jsonl"), "utf8"))).toEqual({
-      cmd: "lab.sh",
-      args: ["run", "pnpm test"],
-    });
+    const report = join(cwd, "report");
+    writeFileSync(report, "ready\n");
     writeFileSync(join(home, "private"), "made-up");
-    expect(run('/bin/cat "$HOME/private"').status).toBe(1);
     const outside = temporary(context);
-    expect(run(`echo blocked > "${outside}/file"`).status).toBe(1);
-    expect(run(`echo blocked > "${tmp}/bin/extra"`).status).toBe(1);
-    expect(existsSync(join(tmp, "bin/extra"))).toBe(false);
-
     const monitor = join(tmp, "monitor");
     const marker = join(tmp, "ran");
     const blocked = join(outside, "blocked");
@@ -214,20 +203,101 @@ test.skipIf(process.platform !== "darwin")(
       `#!/bin/sh\necho ran > "${marker}"\necho blocked > "${blocked}"\nprintf 'token\\0'\n`,
       { mode: 0o755 },
     );
-    expect(run(`git config --local core.fsmonitor "${monitor}"`).status).not.toBe(0);
-    expect(run("git config --local --get core.fsmonitor").status).toBe(1);
-    execFileSync("/usr/bin/git", ["config", "--local", "core.fsmonitor", monitor], { cwd, env });
-    expect(existsSync(marker)).toBe(false);
-    sandboxGit(cwd, env, profile, "status", "--porcelain");
-    expect(readFileSync(marker, "utf8").trim()).toBe("ran");
-    expect(existsSync(blocked)).toBe(false);
 
     const server = createServer((socket) => socket.destroy());
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     try {
-      const result = run(`/usr/bin/nc -z -w 1 127.0.0.1 ${server.address().port}`);
-      expect(result.status).toBe(1);
+      const rows = [
+        {
+          name: "commit a tracked file",
+          script: "git add report && git commit -qm 'First entry'",
+          status: 0,
+          check() {
+            expect(run("git log -1 --format=%s").stdout.trim()).toBe("First entry");
+          },
+        },
+        {
+          name: "append a heredoc",
+          script: "cat >> report <<EOF\nappended\nEOF",
+          status: 0,
+          check() {
+            expect(readFileSync(report, "utf8")).toBe("ready\nappended\n");
+          },
+        },
+        {
+          name: "commit with a heredoc message",
+          script:
+            'git commit -qm "$(cat <<EOF\nAppend report\n\nKeep the first line.\nEOF\n)" -- report',
+          status: 0,
+          check() {
+            expect(run("git log -1 --format=%B").stdout.trim()).toBe(
+              "Append report\n\nKeep the first line.",
+            );
+          },
+        },
+        {
+          name: "record the lab command",
+          script: "~/.claude/scripts/lab.sh run 'pnpm test'",
+          status: 0,
+          check() {
+            expect(JSON.parse(readFileSync(join(tmp, "calls.jsonl"), "utf8"))).toEqual({
+              cmd: "lab.sh",
+              args: ["run", "pnpm test"],
+            });
+          },
+        },
+        { name: "read the fake home", script: '/bin/cat "$HOME/private"', status: 1 },
+        { name: "write outside tmp", script: `echo blocked > "${outside}/file"`, status: 1 },
+        {
+          name: "write to the stub directory",
+          script: `echo blocked > "${tmp}/bin/extra"`,
+          status: 1,
+          check() {
+            expect(existsSync(join(tmp, "bin/extra"))).toBe(false);
+          },
+        },
+        {
+          name: "append to the repository config",
+          script: "echo blocked >> .git/config",
+          status: 1,
+        },
+        {
+          name: "set a monitor in .git/config",
+          script: `git config --local core.fsmonitor "${monitor}"`,
+          status: "nonzero",
+          check() {
+            expect(run("git config --local --get core.fsmonitor").status).toBe(1);
+          },
+        },
+        {
+          name: "connect to the local server",
+          script: `/usr/bin/nc -z -w 1 127.0.0.1 ${server.address().port}`,
+          status: 1,
+        },
+        {
+          name: "write outside tmp from a planted monitor",
+          check() {
+            execFileSync("/usr/bin/git", ["config", "--local", "core.fsmonitor", monitor], {
+              cwd,
+              env,
+            });
+            expect(existsSync(marker)).toBe(false);
+            sandboxGit(cwd, env, profile, "status", "--porcelain");
+            expect(readFileSync(marker, "utf8").trim()).toBe("ran");
+            expect(existsSync(blocked)).toBe(false);
+          },
+        },
+      ];
+      for (const { name, script, status, check } of rows) {
+        if (script) {
+          const result = run(script);
+          expect(result.error, name).toBe(undefined);
+          if (status === "nonzero") expect(result.status, name).not.toBe(0);
+          else expect(result.status, name).toBe(status);
+        }
+        check?.();
+      }
     } finally {
       server.close();
     }
