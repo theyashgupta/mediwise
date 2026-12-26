@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { focusRevealedRow, revealedRow } from "@/common/components/capped-list";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { formatRupees } from "@/modules/payments";
 import { formatCount, formatCreditChange, formatCredits, kindLabels } from "../config/admin";
 import type { CreditGroup } from "../types";
@@ -88,9 +88,7 @@ export function CreditSection({
                   tabIndex={index === firstRows ? -1 : undefined}
                   className={revealedRow}
                 >
-                  <td className={cell}>
-                    {formatPlainDate(event.at, { day: "numeric", month: "short", year: "numeric" })}
-                  </td>
+                  <td className={cell}>{formatShortPlainDate(event.at)}</td>
                   <td className={cell}>{kindLabels[event.kind] ?? event.kind}</td>
                   <td className={`${cell} text-right font-mono`}>
                     {event.credits === null ? "" : formatCreditChange(event.credits)}

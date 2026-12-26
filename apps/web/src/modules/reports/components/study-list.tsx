@@ -1,6 +1,6 @@
 import { ChevronDown, FileImage } from "lucide-react";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { StatusBadge } from "@/common/components/status-badge";
 import { printedLines, studyTitle } from "../config/studies";
 import type { Study } from "../types";
@@ -11,8 +11,6 @@ type StudyListProps = {
   images: string[];
   alertIds: Set<string>;
 };
-
-const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
 
 function StudyCard({ study, alert }: { study: Study; alert: boolean }) {
   const t = useT();
@@ -28,7 +26,7 @@ function StudyCard({ study, alert }: { study: Study; alert: boolean }) {
   ].filter((row) => row.value);
   const source = [
     study.labName && t.report.labs([study.labName]),
-    study.performedAt && formatPlainDate(study.performedAt, dateOptions),
+    study.performedAt && formatShortPlainDate(study.performedAt),
     study.signedBy && t.report.studies.signedBy(study.signedBy),
     study.fileName && t.report.studies.page(study.fileName, study.page),
   ].filter(Boolean);

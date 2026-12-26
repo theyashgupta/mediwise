@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { groupVisits, ReportStatusBadge } from "@/modules/reports";
 import type { RecentReport } from "../types";
 
@@ -44,11 +44,7 @@ export function RecentReports({ reports, className }: RecentReportsProps) {
                     {report.title ?? text.fallbackTitle}
                   </span>
                   <span className="block truncate text-sm text-muted-foreground">
-                    {formatPlainDate(report.date, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatShortPlainDate(report.date)}
                     {report.fileNames.length > 0 && ` · ${text.files(report.fileNames.length)}`}
                   </span>
                 </span>

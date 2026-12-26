@@ -2,14 +2,15 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { getRouteApi } from "@tanstack/react-router";
 import { FileClock } from "lucide-react";
 import { useRef } from "react";
-import { getIntlTag, useT } from "@/common/hooks/use-locale";
+import { useT } from "@/common/hooks/use-locale";
+import { formatShortLocalDate } from "@/common/utils/date";
 import { EmptyState } from "@/common/components/empty-state";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
 import { useProfiles } from "@/modules/profiles";
 import { useEarlierValues } from "@/modules/trends";
 import { ReportExport } from "../components/report-export";
-import { dateOptions, profileDetails } from "../config/export";
+import { profileDetails } from "../config/export";
 import { useReportTranslation } from "../hooks/use-report-translation";
 import { useReport } from "../hooks/use-reports";
 import { ShareReportContainer } from "./share-report-container";
@@ -74,7 +75,7 @@ function Content() {
       report={report.data}
       earlier={earlier.data}
       person={profileDetails(profile)}
-      generatedOn={new Date().toLocaleDateString(getIntlTag(), dateOptions)}
+      generatedOn={formatShortLocalDate(new Date())}
       firstName={profile?.name}
       onPrint={() => window.print()}
       onPaged={printOnce}

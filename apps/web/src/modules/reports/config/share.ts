@@ -1,6 +1,5 @@
-import { getIntlTag, getT } from "@/common/hooks/use-locale";
-
-const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
+import { getT } from "@/common/hooks/use-locale";
+import { formatShortLocalDate } from "@/common/utils/date";
 
 export function shareUrl(origin: string, token: string) {
   return `${origin}/share/${token}`;
@@ -13,7 +12,7 @@ export function whatsAppLink(url: string) {
 
 /** Writes the day a link ends, in the reader's own time zone, because the end is an instant and not a plain date. */
 export function shareDate(instant: string) {
-  return new Date(instant).toLocaleDateString(getIntlTag(), dateOptions);
+  return formatShortLocalDate(instant);
 }
 
 export function openedText(openCount: number, lastOpenedAt: string | null) {
