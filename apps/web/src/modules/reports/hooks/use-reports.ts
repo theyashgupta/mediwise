@@ -49,11 +49,14 @@ export function useReports(profileId: string | undefined) {
   });
 }
 
+let reportListRun = 0;
+
 export function useAllReports(profileId: string | undefined) {
   const query = useQuery({
     queryKey: ["reports", "list", profileId, "all"],
     queryFn: async ({ client, queryKey }) => {
       if (!profileId) return { items: [], complete: true };
+      const run = ++reportListRun;
       let page = await getReports(profileId);
       const result = { items: [...page.items], complete: true };
       const cached = client.getQueryData<typeof result>(queryKey);
@@ -63,7 +66,7 @@ export function useAllReports(profileId: string | undefined) {
           page = cached?.complete
             ? await getReports(profileId, cursor)
             : await client.fetchQuery({
-                queryKey: [...queryKey, cursor],
+                queryKey: [...queryKey, run, cursor],
                 queryFn: () => getReports(profileId, cursor),
                 retry: client.getDefaultOptions().queries?.retry ?? 3,
                 staleTime: 0,

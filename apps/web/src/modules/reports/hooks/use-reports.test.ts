@@ -99,3 +99,49 @@ test("a retry loads both reports when page two fails once", async () => {
     queryClient.setDefaultOptions(defaults);
   }
 });
+
+test("invalidating reports requests page two again and keeps the newer answer", async () => {
+  const first = { id: "00000000-0000-4000-8000-000000000123", status: "done" };
+  const older = { id: "00000000-0000-4000-8000-000000000124", status: "done", title: "Old" };
+  const updated = { ...older, title: "Updated" };
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let pageTwoRequests = 0;
+  fakeNetwork({
+    "GET /reports": async ({ path }) => {
+      if (!new URL(path, window.location.origin).searchParams.has("cursor")) {
+        return { items: [first], nextCursor: "older-reports" };
+      }
+      pageTwoRequests += 1;
+      if (pageTwoRequests === 1) return new Response(null, { status: 500 });
+      if (pageTwoRequests === 2) {
+        await held;
+        return { items: [older], nextCursor: null };
+      }
+      return { items: [updated], nextCursor: null };
+    },
+  });
+  const { result, rerender } = renderHook(() => useAllReports(selfProfile.id), {
+    wrapper: ({ children }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
+  });
+  await waitFor(() => expect(result.current.data).toEqual([first]));
+
+  const retry = result.current.refetch();
+  await waitFor(() => expect(pageTwoRequests).toBe(2));
+  const refresh = queryClient.invalidateQueries({ queryKey: ["reports"] });
+  try {
+    await waitFor(() => expect(pageTwoRequests).toBe(3));
+    await waitFor(() => expect(result.current.data).toEqual([first, updated]));
+  } finally {
+    await act(async () => {
+      release();
+      await Promise.all([retry, refresh]);
+    });
+  }
+  rerender();
+  expect(result.current.data).toEqual([first, updated]);
+  expect(result.current.failed).toBe(false);
+});
