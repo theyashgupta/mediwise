@@ -48,8 +48,9 @@ It also requires `perf` and Android when `changes` selects them. iOS runs indepe
 mobile or iOS workflow changes, nightly and by hand.
 
 The only required check is `check`. Its final step validates the current pull request title
-against Conventional Commits. Changing the title on a ready pull request starts a full run.
-Other edits and all draft edits leave active checks and previous results intact.
+against Conventional Commits. Every edit to a ready pull request cancels the current run and
+starts a full run. This includes changes to the title, body or base branch.
+Draft edits run no jobs and leave active checks running.
 
 | Step      | What it enforces                                                                               |
 | - | - |

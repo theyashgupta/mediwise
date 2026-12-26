@@ -207,17 +207,10 @@ test("Android runs by request, on matching main pushes and through the PR workfl
   ]);
 });
 
-const ignoredEdit =
-  "github.event.action == 'edited' && " +
-  "(github.event.pull_request.draft || !github.event.changes.title)";
-const titleGuard = "(github.event.action != 'edited' || github.event.changes.title)";
-const readyJob = `    if: >-
-      \${{ !github.event.pull_request.draft &&
-      ${titleGuard} }}`;
-const staticIf = `    if: >-
-      github.event.action != 'edited' ||
-      (github.event.changes.title && !github.event.pull_request.draft)`;
+const ignoredEdit = "github.event.action == 'edited' && github.event.pull_request.draft";
+const staticIf = "    if: github.event.action != 'edited' || !github.event.pull_request.draft";
 const ready = "${{ !github.event.pull_request.draft }}";
+const readyJob = `    if: ${ready}`;
 const shardFlag = "--shard=${{ env.SHARD }}/2";
 
 test.each([
@@ -305,11 +298,12 @@ test.each([
 
 function expectChecks(workflow) {
   expect(workflow).not.toMatch(/^ {2}check:|^ {4}name: check$/m);
+  expect(workflow).not.toContain("changes.title");
   const lint = block(workflow, "static").split("\n    runs-on:")[0];
-  expect(lint.replace(/\n +/g, " ")).toBe(
-    staticIf.replace(/\n +/g, " ") +
-      ` name: >- \${{ ${ignoredEdit} && 'lint-skipped' || 'lint-and-test' }}`,
-  );
+  expect(lint).toBe(`${staticIf}
+    name: >-
+      \${{ ${ignoredEdit} &&
+      'lint-skipped' || 'lint-and-test' }}`);
   for (const job of ["e2e_1", "e2e_2", "changes"]) {
     expect(block(workflow, job).startsWith(`${readyJob}\n`)).toBe(true);
   }
@@ -332,19 +326,20 @@ function expectChecks(workflow) {
     secrets: inherit`);
 }
 
-test("only title edits on ready pull requests start checks after an edit", () => {
+test("every edit to a ready pull request starts checks and draft edits run no jobs", () => {
   expectChecks(check);
   for (const job of ["e2e_1", "e2e_2", "changes"]) {
     const header = `${job}:\n${readyJob}`;
     rejectsChanges(check, expectChecks, [
-      [header, header.replace("!github.event.pull_request.draft &&", "")],
-      [header, header.replace(titleGuard, "true")],
+      [header, header.replace(ready, "true")],
+      [header, header.replace("draft }}", "draft && github.event.changes.title }}")],
     ]);
   }
   rejectsChanges(check, expectChecks, [
     [staticIf, ""],
-    [staticIf, staticIf.replace(" && !github.event.pull_request.draft", "")],
-    [staticIf, staticIf.replace("github.event.changes.title && ", "")],
+    [staticIf, staticIf.replace(" || !github.event.pull_request.draft", "")],
+    [staticIf, "$& && github.event.changes.title"],
+    [`${ignoredEdit} &&\n`, "github.event.action == 'edited' &&\n"],
     ["'lint-skipped'", "'lint-and-test'"],
     ["  static:", "  check:\n  static:"],
     ["lint-and-test", "check"],
@@ -449,7 +444,8 @@ test("only PR updates cancel previous checks and every job propagates failure", 
   const verify = (workflow) => expectCheckPolicy(workflow, suffix);
   verify(check);
   rejectsChanges(check, verify, [
-    ["'-edit'", "''"],
+    [suffix.replace("{{ ", "{{\n    "), ""],
+    [ignoredEdit, "github.event.action == 'edited'"],
     ["github.event_name == 'pull_request' && github.ref || github.sha", "github.ref"],
     [`- run: pnpm e2e ${shardFlag}`, "$&\n        continue-on-error: true"],
     ["- run: pnpm perf", "- continue-on-error: true\n        run: pnpm perf"],
@@ -489,14 +485,10 @@ function expectGate(workflow) {
   const gate = block(workflow, "gate");
   const needs = gate.match(/^ {4}needs: \[(.+)\]$/m);
   expect(needs?.[1].split(", ").sort()).toEqual([...guards].sort());
-  expect(gate.split("\n    runs-on:")[0]).toBe(`    name: >-
-      \${{ (github.event.pull_request.draft && 'check-draft') ||
-      (github.event.action == 'edited' && !github.event.changes.title && 'check-skipped') ||
-      'check' }}
+  const name = "${{ github.event.pull_request.draft && 'check-draft' || 'check' }}";
+  expect(gate.split("\n    runs-on:")[0]).toBe(`    name: ${name}
     needs: [${needs[1]}]
-    if: >-
-      always() && github.event_name == 'pull_request' && !github.event.pull_request.draft &&
-      ${titleGuard}`);
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft`);
   const steps = gate.split(/^ {6}- /m).slice(1);
   expect(steps).toEqual([expect.stringMatching(/^shell: bash\n/), titleStep]);
   const step = findStep(gate, "shell: bash");
@@ -512,7 +504,6 @@ test("only ready pull requests report the check gate after all guards finish", (
   expectGate(check);
   rejectsChanges(check, expectGate, [
     ["'check-draft'", "'check'"],
-    ["'check-skipped'", "'check'"],
     ["  gate:", "  gate:\n    permissions: read-all"],
     [`      - ${titleStep}`, ""],
     [titleStep, `${titleStep}\n        if: false`],
@@ -524,7 +515,7 @@ test("only ready pull requests report the check gate after all guards finish", (
     ["  gate:", "  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 0\n  gate:"],
     ["always() && ", ""],
     ["'pull_request' && !github.event.pull_request.draft", "'pull_request'"],
-    [`${titleGuard}\n    runs-on:`, "true\n    runs-on:"],
+    ["always() && ", "always() && github.event.changes.title && "],
     ["needs.static.result", "needs.changes.result"],
     ["WEB: ${{ needs.changes.outputs.web", "WEB: ${{ needs.changes.outputs.android"],
     ["BUILD_ANDROID:", "BUILD:"],

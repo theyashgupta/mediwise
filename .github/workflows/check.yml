@@ -9,22 +9,18 @@ on:
         value: ${{ jobs.changes.outputs.deploy }}
 
 # A new commit on a pull request cancels the run of the commit before it. Each main commit keeps its run.
-# Ignored edits must leave the current check running.
+# Draft edits must leave the current check running.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}${{
-    github.event.action == 'edited' &&
-    (github.event.pull_request.draft || !github.event.changes.title) && '-edit' || '' }}
+    github.event.action == 'edited' && github.event.pull_request.draft && '-edit' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static:
-    if: >-
-      github.event.action != 'edited' ||
-      (github.event.changes.title && !github.event.pull_request.draft)
+    if: github.event.action != 'edited' || !github.event.pull_request.draft
     name: >-
-      ${{ github.event.action == 'edited' &&
-      (github.event.pull_request.draft || !github.event.changes.title) &&
+      ${{ github.event.action == 'edited' && github.event.pull_request.draft &&
       'lint-skipped' || 'lint-and-test' }}
     runs-on: ubuntu-latest
     steps:
@@ -47,9 +43,7 @@ jobs:
 
   # Use two jobs because rerunning one matrix shard can hide a failure in the other.
   e2e_1:
-    if: >-
-      ${{ !github.event.pull_request.draft &&
-      (github.event.action != 'edited' || github.event.changes.title) }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -105,9 +99,7 @@ jobs:
           retention-days: 14
 
   e2e_2:
-    if: >-
-      ${{ !github.event.pull_request.draft &&
-      (github.event.action != 'edited' || github.event.changes.title) }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -117,9 +109,7 @@ jobs:
 
   # The perf job runs on a pull request only when the change can move a Lighthouse number.
   changes:
-    if: >-
-      ${{ !github.event.pull_request.draft &&
-      (github.event.action != 'edited' || github.event.changes.title) }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     outputs:
       web: ${{ steps.diff.outputs.web }}
@@ -223,14 +213,9 @@ jobs:
 
   gate:
     # GitHub treats skipped jobs as passing, so a skipped gate needs another name.
-    name: >-
-      ${{ (github.event.pull_request.draft && 'check-draft') ||
-      (github.event.action == 'edited' && !github.event.changes.title && 'check-skipped') ||
-      'check' }}
+    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}
     needs: [changes, static, e2e_1, e2e_2, perf, android]
-    if: >-
-      always() && github.event_name == 'pull_request' && !github.event.pull_request.draft &&
-      (github.event.action != 'edited' || github.event.changes.title)
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - shell: bash

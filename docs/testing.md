@@ -185,15 +185,13 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 
 ### In CI
 
-`check.yml` runs when a pull request opens, reopens, gets a new commit, becomes ready for review
-or changes its title.
+`check.yml` runs when a pull request opens, reopens, gets a new commit or becomes ready for review.
 
-- A title change on a ready pull request starts a full run. Other edits and all draft edits
-  run no jobs. They use a separate concurrency group so they leave active checks running.
-  The skipped jobs use `lint-skipped` and either `check-draft` or `check-skipped`.
-  These names preserve the previous results for `lint-and-test` and `check`.
-- When a draft opens, reopens or gets a new commit, only `lint-and-test` runs.
-  It runs `pnpm check` and `pnpm size`. The skipped gate uses `check-draft`.
+- Every edit to a ready pull request cancels the current run and starts a full run.
+  This includes changes to the title, body or base branch.
+- Draft edits run no jobs and leave active checks running.
+  When a draft opens, reopens or gets a new commit, only `lint-and-test` runs.
+  It runs `pnpm check` and `pnpm size`.
 - On ready pull requests, main pushes and deploy calls, `lint-and-test` runs `pnpm check:static`
   and `pnpm size`. The static checks include the mobile and config tests.
 - `e2e_1` and `e2e_2` split the Playwright tests. Each starts its own Supabase, installs Chromium
