@@ -1,9 +1,10 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { db } from "../../db/client.js";
-import { assistantQuestions, creditsLedger, profiles, reports } from "../../db/schema.js";
-import { pauseReport } from "../reports/index.js";
+import { assistantQuestions, creditsLedger, jobs, profiles, reports } from "../../db/schema.js";
+import { giveConsents } from "../consents/index.js";
+import { failReport, pauseReport, retryReport } from "../reports/index.js";
 import { findCreditUsage, insertGrant } from "./credits.repo.js";
 import {
   assertCanAddReport,
@@ -15,7 +16,7 @@ import {
   takeQuestionPack,
 } from "./credits.service.js";
 
-async function newReport(userId: string, status: "done" | "queued" = "done") {
+async function newReport(userId: string, status: "done" | "draft" | "queued" = "done") {
   const [profile] = await db
     .insert(profiles)
     .values({ ownerUserId: userId, name: "Test", relation: "self", ancestry: "south_asian" })
@@ -133,21 +134,104 @@ test("a user can spend the last credit on a question pack after a charged report
   expect(await takeQuestionPack(userId)).toEqual({ credits: 0, questionsLeft: 25 });
 });
 
+async function expectDailyPlaces(userId: string, places: number, waiting: number) {
+  const usage = await findCreditUsage(userId);
+  expect(usage.waiting).toBe(waiting);
+  expect(usage.readsToday + usage.waiting).toBe(places);
+
+  for (let i = places; i < 4; i++) {
+    await chargeReport(await newReport(userId));
+  }
+  await expect(findCreditUsage(userId).then(assertCanAddReport)).resolves.toBeUndefined();
+  await newReport(userId, "queued");
+  await expect(findCreditUsage(userId).then(assertCanAddReport)).rejects.toMatchObject({
+    status: 429,
+  });
+}
+
+async function failedReport() {
+  const userId = randomUUID();
+  await giveConsents(userId, ["health_data"]);
+  await insertGrant(userId, 6, "test grant");
+  const reportId = await newReport(userId, "queued");
+  onTestFinished(async () => {
+    await db.delete(jobs).where(eq(jobs.userId, userId));
+  });
+  await chargeReport(reportId, "job");
+  await failReport(reportId, new Error("Read failed"));
+  expect(await getCreditBalance(userId)).toBe(6);
+  return { userId, reportId };
+}
+
+test("a refunded failure still uses one daily place before retry", async () => {
+  const { userId } = await failedReport();
+  await expectDailyPlaces(userId, 1, 0);
+});
+
+test("a requeued report reserves one credit and uses one daily place", async () => {
+  const { userId, reportId } = await failedReport();
+  await retryReport(userId, reportId);
+  expect(await getCreditBalance(userId)).toBe(6);
+  await expectDailyPlaces(userId, 1, 1);
+});
+
+test("charging a retried report again uses one credit and one daily place", async () => {
+  const { userId, reportId } = await failedReport();
+  await retryReport(userId, reportId);
+  await chargeReport(reportId, "job");
+  expect(await getCreditBalance(userId)).toBe(5);
+  await expectDailyPlaces(userId, 1, 0);
+});
+
+test("two failures and retries of one report use one daily place", async () => {
+  const { userId, reportId } = await failedReport();
+  await retryReport(userId, reportId);
+  await chargeReport(reportId, "job");
+  await failReport(reportId, new Error("Read failed again"));
+  await retryReport(userId, reportId);
+  expect(await getCreditBalance(userId)).toBe(6);
+  await expectDailyPlaces(userId, 1, 1);
+});
+
+test("a paused report charged over 24 hours ago uses no daily place", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 7, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+  await pauseReport(reportId);
+  await db
+    .update(creditsLedger)
+    .set({ createdAt: sql`now() - interval '25 hours'` })
+    .where(eq(creditsLedger.reportId, reportId));
+  await expectDailyPlaces(userId, 0, 0);
+});
+
+test.each(["draft", "queued"] as const)(
+  "an uncharged %s report uses one daily place",
+  async (status) => {
+    const userId = randomUUID();
+    await insertGrant(userId, 6, "test grant");
+    await newReport(userId, status);
+    await expectDailyPlaces(userId, 1, 1);
+  },
+);
+
+test("deleting a report charged today keeps its daily place", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 6, "test grant");
+  const reportId = await newReport(userId);
+  await chargeReport(reportId);
+  await db.delete(reports).where(eq(reports.id, reportId));
+  await expectDailyPlaces(userId, 1, 0);
+});
+
 test("a charged and paused report counts once toward the daily limit of five reports", async () => {
   const userId = randomUUID();
   await insertGrant(userId, 6, "test grant");
   const reportId = await newReport(userId, "queued");
   await chargeReport(reportId, "job");
   await pauseReport(reportId);
-  for (let i = 0; i < 3; i++) {
-    await chargeReport(await newReport(userId));
-  }
-
-  await expect(findCreditUsage(userId).then(assertCanAddReport)).resolves.toBeUndefined();
-  await newReport(userId, "queued");
-  await expect(findCreditUsage(userId).then(assertCanAddReport)).rejects.toMatchObject({
-    status: 429,
-  });
+  await expectDailyPlaces(userId, 1, 0);
 });
 
 test("a charged report leaves the last credit available while it is still queued", async () => {

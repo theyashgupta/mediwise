@@ -129,15 +129,24 @@ export const expiredDraft = sql<boolean>`(
 
 /** Only reports without a held debit reserve credit. Draft age uses the statement clock after the lock wait. */
 export async function findCreditUsage(userId: string, tx: Pick<Tx, "select">) {
+  const recentUpload = sql`${creditsLedger.reason} = 'upload' and ${creditsLedger.createdAt} > now() - interval '1 day'`;
   const [ledger] = await tx
     .select({
       balance,
-      readsToday: sql<number>`(count(*) filter (where ${creditsLedger.reason} = 'upload' and ${creditsLedger.createdAt} > now() - interval '1 day'))::int`,
+      uploadedToday: sql<number>`(count(distinct ${creditsLedger.reportId}) filter (where ${recentUpload}))::int`,
     })
     .from(creditsLedger)
     .where(eq(creditsLedger.userId, userId));
   const [waiting] = await tx
-    .select({ count: sql<number>`count(*)::int` })
+    .select({
+      count: sql<number>`count(*)::int`,
+      uploadedToday: sql<number>`(count(*) filter (where exists (
+        select 1 from ${creditsLedger}
+        where ${creditsLedger}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")}
+          and ${creditsLedger.userId} = ${userId}
+          and ${recentUpload}
+      )))::int`,
+    })
     .from(reports)
     .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(
@@ -154,7 +163,7 @@ export async function findCreditUsage(userId: string, tx: Pick<Tx, "select">) {
     );
   return {
     balance: ledger?.balance ?? 0,
-    readsToday: ledger?.readsToday ?? 0,
+    readsToday: (ledger?.uploadedToday ?? 0) - (waiting?.uploadedToday ?? 0),
     waiting: waiting?.count ?? 0,
   };
 }
