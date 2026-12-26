@@ -110,8 +110,8 @@ const studyClasses = new Set<PageClass>([
  * Upload redacted files before saving classes so a crash cannot falsely mark identity pages removed.
  *
  * @remarks
- * Reuse classes on retries to avoid extra calls. Explicit reclassification updates surviving pages only and
- * cannot restore removed pages.
+ * Run the first classification alone so parallel calls can reuse its cached prompt.
+ * Reclassification updates surviving pages only and cannot restore removed pages.
  */
 async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boolean) {
   const known = new Set(await repo.listProfileFileHashes(report.profileId, report.id));
@@ -121,25 +121,20 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
   const studyFiles: { fileId: string; pages: StudyPage[] }[] = [];
   const films: string[] = [];
   let duplicates = report.files.filter((file) => file.skipReason === "duplicate").length;
-  for (const file of report.files.filter((stored) => !stored.skipReason)) {
-    const raw = await download(file.storagePath);
-    const pages = await readPages(await readableFile(file.mime, raw));
+  type PreparedFile = {
+    file: StoredReport["files"][number];
+    raw: Buffer;
+    sha256: string;
+    pages: ReportPage[];
+  };
+
+  async function classifyFile({ file, raw, sha256, pages }: PreparedFile) {
     let classes: PageClass[] | undefined = file.pageClasses?.filter(
       (pageClass) => pageClass !== "identity_document",
     );
     let uploadedIndexes = file.pageClasses?.flatMap((pageClass, index) =>
       pageClass === "identity_document" ? [] : [index],
     );
-    const sha256 = file.sha256 ?? createHash("sha256").update(raw).digest("hex");
-    if (!file.pageClasses) {
-      if (known.has(sha256)) {
-        await repo.updateReportFile(file.id, { sha256, skipReason: "duplicate" });
-        await drainStorageDeletions();
-        duplicates++;
-        continue;
-      }
-      known.add(sha256);
-    }
     if (!file.pageClasses || reclassify) {
       const fresh = await classifyPages(pages, usage);
       let next = 0;
@@ -153,7 +148,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
       if (kept.length === 0) {
         await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
         await drainStorageDeletions();
-        continue;
+        return;
       }
       const rewritten = kept.length < fresh.length;
       if (rewritten) {
@@ -165,7 +160,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
           await queueStorageDeletion(file.storagePath);
           await drainStorageDeletions();
         }
-        continue;
+        return;
       }
       classes = fresh;
       uploadedIndexes ??= fresh.map((_, index) => index);
@@ -175,14 +170,52 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
       const pageIndex = uploadedIndexes?.[index];
       return pageClass && pageIndex !== undefined ? [{ page, pageClass, pageIndex }] : [];
     });
-    const labPages = sorted.filter(({ pageClass }) => pageClass === "lab_panel");
-    lab.push(...labPages.map(({ page }) => page));
-    labFiles.push(...labPages.map(() => file.id));
-    const study = sorted.filter(({ pageClass }) => studyClasses.has(pageClass));
-    if (study.length > 0) studyFiles.push({ fileId: file.id, pages: study });
-    if (sorted.length > 0 && sorted.every(({ pageClass }) => pageClass === "raw_image")) {
-      films.push(file.id);
+    return { fileId: file.id, sorted };
+  }
+
+  const files = report.files.filter((file) => !file.skipReason);
+  let batchSize = 1;
+  for (let offset = 0; offset < files.length; ) {
+    const batch = files.slice(offset, offset + batchSize);
+    offset += batch.length;
+    const prepared: PreparedFile[] = [];
+    let failure: { error: unknown } | undefined;
+    try {
+      for (const file of batch) {
+        const raw = await download(file.storagePath);
+        const sha256 = file.sha256 ?? createHash("sha256").update(raw).digest("hex");
+        if (!file.pageClasses) {
+          if (known.has(sha256)) {
+            await repo.updateReportFile(file.id, { sha256, skipReason: "duplicate" });
+            await drainStorageDeletions();
+            duplicates++;
+            continue;
+          }
+          known.add(sha256);
+        }
+        const pages = await readPages(await readableFile(file.mime, raw));
+        prepared.push({ file, raw, sha256, pages });
+      }
+    } catch (error) {
+      failure = { error };
     }
+
+    const results = await Promise.allSettled(prepared.map(classifyFile));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      if (!result.value) continue;
+      const { fileId, sorted } = result.value;
+      const labPages = sorted.filter(({ pageClass }) => pageClass === "lab_panel");
+      lab.push(...labPages.map(({ page }) => page));
+      labFiles.push(...labPages.map(() => fileId));
+      const study = sorted.filter(({ pageClass }) => studyClasses.has(pageClass));
+      if (study.length > 0) studyFiles.push({ fileId, pages: study });
+      if (sorted.length > 0 && sorted.every(({ pageClass }) => pageClass === "raw_image")) {
+        films.push(fileId);
+      }
+    }
+    if (failure) throw failure.error;
+    if (prepared.some(({ file }) => !file.pageClasses || reclassify)) batchSize = 4;
   }
   if (lab.length + studyFiles.length + films.length === 0) {
     if (duplicates === report.files.length) {
