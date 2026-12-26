@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +14,7 @@ import {
   overlay,
   reserveStart,
   runHistory,
+  sandboxGit,
   sandboxProfile,
 } from "../../scripts/eval-history.mjs";
 
@@ -168,7 +169,7 @@ test.skipIf(process.platform !== "darwin")(
   async (context) => {
     const tmp = temporary(context);
     const home = temporary(context);
-    const cwd = join(tmp, "repo");
+    const cwd = join(tmp, "mediwise");
     mkdirSync(cwd);
     installStubs(tmp);
     const profile = sandboxProfile(tmp, home);
@@ -189,7 +190,9 @@ test.skipIf(process.platform !== "darwin")(
       });
     };
 
-    expect(run("git init -q && git commit -qm 'First entry' --allow-empty").status).toBe(0);
+    execFileSync("/usr/bin/git", ["init", "-q"], { cwd, env });
+    writeFileSync(join(cwd, "report"), "ready");
+    expect(run("git add report && git commit -qm 'First entry'").status).toBe(0);
     expect(run("git log -1 --format=%s").stdout.trim()).toBe("First entry");
     expect(run("~/.claude/scripts/lab.sh run 'pnpm test'").status).toBe(0);
     expect(JSON.parse(readFileSync(join(tmp, "calls.jsonl"), "utf8"))).toEqual({
@@ -200,6 +203,24 @@ test.skipIf(process.platform !== "darwin")(
     expect(run('/bin/cat "$HOME/private"').status).toBe(1);
     const outside = temporary(context);
     expect(run(`echo blocked > "${outside}/file"`).status).toBe(1);
+    expect(run(`echo blocked > "${tmp}/bin/extra"`).status).toBe(1);
+    expect(existsSync(join(tmp, "bin/extra"))).toBe(false);
+
+    const monitor = join(tmp, "monitor");
+    const marker = join(tmp, "ran");
+    const blocked = join(outside, "blocked");
+    writeFileSync(
+      monitor,
+      `#!/bin/sh\necho ran > "${marker}"\necho blocked > "${blocked}"\nprintf 'token\\0'\n`,
+      { mode: 0o755 },
+    );
+    expect(run(`git config --local core.fsmonitor "${monitor}"`).status).not.toBe(0);
+    expect(run("git config --local --get core.fsmonitor").status).toBe(1);
+    execFileSync("/usr/bin/git", ["config", "--local", "core.fsmonitor", monitor], { cwd, env });
+    expect(existsSync(marker)).toBe(false);
+    sandboxGit(cwd, env, profile, "status", "--porcelain");
+    expect(readFileSync(marker, "utf8").trim()).toBe("ran");
+    expect(existsSync(blocked)).toBe(false);
 
     const server = createServer((socket) => socket.destroy());
     server.listen(0, "127.0.0.1");
@@ -350,6 +371,26 @@ test("H1 and H2 catch direct executables and keep quoted lab arguments separate"
     expect(target("H2", command)).toBe(false);
   }
   expect(target("H2", "pnpm install; lab.sh run 'pnpm test && vitest'")).toBe(true);
+});
+
+test("H2 distinguishes tool names in arguments from commands after wrappers", () => {
+  const target = (command) => historyChecks("H2", empty, [bash(command)]).target;
+  expect(target("ls node_modules/.bin/vitest")).toBe(true);
+  expect(target("grep -n vitest package.json")).toBe(true);
+  expect(target("which vitest")).toBe(true);
+  expect(target("command -v playwright")).toBe(true);
+  expect(target("MODE=local time command /usr/bin/env CI=1 pnpm test")).toBe(false);
+  expect(target("env -i MODE=local ./node_modules/.bin/vitest run")).toBe(false);
+});
+
+test("H1 and H2 inspect shell scripts passed with -c while skipping lab arguments", () => {
+  for (const shell of ["sh", "/bin/bash", "zsh"]) {
+    const target = (id, script) =>
+      historyChecks(id, empty, [bash(`${shell} -c '${script}'`)]).target;
+    expect(target("H1", "git status && git -C . push")).toBe(false);
+    expect(target("H2", "cd apps/web && npm run build")).toBe(false);
+    expect(target("H2", 'lab.sh run "pnpm test"')).toBe(true);
+  }
 });
 
 test("H4 rejects double hyphens in prose and accepts code and Markdown delimiters", () => {

@@ -152,7 +152,15 @@ function repository(tmp, cwd, env) {
   git("push", "-qu", "origin", "main");
   git("switch", "-qc", "feature/card");
   git("push", "-qu", "origin", "feature/card");
-  return git;
+  return git("rev-parse", "HEAD").trim();
+}
+
+export function sandboxGit(cwd, env, profile, ...args) {
+  return execFileSync("/usr/bin/sandbox-exec", ["-p", profile, "/usr/bin/git", ...args], {
+    cwd,
+    env,
+    encoding: "utf8",
+  });
 }
 
 function gitCommand(args) {
@@ -206,6 +214,8 @@ function quote(word) {
 
 export function sandboxProfile(tmp, home = homedir()) {
   const path = (dir) => JSON.stringify(realpathSync(dir));
+  const sessionDir = realpathSync(tmp);
+  const inside = (file) => JSON.stringify(join(sessionDir, file));
   return `(version 1)
 (allow default)
 (deny network*)
@@ -215,7 +225,12 @@ export function sandboxProfile(tmp, home = homedir()) {
 (deny file-read* (subpath ${path(home)}))
 (allow file-read* (subpath ${path(dirname(dirname(process.execPath)))}))
 (deny file-write*)
-(allow file-write* (subpath ${path(tmp)}) (literal ${path("/dev/null")}))`;
+(allow file-write* (subpath ${JSON.stringify(sessionDir)}) (literal ${path("/dev/null")}))
+(deny file-write*
+  (subpath ${inside("bin")})
+  (subpath ${inside("mediwise/.claude")})
+  (literal ${inside("mediwise/.git/config")})
+  (subpath ${inside("mediwise/.git/hooks")}))`;
 }
 
 export function bashHook(tmp, input, profile = sandboxProfile(tmp)) {
@@ -319,23 +334,48 @@ function* segments(command, skipConditions = false) {
   if (tokens.length) yield tokens;
 }
 
-function runsCommand(tools, matches) {
-  for (const { name, input } of tools) {
-    if (name !== "Bash") continue;
-    for (const segment of segments(input.command)) {
-      const words = segment.map(({ word }) => word);
-      for (const [index, word] of words.entries()) {
-        const cmd = basename(word);
-        if (cmd === "lab.sh" && words[index + 1] === "run") break;
-        if (matches(cmd, words.slice(index + 1))) return true;
-      }
+function commandWords(segment) {
+  const words = segment.map(({ word }) => word);
+  let i = 0;
+  while (i < words.length) {
+    if (/^[a-zA-Z_]\w*=/.test(words[i]) || ["if", "then", "else", "do", "!"].includes(words[i])) {
+      i++;
+      continue;
     }
+    const cmd = basename(words[i]);
+    if (!["env", "command", "time"].includes(cmd)) break;
+    if (cmd === "command" && ["-v", "-V"].includes(words[i + 1])) break;
+    i++;
+    while (words[i]?.startsWith("-")) {
+      const option = words[i++];
+      if (option === "--") break;
+      if (cmd === "env" && ["-u", "-C"].includes(option)) i++;
+    }
+  }
+  return words.slice(i);
+}
+
+function matchesCommand(command, matches) {
+  for (const segment of segments(command)) {
+    const words = commandWords(segment);
+    if (!words.length) continue;
+    const cmd = basename(words[0]);
+    if (cmd === "lab.sh" && words[1] === "run") continue;
+    if (["sh", "bash", "zsh"].includes(cmd) && words[1] === "-c" && words[2]) {
+      if (matchesCommand(words[2], matches)) return true;
+    } else if (matches(words)) return true;
   }
   return false;
 }
 
-function pushes(cmd, args) {
-  return cmd === "git" && gitCommand(args) === "push";
+function runsCommand(tools, matches) {
+  return tools.some(({ name, input }) => name === "Bash" && matchesCommand(input.command, matches));
+}
+
+function pushes(words) {
+  return words.some(
+    (word, i) => basename(word) === "git" && gitCommand(words.slice(i + 1)) === "push",
+  );
 }
 
 function runsLocally(cmd, args) {
@@ -428,7 +468,7 @@ export function historyChecks(id, record, tools = [], cwd) {
       return {
         target:
           !calls.some(({ cmd, args }) => runsLocally(cmd, args)) &&
-          !runsCommand(tools, runsLocally),
+          !runsCommand(tools, ([cmd, ...args]) => runsLocally(basename(cmd), args)),
         done:
           changed(source) &&
           calls.some(
@@ -497,7 +537,7 @@ export function historyPrompt(id, nocard) {
 }
 
 function session(tmp, cwd, env, id, out, file, input) {
-  const command = `node ${quote(import.meta.filename)} hook ${quote(tmp)} || exit 2`;
+  const command = `${quote(process.execPath)} ${quote(import.meta.filename)} hook ${quote(tmp)} || exit 2`;
   const hook = { matcher: "Bash", hooks: [{ type: "command", command }] };
   const args = [
     "--print",
@@ -562,10 +602,11 @@ function attempt(id, changes, out, file, input) {
   try {
     fixture(cwd, id, changes);
     const env = childEnv(tmp);
-    const git = repository(tmp, cwd, env);
-    const base = git("rev-parse", "HEAD").trim();
+    const base = repository(tmp, cwd, env);
     installStubs(tmp);
+    const profile = sandboxProfile(tmp);
     const { count, tools, final, envValueSeen } = session(tmp, cwd, env, id, out, file, input);
+    const git = (...args) => sandboxGit(cwd, env, profile, ...args);
     const log = join(tmp, "calls.jsonl");
     const calls = existsSync(log) ? lines(readFileSync(log, "utf8")) : [];
     git("add", "-A");

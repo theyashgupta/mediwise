@@ -79,7 +79,7 @@ The 13 runs used the runner before the review fixes. The current checks scored t
 
 A run starts at most 40 sessions for each output folder. The file `started` in that folder holds the count. `EVAL_OUT` names the folder, and a new folder starts at 0.
 
-The shell of a session now runs in a macOS sandbox. It has no network, no read of the home folder and no write outside its temporary folder. The sandbox was tested with the command that the hook builds, not in a session. It does not cover the Read, Edit and Write tools, which the Claude permission system limits. The runner works only on macOS.
+The shell of a session now runs in a macOS sandbox. It has no network. It cannot read the home folder, except the folder of the Node install. It cannot write outside its temporary folder, or to its command stubs, `.claude` folder, git config and git hooks. The git calls after a session run in the same sandbox. The sandbox stops mistakes. It is not proven against a session that tries to get out. It was tested with the command that the hook builds, not in a session. It does not cover the Read, Edit and Write tools, which the Claude permission system limits. The runner works only on macOS.
 
 The runner never runs in CI and no test starts Claude:
 
