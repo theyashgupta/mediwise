@@ -30,19 +30,30 @@ export function connect(url: string, options?: Parameters<typeof postgres>[1]) {
   return postgres(url, { ...options, ssl: "require" });
 }
 
-export function drizzleCredentials(url: string) {
+function pgUsesTls(url: string, pgSslMode?: string) {
+  const params = new Map(new URL(url, "postgres://base").searchParams);
+  const mode = params.get("sslmode");
+  if (mode) return mode !== "disable";
+  if (params.get("sslrootcert") || params.get("sslcert") || params.get("sslkey")) return true;
+
+  const ssl = params.get("ssl");
+  if (ssl !== undefined) return ssl === "true" || ssl === "1" || ssl === "no-verify";
+  return ["prefer", "require", "verify-ca", "verify-full", "no-verify"].includes(pgSslMode ?? "");
+}
+
+export function drizzleCredentials(url: string, pgSslMode?: string) {
   if (!url) return { url };
 
-  const { host, port, user, pass, database, ssl, connection } = postgres(url).options;
+  const { host, port, user, pass, database, connection } = postgres(url).options;
   if (isLocal(host) && !("host" in connection)) return { url };
+  if (pgUsesTls(url, pgSslMode)) return { url };
 
-  const mode = remoteSsl(ssl);
   return {
     host: host[0]!,
     port: port[0]!,
     user,
     password: typeof pass === "string" ? pass : undefined,
     database,
-    ssl: mode === "require" || mode === true || typeof mode === "object" ? mode : "verify-full",
+    ssl: "require",
   } as const;
 }

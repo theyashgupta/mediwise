@@ -8,5 +8,5 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/db/schema.ts",
   out: "./src/db/migrations",
-  dbCredentials: drizzleCredentials(process.env.DATABASE_URL ?? ""),
+  dbCredentials: drizzleCredentials(process.env.DATABASE_URL ?? "", process.env.PGSSLMODE),
 });

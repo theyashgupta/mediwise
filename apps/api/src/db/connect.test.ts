@@ -1,7 +1,12 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { connect, drizzleCredentials } from "./connect.js";
 
 const remote = "postgres://test:test@db.example.com:5432/test";
+const file = encodeURIComponent(import.meta.filename);
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 test.each([
   "db.example.com",
@@ -45,8 +50,17 @@ test.each(["ssl=true", "sslmode=true"])("the client keeps verification for %s", 
   expect(connect(`${remote}?${query}`).options.ssl).toBe("true");
 });
 
-test.each(["ssl=true", "sslmode=true"])("Drizzle keeps verification for %s", (query) => {
-  expect(drizzleCredentials(`${remote}?${query}`)).toMatchObject({ ssl: "verify-full" });
+test.each([
+  ["?sslmode=require", "disable"],
+  ["?sslmode=require", "require"],
+  ["?sslmode=disable", "disable"],
+  ["?sslmode=disable", "require"],
+  ["", "disable"],
+  ["", "require"],
+])("the remote client requires TLS with query '%s' and environment mode %s", (query, mode) => {
+  vi.stubEnv("PGSSLMODE", mode);
+  vi.stubEnv("PGSSL", mode);
+  expect(connect(remote + query).options.ssl).toBe("require");
 });
 
 test("a remote host override requires TLS and keeps prepared statements off", () => {
@@ -88,9 +102,44 @@ test("Drizzle uses decoded credentials and requires TLS for a remote database", 
 });
 
 test.each([
-  ["disable", "require"],
-  ["verify-full", "verify-full"],
-  ["verify-ca", "verify-full"],
-])("Drizzle maps sslmode=%s to %s", (mode, expected) => {
-  expect(drizzleCredentials(`${remote}?sslmode=${mode}`)).toMatchObject({ ssl: expected });
+  "?sslmode=allow",
+  "?sslmode=prefer",
+  "?sslmode=require",
+  "?sslmode=verify-ca",
+  "?sslmode=verify-full",
+  "?sslmode=no-verify",
+  "?ssl=true",
+  "?ssl=1",
+  "?ssl=no-verify",
+  `?sslrootcert=${file}`,
+  `?sslcert=${file}`,
+  `?sslkey=${file}`,
+  "?%73slmode=require",
+  "?sslmode=disable&sslmode=require",
+  `?sslmode=&sslrootcert=${file}&ssl=false`,
+])("Drizzle keeps the remote URL when pg enables TLS for %s", (query) => {
+  const url = remote + query;
+  expect(drizzleCredentials(url)).toStrictEqual({ url });
+});
+
+test.each(["prefer", "require", "verify-ca", "verify-full", "no-verify"])(
+  "Drizzle keeps the remote URL when PGSSLMODE is %s",
+  (mode) => {
+    expect(drizzleCredentials(remote, mode)).toStrictEqual({ url: remote });
+  },
+);
+
+test.each([
+  ["", undefined],
+  ["?sslmode=disable", undefined],
+  ["?ssl=false", undefined],
+  [`?sslrootcert=${file}&sslmode=disable`, undefined],
+  ["?sslmode=require&sslmode=disable", undefined],
+  ["", "disable"],
+  ["?ssl=false", "require"],
+  ["?ssl=", "require"],
+])("Drizzle requires TLS by host for query '%s' and PGSSLMODE %s", (query, mode) => {
+  const credentials = drizzleCredentials(remote + query, mode);
+  expect(credentials).not.toHaveProperty("url");
+  expect(credentials).toMatchObject({ host: "db.example.com", ssl: "require" });
 });
