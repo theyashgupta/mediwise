@@ -58,8 +58,17 @@ export function useAllReports(profileId: string | undefined) {
       const result = { items: [...page.items], complete: true };
       const cached = client.getQueryData<typeof result>(queryKey);
       while (page.nextCursor !== null) {
+        const cursor = page.nextCursor;
         try {
-          page = await getReports(profileId, page.nextCursor);
+          page = cached?.complete
+            ? await getReports(profileId, cursor)
+            : await client.fetchQuery({
+                queryKey: [...queryKey, cursor],
+                queryFn: () => getReports(profileId, cursor),
+                retry: client.getDefaultOptions().queries?.retry ?? 3,
+                staleTime: 0,
+                gcTime: 0,
+              });
         } catch (error) {
           if (cached?.complete) throw error;
           result.complete = false;

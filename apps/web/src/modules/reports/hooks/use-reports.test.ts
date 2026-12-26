@@ -66,3 +66,36 @@ test("a failed second page on refetch keeps the complete list without a load err
   expect(result.current.data).toEqual([first, second]);
   expect(result.current.failed).toBe(false);
 });
+
+test("a retry loads both reports when page two fails once", async () => {
+  const first = { id: "00000000-0000-4000-8000-000000000123", status: "done" };
+  const second = { id: "00000000-0000-4000-8000-000000000124", status: "done" };
+  let failedOnce = false;
+  fakeNetwork({
+    "GET /reports": ({ path }) => {
+      if (!new URL(path, window.location.origin).searchParams.has("cursor")) {
+        return { items: [first], nextCursor: "older-reports" };
+      }
+      if (!failedOnce) {
+        failedOnce = true;
+        return new Response(null, { status: 500 });
+      }
+      return { items: [second], nextCursor: null };
+    },
+  });
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({
+    ...defaults,
+    queries: { ...defaults.queries, retry: 1, retryDelay: 0 },
+  });
+  try {
+    const { result } = renderHook(() => useAllReports(selfProfile.id), {
+      wrapper: ({ children }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+    await waitFor(() => expect(result.current.data).toEqual([first, second]));
+    expect(result.current.failed).toBe(false);
+  } finally {
+    queryClient.setDefaultOptions(defaults);
+  }
+});
