@@ -92,6 +92,20 @@ test.each([
   },
 );
 
+test("a 59-minute draft with missing files stays a draft without a job or ledger change", async () => {
+  const upload = await draft(59);
+  list.mockResolvedValue([]);
+  const before = await upload.ledger();
+  const response = await upload.confirm();
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({ title: "Some files did not finish uploading" });
+  const [row] = await db.select().from(reports).where(eq(reports.id, upload.id));
+  expect(row?.status).toBe("draft");
+  expect(await upload.queued()).toEqual([]);
+  expect(await upload.ledger()).toEqual(before);
+});
+
 test("a 59-minute draft confirms and queues one job", async () => {
   const upload = await draft(59);
   const response = await upload.confirm();
