@@ -10,11 +10,18 @@ import { giveConsents } from "../consents/index.js";
 import { reportsRoutes } from "./reports.routes.js";
 
 const list = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/storage.js", () => ({ list }));
+const createSignedUploadUrl = vi.hoisted(() =>
+  vi.fn(async () => ({ signedUrl: "https://storage.example/0.pdf" })),
+);
+vi.mock("../../lib/storage.js", () => ({
+  list,
+  createSignedUploadUrl,
+  remove: async () => {},
+}));
 
 const objects = [{ name: "0.pdf", metadata: { size: 1 } }];
 
-async function draft(minutes: 59 | 61) {
+async function draft(minutes: 0 | 59 | 61) {
   const userId = randomUUID();
   const profileId = randomUUID();
   const id = randomUUID();
@@ -55,6 +62,16 @@ async function draft(minutes: 59 | 61) {
 
   return {
     id,
+    create: () =>
+      app.request("/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileId,
+          files: [{ name: "report.pdf", mime: "application/pdf", size: 1 }],
+        }),
+      }),
+    remove: () => app.request(`/reports/${id}`, { method: "DELETE" }),
     confirm: () => app.request(`/reports/${id}/uploaded`, { method: "POST" }),
     ledger: () => db.select().from(creditsLedger).where(eq(creditsLedger.userId, userId)),
     queued: () => db.select().from(jobs).where(eq(jobs.userId, userId)),
@@ -65,6 +82,27 @@ async function draft(minutes: 59 | 61) {
         .where(eq(reports.id, id)),
   };
 }
+
+test("a fresh draft holds the only credit until deletion without changing the ledger", async () => {
+  const upload = await draft(0);
+  const before = await upload.ledger();
+
+  expect((await upload.create()).status).toBe(402);
+  expect((await upload.remove()).status).toBe(204);
+  expect((await upload.create()).status).toBe(201);
+  expect(await upload.ledger()).toEqual(before);
+});
+
+test("a failed upload URL leaves the only credit available for the next report", async () => {
+  const upload = await draft(0);
+  expect((await upload.remove()).status).toBe(204);
+  const before = await upload.ledger();
+  createSignedUploadUrl.mockRejectedValueOnce(new Error("Storage unavailable"));
+
+  expect((await upload.create()).status).toBe(500);
+  expect((await upload.create()).status).toBe(201);
+  expect(await upload.ledger()).toEqual(before);
+});
 
 test.each([
   { files: "complete", minutes: 61 },
