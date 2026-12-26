@@ -38,12 +38,18 @@ const panel: Anthropic.TextBlockParam = { type: "text", text: "Test panel!" };
 const textTokens = 22;
 
 test("callTool skips Anthropic when the daily cost read fails", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const error = new Error("Offline");
   edge.listUserJobsLastDay.mockRejectedValue(error);
   const usage = reportUsage();
   const read = () => callTool(recordTool, "Use record.", [panel], usage.extract);
 
-  await expect(withJobRead("owner", usage, read)).rejects.toBe(error);
+  const failed = expect(withJobRead("owner", usage, read)).rejects.toBe(error);
+  await vi.runAllTimersAsync();
+  await failed;
   expect(edge.create).not.toHaveBeenCalled();
 });
 
