@@ -6,7 +6,7 @@ For website and CMS tests, see the private repository `theyashgupta/mediwise-sit
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
-| Unit | `pnpm --filter <package> test` | Vitest in one package, with rendered page tests for the web. Typecheck and lint run only in CI, in the `check` job. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
+| Unit | `pnpm --filter <package> test` | Vitest in one package, with rendered page tests for the web. Typecheck and lint run only in CI, in the `lint-and-test` job. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
 | Coverage | `pnpm coverage` | The unit tests again with V8 coverage. It prints a summary per package and fails below the package threshold. |
 | Database | `pnpm test:db` | The SQL in `apps/api` against a real Postgres: credits ledger, purchases, question packs and questions left, the Claude spend cap with assistant questions, and the history queries (earlier values, same-day order, trends, compare, retests). |
 | End-to-end | `pnpm e2e` | The main flow in a real browser, against a local Supabase and the real API and web. |
@@ -243,7 +243,9 @@ Update the baseline only when the growth is necessary, or when a chunk is new, r
 
 ## Performance budgets
 
-`pnpm perf` runs `apps/e2e/perf/budgets.spec.ts` with `apps/e2e/playwright.perf.config.ts`. The CI `perf` job runs it in parallel with the `e2e` job, after the `check` job.
+`pnpm perf` runs `apps/e2e/perf/budgets.spec.ts` with `apps/e2e/playwright.perf.config.ts`.
+When `changes` selects `perf`, it can run alongside `e2e` and `lint-and-test`.
+On ready pull requests, the `check` gate waits for the `perf` result.
 
 - It needs the local Supabase of the e2e suite (`supabase start --workdir apps/e2e`). The API is the same as in `pnpm e2e`: `CLAUDE_STUB=true` and no Claude key.
 - It builds the web app for production. `apps/e2e/perf/serve.ts` serves it with gzip on port 5174. A dev server or an uncompressed build gives scores that are too low.

@@ -160,7 +160,7 @@ You need Node 24, pnpm 11, poppler (`brew install poppler` or `apt-get install p
    pnpm --filter @mediwise/api credits:grant you@example.com 5 "local dev"
    ```
 
-GitHub CI runs the typecheck, the lint and the other static checks in the `check` job of each pull request. Do not run them on your machine. To run the tests of one package, use for example `pnpm --filter @mediwise/api test`. On a machine with 8 GB of RAM, do not run the tests and `pnpm dev` at the same time.
+GitHub CI runs the typecheck, the lint and the other static checks in the `lint-and-test` job of each pull request. Do not run them on your machine. To run the tests of one package, use for example `pnpm --filter @mediwise/api test`. On a machine with 8 GB of RAM, do not run the tests and `pnpm dev` at the same time.
 
 The extraction eval runs the real pipeline on the two sample reports and compares the result with their golden files. It calls Claude and stops before it spends 1 USD.
 

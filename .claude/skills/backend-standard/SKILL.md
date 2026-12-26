@@ -114,6 +114,6 @@ export async function findReportById(ownerUserId: string, id: string) {
 
 ## Before you report done
 
-- `pnpm --filter @mediwise/api test` passes. After the pull request opens, the CI `check` job passes.
+- `pnpm --filter @mediwise/api test` passes. After the pull request opens, the CI `lint-and-test` job passes.
 - Every new route validates its input and sits behind `auth` unless listed public.
 - Every new error path returns a problem body.

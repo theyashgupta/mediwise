@@ -18,8 +18,8 @@ See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
 ## Commands
 
 - `pnpm dev` - api and web together. `pnpm build`, `pnpm format`.
-- Static checks (Prettier check, typecheck, lint, deadcode, comment ratchet) run only in GitHub CI, in the `check` job of the pull request. Never run `pnpm check` or a static check on a machine.
-- Before you report done, run the tests of the packages that you changed: `pnpm --filter <package> test`. Yash's agents run them on the lab Mac. After the pull request opens, read the `check` job.
+- Static checks (Prettier check, typecheck, lint, deadcode, comment ratchet) run only in GitHub CI, in the `lint-and-test` job of the pull request. Never run `pnpm check` or a static check on a machine.
+- Before you report done, run the tests of the packages that you changed: `pnpm --filter <package> test`. Yash's agents run them on the lab Mac. After the pull request opens, read the `lint-and-test` job.
 - `pnpm eval:mapping` - maps the printed test names of every PDF in `~/Work/mediwise-samples` by alias. No Claude call, no cost.
 - `pnpm eval:extraction [sample.pdf]` - runs the real read pipeline on the made-up samples in `apps/api/fixtures/golden` and on the real ones in `~/Work/mediwise-samples/golden` (never in the repo), and prints each difference and the cost. It calls Claude and stops before it can pass $1. Never run it in CI.
 - `pnpm eval:findings [runs] [model] [reportId]` - writes the findings of every done report in the database `runs` times (default 3) and prints the first-try pass rate, the rejection reasons, the findings cost and whether each run kept the same set. It reads stored visits, so it pays for no extraction. It calls Claude and stops past $1. Never run it in CI.

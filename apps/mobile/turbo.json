@@ -13,6 +13,7 @@
         "$TURBO_ROOT$/.github/workflows/pr-title.yml",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/apps/*/package.json",
+        "$TURBO_ROOT$/apps/api/vitest.coverage.config.ts",
         "$TURBO_ROOT$/packages/*/package.json",
         "$TURBO_ROOT$/apps/web/public/sw.js",
         "$TURBO_ROOT$/apps/web/public/_headers"

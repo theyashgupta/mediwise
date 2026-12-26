@@ -38,7 +38,9 @@ Copy the env files with `cp`. Do not paste their values into an issue, a commit 
 
 ## The check gate
 
-The `check` job in GitHub CI runs `pnpm check` on every pull request and on every push to `main`. Static checks run only there, so do not run them on your machine.
+Read `lint-and-test` for static results on every pull request and push to `main`. Static checks run only in CI, so do not run them on your machine.
+
+Drafts run `pnpm check`. Ready pull requests and main pushes split unit tests between `pnpm check:static` in `lint-and-test` and `pnpm coverage` in `e2e`. The `check` gate on ready pull requests waits for both jobs and the other [CI checks](docs/testing.md#in-ci).
 
 | Step      | What it enforces                                                                               |
 | - | - |
@@ -54,7 +56,7 @@ pnpm --filter @mediwise/api test
 
 Run `pnpm format` before you commit. On a machine with 8 GB of RAM, do not run the tests and `pnpm dev` at the same time.
 
-CI also runs the end-to-end suite after `pnpm check`: sign up, add a profile, upload a sample, open the report, the doctor export and the CSV, and sign out. It runs against a local Supabase and never calls Claude. Run it on your machine before you change a page in the main flow:
+On ready pull requests and main pushes, CI runs the end-to-end suite after coverage in the `e2e` job. The suite covers sign-up, adding a profile, uploading a sample, opening the report, doctor export and CSV, and signing out. It runs against a local Supabase and never calls Claude. Run it on your machine before you change a page in the main flow:
 
 ```sh
 supabase start --workdir apps/e2e
@@ -106,7 +108,7 @@ Then add the same public key to GitHub as a **Signing key** (Settings, SSH and G
 2. Make one focused change.
 3. Run the tests of the packages that you changed until they pass.
 4. Run the change in the app and note what you saw. For a UI change, add screenshots in both themes and at 390 px.
-5. Open the pull request and fill in the template. Link the issue that it closes. Then read the `check` job and fix what it finds.
+5. Open the pull request and fill in the template. Link the issue that it closes. Then read the `lint-and-test` job and fix what it finds.
 
 CI must pass before a merge. The maintainer reviews every pull request.
 

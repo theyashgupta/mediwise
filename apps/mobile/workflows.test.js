@@ -225,6 +225,7 @@ function expectChecks(workflow) {
   const e2e = block(workflow, "e2e");
   expect(e2e.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(e2e).toMatch(/^      - run: pnpm coverage$/m);
+  expect(e2e).toMatch(/^      - run: pnpm e2e$/m);
   const changes = block(workflow, "changes");
   expect(changes.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(changes).toContain("      web: ${{ steps.diff.outputs.web }}");
@@ -239,6 +240,7 @@ function expectChecks(workflow) {
     "    needs: changes\n" +
       "    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.web == 'true' }}\n",
   );
+  expect(block(workflow, "perf")).toMatch(/^      - run: pnpm perf$/m);
   expect(block(workflow, "android")).toBe(`    needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android.yml
@@ -258,6 +260,8 @@ test("drafts run all unit tests and other runs split them between static and cov
     ["pnpm size", "true"],
     [`e2e:\n    if: ${ready}`, "e2e:"],
     ["pnpm coverage", "true"],
+    ["      - run: pnpm e2e\n", ""],
+    ["      - run: pnpm perf\n", ""],
     [`changes:\n    if: ${ready}`, "changes:"],
     ["steps.diff.outputs.web", "steps.diff.outputs.android"],
     ["steps.diff.outputs.android", "steps.diff.outputs.web"],
@@ -339,14 +343,45 @@ test("the diff selects web and eligible Android builds independently", { timeout
   ]);
 });
 
-const guards = ["changes", "static", "e2e", "perf", "android"];
+function checkJobs(workflow) {
+  const jobs = workflow.split("\njobs:\n")[1];
+  return Array.from(jobs.matchAll(/^  ([\w-]+):/gm), (match) => match[1]);
+}
+
+function expectCheckPolicy(workflow) {
+  const concurrency = workflow.split("\nconcurrency:\n")[1].split("\njobs:")[0].trimEnd();
+  expect(concurrency).toBe(
+    "  group: ${{ github.workflow }}-" +
+      "${{ github.event_name == 'pull_request' && github.ref || github.sha }}\n" +
+      "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+  );
+  expect(workflow.split("\njobs:\n")[1]).not.toMatch(/^    continue-on-error:/m);
+}
+
+test("only PR updates cancel previous checks and every job propagates failure", () => {
+  expectCheckPolicy(check);
+  rejectsChanges(check, expectCheckPolicy, [
+    ["github.event_name == 'pull_request' && github.ref || github.sha", "github.ref"],
+    ["cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: true"],
+  ]);
+  for (const job of checkJobs(check)) {
+    const header = `\n  ${job}:\n`;
+    rejectsChanges(check, expectCheckPolicy, [[header, `${header}    continue-on-error: true\n`]]);
+  }
+});
+
+function guardJobs(workflow) {
+  return checkJobs(workflow).filter((job) => job !== "gate");
+}
 
 function expectGate(workflow) {
+  const guards = guardJobs(workflow);
   const gate = block(workflow, "gate");
   expect(gate).toContain(
     "    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}\n",
   );
-  expect(gate).toContain(`    needs: [${guards.join(", ")}]\n`);
+  const needs = gate.match(/^    needs: \[(.+)\]$/m);
+  expect(needs?.[1].split(", ").sort()).toEqual([...guards].sort());
   expect(gate).toContain(
     "    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n",
   );
@@ -364,6 +399,7 @@ test("only ready pull requests report the check gate after all guards finish", (
   rejectsChanges(check, expectGate, [
     ["'check-draft'", "'check'"],
     ["perf, android]", "perf]"],
+    ["  gate:", "  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 0\n  gate:"],
     ["always() && ", ""],
     ["'pull_request' && !github.event.pull_request.draft", "'pull_request'"],
     ["needs.static.result", "needs.changes.result"],
@@ -375,6 +411,7 @@ test("only ready pull requests report the check gate after all guards finish", (
 
 test("the gate accepts skips only for paths explicitly excluded by the diff", () => {
   const cwd = temporaryDirectory();
+  const guards = guardJobs(check);
   const success = Object.fromEntries(guards.map((job) => [job.toUpperCase(), "success"]));
   function verify(workflow, env, pass) {
     const step = findStep(block(workflow, "gate"), "shell: bash");
@@ -410,6 +447,7 @@ function expectStatic(scripts, packages) {
   const full = "turbo run typecheck lint test --concurrency 2";
   const tests = "turbo run test --filter=@mediwise/mobile --filter=@mediwise/config";
   expect(scripts.check.split(" && ")).toContain(full);
+  expect(scripts.coverage).toBe("turbo run coverage --concurrency 2");
   expect(scripts["check:static"]).toBe(
     scripts.check.replace(full, `turbo run typecheck lint --concurrency 2 && ${tests}`),
   );
@@ -427,12 +465,29 @@ test("check:static preserves every check and tests packages without coverage", (
   const { scripts } = read("package.json");
   const packages = globSync(["apps/*/package.json", "packages/*/package.json"], { cwd }).map(read);
   expectStatic(scripts, packages);
+  const filtered = { ...scripts, coverage: `${scripts.coverage} --filter=@mediwise/web` };
+  expect(() => expectStatic(filtered, packages)).toThrow();
   for (const command of ["pnpm test:gates", "pnpm deadcode", "--filter=@mediwise/config"]) {
     const changed = { ...scripts, "check:static": scripts["check:static"].replace(command, "") };
     expect(() => expectStatic(changed, packages)).toThrow();
   }
   const uncovered = { name: "@mediwise/new", scripts: { test: "vitest run" } };
   expect(() => expectStatic(scripts, [...packages, uncovered])).toThrow();
+});
+
+test("API coverage includes the unit and database projects", () => {
+  const path = new URL("../api/vitest.coverage.config.ts", import.meta.url);
+  const config = readFileSync(path, "utf8");
+  function verify(source) {
+    expect(source.split("\n")).toContain(
+      '    projects: ["./vitest.config.ts", "./vitest.db.config.ts"],',
+    );
+  }
+  verify(config);
+  rejectsChanges(config, verify, [
+    ['"./vitest.config.ts", ', ""],
+    [', "./vitest.db.config.ts"', ""],
+  ]);
 });
 
 function triggers(workflow) {
