@@ -81,17 +81,16 @@ export async function refundReportCredit(reportId: string, skipRefund: (held: nu
       .from(creditsLedger)
       .where(eq(creditsLedger.reportId, reportId))
       .limit(1);
-    if (!debit) return;
-    await lockUserCredits(tx, debit.userId);
-    if (await isAccountDeleted(debit.userId, tx)) return;
+    const userId = debit?.userId;
+    if (!userId) return;
+    await lockUserCredits(tx, userId);
+    if (await isAccountDeleted(userId, tx)) return;
     const [row] = await tx
       .select({ held: balance })
       .from(creditsLedger)
       .where(eq(creditsLedger.reportId, reportId));
     if (skipRefund(row?.held ?? 0)) return;
-    await tx
-      .insert(creditsLedger)
-      .values({ userId: debit.userId, delta: 1, reason: "refund", reportId });
+    await tx.insert(creditsLedger).values({ userId, delta: 1, reason: "refund", reportId });
   });
 }
 

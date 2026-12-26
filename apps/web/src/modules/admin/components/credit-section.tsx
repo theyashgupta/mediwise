@@ -99,14 +99,7 @@ export function CreditSection({
                     {event.amountPaise === null ? "" : formatRupees(event.amountPaise)}
                   </td>
                   <td className={cell}>
-                    <button
-                      type="button"
-                      title={event.userId}
-                      className="font-mono underline-offset-4 hover:underline"
-                      onClick={() => onUser(event.userId)}
-                    >
-                      {event.userId.slice(0, 8)}
-                    </button>
+                    <CreditUser userId={event.userId} onUser={onUser} />
                   </td>
                   <td className={`${cell} text-right font-mono`}>{formatCount(event.profiles)}</td>
                 </tr>
@@ -126,5 +119,20 @@ export function CreditSection({
         </div>
       )}
     </Section>
+  );
+}
+
+function CreditUser({ userId, onUser }: { userId: string | null; onUser: (id: string) => void }) {
+  const t = useT();
+  if (userId === null) return t.credits.deletedAccount;
+  return (
+    <button
+      type="button"
+      title={userId}
+      className="font-mono underline-offset-4 hover:underline"
+      onClick={() => onUser(userId)}
+    >
+      {userId.slice(0, 8)}
+    </button>
   );
 }

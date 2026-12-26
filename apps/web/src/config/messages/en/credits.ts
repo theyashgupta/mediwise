@@ -7,6 +7,7 @@ export const credits = {
       one: `${formatCount("en", n)} report credit left`,
       other: `${formatCount("en", n)} report credits left`,
     }),
+  deletedAccount: "Deleted account",
   title: "Report credits",
   description: "How MediWise counts the reports it reads.",
   loadError: "We could not load your credits.",

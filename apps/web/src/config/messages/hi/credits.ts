@@ -9,6 +9,7 @@ export const credits: Messages["credits"] = {
       one: review(`${formatCount("hi", n)} रिपोर्ट क्रेडिट बाकी`),
       other: review(`${formatCount("hi", n)} रिपोर्ट क्रेडिट बाकी`),
     }),
+  deletedAccount: review("हटाया गया खाता"),
   title: "रिपोर्ट क्रेडिट",
   description: "MediWise पढ़ी गई रिपोर्ट को कैसे गिनता है।",
   loadError: "हम आपके क्रेडिट लोड नहीं कर सके।",

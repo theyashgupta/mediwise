@@ -5,6 +5,7 @@ import { lockUserCredits, type Tx } from "../../db/deleted-accounts.js";
 import { isSelfOf } from "../../db/fragments.js";
 import {
   assistantQuestions,
+  assistantReviews,
   type CachedSentences,
   type ReportTranslations,
   clearedQuestion,
@@ -74,12 +75,20 @@ async function listFilesByOwner(tx: Tx, ownerUserId: string, cipher: Cipher, wit
  * Count files before cascading profile deletion.
  *
  * @remarks
- * Match pre-0031 jobs by report because they lack user IDs. Preserve question usage for monthly spend while
- * wiping text.
+ * Lock orders before clearing the ledger so concurrent webhooks cannot restore an account ID.
+ * Match pre-0031 jobs by report because they lack user IDs.
  */
 export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: string }) {
   await db.transaction(async (tx) => {
     await lockUserCredits(tx, ownerUserId);
+    await tx
+      .update(paymentOrders)
+      .set({ userId: null })
+      .where(eq(paymentOrders.userId, ownerUserId));
+    await tx
+      .update(creditsLedger)
+      .set({ userId: null, note: null })
+      .where(eq(creditsLedger.userId, ownerUserId));
     const ownedProfiles = await tx
       .select({ id: profiles.id })
       .from(profiles)
@@ -116,6 +125,11 @@ export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: s
       .update(assistantQuestions)
       .set(clearedQuestion)
       .where(and(eq(assistantQuestions.userId, ownerUserId), isNull(assistantQuestions.clearedAt)));
+    const questions = tx
+      .select({ id: assistantQuestions.id })
+      .from(assistantQuestions)
+      .where(eq(assistantQuestions.userId, ownerUserId));
+    await tx.delete(assistantReviews).where(inArray(assistantReviews.questionId, questions));
     await tx.delete(userKeys).where(eq(userKeys.userId, ownerUserId));
     await tx.insert(deletionLog).values({
       userIdHash: log.userIdHash,
