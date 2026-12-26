@@ -426,14 +426,39 @@ describe("episode page", () => {
     expect(prompt).not.toContain("Thyroid workup");
   });
 
-  test("a busy account gets an uncached engine summary after ten seconds", async () => {
+  test("a summary saved during the wait is returned at timeout without another call", async () => {
     const id = await createWorkup();
+    await call("GET", `/episodes/${id}`);
+    const episode = store.episodes[0]!;
+    const saved = episode.summary;
+    expect(saved).not.toBeNull();
+    episode.summary = null;
+    store.create.mockClear();
+
     const { release, review, page } = await queueBehindIntro(id);
+    episode.summary = saved;
     await vi.advanceTimersByTimeAsync(10_001);
     const { status, body } = await page;
     expect(status).toBe(200);
+    expect(body.summary).toEqual(goodSummary.map(({ text }) => text));
+
+    release();
+    await review;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.create).toHaveBeenCalledTimes(1);
+  });
+
+  test("a timeout returns an uncached engine summary of the current reports", async () => {
+    const id = await createWorkup();
+    const { release, review, page } = await queueBehindIntro(id);
+    const removed = await call("PUT", `/reports/${ids.reports[2]}/episode`, { episodeId: null });
+    expect(removed.status).toBe(200);
+    await vi.advanceTimersByTimeAsync(10_001);
+    const { status, body } = await page;
+    expect(status).toBe(200);
+    expect(body.timeline.map((row) => row.date)).toEqual(dates.filter((_, index) => index !== 2));
     expect(body.summary).toEqual([
-      "This episode has 5 reports over 42 days.",
+      "This episode has 4 reports over 42 days.",
       "1 marker has more than one value.",
       "1 of them is improving.",
     ]);
@@ -442,8 +467,10 @@ describe("episode page", () => {
     await review;
     await vi.advanceTimersByTimeAsync(0);
     expect(store.create).toHaveBeenCalledTimes(1);
+    const text = "This episode has four reports.";
+    store.create.mockResolvedValueOnce(summary([{ text, citedKeys: [] }]));
     const reopened = await call("GET", `/episodes/${id}`);
-    expect(reopened.body.summary).toEqual(goodSummary.map(({ text }) => text));
+    expect(reopened.body.summary).toEqual([text]);
     expect(store.create).toHaveBeenCalledTimes(2);
   });
 

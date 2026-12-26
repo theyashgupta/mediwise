@@ -286,7 +286,6 @@ async function writeSummary(facts: string, keys: string[], usage: StepUsage) {
   return null;
 }
 
-/** Include model, prompt and facts in the hash and cache rejections as null to avoid paying twice. */
 function summaryInput({ page, summary }: Awaited<ReturnType<typeof loadEpisode>>) {
   const facts = episodeFacts(page);
   const model = env.ANTHROPIC_NARRATIVE_MODEL;
@@ -295,6 +294,7 @@ function summaryInput({ page, summary }: Awaited<ReturnType<typeof loadEpisode>>
   return { facts, model, hash, cached };
 }
 
+/** Cache rejections as null to avoid paying twice. */
 async function summarizeEpisode(userId: string, id: string) {
   const current = await loadEpisode(userId, id);
   const { page } = current;
@@ -355,8 +355,9 @@ export async function getEpisode(userId: string, id: string) {
     userId,
     () => summarizeEpisode(userId, id),
     async () => {
-      const { page } = await loadEpisode(userId, id);
-      return { ...page, summary: engineSummary(page) };
+      const current = await loadEpisode(userId, id);
+      const { cached } = summaryInput(current);
+      return { ...current.page, summary: cached ?? engineSummary(current.page) };
     },
   );
 }
