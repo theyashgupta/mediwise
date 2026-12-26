@@ -222,7 +222,9 @@ test.each([
   const run = `run: ${command}`;
   const expected = condition ? `if: ${condition}\n        ${run}` : run;
   function verify(workflow) {
-    const steps = block(workflow, job).split(/^      - /m).slice(1);
+    const steps = block(workflow, job)
+      .split(/^      - /m)
+      .slice(1);
     expect(steps.map((step) => step.trimEnd())).toContain(expected);
   }
   verify(check);
@@ -702,9 +704,7 @@ test("a newer web change blocks upload but a docs push does not", { timeout: 30_
   verify(deployWeb, true);
   advance("docs/testing.md");
   verify(deployWeb, true);
-  rejectsChanges(deployWeb, (workflow) => verify(workflow, true), [
-    ['-- "${paths[@]}"', "-- ."],
-  ]);
+  rejectsChanges(deployWeb, (workflow) => verify(workflow, true), [['-- "${paths[@]}"', "-- ."]]);
   advance("packages/shared/file");
   rejectsChanges(deployWeb, (workflow) => verify(workflow, false), [
     ["git fetch origin main", "true"],
