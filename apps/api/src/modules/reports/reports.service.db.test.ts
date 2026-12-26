@@ -4,12 +4,17 @@ import { beforeAll, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
-import { jobs, reports } from "../../db/schema.js";
-import { cipherFor } from "../../db/user-keys.js";
+import { jobs, profiles, reports, userKeys } from "../../db/schema.js";
+import { cipherFor, forgetUserKey } from "../../db/user-keys.js";
 import { log } from "../../middleware/logger.js";
 import { reportUsage, stepUsage, usageTotals } from "../extraction/index.js";
-import { getSpendSummary, stepCostCents } from "../spend/index.js";
-import { getMarkerDetail, getReportDetail, translateReport } from "./reports.service.js";
+import { getSpendSummary, stepCostCents, userCostCentsLastDay } from "../spend/index.js";
+import {
+  deleteReport,
+  getMarkerDetail,
+  getReportDetail,
+  translateReport,
+} from "./reports.service.js";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
@@ -199,4 +204,39 @@ test("a failed cost insert leaves the Hindi translation available", async () => 
     ),
   );
   expect(create).toHaveBeenCalledOnce();
+});
+
+test("deleting a report paused by the monthly cap preserves its daily cost", async () => {
+  const owner = randomUUID();
+  const { profileId } = await insertDenseHistory(owner, []);
+  const reportId = randomUUID();
+  onTestFinished(async () => {
+    forgetUserKey(owner);
+    await db.delete(jobs).where(eq(jobs.userId, owner));
+    await db.delete(profiles).where(eq(profiles.id, profileId));
+    await db.delete(userKeys).where(eq(userKeys.userId, owner));
+  });
+  await db.insert(reports).values({
+    id: reportId,
+    profileId,
+    sourceKind: "pdf",
+    status: "paused",
+  });
+  const usage = reportUsage();
+  usage.extract.inputTokens = 100_000;
+  await db.insert(jobs).values({
+    userId: owner,
+    kind: "process_report",
+    status: "paused_budget",
+    payload: { userId: owner, reportId },
+    usage,
+    ...usageTotals(usage),
+  });
+  const cost = stepCostCents(usage.extract);
+  expect(await userCostCentsLastDay(owner)).toBeCloseTo(cost, 8);
+
+  await deleteReport(owner, reportId);
+
+  expect(await db.$count(reports, eq(reports.id, reportId))).toBe(0);
+  expect(await userCostCentsLastDay(owner)).toBeCloseTo(cost, 8);
 });

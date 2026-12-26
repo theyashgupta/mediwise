@@ -1,5 +1,6 @@
 export {
   getSpendSummary,
+  isAtDailyCostLimit,
   isOverBudget,
   parkJob,
   recordUsage,

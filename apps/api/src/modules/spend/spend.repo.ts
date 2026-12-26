@@ -5,7 +5,7 @@ import { assistantQuestions, jobs, paymentOrders, profiles, reports } from "../.
 
 const monthStart = sql`date_trunc('month', now())`;
 
-export async function listUserJobsLastDay(userId: string) {
+export async function listUserJobsLastDay(userId: string, excludeJobId: string | null = null) {
   return db
     .select({
       usage: jobs.usage,
@@ -13,7 +13,13 @@ export async function listUserJobsLastDay(userId: string) {
       outputTokens: jobs.outputTokens,
     })
     .from(jobs)
-    .where(and(eq(jobs.userId, userId), gte(jobs.updatedAt, sql`now() - interval '24 hours'`)));
+    .where(
+      and(
+        eq(jobs.userId, userId),
+        gte(jobs.updatedAt, sql`now() - interval '24 hours'`),
+        sql`${jobs.id} is distinct from ${excludeJobId}`,
+      ),
+    );
 }
 
 /**

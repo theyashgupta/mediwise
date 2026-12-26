@@ -141,6 +141,10 @@ const hindi = {
 
 export type ProblemText = keyof typeof hindi;
 
+export function isProblemText(text: string): text is ProblemText {
+  return Object.hasOwn(hindi, text);
+}
+
 export function problemText(text: string, locale: TextLocale) {
-  return locale === "hi" && Object.hasOwn(hindi, text) ? hindi[text as ProblemText] : text;
+  return locale === "hi" && isProblemText(text) ? hindi[text] : text;
 }

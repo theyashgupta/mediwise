@@ -162,7 +162,6 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
     );
     let firstFailure: { error: unknown } | undefined;
     let stopped: ClaimLostError | ReadStoppedError | undefined;
-    const saveErrors: string[] = [];
     for (const [i, result] of results.entries()) {
       if (result.status === "rejected") {
         if (result.reason instanceof ClaimLostError) stopped = result.reason;
@@ -225,15 +224,11 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         }
       } catch (error) {
         firstFailure ??= { error };
-        saveErrors.push(error instanceof Error ? error.name : "unknown");
-      }
-    }
-    if (stopped) {
-      for (const name of saveErrors) {
+        const name = error instanceof Error ? error.name : "unknown";
         log.error(`process_report report=${report.id} step=sort error=${name}`);
       }
-      throw stopped;
     }
+    if (stopped) throw stopped;
     if (firstFailure) throw firstFailure.error;
     if (preparationFailure) throw preparationFailure.error;
   }
@@ -554,6 +549,7 @@ export async function processReport(
   source: "job" | "operator" = "operator",
   operatorRetry = false,
   claim?: { id: string; attempts: number },
+  saveUsage?: () => Promise<void>,
 ) {
   const report = await repo.findReportForProcessing(reportId);
   if (report === null) return false;
@@ -574,7 +570,9 @@ export async function processReport(
   if (started === "skipped") return true;
   const read = () => readReportFiles(report, usage, reclassify, skip, claim?.id);
   return claudeUser.run(report.ownerUserId, () =>
-    source === "job" ? withJobRead(report.ownerUserId, usage, read, operatorRetry) : read(),
+    source === "job"
+      ? withJobRead(report.ownerUserId, usage, read, { operatorRetry, jobId: claim?.id, saveUsage })
+      : read(),
   );
 }
 
