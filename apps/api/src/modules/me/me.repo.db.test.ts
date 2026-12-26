@@ -1,8 +1,10 @@
 import { policyVersion } from "@mediwise/shared";
 import { randomUUID } from "node:crypto";
-import { eq, or, sql } from "drizzle-orm";
+import { eq, getTableName, is, or, sql } from "drizzle-orm";
+import { PgTable } from "drizzle-orm/pg-core";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
+import * as schema from "../../db/schema.js";
 import {
   assistantQuestions,
   consentRecords,
@@ -14,7 +16,7 @@ import {
   userKeys,
 } from "../../db/schema.js";
 import { giveConsents } from "../consents/index.js";
-import { cipherFor } from "../../db/user-keys.js";
+import { type Cipher, cipherFor } from "../../db/user-keys.js";
 import { ensureSelfProfile } from "../profiles/index.js";
 import {
   deleteAllByOwner,
@@ -253,4 +255,281 @@ test("account deletion counts deleted file rows including skipped files", async 
   await deleteAllByOwner(owner, { userIdHash: owner });
   const [row] = await db.select().from(deletionLog).where(eq(deletionLog.userIdHash, owner));
   expect(row?.counts.files).toBe(2);
+});
+
+const exportKeys = {
+  profiles: "profiles",
+  reports: "reports",
+  report_markers: "markers",
+  assistant_questions: "questions",
+  consent_records: "consents",
+  episodes: "episodes",
+  report_files: "reportFiles",
+  studies: "studies",
+  study_measurements: "studyMeasurements",
+  findings: "findings",
+  report_links: "reportLinks",
+  follow_ups: "followUps",
+  credits_ledger: "credits",
+  payment_orders: "payments",
+  report_shares: "shares",
+  report_share_opens: "shareOpens",
+} as const;
+
+const excludedTables = {
+  jobs: "Internal work queue",
+  marker_alias_suggestions: "The marker already holds the raw name and unit",
+  assistant_reviews: "Internal answer quality grades",
+  user_keys: "Secret key material",
+  deletion_log: "Account hash recorded only after deletion",
+  storage_deletions: "Internal cleanup queue without an owner column",
+};
+
+async function seedProfile(userId: string, tag: string, dateOfBirth: string, cipher: Cipher) {
+  const { encrypt, encryptJson } = cipher;
+  const profileId = randomUUID();
+  const episodeId = randomUUID();
+  const profile = {
+    id: profileId,
+    name: `profile-${tag}`,
+    dateOfBirth,
+    yearReviewIntro: { hash: `intro-${tag}`, sentences: [`review-${tag}`] },
+  };
+  await db.insert(profiles).values({
+    id: profileId,
+    ownerUserId: userId,
+    relation: "self",
+    ancestry: "unknown",
+    name: encrypt(profile.name),
+    dateOfBirth: encrypt(dateOfBirth),
+    yearReviewIntro: encryptJson(profile.yearReviewIntro),
+  });
+  const episode = {
+    id: episodeId,
+    name: `episode-${tag}`,
+    note: `episode-note-${tag}`,
+    summary: { hash: `summary-${tag}`, sentences: [`sentence-${tag}`] },
+  };
+  await db.insert(schema.episodes).values({
+    id: episodeId,
+    profileId,
+    startedOn: "2025-01-01",
+    name: encrypt(episode.name),
+    note: encrypt(episode.note),
+    summary: encryptJson(episode.summary),
+  });
+  return { profiles: profile, episodes: episode };
+}
+
+async function seedReports(profileId: string, episodeId: string, tag: string, cipher: Cipher) {
+  const { encrypt, encryptJson } = cipher;
+  const earlierReportId = randomUUID();
+  const reportId = randomUUID();
+  const report = {
+    id: reportId,
+    title: `report-${tag}`,
+    note: `report-note-${tag}`,
+    error: `error-${tag}`,
+    doctorQuestions: [`prompt-${tag}`],
+    narrative: {
+      sections: [{ heading: "The headline", sentences: [{ text: `text-${tag}`, markerKeys: [] }] }],
+    },
+    translations: { hi: { status: "done", text: { title: `translation-${tag}` } } },
+  };
+  await db.insert(reports).values([
+    { id: earlierReportId, profileId, sourceKind: "pdf" },
+    {
+      id: reportId,
+      profileId,
+      episodeId,
+      sourceKind: "pdf",
+      title: encrypt(report.title),
+      note: encrypt(report.note),
+      error: encrypt(report.error),
+      doctorQuestions: encryptJson(report.doctorQuestions),
+      narrative: encryptJson(report.narrative),
+      translations: encryptJson(report.translations),
+    },
+  ]);
+  const link = { id: randomUUID(), earlierReportId, laterReportId: reportId };
+  await db.insert(schema.reportLinks).values({
+    ...link,
+    kind: "repeat",
+    createdBy: "user",
+    state: "confirmed",
+  });
+  return { reports: report, reportLinks: link };
+}
+
+async function seedStudy(reportId: string, tag: string, { encrypt }: Cipher) {
+  const reportFileId = randomUUID();
+  const studyId = randomUUID();
+  const storagePath = `private/${randomUUID()}.pdf`;
+  const sha256 = randomUUID();
+  const file = { id: reportFileId, reportId, name: `file-${tag}.pdf` };
+  await db.insert(reportFiles).values({
+    ...file,
+    name: encrypt(file.name),
+    storagePath,
+    sha256,
+    mime: "application/pdf",
+    size: 1,
+  });
+  const marker = { id: randomUUID(), reportId, reportFileId, rawName: `marker-${tag}` };
+  await db.insert(schema.reportMarkers).values(marker);
+  const study = { id: studyId, reportId, reportFileId, pageIndex: 0, bodyRegion: `region-${tag}` };
+  await db.insert(schema.studies).values({ ...study, kind: "xray" });
+  const measurement = { id: randomUUID(), studyId, key: `measure-${tag}` };
+  await db.insert(schema.studyMeasurements).values(measurement);
+  const finding = { id: randomUUID(), reportId, title: `finding-${tag}`, body: `body-${tag}` };
+  await db.insert(schema.findings).values({
+    ...finding,
+    title: encrypt(finding.title),
+    body: encrypt(finding.body),
+    kind: "study",
+    severity: "watch",
+    citedKeys: [],
+    citedStudyIds: [studyId],
+    rank: 1,
+  });
+  const followUp = {
+    id: randomUUID(),
+    reportId,
+    title: `follow-${tag}`,
+    why: `why-${tag}`,
+    nextAction: `action-${tag}`,
+    rank: 1,
+  };
+  await db.insert(schema.followUps).values({ ...followUp, kind: "retest" });
+  return {
+    rows: {
+      reportFiles: file,
+      markers: marker,
+      studies: study,
+      studyMeasurements: measurement,
+      findings: finding,
+      followUps: followUp,
+    },
+    secrets: [storagePath, sha256],
+  };
+}
+
+async function seedAccount(userId: string, profileId: string, tag: string, cipher: Cipher) {
+  const { encrypt, encryptJson } = cipher;
+  const paymentOrderId = randomUUID();
+  const consentId = randomUUID();
+  const payment = { id: paymentOrderId, packId: `pack-${tag}`, credits: 1, amount: 10 };
+  await db.insert(schema.paymentOrders).values({ ...payment, userId });
+  const credit = { id: randomUUID(), paymentOrderId, delta: 1, note: `credit-${tag}` };
+  await db.insert(schema.creditsLedger).values({ ...credit, userId, reason: "purchase" });
+  const question = {
+    id: randomUUID(),
+    profileId,
+    question: `question-${tag}`,
+    answer: { sentences: [{ text: `answer-${tag}`, cites: [] }] },
+  };
+  await db.insert(assistantQuestions).values({
+    ...question,
+    userId,
+    question: encrypt(question.question),
+    answer: encryptJson(question.answer),
+  });
+  const consent = { kind: "terms", policyVersion, userAgentHash: `agent-${tag}` } as const;
+  await db.insert(consentRecords).values({ ...consent, id: consentId, userId });
+
+  return {
+    rows: { payments: payment, credits: credit, questions: question, consents: consent },
+    consentId,
+  };
+}
+
+async function seedDownload(dateOfBirth: string) {
+  const userId = randomUUID();
+  const tag = randomUUID();
+  const cipher = await cipherFor(userId);
+  const profile = await seedProfile(userId, tag, dateOfBirth, cipher);
+  const profileId = profile.profiles.id;
+  const reports = await seedReports(profileId, profile.episodes.id, tag, cipher);
+  const reportId = reports.reports.id;
+  const study = await seedStudy(reportId, tag, cipher);
+  const account = await seedAccount(userId, profileId, tag, cipher);
+  const shareId = randomUUID();
+  const tokenHash = randomUUID();
+  const share = { id: shareId, reportId };
+  await db.insert(schema.reportShares).values({
+    ...share,
+    ownerUserId: userId,
+    tokenHash,
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
+  const open = { id: randomUUID(), shareId };
+  await db.insert(schema.reportShareOpens).values(open);
+
+  const rows = {
+    ...profile,
+    ...reports,
+    ...study.rows,
+    ...account.rows,
+    shares: share,
+    shareOpens: open,
+  };
+  const earlierReportId = reports.reportLinks.earlierReportId;
+  const ids = Object.values(rows).flatMap((row) => ("id" in row ? [row.id] : []));
+  return {
+    userId,
+    rows,
+    earlierReportId,
+    privateValues: [userId, ...ids, earlierReportId, account.consentId, tag, dateOfBirth],
+    secrets: [...study.secrets, tokenHash],
+  };
+}
+
+test("the data download holds a row of every kind that the account has", async () => {
+  const owner = await seedDownload("1991-01-01");
+  await seedDownload("1992-02-02");
+
+  const download: Record<string, unknown> = await exportByOwner(owner.userId);
+
+  for (const key of Object.values(exportKeys)) {
+    expect
+      .soft(download[key], key)
+      .toEqual(expect.arrayContaining([expect.objectContaining(owner.rows[key])]));
+  }
+  expect(download.reports).toContainEqual(expect.objectContaining({ id: owner.earlierReportId }));
+});
+
+test("the data download never holds data of another account", async () => {
+  const a = await seedDownload("1991-01-01");
+  const b = await seedDownload("1992-02-02");
+  const crossLinkId = randomUUID();
+  await db.insert(schema.reportLinks).values({
+    id: crossLinkId,
+    earlierReportId: a.rows.reports.id,
+    laterReportId: b.rows.reports.id,
+    kind: "repeat",
+    createdBy: "user",
+    state: "confirmed",
+  });
+
+  for (const [owner, other] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    const download = await exportByOwner(owner.userId);
+    const json = JSON.stringify(download);
+    const forbidden = [crossLinkId, ...other.privateValues, ...owner.secrets, ...other.secrets];
+    for (const value of ["v1:", ...forbidden]) {
+      expect(json).not.toContain(value);
+    }
+    expect.soft(Object.keys(download)).toEqual(expect.arrayContaining(Object.values(exportKeys)));
+  }
+});
+
+test("every table of the schema is exported or left out with a reason", () => {
+  const tables = Object.values(schema)
+    .filter((value) => is(value, PgTable))
+    .map((table) => getTableName(table));
+
+  const classified = [...Object.keys(exportKeys), ...Object.keys(excludedTables)];
+  expect(tables.toSorted()).toEqual(classified.toSorted());
 });
