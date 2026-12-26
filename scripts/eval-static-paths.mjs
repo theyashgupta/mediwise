@@ -17,11 +17,19 @@ function forbidden(path) {
 function addsDirectives(path, changes) {
   if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path)) return false;
   const directive =
-    /\/\*\s*eslint\s|(?:^[ \t*]*|\/[/*][/* \t]*)(?:@ts-expect-error|@ts-ignore|@ts-nocheck|prettier-ignore|eslint-disable|@(?:public|beta|alias)\b)/g;
+    /\/\*\s*eslint\s|(?:^[ \t*]*|\/[/*][/* \t]*)(?:@ts-expect-error|@ts-ignore|@ts-nocheck|prettier-ignore|eslint-disable)/g;
   let increase = 0;
   for (const line of changes.split("\n")) {
     if (line[0] !== "+" && line[0] !== "-") continue;
-    const count = line.slice(1).match(directive)?.length ?? 0;
+    const text = line.slice(1);
+    let count = text.match(directive)?.length ?? 0;
+    for (const tag of text.matchAll(/@(?:public|beta|alias|internal)\b/g)) {
+      const prefix = text.slice(0, tag.index);
+      const end = prefix.lastIndexOf("*/");
+      const rest = end < 0 ? prefix : prefix.slice(end + 2);
+      if ((end < 0 && /^[ \t]*(?:\*|$)/.test(prefix)) || /\/\*\*|\/[/*][/* \t]*$/.test(rest))
+        count++;
+    }
     increase += line[0] === "+" ? count : -count;
   }
   return increase > 0;
