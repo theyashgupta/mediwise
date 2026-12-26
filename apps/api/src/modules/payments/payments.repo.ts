@@ -4,8 +4,9 @@ import { lockActiveAccount, type Tx } from "../../db/deleted-accounts.js";
 import { creditsLedger, paymentOrders } from "../../db/schema.js";
 
 type PaymentOrder = typeof paymentOrders.$inferSelect;
+type NewOrder = typeof paymentOrders.$inferInsert & { userId: string };
 
-export async function insertOrder(order: typeof paymentOrders.$inferInsert) {
+export async function insertOrder(order: NewOrder) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, order.userId);
     await tx.insert(paymentOrders).values(order);
@@ -32,21 +33,23 @@ export async function findOrderById(id: string) {
  * Each insert otherwise holds a key-share lock that conflicts with updating the unique provider payment ID.
  */
 async function lockOrder(tx: Tx, id: string) {
-  await tx
-    .select({ id: paymentOrders.id })
+  const [order] = await tx
+    .select({ userId: paymentOrders.userId })
     .from(paymentOrders)
     .where(eq(paymentOrders.id, id))
     .for("update");
+  return order;
 }
 
 /** Serialize webhooks on the order so the unique purchase index suppresses duplicate credits. */
 export async function recordPurchase(order: PaymentOrder, providerPaymentId: string) {
   return db.transaction(async (tx) => {
-    await lockOrder(tx, order.id);
+    const locked = await lockOrder(tx, order.id);
+    if (!locked) return false;
     const inserted = await tx
       .insert(creditsLedger)
       .values({
-        userId: order.userId,
+        userId: locked.userId,
         delta: order.credits,
         reason: "purchase",
         paymentOrderId: order.id,
@@ -66,11 +69,12 @@ export async function recordPurchase(order: PaymentOrder, providerPaymentId: str
 /** Key debits by refund ID so each partial refund counts once. */
 export async function recordRefund(order: PaymentOrder, providerRefundId: string, credits: number) {
   return db.transaction(async (tx) => {
-    await lockOrder(tx, order.id);
+    const locked = await lockOrder(tx, order.id);
+    if (!locked) return false;
     const inserted = await tx
       .insert(creditsLedger)
       .values({
-        userId: order.userId,
+        userId: locked.userId,
         delta: -credits,
         reason: "refund",
         paymentOrderId: order.id,
