@@ -11,7 +11,8 @@ Production costs zero until users arrive. It runs in these places:
 On draft pull requests, `.github/workflows/check.yml` runs `pnpm check` and `pnpm size`.
 Ready pull requests and main pushes run `pnpm check:static`, bundle size, coverage and e2e.
 The `check` gate on ready pull requests also requires the [applicable perf and Android jobs](testing.md#in-ci).
-On main pushes that affect the web app, `deploy-web.yml` calls `check.yml` before deployment.
+On every main push, `deploy-web.yml` calls `check.yml` once. Only [web changes](#deploy-the-web)
+normally trigger a deployment on push.
 
 Never commit a secret. Put API values in the Render dashboard only. The web values live in the GitHub repository secrets and variables. `apps/web/.env.prod` in the main checkout holds a copy for the manual deploy, and git ignores it. `apps/api/.env.prod` is the local copy of the API values.
 
@@ -397,11 +398,23 @@ On an iPhone, open the app in Safari on two different days. On the second visit,
 
 `.github/workflows/deploy-web.yml` deploys the web on GitHub Actions:
 
-- It starts on a push to `main` that changes `apps/web`, `packages` or `pnpm-lock.yaml`. To start it by hand, open Actions, `deploy-web`, Run workflow.
-- It runs only on `theyashgupta/mediwise`. A fork does not deploy.
-- The `check` job runs `.github/workflows/check.yml` first. The deploy starts only when `pnpm check` passes. A `workflow_run` trigger cannot filter by path, so the deploy calls the check workflow directly. Thus `check` runs twice on these pushes.
+- Every push to `main` runs `check.yml` once, including pushes in forks. Only
+  `theyashgupta/mediwise` can deploy. The deploy job explicitly requires a successful `check`
+  result and a run that has not been cancelled. Skipped jobs inside `check.yml` are expected.
+- The `changes` job compares the previous main commit with the tip of the push. It requests a
+  deploy for changes to `apps/web`, `packages`, `pnpm-lock.yaml` or `.github/workflows/deploy-web.yml`.
+  If Git cannot compare the commits, the job requests a deploy.
+- A `cms-published` event or a manual run requests a deploy regardless of the push diff.
+  To start one by hand, open Actions, `deploy-web`, Run workflow.
+- Only one deploy job runs at a time. With `queue: max` and `cancel-in-progress: false`, an
+  older build that finishes checks late cannot replace a pending newer build or cancel an upload.
 - It builds with `pnpm turbo run build --filter @mediwise/web` and the values from the table in Environment variables. Then `cloudflare/wrangler-action` uploads `apps/web/dist` to the project `mediwise`, branch `main`.
-- A newer push cancels a deploy that is still running.
+- For `refs/heads/main`, the job fetches `main` just before upload and compares the same paths
+  with the build commit. If those files differ, it logs a notice and skips the upload, summary
+  and smoke test. A newer docs-only commit permits the upload. A fetch or comparison error stops
+  the job.
+- To roll back, run `deploy-web` manually from a tag or a branch other than `main`. After checks
+  pass, the job logs a notice, skips the comparison with `main` and deploys the selected ref.
 - The job summary shows the production URL and the URL of this deploy.
 - The last step loads `https://app.mediwise.theyashgupta.me` and fails when the page has no `MediWise` title.
 

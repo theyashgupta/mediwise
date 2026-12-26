@@ -136,6 +136,7 @@ test.each([
 });
 
 const check = readWorkflow("check");
+const deployWeb = readWorkflow("deploy-web");
 const android = readWorkflow("android");
 const title = readWorkflow("pr-title");
 
@@ -273,15 +274,27 @@ test("drafts run all unit tests and other runs split them between static and cov
   ]);
 });
 
-test("the diff selects web and eligible Android builds independently", { timeout: 30_000 }, () => {
+function gitRepository() {
   const cwd = temporaryDirectory();
   const git = (...args) =>
     execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
       cwd,
+      encoding: "utf8",
       env: { PATH: "/usr/bin:/bin", HOME: cwd, GIT_CONFIG_NOSYSTEM: "1" },
-    });
-  git("init", "-q");
+    }).trim();
+  git("init", "-q", "-b", "main");
   git("commit", "-qm", "base", "--allow-empty");
+  function commit(path) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), "change");
+    git("add", path);
+    git("commit", "-qm", path);
+  }
+  return { cwd, git, commit };
+}
+
+test("the diff selects web and eligible Android builds independently", { timeout: 30_000 }, () => {
+  const { cwd, commit } = gitRepository();
   const output = join(cwd, "output");
   function verify(workflow, web, androidBuild, canBuild = true, base = "HEAD^") {
     writeFileSync(output, "");
@@ -305,10 +318,7 @@ test("the diff selects web and eligible Android builds independently", { timeout
     [".github/workflows/android.yml", false, true],
     [".github/workflows/check.yml", true, true],
   ]) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), "change");
-    git("add", path);
-    git("commit", "-qm", path);
+    commit(path);
     verify(check, web, build);
     if (build) verify(check, web, false, false);
     if (path === ".github/workflows/android.yml") {
@@ -423,4 +433,230 @@ test("check:static preserves every check and tests packages without coverage", (
   }
   const uncovered = { name: "@mediwise/new", scripts: { test: "vitest run" } };
   expect(() => expectStatic(scripts, [...packages, uncovered])).toThrow();
+});
+
+function triggers(workflow) {
+  const body = workflow.split("\non:\n")[1].split(/^[^\s#]/m)[0];
+  return body.replace(/^#.*$/gm, "").trimEnd();
+}
+
+function expectCheckCall(workflow) {
+  expect(triggers(workflow)).toBe(`  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    outputs:
+      deploy:
+        value: \${{ jobs.changes.outputs.deploy }}`);
+  expect(workflow).not.toMatch(/^  coverage:|^    name: coverage$/m);
+  const changes = block(workflow, "changes");
+  expect(changes.split("\n")).toContain("      deploy: ${{ steps.deploy.outputs.deploy }}");
+  expect(findStep(changes, "actions/checkout")).toMatch(/^          fetch-depth: 0$/m);
+  expect(findStep(changes, "id: deploy")).toContain(
+    "id: deploy\n        if: github.event_name == 'push'\n        env:\n" +
+      "          BEFORE: ${{ github.event.before }}\n",
+  );
+}
+
+test("check runs only for pull requests and callers and returns the push decision", () => {
+  expectCheckCall(check);
+  rejectsChanges(check, expectCheckCall, [
+    ["  pull_request:", "  push:\n  pull_request:"],
+    ["  pull_request:", "  pull_request:\n    paths-ignore: [docs/**]"],
+    ["jobs.changes.outputs.deploy", "jobs.changes.outputs.web"],
+    ["steps.deploy.outputs.deploy", "steps.diff.outputs.web"],
+    ["fetch-depth: 0\n      - id: diff", "fetch-depth: 1\n      - id: diff"],
+    ["github.event.before", "github.sha"],
+    ["if: github.event_name == 'push'", "if: false"],
+    ["  static:", "  coverage:\n  static:"],
+    ["name: lint-and-test", "name: coverage"],
+  ]);
+});
+
+function expectDeployWorkflow(workflow) {
+  expect(triggers(workflow)).toBe(`  push:
+    branches: [main]
+  repository_dispatch:
+    types: [cms-published]
+  workflow_dispatch:`);
+  expect(workflow).not.toMatch(/^concurrency:|^  coverage:|^    name: coverage$/m);
+  expect(block(workflow, "check")).toBe("    uses: ./.github/workflows/check.yml");
+  const deploy = block(workflow, "deploy");
+  expect(deploy.split("    runs-on:")[0].trimEnd()).toBe(`    needs: check
+    if: >-
+      \${{ !cancelled() && needs.check.result == 'success' &&
+      github.repository == 'theyashgupta/mediwise' &&
+      (github.event_name != 'push' || needs.check.outputs.deploy == 'true') }}
+    concurrency:
+      group: deploy-mediwise
+      cancel-in-progress: false
+      queue: max`);
+  expect(findStep(deploy, "actions/checkout")).toMatch(/^          fetch-depth: 0$/m);
+  const steps = deploy.split(/^      - /m);
+  const guard = findStep(deploy, "id: current");
+  expect(guard).toMatch(/^id: current\n        run: \|\n/);
+  expect(steps.indexOf(guard)).toBeGreaterThan(steps.indexOf(findStep(deploy, "name: Build")));
+  const upload = findStep(deploy, "cloudflare/wrangler-action");
+  expect(steps[steps.indexOf(guard) + 1]).toBe(upload);
+  for (const name of ["Deploy", "Summary", "Smoke"]) {
+    const step = findStep(deploy, `name: ${name}\n`);
+    expect(step).toContain(`name: ${name}\n        if: steps.current.outputs.current == 'true'\n`);
+    expect(steps.indexOf(step)).toBeGreaterThan(steps.indexOf(guard));
+  }
+}
+
+test("every main push runs checks and only eligible deployments share a queue", () => {
+  expectDeployWorkflow(deployWeb);
+  rejectsChanges(deployWeb, expectDeployWorkflow, [
+    ["[main]", "[dev]"],
+    ["[main]", "[main]\n    paths: [apps/web/**]"],
+    ["cms-published", "other"],
+    ["workflow_dispatch:", ""],
+    ["  check:", "  coverage:\n  check:"],
+    ["uses: ./.github/workflows/check.yml", "uses: ./.github/workflows/android.yml"],
+    ["  check:", "  check:\n    if: github.repository == 'theyashgupta/mediwise'"],
+    ["needs: check", "needs: build"],
+    ["!cancelled() && ", ""],
+    ["needs.check.result == 'success' &&", ""],
+    ["github.repository ==", "github.repository !="],
+    ["github.event_name !=", "github.event_name =="],
+    ["needs.check.outputs.deploy", "needs.check.outputs.web"],
+    ["jobs:", "concurrency: deploy-mediwise\n\njobs:"],
+    ["group: deploy-mediwise", "group: other"],
+    ["cancel-in-progress: false", "cancel-in-progress: true"],
+    ["      queue: max", ""],
+    ["fetch-depth: 0", "fetch-depth: 1"],
+    ["- name: Deploy", "- run: true\n      - name: Deploy"],
+    ...["Deploy", "Summary", "Smoke"].map((name) => [
+      `name: ${name}\n        if: steps.current.outputs.current`,
+      `name: ${name}\n        if: 'true'`,
+    ]),
+  ]);
+});
+
+function pushStep(workflow) {
+  return findStep(block(workflow, "changes"), "id: deploy");
+}
+
+function guardStep(workflow) {
+  return findStep(block(workflow, "deploy"), "id: current");
+}
+
+test("the push decision and the last check before upload use identical paths", () => {
+  function paths(step) {
+    const match = step.match(/^          paths=\((.+)\)$/m);
+    expect(match).toBeTruthy();
+    expect(step).toContain('-- "${paths[@]}"');
+    return match[1].split(" ");
+  }
+  const expected = ["apps/web", "packages", "pnpm-lock.yaml", ".github/workflows/deploy-web.yml"];
+  expect(paths(pushStep(check))).toEqual(expected);
+  const verify = (workflow) => expect(paths(guardStep(workflow))).toEqual(paths(pushStep(check)));
+  verify(deployWeb);
+  rejectsChanges(deployWeb, verify, [
+    ["paths=(apps/web packages", "paths=(apps/web"],
+    ['-- "${paths[@]}"', "-- apps/web"],
+  ]);
+});
+
+function expectOutput(step, cwd, env, expected) {
+  const output = join(cwd, "output");
+  writeFileSync(output, "");
+  const result = runStep(step, cwd, { ...env, GITHUB_OUTPUT: output });
+  expect(result.status, result.stderr).toBe(0);
+  expect(readFileSync(output, "utf8")).toBe(`${expected}\n`);
+  return result.stdout;
+}
+
+test("the push diff covers the entire push and deploys on diff errors", { timeout: 30_000 }, () => {
+  const { cwd, git, commit } = gitRepository();
+  function verify(workflow, before, deploy) {
+    expectOutput(pushStep(workflow), cwd, { BEFORE: before }, `deploy=${deploy}`);
+  }
+  for (const path of ["docs/testing.md", "apps/api/file", "apps/mobile/file"]) {
+    commit(path);
+    verify(check, "HEAD^", false);
+  }
+  verify(check, "missing", true);
+  verify(check, "", true);
+  rejectsChanges(check, (workflow) => verify(workflow, "HEAD^", false), [
+    ["deploy=false", "deploy=true"],
+  ]);
+  rejectsChanges(check, (workflow) => verify(workflow, "missing", true), [
+    ["deploy=true", "deploy=false"],
+  ]);
+  for (const path of [
+    "apps/web/file",
+    "packages/shared/file",
+    "pnpm-lock.yaml",
+    ".github/workflows/deploy-web.yml",
+  ]) {
+    commit(path);
+    verify(check, "HEAD^", true);
+  }
+  const before = git("rev-parse", "HEAD^");
+  commit("docs/other.md");
+  verify(check, before, true);
+  rejectsChanges(check, (workflow) => verify(workflow, before, true), [
+    ['"$BEFORE"..HEAD', "HEAD^..HEAD"],
+    ["pnpm-lock.yaml .github/workflows/deploy-web.yml)", "pnpm-lock.yaml)"],
+  ]);
+});
+
+test("a newer web change blocks upload but a docs push does not", { timeout: 30_000 }, () => {
+  const { cwd, git, commit } = gitRepository();
+  const origin = temporaryDirectory();
+  const build = temporaryDirectory();
+  commit("apps/web/index.html");
+  const sha = git("rev-parse", "HEAD");
+  git("clone", "-q", "--bare", cwd, origin);
+  git("clone", "-q", origin, build);
+  function advance(path) {
+    commit(path);
+    git("-C", origin, "fetch", "-q", cwd, "HEAD:refs/heads/main");
+  }
+  function verify(workflow, current, ref = "refs/heads/main") {
+    const env = { GITHUB_SHA: sha, GITHUB_REF: ref };
+    const stdout = expectOutput(guardStep(workflow), build, env, `current=${current}`);
+    if (!current || ref !== "refs/heads/main") expect(stdout).toMatch(/^::notice::.+/m);
+  }
+  verify(deployWeb, true);
+  advance("docs/testing.md");
+  verify(deployWeb, true);
+  rejectsChanges(deployWeb, (workflow) => verify(workflow, true), [
+    ['-- "${paths[@]}"', "-- ."],
+  ]);
+  advance("packages/shared/file");
+  rejectsChanges(deployWeb, (workflow) => verify(workflow, false), [
+    ["git fetch origin main", "true"],
+  ]);
+  verify(deployWeb, false);
+  rejectsChanges(deployWeb, (workflow) => verify(workflow, false), [
+    ["..origin/main", "..HEAD"],
+    ["paths=(apps/web packages", "paths=(apps/web"],
+    ["::notice::Skipping deployment", "Skipping deployment"],
+  ]);
+  function expectFailure(workflow, revision) {
+    const env = {
+      GITHUB_SHA: revision,
+      GITHUB_REF: "refs/heads/main",
+      GITHUB_OUTPUT: join(build, "output"),
+    };
+    expect(runStep(guardStep(workflow), build, env).status).toBe(1);
+  }
+  expectFailure(deployWeb, "missing");
+  rejectsChanges(deployWeb, (workflow) => expectFailure(workflow, "missing"), [
+    ["[[ $? == 1 ]] || exit 1", "true"],
+  ]);
+  git("-C", build, "remote", "set-url", "origin", join(origin, "missing"));
+  expectFailure(deployWeb, sha);
+  rejectsChanges(deployWeb, (workflow) => expectFailure(workflow, sha), [
+    ["git fetch origin main || exit 1", "git fetch origin main || true"],
+  ]);
+  for (const ref of ["refs/tags/v1", "refs/heads/rollback"]) {
+    verify(deployWeb, true, ref);
+    rejectsChanges(deployWeb, (workflow) => verify(workflow, true, ref), [
+      ['"$GITHUB_REF" != refs/heads/main', "false == true"],
+      ["::notice::Skipping the main comparison", "Skipping the main comparison"],
+    ]);
+  }
 });

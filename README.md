@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.png" width="720" alt="MediWise">
 
-[![CI](https://github.com/theyashgupta/mediwise/actions/workflows/check.yml/badge.svg)](https://github.com/theyashgupta/mediwise/actions/workflows/check.yml)
+[![CI](https://github.com/theyashgupta/mediwise/actions/workflows/deploy-web.yml/badge.svg)](https://github.com/theyashgupta/mediwise/actions/workflows/deploy-web.yml)
 [![License: AGPL-3.0](https://img.shields.io/static/v1?label=license&message=AGPL-3.0&color=blue)](LICENSE)
 [![Node](https://img.shields.io/badge/node-24-brightgreen)](https://nodejs.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)

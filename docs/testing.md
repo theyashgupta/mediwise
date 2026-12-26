@@ -202,7 +202,12 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 - The ready PR gate reports `check` only after `changes`, `lint-and-test`, `e2e`, `perf` and Android
   finish. The gate requires success from each job unless `changes` explicitly excluded a skipped
   `perf` or Android job.
-- The web deploy workflow calls `check.yml` and waits for static checks, coverage, e2e and perf.
+- On every push to `main`, including in forks, `deploy-web.yml` calls `check.yml` once.
+  Deployment requires a successful `check` result and a run that has not been cancelled.
+  Static checks, coverage, e2e and perf must pass. Deploy jobs use `queue: max` to preserve
+  pending builds and run one at a time. On `main`, newer [web changes](DEPLOY.md#deploy-the-web)
+  cause a notice and skip the upload. A newer docs-only commit permits the upload.
+  Manual rollbacks from tags or other branches skip the comparison with `main` and log a notice.
 - The separate `pr-title` check runs when a pull request opens, reopens, changes title or becomes
   ready for review, and on new commits to ready pull requests. Other edits and draft pushes skip
   the job under a different name to preserve the previous result.

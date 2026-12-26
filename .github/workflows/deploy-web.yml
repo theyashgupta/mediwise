@@ -1,15 +1,8 @@
 name: deploy-web
 
-# A needs chain on the reusable check workflow, not workflow_run: workflow_run cannot filter by path.
-# The cost is a second check run on each main push that touches these paths.
 on:
   push:
     branches: [main]
-    paths:
-      - apps/web/**
-      - packages/**
-      - pnpm-lock.yaml
-      - .github/workflows/deploy-web.yml
   repository_dispatch:
     types: [cms-published]
   workflow_dispatch:
@@ -17,23 +10,27 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-mediwise
-  cancel-in-progress: true
-
 jobs:
   check:
-    if: github.repository == 'theyashgupta/mediwise'
     uses: ./.github/workflows/check.yml
 
   deploy:
-    if: github.repository == 'theyashgupta/mediwise'
     needs: check
+    if: >-
+      ${{ !cancelled() && needs.check.result == 'success' &&
+      github.repository == 'theyashgupta/mediwise' &&
+      (github.event_name != 'push' || needs.check.outputs.deploy == 'true') }}
+    concurrency:
+      group: deploy-mediwise
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     env:
       PRODUCTION_URL: https://app.mediwise.theyashgupta.me
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7.1.0
         with:
@@ -53,7 +50,25 @@ jobs:
           VITE_LANDING_URL: https://mediwise.theyashgupta.me
       # wrangler-action would run `pnpm add` at the workspace root, which pnpm refuses. It uses this global install instead.
       - run: npm install --global wrangler@4
+      # Checks can finish out of order, and a docs-only push has no replacement build.
+      - id: current
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::notice::Skipping the main comparison for the selected rollback ref."
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch origin main || exit 1
+          paths=(apps/web packages pnpm-lock.yaml .github/workflows/deploy-web.yml)
+          if git diff --quiet "${GITHUB_SHA:?}"..origin/main -- "${paths[@]}"; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            [[ $? == 1 ]] || exit 1
+            echo "::notice::Skipping deployment because main has newer web changes."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Deploy
+        if: steps.current.outputs.current == 'true'
         id: deploy
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
@@ -61,6 +76,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy apps/web/dist --project-name mediwise --branch main
       - name: Summary
+        if: steps.current.outputs.current == 'true'
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
@@ -71,6 +87,7 @@ jobs:
             echo "- Commit: $GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Smoke
+        if: steps.current.outputs.current == 'true'
         run: |
           html=$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$PRODUCTION_URL")
           grep --quiet "<title>MediWise" <<< "$html" || { echo "::error::$PRODUCTION_URL has no MediWise title"; exit 1; }

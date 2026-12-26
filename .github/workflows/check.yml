@@ -1,19 +1,12 @@
 name: check
 
 on:
-  # A branch gets its run from pull_request, so a push starts a run only on main.
-  # The web deploy workflow calls this workflow for a main push that touches these paths.
-  push:
-    branches: [main]
-    paths-ignore:
-      - apps/web/**
-      - packages/**
-      - pnpm-lock.yaml
-      - .github/workflows/deploy-web.yml
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # The deploy workflows call this one, so a deploy runs only after the unit and e2e jobs pass.
   workflow_call:
+    outputs:
+      deploy:
+        value: ${{ jobs.changes.outputs.deploy }}
 
 # A new commit on a pull request cancels the run of the commit before it. Each main commit keeps its run.
 concurrency:
@@ -103,6 +96,7 @@ jobs:
     outputs:
       web: ${{ steps.diff.outputs.web }}
       android: ${{ steps.diff.outputs.android }}
+      deploy: ${{ steps.deploy.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,6 +124,17 @@ jobs:
               }
           fi
           echo "android=$android" >> "$GITHUB_OUTPUT"
+      - id: deploy
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          paths=(apps/web packages pnpm-lock.yaml .github/workflows/deploy-web.yml)
+          deploy=true
+          if [[ -n "$BEFORE" ]] && git diff --quiet "$BEFORE"..HEAD -- "${paths[@]}"; then
+            deploy=false
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
 
   # Lighthouse budgets and INP on production builds. A separate job lets these checks run alongside e2e.
   perf:
