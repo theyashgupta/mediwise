@@ -73,12 +73,12 @@ On 2026-12-26 Render did not wake the production API for about 30 minutes. `medi
 - The requests to the production API got status 429 with the header `x-render-routing: hibernate-rate-limited`. They did not reach the app.
 - The answer can also be a Cloudflare challenge page (header `cf-mitigated: challenge`).
 - The Render [free service docs](https://render.com/docs/free) do not name this header, a 429 or a wake limit.
-- Other projects report that Render sends it in front of a sleeping free service. Some link it to repeated or parallel requests ([report 1](https://github.com/W1neSkin/pdf-epub-converter/pull/5), [report 2](https://github.com/fredokim/boilplate-react/pull/3)). Render does not confirm this.
-- The cause of our failure is not known.
+- Other projects report that Render sends it in front of a sleeping free service. Some link it to repeated or parallel requests ([report 1](https://github.com/W1neSkin/pdf-epub-converter/pull/5), [report 2](https://github.com/fredokim/boilplate-react/pull/3)). We found no statement from Render about this.
+- The cause of our failure is not known. The 2 candidates are 14 deploys in about 2 hours, and our health requests (about 1 each 10 minutes, plus retries).
 
 Fix: deploy the live commit again in Render. On 2026-12-26 the production API answered again after such a deploy: it was live in about 1 minute and `/health` answered 200.
 
-In the dashboard, open the service and select Manual Deploy, then Restart service. This deploys the live commit again, with the same configuration ([Render deploy docs](https://render.com/docs/deploys)). The method of 2026-12-26 was not recorded, so Restart service is not proven for this failure. Do not use Deploy latest commit after a rollback or a failed deploy: it can deploy the bad commit. Do not use Deploy a specific commit: it turns off automatic deploys.
+In the dashboard, open the service and select Manual Deploy, then Restart service. This deploys the live commit again, with the same configuration ([Render deploy docs](https://render.com/docs/deploys)). The ticket does not name the method of the 2026-12-26 deploy, so Restart service is not proven for this failure. Do not use Deploy latest commit after a rollback or a failed deploy: it can deploy the bad commit. Do not use Deploy a specific commit: it turns off automatic deploys.
 
 ### Health check rule
 
