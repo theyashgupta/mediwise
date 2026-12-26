@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, assert, expect, test, vi } from "vitest";
 
 const message = {
   id: "msg_test",
@@ -13,18 +13,25 @@ async function setup() {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   const fetch = vi.fn<typeof globalThis.fetch>();
   vi.stubGlobal("fetch", fetch);
-  const { anthropic } = await import("./anthropic.js");
+  const client = await import("./anthropic.js");
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
 
   function create() {
-    return anthropic.messages.create({
+    return client.anthropic.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 1,
       messages: [{ role: "user", content: "Hello" }],
     });
   }
 
-  return { fetch, create, Anthropic };
+  function expectBilling(error: unknown, billed: boolean) {
+    expect(error).toBeInstanceOf(Error);
+    assert("mayHaveBeenBilled" in client, "The Claude client must export mayHaveBeenBilled");
+    assert(typeof client.mayHaveBeenBilled === "function");
+    expect(client.mayHaveBeenBilled(error)).toBe(billed);
+  }
+
+  return { fetch, create, Anthropic, expectBilling };
 }
 
 afterEach(() => {
@@ -47,25 +54,39 @@ test.each([
   new DOMException("The operation timed out", "TimeoutError"),
   new TypeError("fetch failed", { cause: new Error("Headers Timeout Error") }),
 ])("the Claude client reports %s as a timeout after one fetch", async (error) => {
-  const { fetch, create, Anthropic } = await setup();
+  const { fetch, create, Anthropic, expectBilling } = await setup();
   fetch.mockRejectedValueOnce(error).mockResolvedValueOnce(Response.json(message));
 
-  await expect(create()).rejects.toBeInstanceOf(Anthropic.APIConnectionTimeoutError);
+  const call = create();
+  await expect(call).rejects.toBeInstanceOf(Anthropic.APIConnectionTimeoutError);
   expect(fetch).toHaveBeenCalledTimes(1);
+  expectBilling(await call.catch((error: unknown) => error), true);
 });
 
-test.each([408, 504, 524])("the Claude client does not resend after HTTP %i", async (status) => {
-  const { fetch, create } = await setup();
-  fetch
-    .mockResolvedValueOnce(new Response(null, { status, headers: { "retry-after-ms": "1" } }))
-    .mockResolvedValueOnce(Response.json(message));
+test.each([
+  { status: 408, attempts: 1, billed: true },
+  { status: 504, attempts: 1, billed: true },
+  { status: 524, attempts: 1, billed: true },
+  { status: 400, attempts: 1, billed: false },
+  { status: 429, attempts: 3, billed: false },
+  { status: 529, attempts: 3, billed: false },
+])(
+  "HTTP $status takes $attempts attempts (possible charge $billed)",
+  async ({ status, attempts, billed }) => {
+    const { fetch, create, expectBilling } = await setup();
+    fetch.mockImplementation(
+      async () => new Response(null, { status, headers: { "retry-after-ms": "1" } }),
+    );
 
-  await expect(create()).rejects.toMatchObject({ status });
-  expect(fetch).toHaveBeenCalledTimes(1);
-});
+    const call = create();
+    await expect(call).rejects.toMatchObject({ status });
+    expect(fetch).toHaveBeenCalledTimes(attempts);
+    expectBilling(await call.catch((error: unknown) => error), billed);
+  },
+);
 
 test("the Claude client rejects without retrying when the response body fails", async () => {
-  const { fetch, create } = await setup();
+  const { fetch, create, expectBilling } = await setup();
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {
       controller.error(new TypeError("terminated"));
@@ -78,8 +99,10 @@ test("the Claude client rejects without retrying when the response body fails", 
     }),
   );
 
-  await expect(create()).rejects.toThrow();
+  const call = create();
+  await expect(call).rejects.toThrow();
   expect(fetch).toHaveBeenCalledTimes(1);
+  expectBilling(await call.catch((error: unknown) => error), true);
 });
 
 test("the Claude client retries a connect timeout and returns the message", async () => {
@@ -99,9 +122,50 @@ test("the Claude client retries a connect timeout and returns the message", asyn
 test("the Claude client retries a connection error and returns the message", async () => {
   const { fetch, create } = await setup();
   fetch
-    .mockRejectedValueOnce(new TypeError("fetch failed"))
+    .mockRejectedValueOnce(fetchFailure("ECONNREFUSED"))
     .mockResolvedValueOnce(Response.json(message));
 
   await expect(create()).resolves.toMatchObject(message);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+function fetchFailure(code: string) {
+  const message = code === "UND_ERR_CONNECT_TIMEOUT" ? "Connect Timeout Error" : code;
+  const cause = Object.assign(new Error(message), { code });
+  return new TypeError("fetch failed", { cause });
+}
+
+test.each([
+  { kind: "bare fetch failure", error: new TypeError("fetch failed"), attempts: 1, billed: true },
+  ...["ECONNRESET", "UND_ERR_SOCKET", "EPIPE", "UNKNOWN"].map((code) => ({
+    kind: code,
+    error: fetchFailure(code),
+    attempts: 1,
+    billed: true,
+  })),
+  ...[
+    "UND_ERR_CONNECT_TIMEOUT",
+    "ECONNREFUSED",
+    "ENOTFOUND",
+    "EAI_AGAIN",
+    "ENETUNREACH",
+    "EHOSTUNREACH",
+  ].map((code) => ({ kind: code, error: fetchFailure(code), attempts: 3, billed: false })),
+])(
+  "$kind takes $attempts attempts (possible charge $billed)",
+  async ({ error, attempts, billed }) => {
+    const { fetch, create, Anthropic, expectBilling } = await setup();
+    fetch.mockRejectedValue(error);
+
+    const call = create();
+    await expect(call).rejects.toBeInstanceOf(Anthropic.APIConnectionError);
+    expect(fetch).toHaveBeenCalledTimes(attempts);
+    expectBilling(await call.catch((error: unknown) => error), billed);
+  },
+);
+
+test("an SDK configuration error cannot have been billed", async () => {
+  const { Anthropic, expectBilling } = await setup();
+  const error = new Anthropic.AnthropicError("Invalid client configuration");
+  expectBilling(error, false);
 });

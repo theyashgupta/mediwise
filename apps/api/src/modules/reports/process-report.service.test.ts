@@ -8,7 +8,10 @@ import { processReport, readReport } from "./process-report.service.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 beforeEach(() => {
   edge.create.mockReset();

@@ -7,6 +7,7 @@ export type StepUsage = {
   cachedInputTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
+  unrecordedCalls?: number;
 };
 export type ReportUsage = {
   classify: StepUsage;
@@ -54,7 +55,9 @@ export function usageDifference(usage: ReportUsage, before: ReportUsage | null) 
     const step = usage[key];
     if (!step) continue;
     const previous = before?.[key];
+    const unrecordedCalls = (step.unrecordedCalls ?? 0) - (previous?.unrecordedCalls ?? 0);
     difference[key] = {
+      ...(unrecordedCalls > 0 ? { unrecordedCalls } : {}),
       model: step.model,
       inputTokens: step.inputTokens - (previous?.inputTokens ?? 0),
       cachedInputTokens: step.cachedInputTokens - (previous?.cachedInputTokens ?? 0),

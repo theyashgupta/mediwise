@@ -1,6 +1,8 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  callTool,
   extractReport,
   printedAge,
   printedRange,
@@ -11,9 +13,49 @@ import { stepUsage } from "./extraction.usage.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
-beforeEach(() => edge.create.mockReset());
+beforeEach(() => {
+  edge.create.mockReset();
+});
+
+function connectionError(code: string) {
+  const cause = Object.assign(new Error(code), { code });
+  return new Anthropic.APIConnectionError({ cause: new TypeError("fetch failed", { cause }) });
+}
+
+test.each([
+  { kind: "timeout", error: new Anthropic.APIConnectionTimeoutError(), billed: true },
+  { kind: "reset", error: connectionError("ECONNRESET"), billed: true },
+  { kind: "refusal", error: connectionError("ECONNREFUSED"), billed: false },
+  {
+    kind: "rate limit",
+    error: new Anthropic.RateLimitError(429, {}, "Too many requests", new Headers()),
+    billed: false,
+  },
+])(
+  "callTool rethrows a $kind and marks the step only if billing is possible",
+  async ({ error, billed }) => {
+    const usage = stepUsage("claude-haiku-5-5");
+    edge.create.mockRejectedValue(error);
+
+    for (const count of [1, 2]) {
+      const call = callTool(
+        { name: "record", input_schema: { type: "object" } },
+        "Use record.",
+        [{ type: "text", text: "Test panel" }],
+        usage,
+      );
+
+      await expect(call).rejects.toBe(error);
+      if (billed) expect(usage).toHaveProperty("unrecordedCalls", count);
+      else expect(usage).not.toHaveProperty("unrecordedCalls");
+    }
+  },
+);
 
 test("two missing extraction calls give a 422 after one request to correct the report", async () => {
   edge.create.mockResolvedValue({ content: [], usage: { input_tokens: 10, output_tokens: 0 } });

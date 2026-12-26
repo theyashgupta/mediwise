@@ -40,7 +40,10 @@ const { getSpendSummary, recordUsage, resumeParkedJobs } = spend;
 const create = vi.hoisted(() => vi.fn());
 
 vi.mock("../lib/delete-sign-in.js", () => ({ deleteSignIn: async () => undefined }));
-vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
+  anthropic: { messages: { create } },
+}));
 
 function classificationResponse() {
   return {

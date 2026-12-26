@@ -25,7 +25,10 @@ import { requeueFailedReport } from "../modules/reports/reports.repo.js";
 import { failProcessReport, handleProcessReport } from "./process-report.job.js";
 
 const createMessage = vi.hoisted(() => vi.fn());
-vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create: createMessage } } }));
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
+  anthropic: { messages: { create: createMessage } },
+}));
 
 function labPdf() {
   const lines = [

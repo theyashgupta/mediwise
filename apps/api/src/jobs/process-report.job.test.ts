@@ -119,7 +119,10 @@ const edge = vi.hoisted(() => ({
   links: [] as { earlierReportId: string; laterReportId: string; kind: string }[],
 }));
 
-vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 vi.mock("../modules/spend/spend.repo.js", () => ({
   listUserJobsLastDay: async () => [],
 }));

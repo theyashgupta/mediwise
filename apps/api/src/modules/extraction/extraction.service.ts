@@ -16,7 +16,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import { AppError, ClaimLostError, ReadStoppedError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
-import { anthropic } from "../../lib/anthropic.js";
+import { anthropic, mayHaveBeenBilled } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
 import { jobClaim } from "../../lib/job-claim.js";
 import {
@@ -173,7 +173,7 @@ export async function callTool(
     const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);
     if (cost >= userDailyCostCapCents) throw new ReadStoppedError("daily_limit");
   }
-  const response = await anthropic.messages.create({
+  const request = anthropic.messages.create({
     model: usage.model,
     max_tokens: maxTokens,
     thinking: thinkingOff(usage.model),
@@ -182,6 +182,10 @@ export async function callTool(
     tool_choice: { type: "auto", disable_parallel_tool_use: true },
     messages: [{ role: "user", content }],
     metadata: claudeMetadata(),
+  });
+  const response = await request.catch((error: unknown) => {
+    if (mayHaveBeenBilled(error)) usage.unrecordedCalls = (usage.unrecordedCalls ?? 0) + 1;
+    throw error;
   });
   addUsage(usage, response.usage);
   if (job && (response.stop_reason === "refusal" || response.stop_reason === "max_tokens")) {

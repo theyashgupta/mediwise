@@ -22,7 +22,8 @@ export async function recordUsage(
   context = "spend",
 ) {
   const totals = usageTotals(usage);
-  if (!totals.inputTokens && !totals.outputTokens) return;
+  const hasUnrecordedCalls = Object.values(usage).some((step) => step.unrecordedCalls);
+  if (!totals.inputTokens && !totals.outputTokens && !hasUnrecordedCalls) return;
   try {
     const tokens = { usage: usageDifference(usage, null), ...totals };
     await repo.insertLostUsage(ownerUserId, tokens, translationOf);

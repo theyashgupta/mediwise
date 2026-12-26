@@ -8,7 +8,10 @@ import * as schema from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn(), overBudget: false }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 vi.mock("../spend/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../spend/index.js")>()),
   isOverBudget: async () => edge.overBudget,

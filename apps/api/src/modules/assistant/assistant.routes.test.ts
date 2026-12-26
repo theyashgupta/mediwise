@@ -141,7 +141,10 @@ vi.mock("./assistant.repo.js", () => store.repo);
 vi.mock("../profiles/profiles.repo.js", () => store.profilesRepo);
 vi.mock("../credits/credits.repo.js", () => store.creditsRepo);
 vi.mock("../spend/spend.repo.js", () => store.spendRepo);
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: store.create } },
+}));
 vi.mock("../../config/env.js", async (importOriginal) => {
   const { env } = await importOriginal<typeof import("../../config/env.js")>();
   return {
