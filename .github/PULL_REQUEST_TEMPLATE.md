@@ -7,7 +7,8 @@
 ## How I verified
 
 - [ ] The tests of the packages that I changed pass (`pnpm --filter <package> test`).
-- [ ] The `check` job of this pull request passes. Static checks run only there.
+- [ ] The `lint-and-test` job passes. Static checks run only there.
+- [ ] When this pull request is ready for review, the `check` gate passes.
 - [ ] I ran the change in the app (`pnpm dev`) and saw the expected result:
 
 <!-- For example: "uploaded sample-2025.pdf, the ultrasound study shows on the report page" -->

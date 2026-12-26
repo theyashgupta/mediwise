@@ -13,6 +13,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "check": "prettier --check . && pnpm test:gates && turbo run typecheck lint test --concurrency 2 && pnpm deadcode && pnpm comment:ratchet",
+    "check:static": "prettier --check . && pnpm test:gates && turbo run typecheck lint --concurrency 2 && turbo run test --filter=@mediwise/mobile --filter=@mediwise/config && pnpm deadcode && pnpm comment:ratchet",
     "comment:ratchet": "node scripts/comment-ratchet.mjs",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
@@ -33,17 +34,17 @@
     "eval:assistant": "pnpm --filter @mediwise/api eval:assistant"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@mediwise/config": "workspace:*",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "9.39.5",
     "husky": "9.1.7",
     "knip": "5.88.1",
     "prettier": "3.9.10",
-    "turbo": "2.11.10",
+    "turbo": "2.11.17",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   },
   "prettier": "@mediwise/config/prettier"
 }

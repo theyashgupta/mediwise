@@ -1,12 +1,7 @@
 name: Android debug APK
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/android.yml"
-      - "apps/mobile/**"
-      - "apps/web/**"
-      - "packages/**"
+  workflow_call:
   push:
     branches: [main]
     paths:
