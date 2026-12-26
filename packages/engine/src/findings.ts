@@ -203,14 +203,16 @@ function linkFinding(match: PatternMatch, current: Visit): Draft {
     citedKeys: match.matched.map(({ markerKey }) => markerKey),
     citedStudyIds: studies.map(({ id }) => id),
     facts: [
-      ...studies.map(({ kind, impression }) => `The ${kind} impression reads: ${impression}`),
       ...match.matched.map(({ markerKey, name, value, unit }) => {
         const status = current.markers.find((row) => row.markerKey === markerKey)?.status ?? null;
         return `${name} (${markerKey}) is ${withUnit(value, unit)} with ${statusText(status)}.`;
       }),
       match.whatItSuggests,
       match.whatToDo,
+      "MediWise adds the sentence about the scan report itself. Write about the marker values. " +
+        "Do not write that the scan shows the finding or that the person has it.",
     ],
+    note: match.description,
     ...(match.askDoctor[0] && { askDoctor: match.askDoctor[0] }),
   };
 }

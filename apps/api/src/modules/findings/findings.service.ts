@@ -98,7 +98,9 @@ export const findingExamples = [
   },
   {
     number: 2,
-    body: "The ultrasound shows grade I fatty liver. Your triglycerides and HbA1c are optimal. Ask your doctor which tests to repeat.",
+    body:
+      "Your triglycerides and HbA1c are optimal. " +
+      "Ask your doctor which liver and sugar tests to repeat.",
     citedKeys: ["study_1", "triglycerides", "hba1c"],
   },
   {

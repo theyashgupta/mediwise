@@ -313,9 +313,9 @@ const measured = (markerKey: string) => ({ markerKey, comparator: "measured" as 
 export const links: Pattern[] = [
   {
     key: "fatty_liver_on_scan",
-    name: "Fatty liver on the scan",
+    name: "Scan report mentions a fatty liver",
     description:
-      "The scan shows a fatty liver. The same visit measured liver, lipid or sugar markers.",
+      "The scan report mentions a fatty liver. Read the scan report to see what it says.",
     study: { kinds: ["ultrasound", "ct", "mri"], says: "fatty (liver|infiltration)|steatosis" },
     conditions: ["alt", "ast", "ggt", "triglycerides", "hba1c", "glucose_fasting"].map(measured),
     minMatches: 1,
@@ -324,14 +324,16 @@ export const links: Pattern[] = [
       "A fatty liver often goes with high triglycerides and high blood sugar. ALT can rise when liver cells are under strain.",
     whatToDo:
       "Speak with your doctor about the scan result. Ask which liver and sugar tests to repeat.",
-    askDoctor: ["My scan shows a fatty liver. Which tests should I repeat, and when?"],
+    askDoctor: [
+      "My scan report mentions a fatty liver. What does it say, and do I need more tests?",
+    ],
     sources: [sources.aasld2023, sources.masld2023],
   },
   {
     key: "kidney_stone_on_scan",
-    name: "Kidney stone on the scan",
+    name: "Scan report mentions a kidney stone",
     description:
-      "The scan shows a kidney stone. The same visit measured kidney, uric acid or calcium markers.",
+      "The scan report mentions a kidney stone. Read the scan report to see what it says.",
     study: {
       kinds: ["ultrasound", "xray", "ct"],
       says: "nephrolith|urolith|(renal|kidney|ureteric) (calcul|stone)",
@@ -343,7 +345,9 @@ export const links: Pattern[] = [
       "High uric acid or high calcium can help form kidney stones. Creatinine shows how well the kidneys filter.",
     whatToDo:
       "Speak with your doctor about the scan result. Ask whether a urine test for stone risk can help.",
-    askDoctor: ["My scan shows a kidney stone. Do my uric acid and calcium values explain it?"],
+    askDoctor: [
+      "My scan report mentions a kidney stone. What does it say, and do I need more tests?",
+    ],
     sources: [sources.eauUrolithiasis2024],
   },
 ];
