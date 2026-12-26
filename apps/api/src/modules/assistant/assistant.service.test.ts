@@ -76,7 +76,8 @@ const store = vi.hoisted(() => {
 
 vi.mock("./assistant.repo.js", () => store.repo);
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
-vi.mock("../spend/index.js", () => ({
+vi.mock("../spend/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../spend/index.js")>()),
   isOverBudget: store.isOverBudget,
   stepCostCents: () => 0,
 }));

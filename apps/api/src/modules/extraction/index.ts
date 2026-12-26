@@ -7,6 +7,7 @@ export {
   type ReportPage,
   printedRange,
   readPages,
+  withJobRead,
 } from "./extraction.service.js";
 export {
   type ReportUsage,

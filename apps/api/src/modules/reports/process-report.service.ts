@@ -14,7 +14,7 @@ import {
 import type { ExtractedMarker, ExtractedReport, PageClass } from "@mediwise/shared";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { AppError } from "../../common/errors.js";
+import { AppError, ReadStoppedError } from "../../common/errors.js";
 import { isAccountDeleted } from "../../db/deleted-accounts.js";
 import { claudeUser } from "../../lib/claude-user.js";
 import { keepPdfPages } from "../../lib/pdf-pages.js";
@@ -30,6 +30,7 @@ import {
   readPages,
   type ReportUsage,
   type StepUsage,
+  withJobRead,
 } from "../extraction/index.js";
 import { refundReport, skipReportJob } from "../credits/index.js";
 import {
@@ -550,7 +551,10 @@ export async function processReport(
   );
   if (started === "missing") return false;
   if (started === "skipped") return true;
-  return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify, skip));
+  const read = () => readReportFiles(report, usage, reclassify, skip);
+  return claudeUser.run(report.ownerUserId, () =>
+    source === "job" ? withJobRead(report.ownerUserId, usage, read) : read(),
+  );
 }
 
 /** Study-only reads succeed without scores and changed page categories require explicit reclassification. */
@@ -735,13 +739,16 @@ async function readReportFiles(
 
 export const readFailureMessage = "We could not read this report. Try again in a few minutes.";
 
-/** Refund failures but expose only AppError messages so provider and billing details stay private. */
+/** Expose only user-facing errors so provider and billing details stay private. */
 export async function failReport(
   reportId: string,
   error: unknown,
   claim?: { id: string; attempts: number },
 ) {
-  const message = error instanceof AppError ? error.message : readFailureMessage;
+  const message =
+    error instanceof AppError || error instanceof ReadStoppedError
+      ? error.message
+      : readFailureMessage;
   const result = await repo.updateReportStatus(
     reportId,
     "failed",
