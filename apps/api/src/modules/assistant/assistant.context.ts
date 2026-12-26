@@ -1,10 +1,9 @@
 import {
+  catalogWithStudiesByKey,
   daysBetween,
-  derived,
   type FindingKind,
   type FindingSeverity,
   type LaterVisit,
-  markers,
   markerText,
   type PatternMatch,
   patternText,
@@ -13,7 +12,6 @@ import {
   sameScoreScale,
   type Settlement,
   settleFinding,
-  studyMarkers,
   typicalGapDays,
   type Visit,
 } from "@mediwise/engine";
@@ -138,9 +136,6 @@ const oldValueDays = 730;
 const keptReports = 48;
 const moveFirstLimit = 5;
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const catalog = new Map(
-  [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
-);
 
 export function day(date: string) {
   const [year, month, dayOfMonth] = date.slice(0, 10).split("-").map(Number);
@@ -171,7 +166,7 @@ function range(low: number | null, high: number | null) {
 }
 
 export function nameOf(key: string, fallback: string) {
-  return catalog.get(key)?.name ?? fallback;
+  return catalogWithStudiesByKey.get(key)?.name ?? fallback;
 }
 
 function byReportOrder(reports: SnapshotReport[]) {
@@ -396,7 +391,7 @@ function render(
   for (const key of keys) {
     const rows = values.get(key)!;
     const newest = rows.at(-1)!.marker;
-    const unit = catalog.get(key)?.unit ?? newest.unit ?? "";
+    const unit = catalogWithStudiesByKey.get(key)?.unit ?? newest.unit ?? "";
     const optimal = range(newest.calibratedLow, newest.calibratedHigh);
     const header = `${key}: ${nameOf(key, newest.rawName)}, unit ${unit || "none"}${optimal ? `, optimal ${optimal}` : ""}.`;
     lines.push(header);
@@ -593,7 +588,7 @@ function render(
     });
   }
 
-  const described = keys.flatMap((key) => catalog.get(key) ?? []);
+  const described = keys.flatMap((key) => catalogWithStudiesByKey.get(key) ?? []);
   if (described.length > 0) lines.push("", "What each marker is (MediWise catalog):");
   for (const entry of described) {
     const { whatItIs, whyItMatters, whatMovesIt } = markerText(entry, "en");

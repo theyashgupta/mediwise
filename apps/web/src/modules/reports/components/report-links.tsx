@@ -4,11 +4,10 @@ import { useState } from "react";
 import { ErrorState } from "@/common/components/error-state";
 import { FormError } from "@/common/components/form-error";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { Button } from "@/common/components/controls/button";
 import { Field } from "@/common/components/controls/field";
 import { Select, SelectItem } from "@/common/components/controls/select";
-import { dateOptions } from "../config/export";
 import type { LinkKind, ReportLink } from "../types";
 
 type ReportLinksProps = {
@@ -40,7 +39,7 @@ export function ReportLinks({
     link.createdBy === "detector" && link.state === "confirmed";
 
   function describe({ role, kind: linkKind, other }: ReportLink) {
-    const name = other.title ?? formatPlainDate(other.date, dateOptions);
+    const name = other.title ?? formatShortPlainDate(other.date);
     if (role === "later") {
       return linkKind === "repeat" ? text.repeatOf(name) : text.secondOpinionOf(name);
     }

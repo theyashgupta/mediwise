@@ -1,5 +1,5 @@
 import { type AttentionVisit, seriesOf } from "../attention.js";
-import { derived, markers } from "../catalog/index.js";
+import { catalogByKey } from "../catalog/index.js";
 import { deviation, trendDirection } from "../status.js";
 import type { MarkerResult, PatternMatch, TrendDirection, VisitMarker } from "../types.js";
 import { runPatterns } from "./run-patterns.js";
@@ -12,8 +12,6 @@ export type PatternTrend = Omit<PatternMatch, "matched"> & {
 };
 
 type Latest = Map<string, { reportId: string; row: VisitMarker & { value: number } }>;
-
-const catalog = new Map([...markers, ...derived].map((entry) => [entry.key, entry]));
 
 /** Keeps the last point of each marker, or the last one dated before `before` when it is given. */
 function latestOf(series: ReturnType<typeof seriesOf>, before?: string): Latest {
@@ -53,7 +51,7 @@ function changeOf(now: PatternMatch, before: PatternMatch, latest: Latest) {
   const moves = new Set<TrendDirection>(
     now.matched.map(({ markerKey, name, value, unit }) => {
       const earlier = before.matched.find((condition) => condition.name === name);
-      const entry = catalog.get(markerKey);
+      const entry = catalogByKey.get(markerKey);
       const row = latest.get(markerKey)?.row;
       if (!earlier || !entry || !row || unit !== earlier.unit) return "stable";
       if (typeof value !== "number" || typeof earlier.value !== "number") return "stable";

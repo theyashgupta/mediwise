@@ -1,4 +1,4 @@
-import { derived, markers } from "./catalog/index.js";
+import { catalogByKey } from "./catalog/index.js";
 import { deviation, trendDirection } from "./status.js";
 import type { FindingSeverity, Settlement, TrendDirection, Visit, VisitMarker } from "./types.js";
 
@@ -37,7 +37,6 @@ type Point = {
   row: VisitMarker & { value: number; status: FindingSeverity };
 };
 
-const catalog = new Map([...markers, ...derived].map((entry) => [entry.key, entry]));
 const groupOrder: AttentionGroup[] = ["risk", "worsening", "watch"];
 
 /**
@@ -63,7 +62,7 @@ export function seriesOf(visits: AttentionVisit[]) {
 function toItem(markerKey: string, all: Point[]) {
   const last = all.at(-1)!;
   const previous = all.filter(({ row }) => row.unit === last.row.unit).at(-2);
-  const entry = catalog.get(markerKey);
+  const entry = catalogByKey.get(markerKey);
   const optimal = { low: last.row.calibratedLow, high: last.row.calibratedHigh };
   const direction =
     entry && previous

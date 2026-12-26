@@ -1,4 +1,4 @@
-import { derived, markers, studyMarkers } from "@mediwise/engine";
+import { catalogWithStudiesByKey } from "@mediwise/engine";
 import {
   guardianMessage,
   isMinor,
@@ -109,9 +109,6 @@ const csvHeader = [
   "Visit ID",
   "Report ID",
 ];
-const catalogNames = new Map(
-  [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry.name]),
-);
 
 type Cell = string | number | null | undefined;
 type ExportReport = {
@@ -172,7 +169,7 @@ export async function exportProfileCsv(userId: string, id: string) {
       ...reportCells(row),
       type: row.markerKey && isVital(row.markerKey) ? "vital" : "marker",
       key: row.markerKey,
-      name: (row.markerKey && catalogNames.get(row.markerKey)) || row.rawName,
+      name: (row.markerKey && catalogWithStudiesByKey.get(row.markerKey)?.name) || row.rawName,
       value: row.value ?? row.valueText,
       unit: row.unit,
       status: row.status,
@@ -194,7 +191,7 @@ export async function exportProfileCsv(userId: string, id: string) {
       ...reportCells(row),
       type: "study measurement",
       key: row.key,
-      name: catalogNames.get(row.key) ?? row.key,
+      name: catalogWithStudiesByKey.get(row.key)?.name ?? row.key,
       value: row.value ?? row.valueText,
       unit: row.unit,
       status: row.status,

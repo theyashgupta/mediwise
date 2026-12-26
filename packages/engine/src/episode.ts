@@ -1,4 +1,4 @@
-import { derived, markers, studyMarkers } from "./catalog/index.js";
+import { catalogWithStudiesByKey } from "./catalog/index.js";
 import { alertLine } from "./patterns/study-alerts.js";
 import { daysBetween, sameStudy } from "./sequence.js";
 import { trendDirection } from "./status.js";
@@ -6,10 +6,6 @@ import type { FindingSeverity, Visit } from "./types.js";
 
 export const episodeWindowDays = 45;
 export const episodeMinVisits = 3;
-
-const catalog = new Map(
-  [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
-);
 
 export type EpisodeVisit = Visit & { reportId: string };
 
@@ -71,7 +67,7 @@ function flagged(status: FindingSeverity | null) {
 function collectPoints(visits: EpisodeVisit[]) {
   const series = new Map<string, Map<string, Point>>();
   const add = (key: string, point: Point) => {
-    if (!catalog.has(key)) return;
+    if (!catalogWithStudiesByKey.has(key)) return;
     const byDate = series.get(key) ?? new Map<string, Point>();
     series.set(key, byDate);
     byDate.set(point.date, point);
@@ -89,7 +85,7 @@ function collectPoints(visits: EpisodeVisit[]) {
 }
 
 function repeatedMarker(key: string, all: Point[]) {
-  const entry = catalog.get(key)!;
+  const entry = catalogWithStudiesByKey.get(key)!;
   const unit = all.at(-1)?.unit ?? null;
   const points = all.flatMap(({ reportId, date, value, unit: pointUnit, status }) =>
     value !== null && pointUnit === unit ? [{ reportId, date, value, status }] : [],
@@ -126,7 +122,7 @@ export function buildEpisode(visits: EpisodeVisit[]) {
   const outstandingMarkers = series.flatMap(({ key, points }) => {
     const [point] = points;
     if (points.length !== 1 || !point || !flagged(point.status)) return [];
-    const entry = catalog.get(key)!;
+    const entry = catalogWithStudiesByKey.get(key)!;
     return [
       {
         markerKey: key,

@@ -61,14 +61,3 @@ export function toCssColor({ components: [l, c, h], alpha }: OklchColor) {
   const base = `${l} ${c} ${h}`;
   return alpha === undefined ? `oklch(${base})` : `oklch(${base} / ${+(alpha * 100).toFixed(2)}%)`;
 }
-
-/**
- * Formats a colour for React Native, which reads hex and rgba() but not oklch().
- */
-export function toNativeColor(color: OklchColor) {
-  const channels = toSrgb(color).map((v) => Math.round(v * 255));
-  if (color.alpha === undefined) {
-    return `#${channels.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-  }
-  return `rgba(${channels.join(", ")}, ${color.alpha})`;
-}

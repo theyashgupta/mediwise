@@ -1,8 +1,8 @@
 import { getT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 
 export function formatEpisodeDate(date: string) {
-  return formatPlainDate(date, { day: "numeric", month: "short", year: "numeric" });
+  return formatShortPlainDate(date);
 }
 
 export function episodeDays(from: string, to: string) {

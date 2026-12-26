@@ -1,5 +1,12 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { derived, findMarker, fitsPanel, markers, toCanonical } from "@mediwise/engine";
+import {
+  catalogByKey,
+  derived,
+  findMarker,
+  fitsPanel,
+  markers,
+  toCanonical,
+} from "@mediwise/engine";
 import {
   type ExtractedMarker,
   type ExtractedReport,
@@ -27,7 +34,6 @@ type MarkerMapping = { markerKey: string | null; suggested: boolean };
 
 const maxTokens = 16_000;
 const catalog = [...markers, ...derived];
-const catalogByKey = new Map(catalog.map((entry) => [entry.key, entry]));
 
 const text = z.string().trim().min(1);
 

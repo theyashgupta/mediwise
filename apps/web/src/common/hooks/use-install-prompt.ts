@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { createListeners } from "@/common/utils/listeners";
 import { tryStorage } from "@/common/utils/try-storage";
 
 type InstallPromptEvent = Event & {
@@ -12,12 +13,8 @@ const hintSeenKey = "installHintSeen";
 const visitCountedKey = "visitCounted";
 const dismissDays = 30;
 const dayMs = 86_400_000;
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 let deferred: InstallPromptEvent | undefined;
-
-function notify() {
-  listeners.forEach((listener) => listener());
-}
 
 /**
  * Counts this visit once per tab and keeps the browser install event for the Home banner.
@@ -64,13 +61,7 @@ async function promptInstall() {
 }
 
 function useCanInstall() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => deferred !== undefined,
-  );
+  return useSyncExternalStore(subscribe, () => deferred !== undefined);
 }
 
 type InstallOffer = "banner" | "ios-hint" | undefined;

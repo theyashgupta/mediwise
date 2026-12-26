@@ -1,5 +1,5 @@
 import type { TransformedToken } from "style-dictionary/types";
-import { type OklchColor, toCssColor, toNativeColor } from "./color.ts";
+import { type OklchColor, toCssColor } from "./color.ts";
 
 type Dimension = { value: number; unit: "px" | "rem" | "em" | "ms" };
 type ShadowLayer = {
@@ -23,7 +23,6 @@ const genericFamilies = new Set([
 ]);
 
 const cssDimension = ({ value, unit }: Dimension) => (value === 0 ? "0" : `${value}${unit}`);
-const pxDimension = ({ value, unit }: Dimension) => (unit === "rem" ? value * 16 : value);
 const layers = (value: ShadowLayer | ShadowLayer[]) => (Array.isArray(value) ? value : [value]);
 
 /**
@@ -138,43 +137,4 @@ export function cssFormat(tokens: TransformedToken[]) {
     "}",
     "",
   ].join("\n");
-}
-
-const camel = (key: string) => key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
-
-/**
- * Converts one token value to the plain number or string React Native styles take.
- */
-function nativeValue({ $type, $value }: TransformedToken): unknown {
-  if ($type === "color") return toNativeColor($value);
-  if ($type === "shadow") {
-    return layers($value).map((l) => ({
-      color: toNativeColor(l.color),
-      offsetX: pxDimension(l.offsetX),
-      offsetY: pxDimension(l.offsetY),
-      blur: pxDimension(l.blur),
-      spread: pxDimension(l.spread),
-      inset: l.inset ?? false,
-    }));
-  }
-  if ($type === "fontFamily") return ($value as string[])[0];
-  if ($type === "dimension" || $type === "duration") return pxDimension($value);
-  return $value;
-}
-
-/**
- * Formats every token as a TypeScript module for the Expo app.
- *
- * @remarks
- * Colours become hex or rgba(), sizes become px numbers and durations become ms numbers. Each theme is its own object, because React Native has no light-dark().
- */
-export function nativeFormat(tokens: TransformedToken[]) {
-  const tree: Record<string, unknown> = {};
-  for (const token of tokens) {
-    let node = tree;
-    const keys = token.path.map(camel);
-    for (const key of keys.slice(0, -1)) node = (node[key] ??= {}) as Record<string, unknown>;
-    node[keys.at(-1)!] = nativeValue(token);
-  }
-  return `export const tokens = ${JSON.stringify(tree, null, 2)} as const;\n`;
 }

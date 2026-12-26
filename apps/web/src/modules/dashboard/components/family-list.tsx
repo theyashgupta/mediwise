@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { statusStyles } from "@/common/utils/status";
 import { cn } from "@/lib/utils";
 import { isStale, staleAfterDays } from "../config/report-age";
@@ -31,7 +31,7 @@ function MemberSummary({ member, today }: { member: FamilyMember; today: Date })
       </span>
     );
   }
-  const date = formatPlainDate(latest.date, { day: "numeric", month: "short", year: "numeric" });
+  const date = formatShortPlainDate(latest.date);
   return (
     <>
       <span className="min-w-0 flex-1">

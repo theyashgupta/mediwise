@@ -5,7 +5,7 @@ import { CappedList } from "@/common/components/capped-list";
 import { Section } from "@/common/components/section";
 import { StatusBadge } from "@/common/components/status-badge";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { Button } from "@/common/components/controls/button";
 import { formatDelta } from "@/modules/markers";
 import { MarkerValue, markerLink, studiesLink } from "@/modules/reports";
@@ -18,16 +18,14 @@ type AttentionListProps = {
   first: number;
 };
 
-const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
-
 function AttentionRow({ item }: { item: AttentionItem }) {
   const text = useT().dashboard.attention;
-  const date = formatPlainDate(item.date, dateOptions);
+  const date = formatShortPlainDate(item.date);
   const change =
     item.kind === "marker" && item.previous
       ? text.change(
           formatDelta(item.value, item.previous.value, item.precision),
-          formatPlainDate(item.previous.date, dateOptions),
+          formatShortPlainDate(item.previous.date),
         )
       : undefined;
   const worsening = item.kind === "marker" && item.direction === "worsening";

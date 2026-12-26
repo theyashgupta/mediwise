@@ -5,11 +5,10 @@ import {
   buildAttention,
 } from "./attention.js";
 import {
-  derived,
+  catalogByKey,
   type Lifestyle,
   lifestyle,
   lifestyleText,
-  markers,
   type Marker,
   type Source,
   sources,
@@ -22,7 +21,6 @@ import { retestDueDate } from "./retest.js";
 import { doctorLine } from "./suggestion.js";
 import type { Suggestion } from "./types.js";
 
-const catalog = new Map([...markers, ...derived].map((entry) => [entry.key, entry]));
 const sourceById = new Map<string, Source>(
   Object.values(sources).map((source) => [source.id, source]),
 );
@@ -199,7 +197,7 @@ export function buildSuggestions(
       });
       continue;
     }
-    const entry = catalog.get(item.markerKey);
+    const entry = catalogByKey.get(item.markerKey);
     if (!entry || item.status === "optimal") continue;
     const at = { markerKeys: [item.markerKey], reportId: item.reportId, date: item.date };
     const urgent = urgentSource(item, entry);

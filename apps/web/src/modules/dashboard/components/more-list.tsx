@@ -3,7 +3,7 @@ import { ChevronRight, FileText, MessagesSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { cn } from "@/lib/utils";
 
 type MoreListProps = {
@@ -29,14 +29,7 @@ export function MoreList({ yearReview, recent, ask }: MoreListProps) {
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{text.recent.title}</span>
                 <span className="block text-sm text-muted-foreground">
-                  {text.recent.summary(
-                    recent.count,
-                    formatPlainDate(recent.latestDate, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    }),
-                  )}
+                  {text.recent.summary(recent.count, formatShortPlainDate(recent.latestDate))}
                 </span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  catalogByKey,
+  catalogWithStudiesByKey,
   categories,
   categorySchema,
   coreMarkerKeys,
@@ -35,6 +37,17 @@ function sameFilter(a: Range, b: Range): boolean {
 function agesOverlap(a: Range, b: Range): boolean {
   return (a.ageMin ?? 0) < (b.ageMax ?? Infinity) && (b.ageMin ?? 0) < (a.ageMax ?? Infinity);
 }
+
+test("both catalogs resolve marker and derived keys, but only one includes studies", () => {
+  for (const entry of entries) {
+    expect(catalogByKey.get(entry.key)).toBe(entry);
+    expect(catalogWithStudiesByKey.get(entry.key)).toBe(entry);
+  }
+  for (const entry of studyMarkers) {
+    expect(catalogByKey.has(entry.key)).toBe(false);
+    expect(catalogWithStudiesByKey.get(entry.key)).toBe(entry);
+  }
+});
 
 describe("catalog size", () => {
   test("the catalog has at least 120 markers, 8 derived markers and 25 sources", () => {

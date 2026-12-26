@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from "react";
+import { createListeners } from "@/common/utils/listeners";
 
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 let waiting: ServiceWorker | undefined;
 
 /** Marks a new build as installed and waiting for the user to start it. */
 export function setWaitingWorker(worker: ServiceWorker) {
   waiting = worker;
-  listeners.forEach((listener) => listener());
+  notify();
   navigator.serviceWorker.addEventListener("controllerchange", clearWaitingWorker, { once: true });
 }
 
@@ -18,7 +19,7 @@ export function setWaitingWorker(worker: ServiceWorker) {
  */
 function clearWaitingWorker() {
   waiting = undefined;
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
 /**
@@ -40,11 +41,5 @@ export function applyUpdate() {
 }
 
 export function useUpdateAvailable() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => waiting !== undefined,
-  );
+  return useSyncExternalStore(subscribe, () => waiting !== undefined);
 }

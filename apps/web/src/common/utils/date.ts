@@ -29,3 +29,13 @@ function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
 export function formatPlainDate(date: string, options: Intl.DateTimeFormatOptions) {
   return formatDate(new Date(date), { ...options, timeZone: "UTC" });
 }
+
+const shortDateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
+
+export function formatShortPlainDate(date: string) {
+  return formatPlainDate(date, shortDateOptions);
+}
+
+export function formatShortLocalDate(instant: string | Date) {
+  return new Date(instant).toLocaleDateString(getIntlTag(), shortDateOptions);
+}
