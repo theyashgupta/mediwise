@@ -69,7 +69,7 @@ The app pins `@supabase/auth-js` to version 2.118.0. It calls three private meth
 - Payment and refund webhooks read the account ID under the order lock. A late webhook preserves the empty account ID.
 - The ledger keeps `report_id` to distinguish report refunds from payment refunds. It keeps `payment_order_id` for accounting.
 - The `storage_deletions` queue keeps `userId/reportId` paths for at least 130 minutes and until removal succeeds. During that time, `report_id` can link a ledger row to the account.
-- Orders keep their IDs. We keep `payment_ref` and `provider_payment_id` to match provider events. Cashfree receives the order ID with the account ID and can link order and payment IDs to people.
+- Orders keep their IDs. The ledger keeps payment and refund IDs in `payment_ref`. We use these IDs and `provider_payment_id` to match provider events. Cashfree receives the order ID with the account ID and can link order and payment IDs to people.
 - Migration 0035 applies the same cleanup to earlier account deletions. It matches the SHA-256 of each UTF-8 account ID against account entries in `deletion_log`.
 - It also deletes grades through `assistant_questions.user_id`. The backfill cannot match accounts once their deletion log entries expire.
 - The `assistant:review` tally excludes grades from deleted accounts. Record critical findings separately without personal data.
