@@ -324,7 +324,8 @@ describe("returning Home within 30 seconds", () => {
         processingCount: count(),
       }),
       "GET /dashboard/family": () => [],
-      "GET /dashboard/status": destination === "list" ? never : () => ({ processingCount: count() }),
+      "GET /dashboard/status":
+        destination === "list" ? never : () => ({ processingCount: count() }),
       "GET /reports": () => ({ items: destination === "list" ? [report] : [], nextCursor: null }),
       [`GET /reports/${reportId}`]: () => report,
       [`POST /reports/${reportId}/retry`]: async () => {
