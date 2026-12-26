@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Socket } from "node:net";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { askQuestion } from "../modules/assistant/assistant.service.js";
@@ -54,7 +55,7 @@ const proxy = await vi.hoisted(async () => {
     };
   }
 
-  const server = createServer((client) => {
+  function forward(client: Socket, startup: Buffer) {
     const id = ++connections;
     const upstream = createConnection({
       host: target.hostname.replace(/^\[|\]$/g, ""),
@@ -71,20 +72,32 @@ const proxy = await vi.hoisted(async () => {
       queries++;
       outstanding.delete(id);
     });
-    client.on("data", (chunk: Buffer) => {
+    function send(chunk: Buffer) {
       request(chunk);
       upstream.write(chunk);
-    });
+    }
+    client.on("data", send);
     upstream.on("data", (chunk: Buffer) => {
       setTimeout(() => {
         response(chunk);
         client.write(chunk);
       }, delay);
     });
-    client.on("error", () => upstream.destroy());
     upstream.on("error", () => client.destroy());
     client.on("close", () => upstream.destroy());
     upstream.on("close", () => client.destroy());
+    send(startup);
+  }
+
+  const server = createServer((client) => {
+    client.on("error", () => client.destroy());
+    client.once("data", (chunk: Buffer) => {
+      if (chunk.length < 8 || chunk.readUInt32BE(4) !== 196608) {
+        client.destroy();
+        return;
+      }
+      forward(client, chunk);
+    });
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
