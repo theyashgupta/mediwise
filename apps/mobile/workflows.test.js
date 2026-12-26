@@ -225,7 +225,7 @@ function expectChecks(workflow) {
   const e2e = block(workflow, "e2e");
   expect(e2e.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(e2e).toMatch(/^      - run: pnpm coverage$/m);
-  expect(e2e).toMatch(/^      - run: pnpm e2e$/m);
+  expect(e2e).toMatch(/^      - run: pnpm e2e\n(?! {8})/m);
   const changes = block(workflow, "changes");
   expect(changes.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(changes).toContain("      web: ${{ steps.diff.outputs.web }}");
@@ -240,7 +240,7 @@ function expectChecks(workflow) {
     "    needs: changes\n" +
       "    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.web == 'true' }}\n",
   );
-  expect(block(workflow, "perf")).toMatch(/^      - run: pnpm perf$/m);
+  expect(block(workflow, "perf")).toMatch(/^      - run: pnpm perf\n(?! {8})/m);
   expect(block(workflow, "android")).toBe(`    needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android.yml
@@ -262,6 +262,8 @@ test("drafts run all unit tests and other runs split them between static and cov
     ["pnpm coverage", "true"],
     ["      - run: pnpm e2e\n", ""],
     ["      - run: pnpm perf\n", ""],
+    ["- run: pnpm e2e\n", "- run: pnpm e2e\n        if: false\n"],
+    ["- run: pnpm perf\n", "- run: pnpm perf\n        if: false\n"],
     [`changes:\n    if: ${ready}`, "changes:"],
     ["steps.diff.outputs.web", "steps.diff.outputs.android"],
     ["steps.diff.outputs.android", "steps.diff.outputs.web"],
@@ -355,13 +357,15 @@ function expectCheckPolicy(workflow) {
       "${{ github.event_name == 'pull_request' && github.ref || github.sha }}\n" +
       "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
   );
-  expect(workflow.split("\njobs:\n")[1]).not.toMatch(/^    continue-on-error:/m);
+  expect(workflow.split("\njobs:\n")[1]).not.toMatch(/^ +(?:- )?continue-on-error:/m);
 }
 
 test("only PR updates cancel previous checks and every job propagates failure", () => {
   expectCheckPolicy(check);
   rejectsChanges(check, expectCheckPolicy, [
     ["github.event_name == 'pull_request' && github.ref || github.sha", "github.ref"],
+    ["- run: pnpm e2e", "- run: pnpm e2e\n        continue-on-error: true"],
+    ["- run: pnpm perf", "- continue-on-error: true\n        run: pnpm perf"],
     ["cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: true"],
   ]);
   for (const job of checkJobs(check)) {
@@ -476,6 +480,15 @@ test("check:static preserves every check and tests packages without coverage", (
 });
 
 test("API coverage includes the unit and database projects", () => {
+  const manifest = new URL("../api/package.json", import.meta.url);
+  const { scripts } = JSON.parse(readFileSync(manifest, "utf8"));
+  const flag = "--config vitest.coverage.config.ts";
+  function expectCoverageConfig(command) {
+    expect(command).toContain(flag);
+  }
+  expectCoverageConfig(scripts.coverage);
+  rejectsChanges(scripts.coverage, expectCoverageConfig, [[flag, ""]]);
+
   const path = new URL("../api/vitest.coverage.config.ts", import.meta.url);
   const config = readFileSync(path, "utf8");
   function verify(source) {

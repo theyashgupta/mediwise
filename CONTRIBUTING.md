@@ -40,7 +40,7 @@ Copy the env files with `cp`. Do not paste their values into an issue, a commit 
 
 Read `lint-and-test` for static results on every pull request and push to `main`. Static checks run only in CI, so do not run them on your machine.
 
-Drafts run `pnpm check`. Ready pull requests and main pushes split unit tests between `pnpm check:static` in `lint-and-test` and `pnpm coverage` in `e2e`. The `check` gate on ready pull requests waits for both jobs and the other [CI checks](docs/testing.md#in-ci).
+Drafts run `pnpm check`. Ready pull requests and main pushes split unit tests between `pnpm check:static` in `lint-and-test` and `pnpm coverage` in `e2e`. On ready pull requests, the [`check` gate](docs/testing.md#in-ci) waits for both jobs and `changes`. It also waits for `perf` and Android when `changes` selects them. The `pr-title` check runs independently.
 
 | Step      | What it enforces                                                                               |
 | - | - |
