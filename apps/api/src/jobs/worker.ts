@@ -8,15 +8,9 @@ import {
   usageTotals,
 } from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
+import { recordUsage } from "../modules/spend/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import {
-  claimJob,
-  finishPausedJob,
-  insertLostUsage,
-  type Job,
-  type JobClaim,
-  updateJob,
-} from "./jobs.repo.js";
+import { claimJob, finishPausedJob, type Job, type JobClaim, updateJob } from "./jobs.repo.js";
 import {
   failProcessReport,
   finishedProcessReport,
@@ -51,15 +45,7 @@ async function runJob(job: Job) {
   const write = async (result: Parameters<typeof updateJob>[1], retry: boolean) => {
     const written = await updateJob(job, result, retry);
     if (written) return true;
-    const difference = usageDifference(usage, before);
-    const totals = usageTotals(difference);
-    if (totals.inputTokens || totals.outputTokens) {
-      try {
-        await insertLostUsage(job.userId, { usage: difference, ...totals });
-      } catch (error) {
-        log.error(`${line} step=lost_usage error=${errorMessage(error)}`);
-      }
-    }
+    await recordUsage(job.userId, usageDifference(usage, before), undefined, line);
     try {
       if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
         await finishPausedJob(job.id);

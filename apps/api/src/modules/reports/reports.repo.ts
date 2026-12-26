@@ -727,7 +727,7 @@ export async function deleteDraftsCreatedBefore(
   );
 }
 
-/** Charge translation to the latest read so report cost and monthly spend include it. */
+/** Keep Hindi counts on the latest read even after its job expires. */
 export async function saveTranslation(
   reportId: string,
   translations: ReportTranslations,
@@ -740,30 +740,17 @@ export async function saveTranslation(
       .update(reports)
       .set({ translations: cipher.encryptJson(translations) })
       .where(eq(reports.id, reportId));
-    const [job] = await tx
-      .select({ id: jobs.id, usage: jobs.usage })
-      .from(jobs)
-      .where(sql`${jobs.payload}->>'reportId' = ${reportId}`)
-      .orderBy(desc(jobs.updatedAt))
+    const latest = tx
+      .select({ id: readUsage.id })
+      .from(readUsage)
+      .where(eq(readUsage.reportId, reportId))
+      .orderBy(desc(readUsage.createdAt))
       .limit(1);
-    if (job?.usage) {
-      await tx
-        .update(jobs)
-        .set({ usage: { ...job.usage, translate: usage } })
-        .where(eq(jobs.id, job.id));
-    } else {
-      const latest = tx
-        .select({ id: readUsage.id })
-        .from(readUsage)
-        .where(eq(readUsage.reportId, reportId))
-        .orderBy(desc(readUsage.createdAt))
-        .limit(1);
-      const translation = JSON.stringify({ translate: usage });
-      await tx
-        .update(readUsage)
-        .set({ usage: sql`${readUsage.usage} || public.read_usage_numbers(${translation}::jsonb)` })
-        .where(inArray(readUsage.id, latest));
-    }
+    const translation = JSON.stringify({ translate: usage });
+    await tx
+      .update(readUsage)
+      .set({ usage: sql`${readUsage.usage} || public.read_usage_numbers(${translation}::jsonb)` })
+      .where(inArray(readUsage.id, latest));
   });
 }
 
@@ -775,4 +762,11 @@ export async function findReadJobTokens(reportId: string) {
     .orderBy(desc(jobs.updatedAt))
     .limit(1);
   return job;
+}
+
+export async function listTranslationJobTokens(reportId: string) {
+  return db
+    .select({ usage: jobs.usage, inputTokens: jobs.inputTokens, outputTokens: jobs.outputTokens })
+    .from(jobs)
+    .where(and(eq(jobs.kind, "lost_usage"), sql`${jobs.payload}->>'translationOf' = ${reportId}`));
 }

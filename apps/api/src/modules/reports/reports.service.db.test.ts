@@ -1,12 +1,15 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
-import { reports } from "../../db/schema.js";
+import { jobs, reports } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
-import { getMarkerDetail, translateReport } from "./reports.service.js";
+import { reportUsage, stepUsage, usageTotals } from "../extraction/index.js";
+import { getSpendSummary, stepCostCents } from "../spend/index.js";
+import * as spendRepo from "../spend/spend.repo.js";
+import { getMarkerDetail, getReportDetail, translateReport } from "./reports.service.js";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
@@ -18,6 +21,10 @@ let ids: string[];
 
 beforeAll(async () => {
   ({ reportIds: ids } = await insertDenseHistory(userId, dense));
+});
+
+beforeEach(() => {
+  create.mockReset();
 });
 
 test("audit row 16: on a date with two reports, the marker page history keeps the point of the open report", async () => {
@@ -61,4 +68,101 @@ test("the monthly cap blocks new Hindi text without caching a failure and keeps 
     .where(eq(reports.id, id));
   await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
   expect(create).not.toHaveBeenCalled();
+});
+
+async function prepareTranslation(id: string) {
+  const cipher = await cipherFor(userId);
+  await db
+    .update(reports)
+    .set({ doctorQuestions: cipher.encryptJson(["When should I repeat the test?"]) })
+    .where(eq(reports.id, id));
+  const before = await getSpendSummary();
+  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  onTestFinished(() => {
+    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+  });
+  const input = { items: [{ n: 1, text: "मुझे दोबारा जाँच कब करानी चाहिए?" }] };
+  create.mockResolvedValue({
+    stop_reason: "tool_use",
+    content: [{ type: "tool_use", name: "write_hindi", input }],
+    usage: { input_tokens: 10_000, output_tokens: 0 },
+  });
+  return before;
+}
+
+test("MEDI-325-proof-1: Monthly spend includes a refused Hindi translation.", async () => {
+  const id = ids[1]!;
+  const before = await prepareTranslation(id);
+  create.mockResolvedValue({
+    stop_reason: "refusal",
+    content: [],
+    usage: { input_tokens: 10_000, output_tokens: 1 },
+  });
+
+  await expect(translateReport(userId, id)).rejects.toThrow("Claude declined");
+
+  expect(create).toHaveBeenCalledOnce();
+  expect((await getSpendSummary()).costCents).toBeGreaterThan(before.costCents);
+});
+
+test.each([true, false])(
+  "Hindi counts once this month and in the admin report cost (prior month read = %s)",
+  async (priorMonth) => {
+    const id = ids[priorMonth ? 2 : 3]!;
+    const usage = reportUsage();
+    usage.extract.inputTokens = 100_000;
+    const legacy = { ...usage.narrative, outputTokens: 20_000 };
+    if (priorMonth) usage.translate = legacy;
+    const timestamp = priorMonth ? sql`now() - interval '1 month'` : sql`now()`;
+    await db.insert(jobs).values({
+      kind: "process_report",
+      status: "done",
+      userId,
+      payload: { userId, reportId: id },
+      usage,
+      ...usageTotals(usage),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    const before = await prepareTranslation(id);
+    const admin = env.ADMIN_USER_ID;
+    env.ADMIN_USER_ID = userId;
+    onTestFinished(() => {
+      env.ADMIN_USER_ID = admin;
+    });
+
+    await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
+
+    const cost = stepCostCents({
+      ...stepUsage(env.ANTHROPIC_NARRATIVE_MODEL),
+      inputTokens: 10_000,
+    });
+    const after = await getSpendSummary();
+    expect(after.costCents).toBeCloseTo(before.costCents + cost);
+    expect(after.reads).toBe(before.reads);
+    const readCost = stepCostCents(usage.extract) + (priorMonth ? stepCostCents(legacy) : 0);
+    expect(await getReportDetail(userId, id)).toMatchObject({
+      costCents: readCost + cost,
+    });
+    const rows = await db
+      .select()
+      .from(jobs)
+      .where(sql`${jobs.payload}->>'translationOf' = ${id}`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "lost_usage", status: "failed", userId });
+    expect(rows[0]?.payload).toEqual({ userId, translationOf: id });
+  },
+);
+
+test("a failed cost insert leaves the Hindi translation available", async () => {
+  const id = ids[4]!;
+  await prepareTranslation(id);
+  const insert = vi.spyOn(spendRepo, "insertLostUsage");
+  insert.mockRejectedValueOnce(new Error("Offline"));
+  onTestFinished(() => insert.mockRestore());
+
+  await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
+  await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
+  expect(insert).toHaveBeenCalledOnce();
+  expect(create).toHaveBeenCalledOnce();
 });

@@ -25,7 +25,7 @@ import { deleteProfile } from "../modules/profiles/profiles.repo.js";
 import { failReport, processReport } from "../modules/reports/index.js";
 import * as reportsRepo from "../modules/reports/reports.repo.js";
 import { deleteReport, deleteReportById } from "../modules/reports/reports.service.js";
-import { getSpendSummary, resumeParkedJobs } from "../modules/spend/spend.service.js";
+import { getSpendSummary, recordUsage, resumeParkedJobs } from "../modules/spend/index.js";
 import { parkIfOverBudget } from "./budget.js";
 import * as jobsRepo from "./jobs.repo.js";
 import { startWorker } from "./worker.js";
@@ -569,6 +569,7 @@ test("a lost done reply counts the read once and keeps a newer Hindi translation
       { hi: { status: "done", text: {} } },
       translate,
     );
+    await recordUsage(film.userId, { ...reportUsage(), translate }, film.reportId);
     throw new Error("Reply lost");
   });
   onTestFinished(() => update.mockRestore());
@@ -576,18 +577,22 @@ test("a lost done reply counts the read once and keeps a newer Hindi translation
   await film.finishFirst(film.image);
 
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({
-    id: film.id,
+  expect(rows).toHaveLength(2);
+  const read = rows.find((row) => row.id === film.id);
+  expect(read).toMatchObject({
     status: "done",
     attempts: 1,
     inputTokens: 28,
     outputTokens: 5,
-    usage: {
-      classify: { inputTokens: 11, outputTokens: 5 },
-      extract: { inputTokens: 12 },
-      translate,
-    },
+    usage: { classify: { inputTokens: 11, outputTokens: 5 }, extract: { inputTokens: 12 } },
+  });
+  expect(read?.usage?.translate).toBeUndefined();
+  expect(rows.find((row) => row.kind === "lost_usage")).toMatchObject({
+    status: "failed",
+    payload: { userId: film.userId, translationOf: film.reportId },
+    inputTokens: 0,
+    outputTokens: 10_000,
+    usage: { ...reportUsage(), translate },
   });
 });
 

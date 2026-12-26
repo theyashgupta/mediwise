@@ -6,9 +6,9 @@ import { AppError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
-import { callTool, type StepUsage, stepUsage } from "../extraction/index.js";
+import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/index.js";
 import { type NarrativeProblem, validateNarrative } from "../narrative/index.js";
-import { isOverBudget, stepCostCents } from "../spend/index.js";
+import { isOverBudget, recordUsage, stepCostCents } from "../spend/index.js";
 import { listSeries, verdictChange, visitDate } from "../trends/index.js";
 import * as repo from "./year-review.repo.js";
 
@@ -287,5 +287,6 @@ export async function writeYearReviewIntro(userId: string, profileId: string) {
     return { ...review, intro: engineIntro(review) };
   } finally {
     log.info(`Year review intro cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
+    await recordUsage(userId, { ...reportUsage(), narrative: usage });
   }
 }

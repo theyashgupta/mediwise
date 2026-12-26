@@ -25,6 +25,7 @@ const edge = vi.hoisted(() => {
     remove: vi.fn(),
     create: vi.fn(),
     saveTranslation: vi.fn(),
+    insertLostUsage: vi.fn(),
     findReportById: vi.fn(async () => ({ status: "draft" })),
     listReportFiles: vi.fn(async () => [{ storagePath: "owner/id/0.pdf", size: 1 }]),
   };
@@ -97,6 +98,7 @@ vi.mock("../consents/consents.repo.js", () => ({
 }));
 
 vi.mock("../spend/spend.repo.js", () => ({
+  insertLostUsage: edge.insertLostUsage,
   listJobsThisMonth: async () => [],
   listQuestionsThisMonth: async () => [],
 }));
@@ -138,7 +140,7 @@ test("detail without a visit uses the hedged English keys for Hindi lookup", asy
   });
 });
 
-test("translation stores Hindi under the hedged finding and question", async () => {
+function mockHindiDraft() {
   edge.findReportById.mockResolvedValueOnce({ status: "done" });
   edge.create.mockResolvedValueOnce({
     content: [
@@ -152,13 +154,41 @@ test("translation stores Hindi under the hedged finding and question", async () 
     stop_reason: "tool_use",
     usage: { input_tokens: 400, output_tokens: 80 },
   });
+}
 
+test("translation stores Hindi under the hedged finding and question", async () => {
+  mockHindiDraft();
   expect(await translateReport("owner", "old")).toEqual({ status: "done" });
   expect(edge.saveTranslation).toHaveBeenCalledWith(
     "old",
     { hi: { status: "done", text: hindi } },
-    expect.anything(),
+    expect.objectContaining({ inputTokens: 400, outputTokens: 80 }),
   );
+  expect(edge.insertLostUsage).toHaveBeenCalledWith(
+    "owner",
+    expect.objectContaining({ inputTokens: 400, outputTokens: 80 }),
+    "old",
+  );
+});
+
+test("two concurrent Hindi misses both count even when one save fails", async () => {
+  edge.insertLostUsage.mockClear();
+  mockHindiDraft();
+  mockHindiDraft();
+  const failure = new Error("Save failed");
+  edge.saveTranslation.mockRejectedValueOnce(failure);
+
+  const results = await Promise.allSettled([
+    translateReport("owner", "old"),
+    translateReport("owner", "old"),
+  ]);
+
+  expect(results).toContainEqual({ status: "rejected", reason: failure });
+  expect(results).toContainEqual({ status: "fulfilled", value: { status: "done" } });
+  expect(edge.insertLostUsage).toHaveBeenCalledTimes(2);
+  for (const [, tokens] of edge.insertLostUsage.mock.calls) {
+    expect(tokens).toMatchObject({ inputTokens: 400, outputTokens: 80 });
+  }
 });
 
 test("failed draft cleanup logs only the report id and error name and preserves the storage error", async () => {

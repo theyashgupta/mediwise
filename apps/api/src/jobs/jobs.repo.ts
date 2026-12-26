@@ -1,6 +1,5 @@
 import { and, eq, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { isAccountDeleted, lockUserCredits } from "../db/deleted-accounts.js";
 import { jobs } from "../db/schema.js";
 
 export type Job = typeof jobs.$inferSelect;
@@ -60,24 +59,6 @@ export async function updateJob(
       ),
     );
   return Boolean(committed);
-}
-
-export async function insertLostUsage(
-  ownerUserId: string | null,
-  tokens: Pick<Job, "usage" | "inputTokens" | "outputTokens">,
-) {
-  await db.transaction(async (tx) => {
-    await lockUserCredits(tx, ownerUserId ?? "");
-    const deleted = ownerUserId && (await isAccountDeleted(ownerUserId, tx));
-    const userId = (!deleted && ownerUserId) || null;
-    await tx.insert(jobs).values({
-      kind: "lost_usage",
-      status: "failed",
-      userId,
-      payload: { ...(userId && { userId }) },
-      ...tokens,
-    });
-  });
 }
 
 export async function finishPausedJob(id: string) {

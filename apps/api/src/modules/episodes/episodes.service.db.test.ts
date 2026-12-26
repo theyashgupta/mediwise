@@ -1,17 +1,21 @@
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
 import { episodes, profiles } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
-import { getSpendSummary } from "../spend/index.js";
+import { getSpendSummary, stepCostCents } from "../spend/index.js";
 import { insertEpisode } from "./episodes.repo.js";
 import { createEpisode, getEpisode, updateEpisode } from "./episodes.service.js";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+
+beforeEach(() => {
+  create.mockReset();
+});
 
 test("an episode skips generation at the cap and still returns cached prose", async () => {
   const userId = randomUUID();
@@ -65,4 +69,35 @@ test("an empty patch returns the episode ID and leaves the stored episode unchan
 
   await expect(updateEpisode(userId, id, {})).resolves.toEqual({ id });
   expect(await readEpisode()).toEqual(before);
+});
+
+test("MEDI-325-proof-1: Monthly spend includes both rejected episode drafts.", async () => {
+  const userId = randomUUID();
+  const history = denseHistoryReports("2026-10-13");
+  const { profileId, reportIds } = await insertDenseHistory(userId, history);
+  const { id } = await createEpisode(userId, profileId, { name: "Autumn visits", reportIds });
+  const before = await getSpendSummary();
+  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  onTestFinished(() => {
+    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+  });
+  create.mockResolvedValue({
+    stop_reason: "end_turn",
+    content: [],
+    usage: { input_tokens: 10_000, output_tokens: 0 },
+  });
+
+  await getEpisode(userId, id);
+
+  expect(create).toHaveBeenCalledTimes(2);
+  const cost = stepCostCents({
+    model: env.ANTHROPIC_NARRATIVE_MODEL,
+    inputTokens: 20_000,
+    outputTokens: 0,
+    cachedInputTokens: 0,
+    cacheWriteTokens: 0,
+  });
+  const after = await getSpendSummary();
+  expect(after.costCents).toBeCloseTo(before.costCents + cost);
+  expect(after.reads).toBe(before.reads);
 });

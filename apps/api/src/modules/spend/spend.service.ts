@@ -1,11 +1,27 @@
 import { env } from "../../config/env.js";
-import { log } from "../../middleware/logger.js";
+import { errorMessage, log } from "../../middleware/logger.js";
+import { type ReportUsage, usageTotals } from "../extraction/index.js";
 import { claudeCostCents, stepCostCents } from "./spend.cost.js";
 import * as repo from "./spend.repo.js";
 
 const warnEveryMs = 60 * 60 * 1000;
 const topUserCount = 10;
 let warnedAt = 0;
+
+export async function recordUsage(
+  ownerUserId: string | null,
+  usage: ReportUsage,
+  translationOf?: string,
+  context = "spend",
+) {
+  const totals = usageTotals(usage);
+  if (!totals.inputTokens && !totals.outputTokens) return;
+  try {
+    await repo.insertLostUsage(ownerUserId, { usage, ...totals }, translationOf);
+  } catch (error) {
+    log.error(`${context} step=lost_usage error=${errorMessage(error)}`);
+  }
+}
 
 async function monthJobs() {
   return (await repo.listJobsThisMonth()).map((job) => ({

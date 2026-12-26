@@ -13,11 +13,11 @@ import { AppError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
-import { callTool, type StepUsage, stepUsage } from "../extraction/index.js";
+import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/index.js";
 import { findVisit } from "../findings/index.js";
 import { validateNarrative } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { isOverBudget, stepCostCents } from "../spend/index.js";
+import { isOverBudget, recordUsage, stepCostCents } from "../spend/index.js";
 import * as repo from "./episodes.repo.js";
 
 const maxSummarySentences = 4;
@@ -288,6 +288,7 @@ async function writeSummary(facts: string, keys: string[], usage: StepUsage) {
 
 /** Include model, prompt and facts in the hash and cache rejections as null to avoid paying twice. */
 async function summaryFor(
+  userId: string,
   id: string,
   cached: { hash: string; sentences: string[] | null } | null,
   episode: Episode,
@@ -314,6 +315,7 @@ async function summaryFor(
     return engineSummary(episode);
   } finally {
     log.info(`Episode summary cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
+    await recordUsage(userId, { ...reportUsage(), narrative: usage });
   }
 }
 
@@ -335,5 +337,6 @@ export async function getEpisode(userId: string, id: string) {
     markerCount: byId.get(row.reportId)?.markerCount ?? 0,
   }));
   const { summary, ...fields } = stored;
-  return { ...fields, ...episode, timeline, summary: await summaryFor(id, summary, episode) };
+  const sentences = await summaryFor(userId, id, summary, episode);
+  return { ...fields, ...episode, timeline, summary: sentences };
 }
