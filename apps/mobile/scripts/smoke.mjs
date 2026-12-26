@@ -100,7 +100,8 @@ function launcherResumed() {
 function backgrounded() {
   const resumed = resumedLines();
   if (
-    resumed.some((line) => line.includes("/")) && resumed.every((line) => !line.includes(app + "/"))
+    resumed.some((line) => line.includes("/")) &&
+    resumed.every((line) => !line.includes(app + "/"))
   )
     return true;
   throw new Error(resumed.join(" "));
