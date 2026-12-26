@@ -123,55 +123,9 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
   let duplicates = report.files.filter((file) => file.skipReason === "duplicate").length;
   type PreparedFile = {
     file: StoredReport["files"][number];
-    raw: Buffer;
     sha256: string;
     pages: ReportPage[];
   };
-
-  async function classifyFile({ file, raw, sha256, pages }: PreparedFile) {
-    let classes: PageClass[] | undefined = file.pageClasses?.filter(
-      (pageClass) => pageClass !== "identity_document",
-    );
-    let uploadedIndexes = file.pageClasses?.flatMap((pageClass, index) =>
-      pageClass === "identity_document" ? [] : [index],
-    );
-    if (!file.pageClasses || reclassify) {
-      const fresh = await classifyPages(pages, usage);
-      let next = 0;
-      const pageClasses =
-        file.pageClasses?.map((pageClass) =>
-          pageClass === "identity_document" ? pageClass : (fresh[next++] ?? pageClass),
-        ) ?? fresh;
-      const kept = fresh.flatMap((pageClass, index) =>
-        pageClass === "identity_document" ? [] : [index],
-      );
-      if (kept.length === 0) {
-        await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
-        await drainStorageDeletions();
-        return;
-      }
-      const rewritten = kept.length < fresh.length;
-      if (rewritten) {
-        await upload(file.storagePath, await keepPdfPages(raw, kept), file.mime);
-      }
-      const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
-      if (!updated) {
-        if (rewritten) {
-          await queueStorageDeletion(file.storagePath);
-          await drainStorageDeletions();
-        }
-        return;
-      }
-      classes = fresh;
-      uploadedIndexes ??= fresh.map((_, index) => index);
-    }
-    const sorted = pages.flatMap((page, index) => {
-      const pageClass = classes?.[index];
-      const pageIndex = uploadedIndexes?.[index];
-      return pageClass && pageIndex !== undefined ? [{ page, pageClass, pageIndex }] : [];
-    });
-    return { fileId: file.id, sorted };
-  }
 
   const files = report.files.filter((file) => !file.skipReason);
   let batchSize = 1;
@@ -179,7 +133,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
     const batch = files.slice(offset, offset + batchSize);
     offset += batch.length;
     const prepared: PreparedFile[] = [];
-    let failure: { error: unknown } | undefined;
+    let preparationFailure: { error: unknown } | undefined;
     try {
       for (const file of batch) {
         const raw = await download(file.storagePath);
@@ -194,28 +148,78 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
           known.add(sha256);
         }
         const pages = await readPages(await readableFile(file.mime, raw));
-        prepared.push({ file, raw, sha256, pages });
+        prepared.push({ file, sha256, pages });
       }
     } catch (error) {
-      failure = { error };
+      preparationFailure = { error };
     }
 
-    const results = await Promise.allSettled(prepared.map(classifyFile));
-    for (const result of results) {
-      if (result.status === "rejected") throw result.reason;
-      if (!result.value) continue;
-      const { fileId, sorted } = result.value;
+    const results = await Promise.allSettled(
+      prepared.map(({ file, pages }) =>
+        !file.pageClasses || reclassify ? classifyPages(pages, usage) : undefined,
+      ),
+    );
+    let firstFailure: { error: unknown } | undefined;
+    for (const [i, result] of results.entries()) {
+      if (result.status === "rejected") {
+        firstFailure ??= { error: result.reason };
+        continue;
+      }
+      const { file, sha256, pages } = prepared[i]!;
+      let classes: PageClass[] | undefined = file.pageClasses?.filter(
+        (pageClass) => pageClass !== "identity_document",
+      );
+      let uploadedIndexes = file.pageClasses?.flatMap((pageClass, index) =>
+        pageClass === "identity_document" ? [] : [index],
+      );
+      const fresh = result.value;
+      if (fresh) {
+        batchSize = 4;
+        let next = 0;
+        const pageClasses =
+          file.pageClasses?.map((pageClass) =>
+            pageClass === "identity_document" ? pageClass : (fresh[next++] ?? pageClass),
+          ) ?? fresh;
+        const kept = fresh.flatMap((pageClass, index) =>
+          pageClass === "identity_document" ? [] : [index],
+        );
+        if (kept.length === 0) {
+          await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
+          await drainStorageDeletions();
+          continue;
+        }
+        const rewritten = kept.length < fresh.length;
+        if (rewritten) {
+          const raw = await download(file.storagePath);
+          await upload(file.storagePath, await keepPdfPages(raw, kept), file.mime);
+        }
+        const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
+        if (!updated) {
+          if (rewritten) {
+            await queueStorageDeletion(file.storagePath);
+            await drainStorageDeletions();
+          }
+          continue;
+        }
+        classes = fresh;
+        uploadedIndexes ??= fresh.map((_, index) => index);
+      }
+      const sorted = pages.flatMap((page, index) => {
+        const pageClass = classes?.[index];
+        const pageIndex = uploadedIndexes?.[index];
+        return pageClass && pageIndex !== undefined ? [{ page, pageClass, pageIndex }] : [];
+      });
       const labPages = sorted.filter(({ pageClass }) => pageClass === "lab_panel");
       lab.push(...labPages.map(({ page }) => page));
-      labFiles.push(...labPages.map(() => fileId));
+      labFiles.push(...labPages.map(() => file.id));
       const study = sorted.filter(({ pageClass }) => studyClasses.has(pageClass));
-      if (study.length > 0) studyFiles.push({ fileId, pages: study });
+      if (study.length > 0) studyFiles.push({ fileId: file.id, pages: study });
       if (sorted.length > 0 && sorted.every(({ pageClass }) => pageClass === "raw_image")) {
-        films.push(fileId);
+        films.push(file.id);
       }
     }
-    if (failure) throw failure.error;
-    if (prepared.some(({ file }) => !file.pageClasses || reclassify)) batchSize = 4;
+    if (firstFailure) throw firstFailure.error;
+    if (preparationFailure) throw preparationFailure.error;
   }
   if (lab.length + studyFiles.length + films.length === 0) {
     if (duplicates === report.files.length) {
