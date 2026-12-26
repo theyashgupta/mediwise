@@ -47,8 +47,7 @@ export async function deleteMe(userId: string) {
 }
 
 /** Five-minute exports use storage names for files predating original name capture. */
-async function signFiles(userId: string) {
-  const rows = await repo.listFilesByOwner(userId);
+async function signFiles(rows: Awaited<ReturnType<typeof repo.exportByOwner>>["files"]) {
   const signed = await createSignedDownloadUrls(
     rows.map((row) => ({ ...row, name: row.name ?? row.path.split("/").at(-1)! })),
   );
@@ -56,9 +55,7 @@ async function signFiles(userId: string) {
 }
 
 export async function exportMe(userId: string, withFiles = false) {
-  const [data, files] = await Promise.all([
-    repo.exportByOwner(userId),
-    withFiles ? signFiles(userId) : undefined,
-  ]);
+  const { data, files: rows } = await repo.exportByOwner(userId, withFiles);
+  const files = withFiles ? await signFiles(rows) : undefined;
   return { exportedAt: new Date().toISOString(), ...data, ...(files && { files }) };
 }
