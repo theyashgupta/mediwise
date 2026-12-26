@@ -267,11 +267,7 @@ export function score(id, base, files, passes, readSnapshot) {
   return checks(id, base, files, (cmd) => built && passes(cmd), readSnapshot);
 }
 
-export function clearMetadata(out, id, n) {
-  if (n !== 1) {
-    rmSync(join(out, `${id}-${n}.json`), { force: true });
-    return;
-  }
+export function clearMetadata(out, id) {
   for (const file of readdirSync(out)) {
     if (file.startsWith(id + "-") && /^\d+\.json$/.test(file.slice(id.length + 1))) {
       rmSync(join(out, file), { force: true });
@@ -285,16 +281,13 @@ export function clearMetadata(out, id, n) {
  * @remarks
  * The worktree path is fixed, so the lab keeps one folder and one `node_modules` for all runs.
  */
-function attempt(commit, id, n, allowance, replay) {
+function attempt(commit, id, n, allowance, replay, out) {
   const cwd = workspace;
   const web = id in webTasks;
   const worktree = (...args) => execFileSync("git", ["worktree", ...args], { cwd: root });
   const git = (...args) =>
     execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
-  const out = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
-  mkdirSync(out, { recursive: true });
   const metadata = join(out, `${id}-${n}.json`);
-  clearMetadata(out, id, n);
   const revision = webBases[id] ?? commit;
   worktree("add", "--detach", cwd, revision);
   try {
@@ -310,19 +303,15 @@ function attempt(commit, id, n, allowance, replay) {
     const base = read();
     let child;
     if (replay) cpSync(join(replay, id), cwd, { recursive: true });
-    else {
-      child = session(cwd, web ? webTasks[id] : tasks[id], allowance);
-      writeFileSync(join(out, `${id}-${n}.jsonl`), child.stdout ?? "");
-    }
+    else child = session(cwd, web ? webTasks[id] : tasks[id], allowance);
+    writeFileSync(join(out, `${id}-${n}.jsonl`), child?.stdout ?? "");
     git("add", "-A");
     /** Git writes the file itself, because a trimmed diff is not a valid patch. */
     git("diff", "--cached", `--output=${join(out, `${id}-${n}.diff`)}`, tree);
     const result = child ? sessionResult(child) : { cost: 0, ok: true };
-    if (child) {
-      console.log("session:", { id, n, cost: result.cost, ok: result.ok, out });
-      if (keySource(child.stdout) !== "ANTHROPIC_API_KEY")
-        throw new Error("The session did not bill the API key.");
-    }
+    console.log("session:", { id, n, cost: result.cost, ok: result.ok, out });
+    if (child && keySource(child.stdout) !== "ANTHROPIC_API_KEY")
+      throw new Error("The session did not bill the API key.");
     const io = {
       passes,
       fetch,
@@ -407,7 +396,11 @@ function run() {
   }
   if (!values.replay && !process.env.ANTHROPIC_API_KEY)
     throw new Error("Set ANTHROPIC_API_KEY. Stopping.");
-  const next = (id, allowance, n) => attempt(commit, id, n, allowance, values.replay);
+  const folder = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
+  const out = values.replay ? join(folder, "replay") : folder;
+  mkdirSync(out, { recursive: true });
+  for (const id of ids) clearMetadata(out, id);
+  const next = (id, allowance, n) => attempt(commit, id, n, allowance, values.replay, out);
   const options = { ids, spent, count: values.replay ? 1 : runs };
   if (!evaluate(next, console.log, options) && !values.replay) process.exitCode = 1;
 }

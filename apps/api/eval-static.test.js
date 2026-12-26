@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   mkdirSync,
@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { clearMetadata } from "../../scripts/eval-pattern.mjs";
 import { rejectedPaths } from "../../scripts/eval-static-paths.mjs";
 import {
   checks,
@@ -29,16 +28,60 @@ function folder({ onTestFinished }) {
   return dir;
 }
 
-test("the first attempt clears only the numeric metadata of its eval", (context) => {
+function exhaustedBatch(context, dir, ...args) {
+  const cwd = folder(context);
+  const env = { PATH: process.env.PATH, TMPDIR: tmpdir() };
+  const git = (...args) => execFileSync("git", args, { cwd, env });
+  git("init", "-q");
+  git(
+    "-c",
+    "user.name=eval",
+    "-c",
+    "user.email=eval@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "commit",
+    "--allow-empty",
+    "-qm",
+    "base",
+  );
+  const script = join(import.meta.dirname, "../../scripts/eval-pattern.mjs");
+  return spawnSync(process.execPath, [script, "--web", "--spent", "5", ...args], {
+    env: {
+      ...process.env,
+      GIT_DIR: join(cwd, ".git"),
+      VITEST: "",
+      EVAL_OUT: dir,
+      ANTHROPIC_API_KEY: "unused",
+    },
+    encoding: "utf8",
+  });
+}
+
+test("a batch clears every selected eval even when no attempt can start", (context) => {
   const dir = folder(context);
-  const keep = ["W1-1.diff", "W1-1.jsonl", "W1-old.json", "W2-1.json"];
-  for (const file of [...keep, "W1-1.json", "W1-12.json"]) writeFileSync(join(dir, file), "");
-  clearMetadata(dir, "W1", 1);
+  const keep = ["E1-1.json", "W1-1.diff", "W1-1.jsonl", "W1-old.json"];
+  for (const file of [...keep, "W1-1.json", "W1-12.json", "W2-1.json"])
+    writeFileSync(join(dir, file), "");
+  const result = exhaustedBatch(context, dir, "--run");
+  expect(result.stdout).toMatch(/W2 INVALID/);
   expect(readdirSync(dir).sort()).toEqual(keep);
-  writeFileSync(join(dir, "W1-1.json"), "");
-  writeFileSync(join(dir, "W1-2.json"), "");
-  clearMetadata(dir, "W1", 2);
-  expect(readdirSync(dir).sort()).toEqual([...keep, "W1-1.json"].sort());
+});
+
+test("a replay clears only its own selected metadata and leaves the paid batch intact", (context) => {
+  const dir = folder(context);
+  const replay = join(dir, "replay");
+  mkdirSync(replay);
+  for (const file of ["W1-1.json", "W1-1.diff", "W1-1.jsonl"])
+    writeFileSync(join(dir, file), "paid");
+  for (const file of ["W1-1.json", "W2-1.json"]) writeFileSync(join(replay, file), "");
+  const result = exhaustedBatch(context, dir, "--replay", "fixtures", "--only", "W1");
+  expect(result.status).toBe(0);
+  expect(readdirSync(replay)).toEqual(["W2-1.json"]);
+  for (const file of ["W1-1.json", "W1-1.diff", "W1-1.jsonl"])
+    expect(readFileSync(join(dir, file), "utf8")).toBe("paid");
 });
 
 test("a stale scoring branch tells the caller to update it", () => {
@@ -229,12 +272,12 @@ for (const failure of ["list", "view"]) {
         return;
       }
       if (args[1] === "list") {
-        if (failure === "list" && polls === 1) throw new Error("list failed");
+        if (failure === "list" && polls === 1) throw new Error("token expired");
         return JSON.stringify(runs);
       }
       const id = Number(args[2]);
       views.push([polls, id]);
-      if (failure === "view" && polls === 1 && id === 1) throw new Error("view failed");
+      if (failure === "view" && polls === 1 && id === 1) throw new Error("token expired");
       const result = runs[id].displayTitle.includes("must-fail@") ? broken : clean;
       const steps = Object.entries(result).map(([name, conclusion]) => ({ name, conclusion }));
       return JSON.stringify({ jobs: [{ steps }] });
@@ -257,6 +300,7 @@ for (const failure of ["list", "view"]) {
     );
     expect(logs.length).toBe(3);
     expect(logs[0]).toMatch(new RegExp(failure));
+    expect(logs[0]).toMatch(/token expired/);
     expect(logs[1]).toBe("E1-1 PASS");
   });
 }

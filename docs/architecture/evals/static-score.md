@@ -22,6 +22,7 @@ node scripts/eval-static.mjs <folder>
 ```
 
 If you omit the folder, the runner uses `EVAL_OUT` or the `mediwise-eval-out` folder in the system temporary directory.
+Replay output goes in the `replay` subfolder. To score a replay, pass that subfolder to the runner.
 It stops if the workflow or path check on the branch differs from `HEAD`.
 
 ## Design
@@ -59,7 +60,7 @@ The path check keeps a diff from changing a check. A rejected diff is a FAIL. Th
 
 - Read the paths with `git diff --cached --raw --no-renames -z`. Permit only `apps/api/src/`, `apps/web/src/` and `packages/shared/src/`.
 - Reject symlinks, submodules and paths with any segment that starts with a dot. Reject a `package.json`, a `package.yaml` and a `prettier.config.*` file, because Prettier loads them.
-- Reject a file that the build executes: `apps/web/src/config/site-files.*`, `*__virtual.*` under `apps/web/src/routes/`, and any file that adds `@plugin` or `@config` as a directive. Tailwind can import files with any extension.
+- Reject a file that the build executes: `apps/web/src/config/site-files.*`, `*__virtual.*` under `apps/web/src/routes/`, and any file where an added line contains the text `@plugin` or `@config`. Tailwind can import files with any extension.
 
 ## Score
 

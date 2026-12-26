@@ -79,9 +79,10 @@ async function poll(gh, sleep, pending, log) {
   async function read(command, ...args) {
     try {
       return JSON.parse(await gh("run", command, ...args));
-    } catch {
+    } catch (error) {
       const target = command === "view" ? " " + args[0] : "";
-      log(`gh run ${command}${target} failed. The next poll will retry.`);
+      const message = error.message.replace(/[\r\n]+/g, " ").trim();
+      log(`gh run ${command}${target} failed. ${message} The next poll will retry.`);
     }
   }
 
