@@ -39,6 +39,7 @@ import {
   jobs,
   markerAliasSuggestions,
   profiles,
+  readUsage,
   reportFiles,
   reportMarkers,
   reports,
@@ -688,6 +689,18 @@ export async function saveTranslation(
         .update(jobs)
         .set({ usage: { ...job.usage, translate: usage } })
         .where(eq(jobs.id, job.id));
+    } else {
+      const latest = tx
+        .select({ id: readUsage.id })
+        .from(readUsage)
+        .where(eq(readUsage.reportId, reportId))
+        .orderBy(desc(readUsage.createdAt))
+        .limit(1);
+      const translation = JSON.stringify({ translate: usage });
+      await tx
+        .update(readUsage)
+        .set({ usage: sql`${readUsage.usage} || public.read_usage_numbers(${translation}::jsonb)` })
+        .where(inArray(readUsage.id, latest));
     }
   });
 }

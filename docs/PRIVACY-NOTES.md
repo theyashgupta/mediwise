@@ -98,6 +98,7 @@ The app pins `@supabase/auth-js` to version 2.118.0. It calls three private meth
 
 ### Retention sweep (MEDI-167)
 
+- `read_usage` keeps the report ID and the model and token counts for each step. It stores no user ID or report content. Account deletion clears the user ID from the billing records. After the `storage_deletions` queue also removes the file paths of the account, the report ID links to no account. These records never expire.
 - The job worker runs the sweep once per hour, inside its poll loop. No cron exists. The sweep runs only where `RUN_WORKER=true`.
 - `jobs`: a done or failed job goes 30 days after its last update. A job of the current calendar month stays until the month ends, because the Claude spend cap counts it. A queued, running or paused job never goes.
 - `jobs.error`: the sweep removes the text 7 days after the last update of the job. The error can quote report content.
@@ -122,9 +123,10 @@ The download includes questions and answers the user has kept. The `charged` fie
 
 The download also includes consent records, credit history, payment orders, report shares and the times people opened them. The credit history omits the operator note. The download omits storage paths, file hashes and share token hashes.
 
-The download leaves out six tables.
+The download leaves out seven tables.
 
 - `jobs` holds the internal work queue. Each row holds the user ID and can briefly hold error text.
+- `read_usage` holds the model and token counts for each step of a report read. It also holds the report ID.
 - `marker_alias_suggestions` repeats marker names and units already in the download.
 - `assistant_reviews` holds internal quality ratings for answers.
 - `user_keys` holds secret encryption keys.

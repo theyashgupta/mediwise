@@ -613,6 +613,10 @@ where c.user_id is not null
 
 A count above 0 can indicate accounts deleted before the deletion log existed or accounts whose log entries expired. Repeating step 3 cannot clear those account IDs. The maintainer decides whether to clear them by hand. In `credits_ledger`, set `user_id` and `note` to null in the same statement.
 
+### Read usage (0036)
+
+Apply migration `0036_read_usage` before you deploy the API. It adds `read_usage` and a trigger on `jobs`, and drops nothing.
+
 ## Roll back
 
 - Web: Cloudflare Pages, the project, Deployments. Open the last good production deploy, click the menu, Rollback to this deployment. This does not rebuild.
