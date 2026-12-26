@@ -8,7 +8,7 @@ import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/index.js";
 import { type NarrativeProblem, validateNarrative } from "../narrative/index.js";
-import { isOverBudget, recordUsage, stepCostCents } from "../spend/index.js";
+import { isOverBudget, recordUsage, runPaidCall, stepCostCents } from "../spend/index.js";
 import { listSeries, verdictChange, visitDate } from "../trends/index.js";
 import * as repo from "./year-review.repo.js";
 
@@ -272,21 +272,26 @@ export async function writeYearReviewIntro(userId: string, profileId: string) {
   const hash = introHash(model, facts);
   const cached = await cachedIntro(profileId, review, hash);
   if (cached) return { ...review, intro: cached };
-  if (await isOverBudget()) return { ...review, intro: engineIntro(review) };
 
   const keys = [...review.moved, ...review.stillAtRisk, ...review.measuredOnce].map(
     ({ markerKey }) => markerKey,
   );
-  const usage = stepUsage(model);
-  try {
-    const sentences = await writeIntro(facts, keys, usage);
-    await repo.saveIntro(profileId, { hash, sentences });
-    return { ...review, intro: sentences ?? engineIntro(review) };
-  } catch (error) {
-    log.warn("Year review intro failed", error);
-    return { ...review, intro: engineIntro(review) };
-  } finally {
-    log.info(`Year review intro cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
-    await recordUsage(userId, { ...reportUsage(), narrative: usage });
-  }
+  return runPaidCall(userId, async () => {
+    await loadReview(userId, profileId);
+    const stored = await cachedIntro(profileId, review, hash);
+    if (stored) return { ...review, intro: stored };
+    if (await isOverBudget()) return { ...review, intro: engineIntro(review) };
+    const usage = stepUsage(model);
+    try {
+      const sentences = await writeIntro(facts, keys, usage);
+      await repo.saveIntro(profileId, { hash, sentences });
+      return { ...review, intro: sentences ?? engineIntro(review) };
+    } catch (error) {
+      log.warn("Year review intro failed", error);
+      return { ...review, intro: engineIntro(review) };
+    } finally {
+      log.info(`Year review intro cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
+      await recordUsage(userId, { ...reportUsage(), narrative: usage });
+    }
+  });
 }
