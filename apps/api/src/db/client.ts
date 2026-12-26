@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { connect as postgres } from "./connect.js";
 import { env } from "../config/env.js";
 import * as schema from "./schema.js";
 
