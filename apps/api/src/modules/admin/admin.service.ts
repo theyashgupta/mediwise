@@ -31,6 +31,8 @@ export function errorClass(reportError: string | null, jobError: string | null) 
     [/no lab values|could not read the values/i, "no_values"],
     [/already in your reports/i, "duplicate"],
     [/larger than/i, "too_large"],
+    [/limit for reading reports today/i, "daily_limit"],
+    [/clearer photos or a smaller PDF/i, "read_stopped"],
     [/date of birth/i, "missing_birth_date"],
     [/credit/i, "no_credits"],
   ];
@@ -152,7 +154,7 @@ export async function logAlerts(now = new Date()) {
 export async function retryFailedReport(id: string) {
   const owner = await repo.findReportOwner(id);
   if (!owner) throw new AppError(404, "We could not find this report");
-  await retryReport(owner, id, undefined, () => {});
+  await retryReport(owner, id, undefined, "operator");
 }
 
 export async function releaseAbandonedReport(id: string) {

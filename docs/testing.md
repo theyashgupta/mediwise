@@ -60,7 +60,7 @@ A web page test renders the whole app in jsdom with Testing Library. It uses the
 
 A file that ends in `.db.test.ts` runs only in the db project (`apps/api/vitest.db.config.ts`). `pnpm check` never runs it.
 
-- The project uses the local Supabase of the e2e suite. Before each run it drops and creates the database `mediwise_test` and applies every Drizzle migration. The e2e data in the `postgres` database is not touched.
+- The project uses the local Supabase of the e2e suite. Before each run it drops and creates the database `mediwise_test` and applies every Drizzle migration. `TEST_DATABASE_NAME` sets another name. On the lab Mac the name is `mediwise_test_` and a hash of the folder. A run drops a database with another name when it ends. The e2e data in the `postgres` database is not touched.
 - It runs with `CLAUDE_STUB=true`, an empty `ANTHROPIC_API_KEY` and `CLAUDE_MONTHLY_CAP_CENTS=100`. It never calls Claude or Supabase auth.
 - Each test makes its own user id with `randomUUID()`, so tests do not share rows.
 - History tests seed the dense fixture with `insertDenseHistory` from `apps/api/src/db/dense-history.ts`, the same rows as `db:seed-history`. A test named "audit row N" covers row N of [research/continuous-history.md](research/continuous-history.md).
@@ -70,7 +70,8 @@ A file that ends in `.db.test.ts` runs only in the db project (`apps/api/vitest.
 
 `apps/api/src/db/rls.db.test.ts` checks that the public anon key cannot reach a table through PostgREST.
 
-- PostgREST serves only the `postgres` database, so this file applies the migrations there too, the same as `pnpm e2e`. It writes its rows for two new users and deletes them at the end.
+- This test uses the shared `postgres` database because PostgREST serves only that database. An advisory lock makes workspaces take turns applying migrations.
+- It writes its rows for two new users and deletes them at the end.
 - It reads the table list from the `CREATE TABLE` lines in `apps/api/src/db/migrations`. A new table fails the suite until `seedRows` writes a row to it.
 - For each table: the anon key, with user A's session and with no session, reads no row and updates or deletes no row of user B. The service role reads the rows of both users.
 - No table has a policy. The API reads as `mediwise_app`, which bypasses RLS, so PostgREST shows no row to a user, also not the user's own rows. A new policy fails the suite until the test changes with it.

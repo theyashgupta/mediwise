@@ -21,6 +21,18 @@ test("the Hindi retry limit message tells readers to try again tomorrow", () => 
   expect(problemText(message, "hi")).toContain("कल फिर कोशिश करें।");
 });
 
+test("the Hindi report cost limit tells readers to try again tomorrow", () => {
+  const message = "You reached your limit for reading reports today. Try again tomorrow.";
+  expect(problemText(message, "hi")).toBe(
+    "आज आपकी रिपोर्ट पढ़ने की सीमा पूरी हो गई है। कल फिर कोशिश करें।",
+  );
+});
+
+test("the Hindi read failure asks for clearer photos or a smaller PDF", () => {
+  const message = "We could not read this report. Upload clearer photos or a smaller PDF.";
+  expect(problemText(message, "hi")).toBe("हम यह रिपोर्ट नहीं पढ़ सके। साफ़ फ़ोटो या छोटी PDF अपलोड करें।");
+});
+
 function missingTranslations(source: string) {
   if (!source.includes("problem")) return [];
   const file = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest);

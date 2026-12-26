@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, sep, posix } from "node:path";
 import ts from "typescript";
 import { expect, test } from "vitest";
@@ -1267,7 +1268,7 @@ test("web Knip coverage cannot shrink through config edits", () => {
 });
 
 test("the sweep reports missing images on either side and changed pixels", () => {
-  const dir = mkdtempSync(join(root, "../.sweep-"));
+  const dir = mkdtempSync(join(tmpdir(), "sweep-"));
   const white = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4AWP4DwQACfsD/c8LaHIAAAAASUVORK5CYII=",
     "base64",
