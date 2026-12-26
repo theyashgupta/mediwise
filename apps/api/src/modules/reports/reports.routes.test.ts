@@ -394,14 +394,41 @@ test("deleting a report removes its files, and a processing report returns 409",
   expect((await call("DELETE", `/reports/${busy.body.id}`)).status).toBe(409);
 });
 
-test("a draft older than one hour is deleted with its files on the next list", async () => {
+async function createDraftMinutesAgo(minutes: number) {
   const { body } = await create([pdf]);
   uploadAll(body.uploadUrls, [pdf.size]);
   const report = store.reports.find((r) => r.id === body.id);
-  if (report) report.createdAt = new Date(Date.now() - 61 * 60 * 1000);
-  await list();
-  expect(store.reports).toEqual([]);
+  if (!report) throw new Error("Expected a draft");
+  report.createdAt = new Date(Date.now() - minutes * 60 * 1000);
+  return report.id;
+}
+
+test("listing reports leaves all stores unchanged and a stale draft readable", async () => {
+  const id = await createDraftMinutesAgo(61);
+  const { reports, files, jobs, credits, objects, queued } = store;
+  const before = structuredClone({ reports, files, jobs, credits, objects, queued });
+
+  expect(await list()).toEqual([]);
+  expect({ reports, files, jobs, credits, objects, queued }).toEqual(before);
+  expect((await call("GET", `/reports/${id}`)).status).toBe(200);
+});
+
+test("a user with one credit can replace a stale draft and its files are deleted", async () => {
+  store.credits.set("alice", { balance: 1, readsToday: 0 });
+  const id = await createDraftMinutesAgo(61);
+  const { res, body } = await create([pdf]);
+
+  expect(res.status).toBe(201);
+  expect(store.reports.map((report) => report.id)).toEqual([body.id]);
+  expect((await call("GET", `/reports/${id}`)).status).toBe(404);
   expect(store.objects.size).toBe(0);
+});
+
+test("creating a report keeps a 59-minute-old draft and its file", async () => {
+  const id = await createDraftMinutesAgo(59);
+  expect((await create([pdf])).res.status).toBe(201);
+  expect((await call("GET", `/reports/${id}`)).status).toBe(200);
+  expect(store.objects.size).toBe(1);
 });
 
 function stored(row: object) {
