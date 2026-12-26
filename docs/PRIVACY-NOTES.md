@@ -111,9 +111,9 @@ The app pins `@supabase/auth-js` to version 2.120.1. After an API 401, the `sign
 
 ### Jobs and account deletion (MEDI-167)
 
-- Each job has the owner's user id in `jobs.user_id`. Migration 0031 fills it for older jobs from the payload or the report owner.
-- Account deletion deletes every job of the user, in each status. Before MEDI-167, done and failed jobs stayed.
-- The Claude spend of the current month then leaves out the jobs of a deleted account. The spend cap can let that much more spend through in that month.
+- Migration 0031 filled `jobs.user_id` for older jobs from the payload or the report owner.
+- Account deletion removes jobs without usage or token counts. For other jobs, it replaces the job ID and clears the user ID, payload and error.
+- Completed reads still count. Unfinished jobs become failed. The original update time keeps Claude spend in the same month.
 
 ### JSON data download (MEDI-273)
 
@@ -125,7 +125,7 @@ The download also includes consent records, credit history, payment orders, repo
 
 The download leaves out seven tables.
 
-- `jobs` holds the internal work queue. Each row holds the user ID and can briefly hold error text.
+- `jobs` holds the internal work queue. A row can hold a user ID and temporary error text.
 - `read_usage` holds the model and token counts for each step of a report read. It also holds the report ID.
 - `marker_alias_suggestions` repeats marker names and units already in the download.
 - `assistant_reviews` holds internal quality ratings for answers.

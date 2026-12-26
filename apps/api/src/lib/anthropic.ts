@@ -40,7 +40,12 @@ const preventResend: Middleware = async (request, next) => {
   });
 };
 
-/** Restore the SDK timeout outside middleware because even a nested timeout triggers a retry. */
+/**
+ * Restore the SDK timeout outside middleware because even a nested timeout triggers a retry.
+ *
+ * @remarks
+ * The stub import is lazy, so production never loads the fixtures.
+ */
 function createClient(): MessagesClient {
   const client = new Anthropic({
     apiKey: env.ANTHROPIC_API_KEY,

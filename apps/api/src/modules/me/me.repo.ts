@@ -108,14 +108,23 @@ export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: s
       .select({ total: count() })
       .from(consentRecords)
       .where(eq(consentRecords.userId, ownerUserId));
+    const ownedJobs = or(
+      eq(jobs.userId, ownerUserId),
+      eq(sql`${jobs.payload}->>'userId'`, ownerUserId),
+      inArray(sql`${jobs.payload}->>'reportId'`, ids),
+    );
+    const unused = and(isNull(jobs.usage), isNull(jobs.inputTokens), isNull(jobs.outputTokens));
+    await tx.delete(jobs).where(and(ownedJobs, unused));
     await tx
-      .delete(jobs)
-      .where(
-        or(
-          eq(jobs.userId, ownerUserId),
-          ids.length > 0 ? inArray(sql`${jobs.payload}->>'reportId'`, ids) : undefined,
-        ),
-      );
+      .update(jobs)
+      .set({
+        id: sql`default`,
+        userId: null,
+        payload: {},
+        error: null,
+        status: sql`case when ${jobs.status} = 'done' then ${jobs.status} else 'failed' end`,
+      })
+      .where(ownedJobs);
     const files = await tx
       .delete(reportFiles)
       .where(inArray(reportFiles.reportId, ownedReportIds(tx, ownerUserId)));
