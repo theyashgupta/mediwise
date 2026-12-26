@@ -121,9 +121,7 @@ describe("Hindi copy checks", () => {
   });
 
   test("a semicolon and Devanagari digits are rejected", () => {
-    expect(hindiCopyProblems("TSH कम है; दोबारा जाँचें।", "TSH is low.")).toEqual([
-      "has a semicolon",
-    ]);
+    expect(hindiCopyProblems("TSH कम है; दोबारा जाँचें।", "TSH is low.")).toEqual(["has a semicolon"]);
     expect(hindiCopyProblems("१२ हफ़्ते।", "12 weeks.")).toEqual(
       expect.arrayContaining(["uses Devanagari digits"]),
     );

@@ -42,8 +42,7 @@ const hindiVerdicts: [RegExp, (...parts: string[]) => string][] = [
   ],
   [
     /^All (\d+) markers sit in your calibrated ranges\. Nothing needs to move first\.$/,
-    (count) =>
-      `सभी ${count} मार्कर आपकी कैलिब्रेटेड रेंज में हैं। किसी मार्कर पर पहले काम करने की ज़रूरत नहीं है।`,
+    (count) => `सभी ${count} मार्कर आपकी कैलिब्रेटेड रेंज में हैं। किसी मार्कर पर पहले काम करने की ज़रूरत नहीं है।`,
   ],
   [
     /^(\d+) of (\d+) markers sit in your calibrated ranges\. (.+) is the one to move first\.$/,

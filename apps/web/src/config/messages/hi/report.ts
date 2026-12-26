@@ -8,9 +8,7 @@ export const report: Messages["report"] = {
   loadError: "हम यह रिपोर्ट लोड नहीं कर सके।",
   readError: "हम यह रिपोर्ट पढ़ नहीं सके।",
   deleted: review("हमने रिपोर्ट हटा दी।"),
-  dateAmbiguous: review(
-    "रिपोर्ट की तारीख जाँचें। लैब ने इसे ऐसे छापा है कि इसे दो तरह से पढ़ा जा सकता है।",
-  ),
+  dateAmbiguous: review("रिपोर्ट की तारीख जाँचें। लैब ने इसे ऐसे छापा है कि इसे दो तरह से पढ़ा जा सकता है।"),
   compare: "रिपोर्ट की तुलना करें",
   export: "डॉक्टर के लिए एक्सपोर्ट करें",
   delete: "रिपोर्ट हटाएँ",
@@ -35,9 +33,7 @@ export const report: Messages["report"] = {
   summary: {
     score: (score: number | null) => `आपका स्कोर ${score} है।`,
     coverage: (panel: string, measured: number, core: number) =>
-      review(
-        `${panel}, ${formatCount("hi", core)} में से ${formatCount("hi", measured)} मुख्य मार्कर`,
-      ),
+      review(`${panel}, ${formatCount("hi", core)} में से ${formatCount("hi", measured)} मुख्य मार्कर`),
     verdictHint: review(
       "यह वाक्य सिर्फ़ आपके स्कोर के वे मार्कर गिनता है जिनकी कैलिब्रेटेड रेंज है। रिपोर्ट का नाम सभी मार्कर गिनता है।",
     ),
@@ -96,9 +92,7 @@ export const report: Messages["report"] = {
       "बाद की एक रिपोर्ट इन नतीजों का जवाब देती है। हर लाइन छपी हुई रिपोर्ट से ली गई है।",
     ),
     settledBy: (date: string, lab: string | null) =>
-      review(
-        lab ? `${date} की ${lab} रिपोर्ट ने इसे तय किया।` : `${date} की रिपोर्ट ने इसे तय किया।`,
-      ),
+      review(lab ? `${date} की ${lab} रिपोर्ट ने इसे तय किया।` : `${date} की रिपोर्ट ने इसे तय किया।`),
   },
   sequence: {
     confirmedBy: (date: string, lab: string | null) =>
@@ -121,9 +115,7 @@ export const report: Messages["report"] = {
     proposed: review(
       "MediWise ने यह जोड़ी ढूँढी। अगर बाद की रिपोर्ट वही जाँच दोहराती है, तो इसकी पुष्टि करें।",
     ),
-    detected: review(
-      "दोनों रिपोर्ट में 90 दिन के अंदर एक ही जाँच है। इसलिए MediWise ने इन्हें जोड़ा।",
-    ),
+    detected: review("दोनों रिपोर्ट में 90 दिन के अंदर एक ही जाँच है। इसलिए MediWise ने इन्हें जोड़ा।"),
     undo: "लिंक हटाएँ",
     confirm: "लिंक की पुष्टि करें",
     dismiss: "लिंक हटाएँ",
@@ -233,9 +225,7 @@ export const report: Messages["report"] = {
   },
   deleteDialog: {
     title: "यह रिपोर्ट हटाएँ?",
-    description: review(
-      "इससे रिपोर्ट, उसकी फ़ाइलें और उसके मान हट जाएँगे। आप इसे वापस नहीं ला सकते।",
-    ),
+    description: review("इससे रिपोर्ट, उसकी फ़ाइलें और उसके मान हट जाएँगे। आप इसे वापस नहीं ला सकते।"),
     cancel: "रद्द करें",
     deleting: "हटाई जा रही है",
     confirm: "हटाएँ",

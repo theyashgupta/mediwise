@@ -6,8 +6,7 @@ import { formatCount } from "../locales";
 export const episodes: Messages["episodes"] = {
   title: "एपिसोड",
   sectionTitle: (name: string) => `${name} के एपिसोड`,
-  sectionDescription:
-    "एपिसोड एक ही सिलसिले की जाँचों की रिपोर्ट को साथ रखता है, जैसे कुछ हफ़्तों में कई जाँचें।",
+  sectionDescription: "एपिसोड एक ही सिलसिले की जाँचों की रिपोर्ट को साथ रखता है, जैसे कुछ हफ़्तों में कई जाँचें।",
   empty: "अभी कोई एपिसोड नहीं है। 45 दिन में तीन रिपोर्ट आने पर MediWise एक एपिसोड सुझाता है।",
   loadError: "हम एपिसोड लोड नहीं कर सके।",
   reports: (n: number) =>
@@ -33,9 +32,7 @@ export const episodes: Messages["episodes"] = {
     name: "नाम",
     namePlaceholder: "जैसे, थायरॉइड की जाँचें",
     note: "कारण (वैकल्पिक)",
-    noteHelp: review(
-      "यह नोट सिर्फ़ आप देखते हैं। MediWise सार लिखने के लिए इसका इस्तेमाल नहीं करता।",
-    ),
+    noteHelp: review("यह नोट सिर्फ़ आप देखते हैं। MediWise सार लिखने के लिए इसका इस्तेमाल नहीं करता।"),
     characters: (count: string, max: string) => `${max} में से ${count} अक्षर`,
   },
   page: {
@@ -66,9 +63,7 @@ export const episodes: Messages["episodes"] = {
     },
     outstanding: {
       title: "एक बार मापे गए",
-      description: review(
-        "इन नतीजों की स्थिति वॉच या जोखिम है और इस एपिसोड में इनका एक ही मान है।",
-      ),
+      description: review("इन नतीजों की स्थिति वॉच या जोखिम है और इस एपिसोड में इनका एक ही मान है।"),
       empty: review("वॉच या जोखिम की स्थिति वाले किसी नतीजे का सिर्फ़ एक मान नहीं है।"),
     },
     direction: {
@@ -97,8 +92,7 @@ export const episodes: Messages["episodes"] = {
   },
   report: {
     title: "एपिसोड",
-    description:
-      "इस रिपोर्ट को किसी एपिसोड में जोड़ें, ताकि यह उन्हीं जाँचों की दूसरी रिपोर्ट के साथ दिखे।",
+    description: "इस रिपोर्ट को किसी एपिसोड में जोड़ें, ताकि यह उन्हीं जाँचों की दूसरी रिपोर्ट के साथ दिखे।",
     partOf: "यह रिपोर्ट इस एपिसोड का हिस्सा है:",
     remove: "एपिसोड से हटाएँ",
     episode: "एपिसोड चुनें",

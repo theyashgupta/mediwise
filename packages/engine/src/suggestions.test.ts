@@ -331,9 +331,7 @@ describe("order, rank and text", () => {
 
   test("Hindi gives Hindi text, Hindi habit lines and the Hindi disclaimer", () => {
     const suggestions = buildSuggestions(visits, alerts, "hi");
-    expect(suggestions[0]?.title).toBe(
-      "अपनी अल्ट्रासाउंड रिपोर्ट की एक लाइन के बारे में डॉक्टर से पूछें।",
-    );
+    expect(suggestions[0]?.title).toBe("अपनी अल्ट्रासाउंड रिपोर्ट की एक लाइन के बारे में डॉक्टर से पूछें।");
     expect(suggestions.find(({ kind }) => kind === "supplement_ask")?.title).toBe(
       "कम Vitamin D (25-OH) के लिए सप्लीमेंट के बारे में डॉक्टर से पूछें",
     );
@@ -341,9 +339,7 @@ describe("order, rank and text", () => {
       /\p{Script=Devanagari}/u,
     );
     for (const { disclaimer: text } of suggestions) {
-      expect(text).toBe(
-        "MediWise सिर्फ़ जानकारी के लिए है। इस पर कुछ भी करने से पहले अपने डॉक्टर से पूछें।",
-      );
+      expect(text).toBe("MediWise सिर्फ़ जानकारी के लिए है। इस पर कुछ भी करने से पहले अपने डॉक्टर से पूछें।");
     }
   });
 });

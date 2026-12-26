@@ -10,9 +10,7 @@ export const settings: Messages["settings"] = {
   notSet: review("नहीं डाला गया"),
   profile: {
     title: "आपकी प्रोफ़ाइल",
-    description: review(
-      "आपकी उम्र, लिंग और वंश से तय होता है कि MediWise आपके मार्कर किस रेंज से जाँचे।",
-    ),
+    description: review("आपकी उम्र, लिंग और वंश से तय होता है कि MediWise आपके मार्कर किस रेंज से जाँचे।"),
   },
   credits: {
     title: "रिपोर्ट क्रेडिट",
