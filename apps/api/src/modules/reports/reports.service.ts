@@ -7,6 +7,7 @@ import {
   coverageCap,
   derived,
   deviation,
+  hedgeStoredQuestion,
   localizeAlertHeadline,
   localizeFollowUp,
   localizeVerdict,
@@ -471,7 +472,7 @@ function buildReportDetail(
       ...match,
       ...patternText(match, locale),
     })),
-    doctorQuestions: insights?.doctorQuestions ?? [],
+    doctorQuestions: (insights?.doctorQuestions ?? []).map(hedgeStoredQuestion),
     narrative: insights?.narrative ?? null,
   };
 }
@@ -653,7 +654,7 @@ export async function translateReport(userId: string, id: string) {
         .flatMap((section) => section.sentences.map((sentence) => sentence.text))
         .filter((text) => !text.startsWith(alertHeadlineStart)),
       ...storedFindings.flatMap((finding) => [finding.title, finding.body]),
-      ...(insights?.doctorQuestions ?? []),
+      ...(insights?.doctorQuestions ?? []).map(hedgeStoredQuestion),
     ]),
   ];
   const printedNames = [

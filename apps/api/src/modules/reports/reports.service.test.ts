@@ -1,6 +1,12 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
-import { createReport, deleteReport, isUnfinished } from "./reports.service.js";
+import {
+  createReport,
+  deleteReport,
+  getReportDetail,
+  isUnfinished,
+  translateReport,
+} from "./reports.service.js";
 
 const edge = vi.hoisted(() => {
   const queued = new Set<string>();
@@ -8,11 +14,62 @@ const edge = vi.hoisted(() => {
     queued.add("file");
     return { deletedCount: 1 };
   };
-  return { queued, drop, remove: vi.fn() };
+  return { queued, drop, remove: vi.fn(), create: vi.fn(), saveTranslation: vi.fn() };
 });
 
+const oldFinding = Object.freeze({
+  kind: "link",
+  severity: "watch",
+  title: "Fatty liver on the scan",
+  body: "Read the results.",
+  citedKeys: ["alt"],
+  citedStudyIds: ["study-1"],
+});
+const oldQuestion = "My scan shows a fatty liver. Which tests should I repeat, and when?";
+const title = "Scan report mentions a fatty liver";
+const body =
+  "Read the results. The scan report mentions a fatty liver. Read the scan report to see what it says.";
+const question =
+  "My scan report mentions a fatty liver. What does it say, and do I need more tests?";
+const hindi = {
+  [title]: "स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है।",
+  [body]: "नतीजे पढ़ें। स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है। रिपोर्ट पढ़ें।",
+  [question]: "मेरी स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है। क्या मुझे और टेस्ट कराने हैं?",
+};
+
+vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+
+vi.mock("../findings/findings.repo.js", () => ({
+  listFindings: async () => [oldFinding],
+  findVisit: async (id: string) =>
+    id === "translated"
+      ? undefined
+      : {
+          profileId: "profile",
+          visit: { date: "2025-01-01", labName: null, markers: [], studies: [] },
+        },
+}));
+
+vi.mock("../links/links.repo.js", () => ({
+  listLinks: async () => [],
+  listReportsAfter: async () => [],
+  listVisitDates: async () => [],
+}));
+
 vi.mock("./reports.repo.js", () => ({
-  findReportById: async () => ({ status: "draft" }),
+  findReportById: async (_owner: string, id: string) => ({
+    id,
+    status: id === "id" ? "draft" : "done",
+  }),
+  listReportFiles: async () => [],
+  listStudies: async () => [],
+  listReportMarkers: async () => [],
+  listFollowUps: async () => [],
+  findReportInsights: async (id: string) => ({
+    doctorQuestions: [oldQuestion],
+    translations: id === "translated" ? { hi: { status: "done", text: hindi } } : undefined,
+  }),
+  saveTranslation: edge.saveTranslation,
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
   insertDraftReport: async () => {},
@@ -35,6 +92,42 @@ vi.mock("../../lib/storage.js", () => ({
   remove: edge.remove,
   createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
 }));
+
+test("report detail hedges the stored link and doctor question with a visit sequence", async () => {
+  expect(await getReportDetail("owner", "old")).toMatchObject({
+    findings: [{ title, body }],
+    doctorQuestions: [question],
+  });
+});
+
+test("detail without a visit uses the hedged English keys for Hindi lookup", async () => {
+  expect(await getReportDetail("owner", "translated", "hi")).toMatchObject({
+    findings: [{ title: hindi[title], body: hindi[body] }],
+    doctorQuestions: [hindi[question]],
+  });
+});
+
+test("translation stores Hindi under the hedged finding and question", async () => {
+  edge.create.mockResolvedValueOnce({
+    content: [
+      {
+        type: "tool_use",
+        id: "toolu_1",
+        name: "write_hindi",
+        input: { items: Object.values(hindi).map((text, i) => ({ n: i + 1, text })) },
+      },
+    ],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 400, output_tokens: 80 },
+  });
+
+  expect(await translateReport("owner", "old")).toEqual({ status: "done" });
+  expect(edge.saveTranslation).toHaveBeenCalledWith(
+    "old",
+    { hi: { status: "done", text: hindi } },
+    expect.anything(),
+  );
+});
 
 test.each(["report", "stale draft"])(
   "%s deletion survives a storage outage and the next drain retries",

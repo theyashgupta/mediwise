@@ -135,12 +135,15 @@ Left kidney shows 5 mm renal calculus, right kidney not visualised, not in renal
 
 ## Other open cases
 
-- "Fatty infiltration" of any other organ or muscle still gives a fatty liver link.
-  The sentence is wrong for reports that mention the pancreas or paraspinal muscles, for example.
-- A link finding no longer sends the impression to Claude.
-  A study finding for a measurement with watch or risk status still sends it, in the same request.
-- Nothing checks whether Claude says the finding is present.
-- Reports that MediWise read before this change keep the old text until MediWise reads them again.
+- "Fatty infiltration" and "steatosis" need "liver" or a word that starts with "hepat" in the same clause.
+  "Grade I fatty infiltration" alone gives no link. The rule for "fatty liver" stays the same.
+- Link findings and study measurement findings omit the impression from the facts they send to Claude.
+  Study alerts still use the result and impression to identify a line for the doctor.
+- The validator rejects direct claims such as "The ultrasound shows a stone."
+  It misses passive wording such as "A stone was seen on the ultrasound."
+- When MediWise displays an older report, it replaces the two exact old link titles and their matching doctor questions.
+  It appends the current catalog description once and leaves the body Claude wrote intact.
+  Stored rows stay unchanged. Hindi lookup uses the updated English text and falls back to English if a translation is missing.
 - Terms that the catalog does not know: "fatty change", "fatty hepatic infiltration", "NAFLD", "calculus in right kidney", "VUJ calculus", "ureteral calculus".
 - A term that is split over two lines is missed.
 - The word lists are open. New wording can give a wrong link, as it does on main.

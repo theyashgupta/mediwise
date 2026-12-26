@@ -389,6 +389,24 @@ describe("runLinks", () => {
   });
 
   test.each([
+    "Fatty infiltration of the pancreas",
+    "Paraspinal muscles show fatty infiltration",
+    "Pancreatic steatosis",
+    "Liver is normal, pancreas shows fatty infiltration",
+    "Pancreatic steatosis; liver is normal",
+    "Grade I fatty infiltration",
+    "Steatosis",
+    "Fatty hepatic infiltration",
+    "Hepatic fatty change",
+  ])('"%s" gives no fatty liver link', (impression) => {
+    expect(ultrasoundLinks(impression)).toEqual([]);
+  });
+
+  test.each([
+    "Diffuse fatty infiltration of liver",
+    "Hepatic steatosis",
+    "Grade I fatty liver",
+    "Hepatomegaly with grade II fatty infiltration",
     "Grade 1 fatty liver",
     "Grade 1 fatty liver, gall bladder free of calculi",
     "Grade 1 fatty liver; ascites: nil",

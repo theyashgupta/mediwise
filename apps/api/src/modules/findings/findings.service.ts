@@ -3,6 +3,7 @@ import {
   alertKeys,
   derived,
   type FindingDraft,
+  hedgeStoredFinding,
   markers,
   type Settlement,
   studyMarkers,
@@ -21,12 +22,15 @@ export function findVisit(reportId: string) {
   return repo.findVisit(reportId);
 }
 
-export function listFindings(reportId: string) {
-  return repo.listFindings(reportId);
+export async function listFindings(reportId: string) {
+  const findings = await repo.listFindings(reportId);
+  return findings.map(hedgeStoredFinding);
 }
 
 const maxWords = 20;
 const maxSentences = 3;
+const scanClaim =
+  /\b(?:scan|ultrasound|sonography|x-ray|ct|mri|imaging)(?:\s+(?:scan|report|findings|of\s+the\s+[a-z-]+))?\s+(?:shows|showed|reveals|revealed|confirms|confirmed|detects|detected|found)\b/i;
 const catalogNames = [...markers, ...derived, ...studyMarkers].flatMap((entry) =>
   [entry.name, entry.shortName ?? ""]
     .filter((name) => name.length >= 3)
@@ -127,6 +131,7 @@ Content rules:
 10. Use the status names optimal, watch and risk. Use the direction words improving, worsening and stable as the facts give them.
 11. Do not write about the lab or the test method. MediWise adds that note itself.
 12. A finding marked settled is not a current result. Say that the later report settles it. Do not name its line or marker in any other finding.
+13. Do not say that a scan shows, reveals, confirms, detects or finds a condition. Write "The scan report prints ..." instead.
 
 Three bodies that pass every rule, as write_findings input:
 ${JSON.stringify({ findings: findingExamples })}`;
@@ -141,6 +146,7 @@ export type FindingRule =
   | "uncited"
   | "unknown_key"
   | "unknown_marker"
+  | "scan_claim"
   | "settled_as_current";
 type FindingProblem = { rule: FindingRule; message: string };
 export type FindingsUsage = StepUsage & { rejections?: FindingRule[]; dropped?: number };
@@ -168,6 +174,12 @@ export function validateFindingBody(
       problems.push({
         rule: "long_sentence",
         message: `"${sentence}" has ${words} words. Use ${maxWords} or fewer.`,
+      });
+    }
+    if (scanClaim.test(sentence)) {
+      problems.push({
+        rule: "scan_claim",
+        message: 'Do not say what a scan shows. Write "The scan report prints ..." instead.',
       });
     }
     if (statesSettledAsCurrent(sentence, settled)) {

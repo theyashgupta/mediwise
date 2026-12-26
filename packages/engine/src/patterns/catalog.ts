@@ -316,7 +316,10 @@ export const links: Pattern[] = [
     name: "Scan report mentions a fatty liver",
     description:
       "The scan report mentions a fatty liver. Read the scan report to see what it says.",
-    study: { kinds: ["ultrasound", "ct", "mri"], says: "fatty (liver|infiltration)|steatosis" },
+    study: {
+      kinds: ["ultrasound", "ct", "mri"],
+      says: "fatty liver|^(?=.*\\b(?:liver\\b|hepat)).*(?:fatty infiltration|steatosis)",
+    },
     conditions: ["alt", "ast", "ggt", "triglycerides", "hba1c", "glucose_fasting"].map(measured),
     minMatches: 1,
     severity: "watch",
@@ -343,8 +346,7 @@ export const links: Pattern[] = [
     severity: "watch",
     whatItSuggests:
       "High uric acid or high calcium can help form kidney stones. Creatinine shows how well the kidneys filter.",
-    whatToDo:
-      "Speak with your doctor about the scan result. Ask whether a urine test for stone risk can help.",
+    whatToDo: "Speak with your doctor about the scan result. Ask which kidney tests to repeat.",
     askDoctor: [
       "My scan report mentions a kidney stone. What does it say, and do I need more tests?",
     ],
