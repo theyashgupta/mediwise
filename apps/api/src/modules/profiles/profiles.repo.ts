@@ -181,11 +181,11 @@ export async function deleteProfile(ownerUserId: string, id: string) {
       .select({ id: reports.id })
       .from(reports)
       .where(and(eq(reports.profileId, id), eq(reports.status, "done")));
+    await tx.delete(profiles).where(owned);
     await closeReportJobs(
       tx,
       done.map((report) => report.id),
     );
-    await tx.delete(profiles).where(owned);
     await refundHeldCredits(
       tx,
       ownerUserId,

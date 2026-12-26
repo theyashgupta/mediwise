@@ -111,7 +111,7 @@ export const unfinishedJobsOf = (reportIds: string[]) =>
   );
 
 export async function closeReportJobs(tx: Tx, reportIds: string[]) {
-  await tx.update(jobs).set({ status: "done" }).where(unfinishedJobsOf(reportIds));
+  await tx.update(jobs).set({ status: "done", error: null }).where(unfinishedJobsOf(reportIds));
 }
 
 export async function refundHeldCredits(tx: Tx, ownerUserId: string, unfinished: string[]) {

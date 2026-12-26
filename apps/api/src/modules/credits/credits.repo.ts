@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   isAccountDeleted,
@@ -73,17 +73,23 @@ export async function debitReportCredit(
   });
 }
 
-async function lockOpenJob(tx: Tx, claim?: { id: string }) {
+async function lockOpenJob(tx: Tx, claim?: { id: string; attempts: number }) {
   if (!claim) return true;
   const [job] = await tx
     .select({ id: jobs.id })
     .from(jobs)
-    .where(and(eq(jobs.id, claim.id), ne(jobs.status, "done")))
+    .where(
+      and(
+        eq(jobs.id, claim.id),
+        ne(jobs.status, "done"),
+        or(ne(jobs.status, "failed"), eq(jobs.attempts, claim.attempts)),
+      ),
+    )
     .for("update");
   return Boolean(job);
 }
 
-/** After report deletion, any attempt can refund while its job is still open. */
+/** A failed job can outlive a successful retry, so only its final attempt can refund. */
 export async function refundReportCredit(
   reportId: string,
   skipRefund: (held: number) => boolean,

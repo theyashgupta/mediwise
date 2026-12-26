@@ -453,8 +453,64 @@ test.each(["before", "after"])(
   },
 );
 
+test("a stale attempt of a failed job cannot refund a deleted successful retry", async () => {
+  const film = await stalledFilmJob();
+  film.download.mockResolvedValueOnce(Buffer.from("invalid image"));
+  await startWorker().stop();
+  const [failed] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(failed).toMatchObject({ status: "failed", attempts: 2 });
+  expect(await findBalance(film.userId)).toBe(1);
+
+  await reportsRepo.requeueFailedReport(film.userId, film.reportId);
+  await startWorker().stop();
+  const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
+  expect(rows.find((row) => row.id !== film.id)).toMatchObject({ status: "done", attempts: 1 });
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("done");
+  expect(await deleteReportById(film.userId, film.reportId)).toEqual({ deletedCount: 1 });
+  await film.finishFirst(Buffer.from("invalid image"));
+
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, film.reportId))
+    .orderBy(creditsLedger.createdAt);
+  expect(entries).toEqual([
+    { reason: "upload", delta: -1 },
+    { reason: "refund", delta: 1 },
+    { reason: "upload", delta: -1 },
+  ]);
+  expect(await findBalance(film.userId)).toBe(0);
+});
+
+test("tokens count once when the reply to a committed done update is lost", async () => {
+  const film = await stalledFilmJob(true);
+  const original = jobsRepo.updateJob;
+  const update = vi.spyOn(jobsRepo, "updateJob").mockImplementationOnce(async (...args) => {
+    await original(...args);
+    throw new Error("Reply lost");
+  });
+  onTestFinished(() => update.mockRestore());
+
+  await film.finishFirst(film.image);
+
+  const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    id: film.id,
+    status: "done",
+    attempts: 1,
+    inputTokens: 28,
+    outputTokens: 5,
+    usage: { classify: { inputTokens: 11, outputTokens: 5 }, extract: { inputTokens: 12 } },
+  });
+});
+
 test("report deletion keeps earlier usage and the running attempt's new tokens", async () => {
   const film = await stalledFilmJob(true);
+  await db
+    .update(jobs)
+    .set({ inputTokens: 16, outputTokens: 0, error: "Earlier read failed" })
+    .where(eq(jobs.id, film.id));
   await db.update(reports).set({ status: "done" }).where(eq(reports.id, film.reportId));
   await deleteReportById(film.userId, film.reportId);
 
@@ -463,6 +519,9 @@ test("report deletion keeps earlier usage and the running attempt's new tokens",
   expect(rows).toHaveLength(2);
   expect(rows.find((row) => row.id === film.id)).toMatchObject({
     status: "done",
+    error: null,
+    inputTokens: 16,
+    outputTokens: 0,
     usage: film.usage,
   });
   await expectSingleDebit(film);
