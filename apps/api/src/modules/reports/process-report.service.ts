@@ -14,7 +14,7 @@ import {
 import type { ExtractedMarker, ExtractedReport, PageClass } from "@mediwise/shared";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { AppError, ReadStoppedError } from "../../common/errors.js";
+import { AppError, ClaimLostError, ReadStoppedError } from "../../common/errors.js";
 import { isAccountDeleted } from "../../db/deleted-accounts.js";
 import { claudeUser } from "../../lib/claude-user.js";
 import { keepPdfPages } from "../../lib/pdf-pages.js";
@@ -161,10 +161,11 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
       ),
     );
     let firstFailure: { error: unknown } | undefined;
-    let stopped: ReadStoppedError | undefined;
+    let stopped: ClaimLostError | ReadStoppedError | undefined;
     const saveErrors: string[] = [];
     for (const [i, result] of results.entries()) {
       if (result.status === "rejected") {
+        if (result.reason instanceof ClaimLostError) stopped = result.reason;
         if (result.reason instanceof ReadStoppedError) stopped ??= result.reason;
         firstFailure ??= { error: result.reason };
         continue;
@@ -262,6 +263,7 @@ async function narrate(
   try {
     return await writeNarrative(output, profile, usage);
   } catch (error) {
+    if (error instanceof ClaimLostError) throw error;
     const name = error instanceof Error ? error.name : "unknown";
     log.error(`process_report report=${reportId} step=narrative error=${name}`);
     return null;
@@ -278,6 +280,7 @@ async function describeFindings(
   try {
     return await writeFindings(drafts, [current], usage);
   } catch (error) {
+    if (error instanceof ClaimLostError) throw error;
     const name = error instanceof Error ? error.name : "unknown";
     log.error(`process_report report=${reportId} step=findings error=${name}`);
     return fallbackFindings(drafts);
@@ -550,7 +553,7 @@ export async function processReport(
   reclassify = false,
   source: "job" | "operator" = "operator",
   operatorRetry = false,
-  jobId?: string,
+  claim?: { id: string; attempts: number },
 ) {
   const report = await repo.findReportForProcessing(reportId);
   if (report === null) return false;
@@ -564,12 +567,12 @@ export async function processReport(
     skip,
     [],
     source === "operator" ? checkRereadJobs : undefined,
-    undefined,
-    jobId,
+    claim,
+    claim?.id,
   );
   if (started === "missing") return false;
   if (started === "skipped") return true;
-  const read = () => readReportFiles(report, usage, reclassify, skip, jobId);
+  const read = () => readReportFiles(report, usage, reclassify, skip, claim?.id);
   return claudeUser.run(report.ownerUserId, () =>
     source === "job" ? withJobRead(report.ownerUserId, usage, read, operatorRetry) : read(),
   );

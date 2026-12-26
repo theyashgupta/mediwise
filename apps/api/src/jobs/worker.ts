@@ -1,4 +1,5 @@
-import { AppError, ReadStoppedError } from "../common/errors.js";
+import { AppError, ClaimLostError, ReadStoppedError } from "../common/errors.js";
+import { jobClaim } from "../lib/job-claim.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
 import {
@@ -10,7 +11,14 @@ import {
 import { sweepIfDue } from "../modules/retention/index.js";
 import { recordUsage } from "../modules/spend/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import { claimJob, finishPausedJob, type Job, type JobClaim, updateJob } from "./jobs.repo.js";
+import {
+  claimJob,
+  finishPausedJob,
+  type Job,
+  type JobClaim,
+  renewClaim,
+  updateJob,
+} from "./jobs.repo.js";
 import {
   failProcessReport,
   finishedProcessReport,
@@ -27,6 +35,7 @@ const handlers: Record<string, Handler> = {
 };
 
 const pollMs = 5_000;
+const renewMs = 60_000;
 const maxAttempts = 3;
 const lastFailureAttempt = 9;
 
@@ -42,10 +51,12 @@ async function runJob(job: Job) {
   const usage = job.usage ?? reportUsage();
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
+  const recordStaleUsage = () =>
+    recordUsage(job.userId, usageDifference(usage, before), undefined, line);
   const write = async (result: Parameters<typeof updateJob>[1], retry: boolean) => {
     const written = await updateJob(job, result, retry);
     if (written) return true;
-    await recordUsage(job.userId, usageDifference(usage, before), undefined, line);
+    await recordStaleUsage();
     try {
       if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
         await finishPausedJob(job.id);
@@ -66,10 +77,25 @@ async function runJob(job: Job) {
     if (job.attempts > maxAttempts) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
-    await handler.run(job.payload, usage, job);
+    const renew = () => renewClaim(job);
+    const timer = setInterval(() => {
+      void renew().catch((error: unknown) => {
+        log.error(`${line} step=renew error=${errorMessage(error)}`);
+      });
+    }, renewMs);
+    try {
+      await jobClaim.run(renew, () => handler.run(job.payload, usage, job));
+    } finally {
+      clearInterval(timer);
+    }
     ran = true;
     await finish();
   } catch (error) {
+    if (error instanceof ClaimLostError) {
+      await recordStaleUsage();
+      log.info(`${line} status=stale`);
+      return;
+    }
     const message = errorMessage(error);
     if (ran) {
       log.warn(`${line} report=done error=${message}`);

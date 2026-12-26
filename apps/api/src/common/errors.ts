@@ -1,6 +1,13 @@
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ProblemText } from "./problem-copy.js";
 
+export class ClaimLostError extends Error {
+  constructor() {
+    super("The worker lost its job claim.");
+    this.name = "ClaimLostError";
+  }
+}
+
 export class ReadStoppedError extends Error {
   constructor(reason: "daily_limit" | "refusal" | "max_tokens") {
     const message: ProblemText =
