@@ -9,15 +9,25 @@ import {
   type ReportTranslations,
   clearedQuestion,
   consentRecords,
+  creditsLedger,
   deletionLog,
-  userKeys,
+  episodes,
+  findings,
+  followUps,
   jobs,
+  paymentOrders,
   profiles,
   reportFiles,
+  reportLinks,
   reportMarkers,
   reports,
+  reportShareOpens,
+  reportShares,
+  studies,
+  studyMeasurements,
+  userKeys,
 } from "../../db/schema.js";
-import { cipherFor, forgetUserKey } from "../../db/user-keys.js";
+import { type Cipher, cipherFor, forgetUserKey } from "../../db/user-keys.js";
 
 const ownedProfileIds = (ownerUserId: string) =>
   db.select({ id: profiles.id }).from(profiles).where(eq(profiles.ownerUserId, ownerUserId));
@@ -124,18 +134,144 @@ export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: s
   forgetUserKey(ownerUserId);
 }
 
-export async function exportByOwner(ownerUserId: string) {
-  const cipher = await cipherFor(ownerUserId);
-  const [profileRows, reportRows, markerRows, questionRows, consentRows] = await Promise.all([
-    db.select().from(profiles).where(eq(profiles.ownerUserId, ownerUserId)),
+async function exportReportDetails(ownerUserId: string, cipher: Cipher) {
+  const reportIds = ownedReportIds(ownerUserId);
+  const studyIds = db
+    .select({ id: studies.id })
+    .from(studies)
+    .where(inArray(studies.reportId, reportIds));
+  const [fileRows, studyRows, measurements, findingRows, links, followUpRows] = await Promise.all([
+    db
+      .select({
+        id: reportFiles.id,
+        reportId: reportFiles.reportId,
+        mime: reportFiles.mime,
+        size: reportFiles.size,
+        pageIndex: reportFiles.pageIndex,
+        name: reportFiles.name,
+        pageClasses: reportFiles.pageClasses,
+        skipReason: reportFiles.skipReason,
+        labName: reportFiles.labName,
+      })
+      .from(reportFiles)
+      .where(inArray(reportFiles.reportId, reportIds)),
+    db.select().from(studies).where(inArray(studies.reportId, reportIds)),
+    db.select().from(studyMeasurements).where(inArray(studyMeasurements.studyId, studyIds)),
+    db.select().from(findings).where(inArray(findings.reportId, reportIds)),
     db
       .select()
-      .from(reports)
-      .where(inArray(reports.profileId, ownedProfileIds(ownerUserId))),
+      .from(reportLinks)
+      .where(
+        and(
+          inArray(reportLinks.earlierReportId, reportIds),
+          inArray(reportLinks.laterReportId, reportIds),
+        ),
+      ),
+    db.select().from(followUps).where(inArray(followUps.reportId, reportIds)),
+  ]);
+  return {
+    reportFiles: fileRows.map((row) => ({ ...row, name: cipher.decrypt(row.name) })),
+    studies: studyRows,
+    studyMeasurements: measurements,
+    findings: findingRows.map((row) => ({
+      ...row,
+      title: cipher.decrypt(row.title),
+      body: cipher.decrypt(row.body),
+    })),
+    reportLinks: links,
+    followUps: followUpRows,
+  };
+}
+
+async function exportShares(ownerUserId: string) {
+  const owned = inArray(reportShares.reportId, ownedReportIds(ownerUserId));
+  const shareIds = db.select({ id: reportShares.id }).from(reportShares).where(owned);
+  const [shares, shareOpens] = await Promise.all([
+    db
+      .select({
+        id: reportShares.id,
+        reportId: reportShares.reportId,
+        expiresAt: reportShares.expiresAt,
+        endedAt: reportShares.endedAt,
+        createdAt: reportShares.createdAt,
+      })
+      .from(reportShares)
+      .where(owned),
+    db.select().from(reportShareOpens).where(inArray(reportShareOpens.shareId, shareIds)),
+  ]);
+  return { shares, shareOpens };
+}
+
+async function exportBilling(ownerUserId: string) {
+  const [credits, payments] = await Promise.all([
+    db
+      .select({
+        id: creditsLedger.id,
+        delta: creditsLedger.delta,
+        reason: creditsLedger.reason,
+        reportId: creditsLedger.reportId,
+        paymentOrderId: creditsLedger.paymentOrderId,
+        paymentRef: creditsLedger.paymentRef,
+        createdAt: creditsLedger.createdAt,
+      })
+      .from(creditsLedger)
+      .where(eq(creditsLedger.userId, ownerUserId)),
+    db
+      .select({
+        id: paymentOrders.id,
+        packId: paymentOrders.packId,
+        credits: paymentOrders.credits,
+        amount: paymentOrders.amount,
+        providerPaymentId: paymentOrders.providerPaymentId,
+        status: paymentOrders.status,
+        paidAt: paymentOrders.paidAt,
+        createdAt: paymentOrders.createdAt,
+      })
+      .from(paymentOrders)
+      .where(eq(paymentOrders.userId, ownerUserId)),
+  ]);
+  return { credits, payments };
+}
+
+async function exportHealthRecords(ownerUserId: string, cipher: Cipher) {
+  const profileIds = ownedProfileIds(ownerUserId);
+  const [profileRows, episodeRows, reportRows, markerRows] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.ownerUserId, ownerUserId)),
+    db.select().from(episodes).where(inArray(episodes.profileId, profileIds)),
+    db.select().from(reports).where(inArray(reports.profileId, profileIds)),
     db
       .select()
       .from(reportMarkers)
       .where(inArray(reportMarkers.reportId, ownedReportIds(ownerUserId))),
+  ]);
+  return {
+    profiles: profileRows.map((row) => ({
+      ...row,
+      name: cipher.decrypt(row.name),
+      dateOfBirth: cipher.decrypt(row.dateOfBirth),
+      yearReviewIntro: cipher.decryptJson<CachedSentences>(row.yearReviewIntro),
+    })),
+    episodes: episodeRows.map((row) => ({
+      ...row,
+      name: cipher.decrypt(row.name),
+      note: cipher.decrypt(row.note),
+      summary: cipher.decryptJson<CachedSentences>(row.summary),
+    })),
+    reports: reportRows.map((row) => ({
+      ...row,
+      title: cipher.decrypt(row.title),
+      note: cipher.decrypt(row.note),
+      error: cipher.decrypt(row.error),
+      doctorQuestions: cipher.decryptJson<string[]>(row.doctorQuestions),
+      narrative: cipher.decryptJson<Narrative>(row.narrative),
+      translations: cipher.decryptJson<ReportTranslations>(row.translations),
+    })),
+    markers: markerRows,
+  };
+}
+
+async function exportQuestionsAndConsents(ownerUserId: string, cipher: Cipher) {
+  const [questionRows, consentRows] = await Promise.all([
     db
       .select({
         id: assistantQuestions.id,
@@ -144,6 +280,7 @@ export async function exportByOwner(ownerUserId: string) {
         question: assistantQuestions.question,
         answer: assistantQuestions.answer,
         refusalKind: assistantQuestions.refusalKind,
+        charged: assistantQuestions.charged,
         flaggedAt: assistantQuestions.flaggedAt,
         createdAt: assistantQuestions.createdAt,
       })
@@ -162,22 +299,6 @@ export async function exportByOwner(ownerUserId: string) {
       .orderBy(asc(consentRecords.acceptedAt)),
   ]);
   return {
-    profiles: profileRows.map((row) => ({
-      ...row,
-      name: cipher.decrypt(row.name),
-      dateOfBirth: cipher.decrypt(row.dateOfBirth),
-      yearReviewIntro: cipher.decryptJson<CachedSentences>(row.yearReviewIntro),
-    })),
-    reports: reportRows.map((row) => ({
-      ...row,
-      title: cipher.decrypt(row.title),
-      note: cipher.decrypt(row.note),
-      error: cipher.decrypt(row.error),
-      doctorQuestions: cipher.decryptJson<string[]>(row.doctorQuestions),
-      narrative: cipher.decryptJson<Narrative>(row.narrative),
-      translations: cipher.decryptJson<ReportTranslations>(row.translations),
-    })),
-    markers: markerRows,
     questions: questionRows.map((row) => ({
       ...row,
       question: cipher.decrypt(row.question),
@@ -185,4 +306,16 @@ export async function exportByOwner(ownerUserId: string) {
     })),
     consents: consentRows,
   };
+}
+
+export async function exportByOwner(ownerUserId: string) {
+  const cipher = await cipherFor(ownerUserId);
+  const [records, details, activity, sharing, billing] = await Promise.all([
+    exportHealthRecords(ownerUserId, cipher),
+    exportReportDetails(ownerUserId, cipher),
+    exportQuestionsAndConsents(ownerUserId, cipher),
+    exportShares(ownerUserId),
+    exportBilling(ownerUserId),
+  ]);
+  return { ...records, ...details, ...activity, ...sharing, ...billing };
 }
