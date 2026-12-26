@@ -14,11 +14,11 @@ import {
 } from "@mediwise/shared";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
-import { AppError, ClaimLostError, ReadStoppedError } from "../../common/errors.js";
+import { AppError, ReadStoppedError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
 import { anthropic } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
-import { jobClaim } from "../../lib/job-claim.js";
+import { assertJobClaim } from "../../lib/job-claim.js";
 import {
   compactPageTexts,
   pdfPageTexts,
@@ -164,8 +164,7 @@ export async function callTool(
   content: Anthropic.ContentBlockParam[],
   usage: StepUsage,
 ) {
-  const renew = jobClaim.getStore();
-  if (renew && !(await renew())) throw new ClaimLostError();
+  await assertJobClaim("paid");
   const job = jobRead.getStore();
   if (job && !job.operatorRetry) {
     const stored = await userCostCentsLastDay(job.userId);

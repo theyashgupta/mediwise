@@ -2,7 +2,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ProblemText } from "./problem-copy.js";
 
 export class ClaimLostError extends Error {
-  constructor() {
+  constructor(readonly reportStatus?: "done" | "missing") {
     super("The worker lost its job claim.");
     this.name = "ClaimLostError";
   }
