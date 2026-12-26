@@ -651,6 +651,160 @@ test.each([
   await expectSingleDebit(film);
 });
 
+test.each(["narrative", "findings"])(
+  "a provider failure during %s cannot save a fallback after reclaim",
+  async (step) => {
+    const { film, inputs } = await filmForStep(step);
+    let reclaimed: jobsRepo.Job | undefined;
+    create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
+      const name = tools[0]!.name;
+      if (name === `write_${step}`) {
+        await ageJob(film.id);
+        reclaimed = await jobsRepo.claimJob();
+        throw new Error("Provider unavailable");
+      }
+      return {
+        content: [{ type: "tool_use", name, input: inputs[name] }],
+        usage: { input_tokens: 7, output_tokens: 5 },
+      };
+    });
+    const info = vi.spyOn(log, "info");
+    onTestFinished(() => info.mockRestore());
+
+    await startWorker().stop();
+
+    expect(reclaimed).toMatchObject({ id: film.id, attempts: 2, status: "running" });
+    expect(await reportsRepo.findReportStatus(film.reportId)).toBe("processing");
+    expect(await listFindings(film.reportId)).toEqual([]);
+    expect(await db.$count(studies, eq(studies.reportId, film.reportId))).toBe(0);
+    expect(info).toHaveBeenCalledWith(
+      `worker job=${film.id} kind=process_report attempt=1 status=stale`,
+    );
+    await expectSingleDebit(film);
+  },
+);
+
+test("a renewal error is logged and classification finishes without a retry", async () => {
+  const film = await unclassifiedFilm();
+  const error = vi.spyOn(log, "error");
+  const warn = vi.spyOn(log, "warn");
+  const renew = vi.spyOn(jobsRepo, "renewClaim").mockRejectedValueOnce(new Error("Renewal outage"));
+  onTestFinished(() => {
+    renew.mockRestore();
+    error.mockRestore();
+    warn.mockRestore();
+  });
+
+  await startWorker().stop();
+
+  expect(create).toHaveBeenCalledTimes(1);
+  expect([...error.mock.calls, ...warn.mock.calls].flat().join(" ")).toMatch(/renew/i);
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "done", attempts: 1, inputTokens: 12, outputTokens: 5 });
+  await expectSingleDebit(film);
+});
+
+test.each(["narrative", "findings"])(
+  "a renewal error before %s still lets the provider answer",
+  async (step) => {
+    const { film, inputs } = await filmForStep(step);
+    const renew = vi.spyOn(jobsRepo, "renewClaim");
+    onTestFinished(() => renew.mockRestore());
+    const paid: string[] = [];
+    create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
+      const name = tools[0]!.name;
+      paid.push(name);
+      const usage = { input_tokens: 7, output_tokens: 5 };
+      if (name === `write_${step}`) return { stop_reason: "refusal", content: [], usage };
+      if (name === "map_markers" || name === "record_studies") {
+        renew.mockRejectedValueOnce(new Error("Renewal outage"));
+      }
+      return { content: [{ type: "tool_use", name, input: inputs[name] }], usage };
+    });
+
+    await startWorker().stop();
+
+    expect(paid).toContain(`write_${step}`);
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+    expect(job).toMatchObject({ status: "done", attempts: 1 });
+    await expectSingleDebit(film);
+  },
+);
+
+async function stalledExtraction() {
+  const { film, inputs } = await filmForStep("mapping");
+  const response = {
+    content: [{ type: "tool_use", name: "record_extraction", input: inputs.record_extraction }],
+    usage: { input_tokens: 7, output_tokens: 5 },
+  };
+  const finish = await stallCall((call) => create.mockImplementationOnce(call), response);
+  return { ...film, finish: () => finish(response) };
+}
+
+test("completion during extraction stops mapping and closes the job with its usage", async () => {
+  const film = await stalledExtraction();
+  await db.update(reports).set({ status: "done", score: 84 }).where(eq(reports.id, film.reportId));
+
+  await film.finish();
+
+  expect(create).toHaveBeenCalledTimes(1);
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({
+    status: "done",
+    attempts: 1,
+    error: null,
+    inputTokens: 19,
+    outputTokens: 5,
+    usage: { extract: { inputTokens: 19, outputTokens: 5 } },
+  });
+  const [report] = await db.select().from(reports).where(eq(reports.id, film.reportId));
+  expect(report).toMatchObject({ status: "done", score: 84 });
+  await expectSingleDebit(film);
+});
+
+test("profile deletion during extraction stops mapping and refunds exactly once", async () => {
+  const film = await stalledExtraction();
+  await deleteProfile(film.userId, film.profileId);
+
+  await film.finish();
+
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(await findBalance(film.userId)).toBe(1);
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, film.reportId))
+    .orderBy(creditsLedger.delta);
+  expect(entries).toEqual([
+    { reason: "upload", delta: -1 },
+    { reason: "refund", delta: 1 },
+  ]);
+});
+
+test.each(["deletion", "requeue"])(
+  "report %s during extraction makes the worker stale before mapping",
+  async (event) => {
+    const film = await stalledExtraction();
+    const info = vi.spyOn(log, "info");
+    onTestFinished(() => info.mockRestore());
+    if (event === "deletion") {
+      await db.update(reports).set({ status: "done" }).where(eq(reports.id, film.reportId));
+      expect(await deleteReportById(film.userId, film.reportId)).toEqual({ deletedCount: 1 });
+    } else {
+      await failReport(film.reportId, new Error("Read failed"), { id: film.id, attempts: 1 });
+      await reportsRepo.requeueFailedReport(film.userId, film.reportId, assertCanRetryReport);
+      expect(await reportsRepo.findReportStatus(film.reportId)).toBe("queued");
+    }
+
+    await film.finish();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(
+      `worker job=${film.id} kind=process_report attempt=1 status=stale`,
+    );
+  },
+);
+
 test("a stale worker at the daily cap cannot save fallback findings", async () => {
   const { film, inputs } = await filmForStep("findings");
   let reclaimed: jobsRepo.Job | undefined;

@@ -14,11 +14,11 @@ import {
 } from "@mediwise/shared";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
-import { AppError, ClaimLostError, ReadStoppedError } from "../../common/errors.js";
+import { AppError, ReadStoppedError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
 import { anthropic, mayHaveBeenBilled } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
-import { jobClaim } from "../../lib/job-claim.js";
+import { assertJobClaim } from "../../lib/job-claim.js";
 import {
   compactPageTexts,
   pdfPageTexts,
@@ -39,6 +39,7 @@ export type ReportPage = { text: string; header?: Buffer } | { mime: string; ima
 type MarkerMapping = { markerKey: string | null; suggested: boolean };
 
 const maxTokens = 16_000;
+const renderBatchSize = 4;
 const catalog = [...markers, ...derived];
 
 const text = z.string().trim().min(1);
@@ -170,8 +171,7 @@ export async function callTool(
   content: Anthropic.ContentBlockParam[],
   usage: StepUsage,
 ) {
-  const renew = jobClaim.getStore();
-  if (renew && !(await renew())) throw new ClaimLostError();
+  await assertJobClaim("paid");
   const job = jobRead.getStore();
   if (job && !job.operatorRetry && (await isAtDailyCostLimit(job.userId, job.usage, job.jobId))) {
     throw new ReadStoppedError("daily_limit");
@@ -222,13 +222,17 @@ export async function readPages(file: ReportFileData): Promise<ReportPage[]> {
   if (file.mime !== "application/pdf") return [{ mime: file.mime, image: file.data }];
   const texts = await pdfPageTexts(file.data);
   if (!texts) throw new Error("pdftotext could not read the PDF");
-  return Promise.all(
-    texts.map(async (text, index) => {
+  const pages: ReportPage[] = [];
+  for (let start = 0; start < texts.length; start += renderBatchSize) {
+    const batch = texts.slice(start, start + renderBatchSize).map(async (text, offset) => {
+      const index = start + offset;
       if (text === null)
         return { mime: "image/jpeg", image: await renderPdfPage(file.data, index) };
       return index === 0 ? { text, header: await renderPdfHeader(file.data) } : { text };
-    }),
-  );
+    });
+    pages.push(...(await Promise.all(batch)));
+  }
+  return pages;
 }
 
 function reportContent(pages: ReportPage[]) {
