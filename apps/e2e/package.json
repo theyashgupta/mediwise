@@ -14,6 +14,6 @@
     "@mediwise/config": "workspace:*",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
-    "lighthouse": "13.9.0"
+    "lighthouse": "13.9.1"
   }
 }
