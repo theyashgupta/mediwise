@@ -374,7 +374,15 @@ test("over the monthly cap a question answers 503 with the unavailable copy", as
 test("two parallel cited answers with 1 question left charge exactly one", async () => {
   const { owner, profile } = await newAsker(1);
   await spendQuestions(owner, profile, 19);
-  edge.create.mockResolvedValue(answer(good));
+  let release!: () => void;
+  const bothCalled = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  edge.create.mockImplementation(async () => {
+    if (edge.create.mock.calls.length === 2) release();
+    await bothCalled;
+    return answer(good);
+  });
   await Promise.all([
     askQuestion(owner, profile, { question: "First?" }),
     askQuestion(owner, profile, { question: "Second?" }),

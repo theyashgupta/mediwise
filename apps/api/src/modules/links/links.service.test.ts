@@ -47,7 +47,8 @@ vi.mock("./links.repo.js", () => ({
 }));
 
 vi.mock("../findings/index.js", () => ({
-  findVisit: async (id: string) => (id === earlierId ? { visit: earlier } : undefined),
+  findVisits: async (ids: string[]) =>
+    new Map(ids.includes(earlierId) ? [[earlierId, { visit: earlier }]] : []),
 }));
 
 const earlierId = "2c7d9e10-4a5b-4c6d-8e7f-0a1b2c3d4e01";

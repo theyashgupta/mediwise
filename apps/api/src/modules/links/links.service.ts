@@ -15,7 +15,7 @@ import {
 } from "@mediwise/engine";
 import type { Narrative, ReportLinkKind } from "@mediwise/shared";
 import { AppError } from "../../common/errors.js";
-import { findVisit } from "../findings/index.js";
+import { findVisit, findVisits } from "../findings/index.js";
 import { withHeadline } from "../narrative/index.js";
 import * as repo from "./links.repo.js";
 
@@ -40,9 +40,10 @@ export async function proposeLinks(
 ) {
   if (current.studies.length === 0) return;
   const near = await repo.listNearReports(profileId, report.id, current.date, repeatStudyDays);
+  const visits = await findVisits(near.map(({ id }) => id));
   const rows = [];
   for (const other of near) {
-    const visit = (await findVisit(other.id))?.visit;
+    const visit = visits.get(other.id)?.visit;
     const days = visit && repeatGap(current, visit);
     if (days === undefined) continue;
     const [earlier, later] =
@@ -73,14 +74,13 @@ export async function loadLaterVisits(
     links.filter((link) => link.earlierReportId === reportId).map((link) => link.laterReportId),
   );
   const ids = [...new Set([...linked, ...soon.map(({ id }) => id)])];
-  const visits = await Promise.all(
-    ids.map(async (id) => {
-      const found = await findVisit(id);
-      return found ? [{ ...found.visit, reportId: id, linked: linked.has(id) }] : [];
-    }),
-  );
+  const visits = await findVisits(ids);
+  const later = ids.flatMap((id) => {
+    const found = visits.get(id);
+    return found ? [{ ...found.visit, reportId: id, linked: linked.has(id) }] : [];
+  });
   return {
-    later: visits.flat().toSorted((a, b) => a.date.localeCompare(b.date)),
+    later: later.toSorted((a, b) => a.date.localeCompare(b.date)),
     typicalGap: typicalGapDays([...dates, date]),
   };
 }
