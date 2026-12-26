@@ -14,6 +14,7 @@ import {
   reportFiles,
   reports,
   storageDeletions,
+  studies,
   userKeys,
 } from "../db/schema.js";
 import { forgetUserKey } from "../db/user-keys.js";
@@ -454,6 +455,34 @@ test.each([
     `worker job=${film.id} kind=process_report attempt=1 status=stale`,
   );
   await expectSingleDebit(film);
+});
+
+test("a stale worker at the daily cap cannot save fallback findings", async () => {
+  const { film, inputs } = await filmForStep("findings");
+  let reclaimed: jobsRepo.Job | undefined;
+  let dailyCost = 0;
+  create.mockImplementationOnce(async () => {
+    await ageJob(film.id);
+    reclaimed = await jobsRepo.claimJob();
+    const usage = reportUsage();
+    usage.extract.model = "claude-sonnet-5-5";
+    usage.extract.outputTokens = spend.userDailyCostCapCents * 1_000;
+    await recordUsage(film.userId, usage);
+    dailyCost = await spend.userCostCentsLastDay(film.userId);
+    return {
+      content: [{ type: "tool_use", name: "record_studies", input: inputs.record_studies }],
+      usage: { input_tokens: 7, output_tokens: 5 },
+    };
+  });
+
+  await startWorker().stop();
+
+  expect(reclaimed).toMatchObject({ id: film.id, attempts: 2, status: "running" });
+  expect(dailyCost).toBeGreaterThanOrEqual(spend.userDailyCostCapCents);
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("processing");
+  expect(await db.$count(studies, eq(studies.reportId, film.reportId))).toBe(0);
+  expect(await listFindings(film.reportId)).toEqual([]);
 });
 
 async function ageJob(id: string) {
@@ -1136,6 +1165,33 @@ test("account deletion keeps earlier usage and only the late attempt's new token
   const totals = rows.map((row) => usageTotals(row.usage!));
   expect(totals.reduce((sum, row) => sum + row.inputTokens, 0)).toBe(28);
   expect(totals.reduce((sum, row) => sum + row.outputTokens, 0)).toBe(5);
+});
+
+test("a delayed processing write cannot unpause a report parked by a newer claim", async () => {
+  const { id, reportId } = await unclassifiedFilm();
+  const original = reportsRepo.updateReportStatus;
+  const update = vi.spyOn(reportsRepo, "updateReportStatus");
+  onTestFinished(() => update.mockRestore());
+  const finish = await stallCall<void>((wait) => {
+    update.mockImplementationOnce(async (...args) => {
+      await wait();
+      return original(...args);
+    });
+  }, undefined);
+  expect(update.mock.calls[0]?.slice(0, 2)).toEqual([reportId, "processing"]);
+  await ageJob(id);
+  const reclaimed = await jobsRepo.claimJob();
+  expect(reclaimed).toMatchObject({ id, attempts: 2, status: "running" });
+  env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+  expect(await parkIfOverBudget(reclaimed!)).toBe(true);
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("paused");
+
+  await finish();
+
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("paused");
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ status: "paused_budget", attempts: 1 });
+  expect(create).not.toHaveBeenCalled();
 });
 
 test("parking after a stale success closes the job with one debit", async () => {

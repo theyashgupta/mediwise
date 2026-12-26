@@ -553,7 +553,7 @@ export async function processReport(
   reclassify = false,
   source: "job" | "operator" = "operator",
   operatorRetry = false,
-  jobId?: string,
+  claim?: { id: string; attempts: number },
 ) {
   const report = await repo.findReportForProcessing(reportId);
   if (report === null) return false;
@@ -567,12 +567,12 @@ export async function processReport(
     skip,
     [],
     source === "operator" ? checkRereadJobs : undefined,
-    undefined,
-    jobId,
+    claim,
+    claim?.id,
   );
   if (started === "missing") return false;
   if (started === "skipped") return true;
-  const read = () => readReportFiles(report, usage, reclassify, skip, jobId);
+  const read = () => readReportFiles(report, usage, reclassify, skip, claim?.id);
   return claudeUser.run(report.ownerUserId, () =>
     source === "job" ? withJobRead(report.ownerUserId, usage, read, operatorRetry) : read(),
   );

@@ -158,6 +158,8 @@ export async function callTool(
   content: Anthropic.ContentBlockParam[],
   usage: StepUsage,
 ) {
+  const renew = jobClaim.getStore();
+  if (renew && !(await renew())) throw new ClaimLostError();
   const job = jobRead.getStore();
   if (job && !job.operatorRetry) {
     const stored = await userCostCentsLastDay(job.userId);
@@ -165,8 +167,6 @@ export async function callTool(
     const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);
     if (cost >= userDailyCostCapCents) throw new ReadStoppedError("daily_limit");
   }
-  const renew = jobClaim.getStore();
-  if (renew && !(await renew())) throw new ClaimLostError();
   const response = await anthropic.messages.create({
     model: usage.model,
     max_tokens: maxTokens,
