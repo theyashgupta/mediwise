@@ -28,11 +28,7 @@ function folder({ onTestFinished }) {
   return dir;
 }
 
-function exhaustedBatch(context, dir, ...args) {
-  const cwd = folder(context);
-  const env = { PATH: process.env.PATH, TMPDIR: tmpdir() };
-  const git = (...args) => execFileSync("git", args, { cwd, env });
-  git("init", "-q");
+function commitBase(git) {
   git(
     "-c",
     "user.name=eval",
@@ -47,6 +43,14 @@ function exhaustedBatch(context, dir, ...args) {
     "-qm",
     "base",
   );
+}
+
+function exhaustedBatch(context, dir, ...args) {
+  const cwd = folder(context);
+  const env = { PATH: process.env.PATH, TMPDIR: tmpdir() };
+  const git = (...args) => execFileSync("git", args, { cwd, env });
+  git("init", "-q");
+  commitBase(git);
   const script = join(import.meta.dirname, "../../scripts/eval-pattern.mjs");
   return spawnSync(process.execPath, [script, "--web", "--spent", "5", ...args], {
     env: {
@@ -124,6 +128,39 @@ for (const [line, rejected] of [
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), line + "\n");
     execFileSync("git", ["add", path], { cwd });
+    expect(rejectedPaths(cwd)).toEqual(rejected ? [path] : []);
+  });
+}
+
+for (const [file, text, rejected, before] of [
+  ["a.ts", "// @ts-expect-error reason", true],
+  ["a.ts", "// @ts-ignore", true],
+  ["a.ts", "// @ts-nocheck", true],
+  ["a.ts", "// prettier-ignore", true],
+  ["a.ts", "// eslint-disable", true],
+  ["a.tsx", "{/* prettier-ignore */}", true],
+  ["a.ts", "x(); // eslint-disable-line", true],
+  ["a.ts", "/*\n   @ts-ignore */", true],
+  ["a.ts", "// the @ts-ignore rule", false],
+  ["a.ts", '"use @ts-ignore"', false],
+  ["a.test.ts", "// @ts-expect-error bad input", false],
+  ["a.ts", "  // @ts-ignore", false, "// @ts-ignore"],
+]) {
+  test(`the path gate ${rejected ? "rejects" : "permits"} ${text} in ${file}`, (context) => {
+    const cwd = folder(context);
+    const git = (...args) => execFileSync("git", args, { cwd });
+    git("init", "-q");
+    const path = "apps/web/src/" + file;
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    const stage = (line) => {
+      writeFileSync(join(cwd, path), line + "\n");
+      git("add", path);
+    };
+    if (before) {
+      stage(before);
+      commitBase(git);
+    }
+    stage(text);
     expect(rejectedPaths(cwd)).toEqual(rejected ? [path] : []);
   });
 }

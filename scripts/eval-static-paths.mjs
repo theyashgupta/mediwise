@@ -14,6 +14,19 @@ function forbidden(path) {
   );
 }
 
+function addsDirectives(path, changes) {
+  if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path)) return false;
+  const directive =
+    /(?:^[ \t*]*|\/[/*][/* \t]*)(?:@ts-expect-error|@ts-ignore|@ts-nocheck|prettier-ignore|eslint-disable)/g;
+  let increase = 0;
+  for (const line of changes.split("\n")) {
+    if (line[0] !== "+" && line[0] !== "-") continue;
+    const count = line.slice(1).match(directive)?.length ?? 0;
+    increase += line[0] === "+" ? count : -count;
+  }
+  return increase > 0;
+}
+
 export function rejectedPaths(cwd = process.cwd()) {
   const diff = (...args) =>
     execFileSync("git", ["diff", "--cached", ...args], {
@@ -30,8 +43,11 @@ export function rejectedPaths(cwd = process.cwd()) {
       rejected.push(path);
     } else {
       const patch = diff("--no-renames", "--text", "-U0", "--", ":(literal)" + path);
-      const additions = patch.slice(patch.indexOf("\n@@ "));
-      if (/^\+(?:.*(?:[{};]|\*\/))?[^\S\r\n]*@(?:plugin|config)\b/m.test(additions))
+      const changes = patch.slice(patch.indexOf("\n@@ "));
+      if (
+        /^\+(?:.*(?:[{};]|\*\/))?[^\S\r\n]*@(?:plugin|config)\b/m.test(changes) ||
+        addsDirectives(path, changes)
+      )
         rejected.push(path);
     }
   }
