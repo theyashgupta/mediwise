@@ -314,7 +314,8 @@ export const links: Pattern[] = [
   {
     key: "fatty_liver_on_scan",
     name: "Scan report mentions a fatty liver",
-    description: "The scan report mentions a fatty liver. Read the report to see what it says.",
+    description:
+      "The scan report mentions a fatty liver. Read the scan report to see what it says.",
     study: { kinds: ["ultrasound", "ct", "mri"], says: "fatty (liver|infiltration)|steatosis" },
     conditions: ["alt", "ast", "ggt", "triglycerides", "hba1c", "glucose_fasting"].map(measured),
     minMatches: 1,
@@ -331,7 +332,8 @@ export const links: Pattern[] = [
   {
     key: "kidney_stone_on_scan",
     name: "Scan report mentions a kidney stone",
-    description: "The scan report mentions a kidney stone. Read the report to see what it says.",
+    description:
+      "The scan report mentions a kidney stone. Read the scan report to see what it says.",
     study: {
       kinds: ["ultrasound", "xray", "ct"],
       says: "nephrolith|urolith|(renal|kidney|ureteric) (calcul|stone)",

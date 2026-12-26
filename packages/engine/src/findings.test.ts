@@ -56,7 +56,7 @@ describe("buildFindings on the 2024 and 2025 visits", () => {
     expect(findings[0]).toMatchObject({
       kind: "link",
       title: "Scan report mentions a fatty liver",
-      note: "The scan report mentions a fatty liver. Read the report to see what it says.",
+      note: "The scan report mentions a fatty liver. Read the scan report to see what it says.",
       citedKeys: ["alt", "ast", "triglycerides", "hba1c", "glucose_fasting"],
       citedStudyIds: [ultrasound.id],
     });
@@ -64,6 +64,12 @@ describe("buildFindings on the 2024 and 2025 visits", () => {
       "MediWise adds the sentence about the scan report itself. Write about the marker values. " +
         "Do not write that the scan shows the finding or that the person has it.",
     );
+  });
+
+  test("the link facts omit the ultrasound impression", () => {
+    const link = findings.find(({ kind }) => kind === "link")!;
+    expect(ultrasound.impression).toBeTruthy();
+    for (const fact of link.facts) expect(fact).not.toContain(ultrasound.impression);
   });
 
   test("no finding cites a marker or a study that is not in either visit", () => {

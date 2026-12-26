@@ -380,7 +380,7 @@ describe("runLinks", () => {
     for (const match of matches) {
       expect(match.name).toBe(`Scan report mentions ${finding}`);
       expect(match.description).toBe(
-        `The scan report mentions ${finding}. Read the report to see what it says.`,
+        `The scan report mentions ${finding}. Read the scan report to see what it says.`,
       );
       expect(match.askDoctor).toEqual([
         `My scan report mentions ${finding}. What does it say, and do I need more tests?`,

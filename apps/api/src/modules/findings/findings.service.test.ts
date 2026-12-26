@@ -42,11 +42,11 @@ const tsh: FindingDraft = {
 const liver: FindingDraft = {
   kind: "link",
   severity: "watch",
-  title: "Fatty liver on the scan",
+  title: "Scan report mentions a fatty liver",
   citedKeys: ["triglycerides", "hba1c"],
   citedStudyIds: [studyId],
   rank: 1,
-  facts: ["The ultrasound impression reads: Grade I fatty liver."],
+  facts: ["Triglycerides and HbA1c are optimal."],
 };
 
 const settlement = {
@@ -96,7 +96,7 @@ function request(call: number) {
 const tshBody = { number: 1, body: "TSH almost doubled since Jan 2024.", citedKeys: ["tsh"] };
 const liverBody = {
   number: 2,
-  body: "The ultrasound shows grade I fatty liver. Triglycerides and HbA1c are optimal.",
+  body: "Triglycerides and HbA1c are optimal.",
   citedKeys: ["study_1", "triglycerides", "hba1c"],
 };
 
@@ -196,7 +196,7 @@ describe("writeFindings", () => {
     expect(usage.rejections).toBeUndefined();
     expect(request(0).system[0]?.cache_control).toEqual({ type: "ephemeral" });
     const [facts] = request(0).messages[0]!.content;
-    expect(facts?.text).toContain("Finding 2: Fatty liver on the scan");
+    expect(facts?.text).toContain("Finding 2: Scan report mentions a fatty liver");
     expect(facts?.text).toContain("Cite list: triglycerides, hba1c, study_1");
     expect(facts?.text).not.toContain(studyId);
   });

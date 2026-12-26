@@ -203,7 +203,6 @@ function linkFinding(match: PatternMatch, current: Visit): Draft {
     citedKeys: match.matched.map(({ markerKey }) => markerKey),
     citedStudyIds: studies.map(({ id }) => id),
     facts: [
-      ...studies.map(({ kind, impression }) => `The ${kind} impression reads: ${impression}`),
       ...match.matched.map(({ markerKey, name, value, unit }) => {
         const status = current.markers.find((row) => row.markerKey === markerKey)?.status ?? null;
         return `${name} (${markerKey}) is ${withUnit(value, unit)} with ${statusText(status)}.`;

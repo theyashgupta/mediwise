@@ -135,10 +135,11 @@ Left kidney shows 5 mm renal calculus, right kidney not visualised, not in renal
 
 ## Other open cases
 
-- "Fatty infiltration of the pancreas" still gives a fatty liver link.
-  The sentence is wrong because the report mentions the pancreas.
-- Claude writes the finding body from the raw impression.
-  The engine asks Claude to avoid claiming the finding is present. It cannot enforce this rule.
+- "Fatty infiltration" of any other organ or muscle still gives a fatty liver link.
+  The sentence is wrong for reports that mention the pancreas or paraspinal muscles, for example.
+- Claude does not get the impression text for a link.
+  Nothing checks whether Claude says the finding is present.
+- Reports that MediWise read before this change keep the old text until MediWise reads them again.
 - Terms that the catalog does not know: "fatty change", "fatty hepatic infiltration", "NAFLD", "calculus in right kidney", "VUJ calculus", "ureteral calculus".
 - A term that is split over two lines is missed.
 - The word lists are open. New wording can give a wrong link, as it does on main.
