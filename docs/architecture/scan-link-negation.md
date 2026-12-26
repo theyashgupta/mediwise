@@ -14,9 +14,24 @@ The owner reviews the pull request. Do not merge it without that review.
 
 ## Rule
 
-- A sentence with "no", "not", "without", "negative for" or "absence of" never gives a link. These are the words of main.
-- Other negation words, for example "nil", "free of", "absent" and "none", stop the link when they refer to the finding.
-- If such a word is elsewhere in the sentence, the link needs a grade or a measured size next to the finding.
+The matcher reads one sentence at a time. A sentence ends at a full stop or at a line break.
+
+A sentence never gives a link when one of these is true:
+
+- It holds "no", "not", "without", "negative for" or "absence of". These are the words of main.
+- It holds a clause that is only a verdict, for example "nil", "none" or "no longer seen".
+- The next sentence starts with such a verdict.
+
+In other sentences, a comma or a semicolon ends a clause. A clause gives no link when one of these is true:
+
+- It holds another negation word, for example "nil", "free of" or "absent".
+- It holds a past or query word, for example "previous", "history", "known case", "removed" or "?".
+- An earlier clause holds "free of", or holds "nil" before its last word.
+
+If another clause of the sentence holds a negation word, the finding clause needs a grade or a measured size.
+A limit such as "larger than 3 mm" is not a measured size.
+
+The matcher joins some wrapped lines before it reads them. It reads a bullet list under "no evidence of" as negated.
 
 ## Lines where main and the branch both say "the scan shows" for a finding that is not there
 
@@ -103,7 +118,7 @@ Renal calculus:|Right: nil|Left: 5 mm
 
 ## True links that neither main nor the branch gives
 
-The ticket first asked for a link on "Grade 1 fatty liver, no focal lesion". That requirement was removed.
+A later instruction on this ticket asked for a link on "Grade 1 fatty liver, no focal lesion". That requirement was removed.
 
 ```text
 Grade 1 fatty liver, no focal lesion
