@@ -32,6 +32,7 @@ function network(putStatus: number, handlers: Parameters<typeof fakeNetwork>[0] 
       status = putStatus;
       onload?: () => void;
       onerror?: () => void;
+      abort = vi.fn();
       open = vi.fn();
       setRequestHeader = vi.fn();
       send() {
