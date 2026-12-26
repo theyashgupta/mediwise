@@ -72,7 +72,7 @@ function ReportToolbarHarness() {
         detail={detail}
         reportId={detail.id}
         assistantOn={false}
-        title={detail.header.title}
+        title={<input id="report-title" defaultValue={detail.header.title ?? ""} />}
         share={null}
         focusTitleRef={focusTitleRef}
         onRename={vi.fn()}
@@ -99,4 +99,20 @@ test("Escape closes Delete report and returns focus to More actions", async () =
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(button));
+});
+
+test("choosing Rename with the keyboard moves focus to the report title", async () => {
+  const user = userEvent.setup();
+  render(<ReportToolbarHarness />);
+  const button = screen.getByRole("button", { name: "More actions" });
+  const title = screen.getByRole("textbox");
+  button.focus();
+  await user.keyboard("{Enter}");
+  const rename = await screen.findByRole("menuitem", { name: /^Rename/ });
+  await waitFor(() => expect(document.activeElement).toBe(rename));
+  await user.keyboard("{Enter}");
+
+  await waitFor(() => expect(screen.queryByRole("menu", { hidden: true })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  expect(document.activeElement).not.toBe(button);
 });
