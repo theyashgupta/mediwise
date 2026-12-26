@@ -91,7 +91,7 @@ async function prepareTranslation(id: string) {
   return before;
 }
 
-test("MEDI-325-proof-1: Monthly spend includes a refused Hindi translation.", async () => {
+test("Monthly spend includes a refused Hindi translation.", async () => {
   const id = ids[1]!;
   const before = await prepareTranslation(id);
   create.mockResolvedValue({

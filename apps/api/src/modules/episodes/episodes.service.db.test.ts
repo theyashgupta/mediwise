@@ -71,7 +71,7 @@ test("an empty patch returns the episode ID and leaves the stored episode unchan
   expect(await readEpisode()).toEqual(before);
 });
 
-test("MEDI-325-proof-1: Monthly spend includes both rejected episode drafts.", async () => {
+test("Monthly spend includes both rejected episode drafts.", async () => {
   const userId = randomUUID();
   const history = denseHistoryReports("2026-10-13");
   const { profileId, reportIds } = await insertDenseHistory(userId, history);

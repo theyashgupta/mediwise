@@ -23,7 +23,7 @@ test("audit row 20: the year in review score compares the two full panels, not t
   });
 });
 
-test("MEDI-325-proof-1: Monthly spend includes both rejected intro drafts.", async () => {
+test("Monthly spend includes both rejected intro drafts.", async () => {
   const userId = randomUUID();
   const { profileId } = await insertDenseHistory(userId, denseHistoryReports("2026-10-13"));
   const before = await getSpendSummary();
