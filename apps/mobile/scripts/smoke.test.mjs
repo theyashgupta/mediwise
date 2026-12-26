@@ -10,6 +10,9 @@ vi.mock("node:fs", () => ({ appendFileSync: vi.fn() }));
 const app = "me.theyashgupta.mediwise.test";
 const ws = "ws://127.0.0.1:9134/devtools/page/1";
 const resumed = (pkg) => `topResumedActivity=ActivityRecord{abc u0 ${pkg}/.MainActivity t3}`;
+const activities = "shell dumpsys activity activities";
+const launcher = resumed("Launcher");
+const fallback = "ActivityRecord{abc u0 com.android.settings/.FallbackHome t1}";
 let output;
 let commands;
 let ready;
@@ -23,11 +26,7 @@ beforeEach(() => {
   output = {
     [`shell pidof ${app}`]: ["123", "123"],
     "forward tcp:0 localabstract:webview_devtools_remote_123": ["9134"],
-    "shell dumpsys activity activities": [
-      resumed(app),
-      "topResumedActivity=null",
-      resumed("launcher"),
-    ],
+    [activities]: [launcher, resumed(app), "topResumedActivity=null", resumed("launcher")],
     "logcat -b crash -d": ["unrelated"],
     "logcat -d -t 1000": ["diagnostic tail"],
   };
@@ -88,12 +87,39 @@ async function run() {
   return result;
 }
 
+test("the app starts only after the launcher resumes", async () => {
+  output[activities].unshift(
+    `topResumedActivity=${fallback}`,
+    resumed("com.google.android.googlesdksetup"),
+  );
+  expect(await run()).toBe("ok");
+  expect(commands.slice(0, 5)).toEqual([
+    "install app-debug.apk",
+    activities,
+    activities,
+    activities,
+    `shell am start -W -n ${app}/me.theyashgupta.mediwise.MainActivity`,
+  ]);
+});
+
+test("a launcher timeout skips app start and allows a fresh emulator retry", async () => {
+  const last = ["topResumedActivity=null", `mResumedActivity: ${fallback}`];
+  output[activities] = [
+    resumed("com.google.android.googlesdksetup"),
+    `task=launcher\n${last.join("\n")}`,
+  ];
+  expect(await run()).toBe(`No launcher on screen before the app start (${last.join(" ")})`);
+  expect(commands.some((cmd) => cmd.startsWith("shell am start"))).toBe(false);
+  expect(appendFileSync).not.toHaveBeenCalled();
+});
+
 test("the APK renders sign-in before Back and stays alive as the launcher resumes", async () => {
   fetch.mockRejectedValueOnce(new Error("WebView starting"));
   expect(await run()).toBe("ok");
   expect(appendFileSync).not.toHaveBeenCalled();
-  expect(commands.slice(0, 4)).toEqual([
+  expect(commands.slice(0, 5)).toEqual([
     "install app-debug.apk",
+    activities,
     `shell am start -W -n ${app}/me.theyashgupta.mediwise.MainActivity`,
     `shell pidof ${app}`,
     "forward tcp:0 localabstract:webview_devtools_remote_123",
@@ -108,24 +134,22 @@ test("the APK renders sign-in before Back and stays alive as the launcher resume
     expect.stringContaining('[data-testid="auth-submit"]'),
   );
   expect(commands).toContain("shell input keyevent BACK");
-  expect(commands.filter((cmd) => cmd === "shell dumpsys activity activities")).toHaveLength(3);
+  expect(commands.filter((cmd) => cmd === activities)).toHaveLength(4);
   expect(commands).toContain("logcat -b crash -d");
 });
 
 test.each([
   ["the app restarts", `shell pidof ${app}`, ["123", "456"], /pid/i],
   ["the app exits", `shell pidof ${app}`, ["123", ""], /pid/i],
-  ["the app stays resumed", "shell dumpsys activity activities", [resumed(app)], /resumed/i],
-  [
-    "no activity resumes",
-    "shell dumpsys activity activities",
-    ["mResumedActivity: null"],
-    /resumed/i,
-  ],
+  ["the app stays resumed", activities, [launcher, resumed(app)], /resumed/i],
+  ["no activity resumes", activities, [launcher, "mResumedActivity: null"], /resumed/i],
   ["the app crashes", "logcat -b crash -d", [`Process: ${app}, PID: 123`], /crash/i],
 ])("the smoke fails with diagnostics when %s", async (_, cmd, lines, reason) => {
   output[cmd] = lines;
-  expect(await run()).toMatch(reason);
+  const message = await run();
+  expect(message).toMatch(reason);
+  if (cmd === activities)
+    expect(message).toBe(`Back failed to leave another activity resumed (${lines.at(-1)})`);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining("diagnostic tail"));
 });
 
