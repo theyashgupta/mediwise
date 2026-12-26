@@ -12,7 +12,7 @@ import type {
   PatternStudy,
 } from "../types.js";
 import { links, patterns } from "./catalog.js";
-import { linkOnlyNegation, negation } from "./negation.js";
+import { linkOnlyNegation, negation, unassertedFinding } from "./negation.js";
 
 const maxDoctorQuestions = 8;
 const entries = new Map<string, Marker>([...markers, ...derived].map((e) => [e.key, e]));
@@ -72,37 +72,46 @@ function matchCondition(
   }
 }
 
-const bareVerdict =
-  /^(?:(?:is|are|was|were|has|now)\s+)?(?:(?:not|no\s+longer)\b|(?:nil|none|absent)$)/i;
-const trailingVerdict = /\b(?:nil|none|absent|not\s+(?:seen|detected|noted))$/i;
+const negativeList =
+  /^.*\b(?:no evidence of|negative for|absence of)(?:[ \t]*:)?[ \t]*(?:\r?\n[ \t]*[-*•–—].*)+/gim;
+const continuation = /(?<=[:,;]|\b(?:of|no|or|and))\n|\n(?=(?:or|and)\b)/gi;
 const gradeOrSize = /\bgrade\b|\d\s*(?:mm|cm)\b/i;
+const threshold = /[<>]|\b(?:than|over|above)\b/i;
+const negativeObservation =
+  /^(?:not|cannot)\s+(?:(?:be|been|now)\s+)?(?:seen|detected|noted|present|identified|evident|visuali[sz]ed|appreciated)\b/i;
+const standaloneVerdict =
+  /^(?:nil|none|absent|negative|no|resolved|excluded|ruled out)(?:\s+(?:seen|bilaterally))?$/i;
+
+function isBareVerdict(clause: string) {
+  const verdict = clause
+    .replace(/^[-*•–—:([\s]+|[)\]\s]+$/g, "")
+    .replace(/^(?:(?:is|are|was|were|has|now|could|can|currently)\s+)+/i, "");
+  return (
+    /^no longer\b/i.test(verdict) ||
+    negativeObservation.test(verdict) ||
+    standaloneVerdict.test(verdict) ||
+    /^no evidence\b(?!\s+of\s+\S)/i.test(verdict)
+  );
+}
 
 function hasPositiveFinding(impression: string, says: RegExp) {
   let nextStartsWithVerdict = false;
-  for (const sentence of impression.split(/\n|;|\.(?=\s|$)/).reverse()) {
+  for (const sentence of impression.split(/\n|\.(?=\s|$)/).reverse()) {
     if (!sentence.trim()) continue;
-    const clauses = sentence.split(",").map((clause) => clause.trim());
-    const verdictIndex = clauses.findIndex((clause) => bareVerdict.test(clause));
+    const clauses = sentence.split(/[,;]/).map((clause) => clause.trim());
+    const verdictIndex = clauses.findIndex(isBareVerdict);
     const negated = nextStartsWithVerdict || verdictIndex !== -1;
     nextStartsWithVerdict = verdictIndex === 0;
     if (negated) continue;
 
-    const firstNegation = clauses.findIndex((clause) =>
-      negation.test(clause.replace(/\bnil$/i, "")),
+    const hasNegation = clauses.some(
+      (clause) => negation.test(clause) || linkOnlyNegation.test(clause),
     );
-    let laterVerdict = false;
-    for (let index = clauses.length - 1; index >= 0; index--) {
-      const clause = clauses[index]!;
-      if (
-        says.test(clause) &&
-        !negation.test(clause) &&
-        !linkOnlyNegation.test(clause) &&
-        (firstNegation === -1 || index < firstNegation) &&
-        (!laterVerdict || gradeOrSize.test(clause))
-      ) {
-        return true;
-      }
-      if (trailingVerdict.test(clause)) laterVerdict = true;
+    for (const clause of clauses) {
+      if (negation.test(clause.replace(/\bnil$/i, ""))) break;
+      if (!says.test(clause) || unassertedFinding.test(clause)) continue;
+      if (negation.test(clause) || linkOnlyNegation.test(clause)) continue;
+      if (!hasNegation || (gradeOrSize.test(clause) && !threshold.test(clause))) return true;
     }
   }
   return false;
@@ -112,16 +121,20 @@ function hasPositiveFinding(impression: string, says: RegExp) {
  * Finds studies whose impression reports a finding that matches the link pattern.
  *
  * @remarks
- * Newlines, semicolons and periods before whitespace or end of text split sentences, and commas split clauses.
+ * Unjoined newlines and periods before whitespace or end of text split sentences, and commas and semicolons split clauses.
  * A bare verdict negates its sentence.
  * Only a verdict in the first clause also negates the immediately preceding non-empty sentence.
  */
 function studiesSaying(study: NonNullable<Pattern["study"]>, studies: PatternStudy[]) {
   const says = new RegExp(study.says, "i");
-  return studies.filter(
-    ({ kind, impression }) =>
-      study.kinds.includes(kind) && hasPositiveFinding(impression ?? "", says),
-  );
+  return studies.filter(({ kind, impression }) => {
+    if (!study.kinds.includes(kind) || !impression) return false;
+    const withoutLists = impression.replace(negativeList, "no");
+    const joined = withoutLists.replace(/[ \t]*\r?\n[ \t]*/g, "\n").replace(continuation, " ");
+    return [...new Set([impression, withoutLists, joined])].every((text) =>
+      hasPositiveFinding(text, says),
+    );
+  });
 }
 
 function matchPatterns(
