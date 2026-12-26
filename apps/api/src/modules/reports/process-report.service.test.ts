@@ -365,7 +365,9 @@ test("a refusal preserves usage from slower siblings and stops the next batch", 
     return "lab_panel";
   });
   const usage = reportUsage();
-  await expect(processReport("r", usage)).rejects.toThrow("Claude declined the classify_pages call");
+  await expect(processReport("r", usage)).rejects.toThrow(
+    "Claude declined the classify_pages call",
+  );
   expect(usage.classify).toMatchObject({ inputTokens: 1500, outputTokens: 150 });
   expect(calls.sort()).toEqual([1, 2, 3, 4, 5]);
   expect(files.skipped.get("file-4")).toBe("identity");
