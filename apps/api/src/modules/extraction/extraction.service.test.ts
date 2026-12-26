@@ -14,7 +14,9 @@ import {
 } from "./extraction.service.js";
 import { reportUsage, stepUsage } from "./extraction.usage.js";
 
-const edge = vi.hoisted(() => ({ create: vi.fn() }));
+const edge = vi.hoisted(() => ({ create: vi.fn(), listUserJobsLastDay: vi.fn() }));
+
+vi.mock("../spend/spend.repo.js", () => ({ listUserJobsLastDay: edge.listUserJobsLastDay }));
 
 vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
@@ -23,6 +25,7 @@ vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
 
 beforeEach(() => {
   edge.create.mockReset();
+  edge.listUserJobsLastDay.mockReset();
 });
 
 function connectionError(code: string, syscall: string) {
@@ -33,6 +36,22 @@ function connectionError(code: string, syscall: string) {
 const recordTool: Anthropic.Tool = { name: "record", input_schema: { type: "object" } };
 const panel: Anthropic.TextBlockParam = { type: "text", text: "Test panel!" };
 const textTokens = 22;
+
+test("callTool skips Anthropic when the daily cost read fails", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const error = new Error("Offline");
+  edge.listUserJobsLastDay.mockRejectedValue(error);
+  const usage = reportUsage();
+  const read = () => callTool(recordTool, "Use record.", [panel], usage.extract);
+
+  const failed = expect(withJobRead("owner", usage, read)).rejects.toBe(error);
+  await vi.runAllTimersAsync();
+  await failed;
+  expect(edge.create).not.toHaveBeenCalled();
+});
 
 test.each([
   { kind: "timeout", error: new Anthropic.APIConnectionTimeoutError(), billed: true },

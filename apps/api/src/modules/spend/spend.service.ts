@@ -73,7 +73,11 @@ export async function userCostCentsLastDay(userId: string, excludeJobId?: string
 }
 
 export async function isAtDailyCostLimit(userId: string, usage: ReportUsage, jobId?: string) {
-  const other = await userCostCentsLastDay(userId, jobId);
+  const read = () => userCostCentsLastDay(userId, jobId);
+  const other = await read().catch(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+    return read();
+  });
   const cost = Object.values(usage).reduce((sum, step) => sum + stepCostCents(step), other);
   return cost >= userDailyCostCapCents;
 }

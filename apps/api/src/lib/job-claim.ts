@@ -8,16 +8,17 @@ export const jobClaim = new AsyncLocalStorage<(purpose: Purpose) => Promise<bool
 export async function assertJobClaim(purpose: Purpose) {
   const renew = jobClaim.getStore();
   if (!renew) return;
-  let renewed: boolean;
-  try {
-    renewed = await renew(purpose);
-  } catch (error) {
-    if (error instanceof ClaimLostError) throw error;
-    if (purpose === "paid") {
-      log.error(`callTool step=renew error=${errorMessage(error)}`);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      if (!(await renew(purpose))) throw new ClaimLostError();
       return;
+    } catch (error) {
+      if (error instanceof ClaimLostError || attempt === 3) throw error;
+      if (purpose === "paid") {
+        log.error(`callTool step=renew error=${errorMessage(error)}`);
+        return;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, attempt * 1000));
     }
-    renewed = await renew(purpose);
   }
-  if (!renewed) throw new ClaimLostError();
 }

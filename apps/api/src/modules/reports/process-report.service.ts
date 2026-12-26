@@ -125,6 +125,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
   let duplicates = report.files.filter((file) => file.skipReason === "duplicate").length;
   type PreparedFile = {
     file: StoredReport["files"][number];
+    raw: Buffer;
     sha256: string;
     pages: ReportPage[];
   };
@@ -151,7 +152,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
           known.add(sha256);
         }
         const pages = await readPages(await readableFile(file.mime, raw));
-        prepared.push({ file, sha256, pages });
+        prepared.push({ file, raw, sha256, pages });
       }
     } catch (error) {
       if (error instanceof ClaimLostError) throw error;
@@ -176,8 +177,9 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
         firstFailure ??= { error: result.reason };
         continue;
       }
+      let rewritten = false;
       try {
-        const { file, sha256, pages } = prepared[i]!;
+        const { file, raw, sha256, pages } = prepared[i]!;
         let classes: PageClass[] | undefined = file.pageClasses?.filter(
           (pageClass) => pageClass !== "identity_document",
         );
@@ -201,12 +203,11 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
             await drainStorageDeletions();
             continue;
           }
-          const rewritten = kept.length < fresh.length;
-          if (rewritten) {
-            const raw = await download(file.storagePath);
+          if (kept.length < fresh.length) {
             const trimmed = await keepPdfPages(raw, kept);
             await assertJobClaim("write");
             await upload(file.storagePath, trimmed, file.mime);
+            rewritten = true;
           }
           await assertJobClaim("write");
           const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
@@ -235,7 +236,10 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
           films.push(file.id);
         }
       } catch (error) {
-        if (error instanceof ClaimLostError) throw error;
+        if (error instanceof ClaimLostError) {
+          if (rewritten) await drainStorageDeletions();
+          throw error;
+        }
         firstFailure ??= { error };
         const name = error instanceof Error ? error.name : "unknown";
         log.error(`process_report report=${report.id} step=sort error=${name}`);

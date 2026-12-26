@@ -47,11 +47,13 @@ export async function pagesFor(sample: Sample, input: "text" | "image"): Promise
       return { text: page.text };
     });
   }
-  return Promise.all(
-    pages.map(async (page, index) =>
+  const images: ReportPage[] = [];
+  for (const [index, page] of pages.entries()) {
+    images.push(
       "image" in page ? page : { mime: "image/jpeg", image: await renderPdfPage(data, index) },
-    ),
-  );
+    );
+  }
+  return images;
 }
 
 function normalize(name: string) {
