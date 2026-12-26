@@ -28,7 +28,6 @@ import { cipherFor } from "./user-keys.js";
 
 const proxy = await vi.hoisted(async () => {
   const { createConnection, createServer } = await import("node:net");
-  const { once } = await import("node:events");
   const target = new URL(process.env.DATABASE_URL!);
   const delay = Number(process.env.ROUND_TRIP_MS ?? 20);
   let connections = 0;
@@ -99,8 +98,7 @@ const proxy = await vi.hoisted(async () => {
       forward(client, chunk);
     });
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
   const local = new URL(target);
