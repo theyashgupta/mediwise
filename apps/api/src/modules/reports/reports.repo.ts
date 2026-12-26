@@ -4,6 +4,7 @@ import {
   asc,
   desc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -23,6 +24,7 @@ import {
   type Tx,
 } from "../../db/deleted-accounts.js";
 import {
+  closeReportJobs,
   expiredDraft,
   findCreditUsage,
   markerLabName,
@@ -31,8 +33,10 @@ import {
   refundHeldCredits,
   reportColumns,
   reportFileNames,
+  unfinishedJobsOf,
 } from "../../db/fragments.js";
 import {
+  creditsLedger,
   findings,
   followUps,
   type ReportTranslations,
@@ -53,13 +57,6 @@ const ownedBy = (ownerUserId: string) =>
   inArray(
     reports.profileId,
     db.select({ id: profiles.id }).from(profiles).where(eq(profiles.ownerUserId, ownerUserId)),
-  );
-
-/** Preserve completed and failed jobs because both count toward monthly spend. */
-const unfinishedJobsOf = (reportIds: string[]) =>
-  and(
-    inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
-    inArray(jobs.status, ["queued", "running", "paused_budget"]),
   );
 
 export async function findReportById(ownerUserId: string, id: string) {
@@ -548,15 +545,29 @@ export async function saveReportResult(
 }
 
 /** Guard the status in the update so racing retries enqueue only once. */
-export async function requeueFailedReport(ownerUserId: string, id: string) {
+export async function requeueFailedReport(
+  ownerUserId: string,
+  id: string,
+  check: (uploads: number, waiting: number) => void,
+) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
+    const uploads = await tx.$count(
+      creditsLedger,
+      and(
+        eq(creditsLedger.userId, ownerUserId),
+        eq(creditsLedger.reason, "upload"),
+        gt(creditsLedger.createdAt, sql`now() - interval '1 day'`),
+      ),
+    );
+    const { waiting } = await findCreditUsage(ownerUserId, tx);
     const updated = await tx
       .update(reports)
       .set({ status: "queued", error: null })
       .where(and(eq(reports.id, id), eq(reports.status, "failed"), ownedBy(ownerUserId)))
       .returning({ id: reports.id });
     if (updated.length === 0) return;
+    check(uploads, waiting);
     await tx.delete(jobs).where(unfinishedJobsOf([id]));
     await tx.insert(jobs).values({
       kind: "process_report",
@@ -659,6 +670,8 @@ async function deleteOwnedReports(
       .where(match)
       .returning({ id: reports.id, status: reports.status });
     const unfinished = deleted.filter(({ status }) => isUnfinished(status)).map(({ id }) => id);
+    const completed = deleted.filter(({ status }) => !isUnfinished(status)).map(({ id }) => id);
+    await closeReportJobs(tx, completed);
     await refundHeldCredits(tx, ownerUserId, unfinished);
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));

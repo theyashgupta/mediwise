@@ -35,7 +35,7 @@ Send each saved diff to one manual workflow, and read the result of each step.
 4. The job checks out `base` with `fetch-depth: 0`, because the deadcode check needs `origin/main`.
 5. It applies the diff with `git apply --index --allow-empty`, then does the path check below.
 6. It installs with `pnpm install --frozen-lockfile --ignore-scripts`.
-7. It builds with `pnpm exec turbo run build --filter @mediwise/web^... --filter '!@mediwise/api'` and then `pnpm --filter @mediwise/web exec vite build`. This writes `routeTree.gen.ts`, which an eval session cannot write. The web reads API types directly from source. Skipping the API build lets typecheck score API type errors as `FAIL`. A type error in `packages/shared` still fails the build and leaves the static score `NOT SCORED`.
+7. It builds with `pnpm exec turbo run build --filter @mediwise/web^... --filter '!@mediwise/api'` and then `pnpm --filter @mediwise/web exec vite build`. This writes `routeTree.gen.ts`, which an eval session cannot write. The web reads API types directly from source. Skipping the API build lets typecheck score API type errors as `FAIL`. A type error in `packages/shared` fails the build. With valid controls, this gives the diff a static score of `FAIL`.
 8. It runs `pnpm lint`, `pnpm typecheck`, `pnpm exec prettier --check .`, `pnpm deadcode` and `pnpm comment:ratchet`. Each is one step with `if: ${{ !cancelled() && steps.build.outcome == 'success' }}`.
 9. A new script dispatches one run for each diff. It then reads the list of runs at most once in 2 minutes, and the steps of each finished run once.
 
@@ -60,17 +60,22 @@ The path check keeps a diff from changing a check. A rejected diff is a FAIL. Th
 
 - Read the paths with `git diff --cached --raw --no-renames -z`. Permit only `apps/api/src/`, `apps/web/src/` and `packages/shared/src/`.
 - Reject symlinks, submodules and paths with any segment that starts with a dot. Reject a `package.json`, a `package.yaml` and a `prettier.config.*` file, because Prettier loads them.
-- Reject a file that the build executes: `apps/web/src/config/site-files.*`, `*__virtual.*` under `apps/web/src/routes/`, and any file where an added line contains the text `@plugin` or `@config`. Tailwind can import files with any extension.
+- Reject `apps/web/src/config/site-files.*` and `*__virtual.*` under `apps/web/src/routes/`. The build executes these files.
+- Tailwind can import files with any extension. Reject `@plugin` and `@config` at the start of an added line or after `{`, `}`, `;` or `*/`. Ignore whitespace before the directive. No space is necessary after the name. For example, reject `@plugin/**/"x";`. Permit mentions elsewhere in text, strings and JSDoc. Permit longer names such as `@plugins` and `@configuration`.
+- Reject a net increase in suppression directives per `.ts` or `.tsx` file, except in `.test.ts` and `.test.tsx` files. Count `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `prettier-ignore`, all `eslint-disable` variants and `/* eslint ... */` configuration comments. Also count the Knip tags `@public`, `@beta`, `@alias` and `@internal`. These directives can hide errors or unused exports. A directive moved to another file counts as new in that file.
 
 ## Score
 
-- Run one control for each `base` with an empty diff. A step that fails on the control is `NOT SCORED` for that base.
-- Run one must-fail control with a known lint error. If it passes, the score is not valid.
+- Run one empty diff for each `base`. The apply, path check, install and build steps must pass on this control.
+- Run one must-fail control with a known lint error. Lint must fail on this control. If either control is invalid, the score is `NOT SCORED`.
 - The runner gives each diff one static score. It leaves the individual test and file keys unchanged.
-- A rejected path after a successful apply fails the diff if both controls are valid.
-- A failed apply, install or build leaves the static score `NOT SCORED`.
-- A check fails the diff if it fails on the diff and passes on the empty control.
-- All five checks must pass on both runs for a static pass. Otherwise, missing, cancelled or skipped checks leave the score `NOT SCORED`.
+- A rejected path after a successful apply fails the diff.
+- If apply, the path check and install pass, a build failure fails the diff.
+- Otherwise, if any of these four steps did not pass, the score is `NOT SCORED`.
+- Compare lint, typecheck, format and deadcode with the empty control. A check that passes on the control and fails on the diff gives `FAIL`.
+- For a `PASS`, these four checks must pass on the diff. All five checks must pass on the empty control.
+- On the diff, `comment-ratchet` can pass or fail. The step cannot distinguish an increase in comment lines from a decrease. The runner treats both changes the same. It reports the failure in the log, for example `E1-1 PASS comment-ratchet`.
+- If the diff has no `FAIL`, a failed check on the empty control gives `NOT SCORED`. A missing, cancelled or skipped check on either run also gives `NOT SCORED` in this case. This includes `comment-ratchet`.
 - A failed test result or static score fails the diff. Both must pass for a pass.
 - Any `NOT SCORED` diff leaves its eval `NOT SCORED`. Otherwise the usual pass threshold applies.
 

@@ -3,7 +3,7 @@ import { isOverBudget, parkJob, resumeParkedJobs } from "../modules/spend/index.
 import type { JobClaim } from "./jobs.repo.js";
 import { pauseProcessReport } from "./process-report.job.js";
 
-const pauses: Record<string, (payload: unknown) => Promise<void>> = {
+const pauses: Record<string, (payload: unknown, claim: JobClaim) => Promise<void>> = {
   process_report: pauseProcessReport,
 };
 
@@ -14,7 +14,7 @@ export async function parkIfOverBudget(job: JobClaim & { kind: string; payload: 
   if (!(await isOverBudget())) return false;
   if (!(await parkJob(job))) return true;
   mayHaveParked = true;
-  await pauses[job.kind]?.(job.payload);
+  await pauses[job.kind]?.(job.payload, job);
   log.info(`worker job=${job.id} kind=${job.kind} status=paused_budget`);
   return true;
 }

@@ -48,6 +48,23 @@ export function addUsage(step: StepUsage, usage: Anthropic.Usage) {
   step.outputTokens += usage.output_tokens;
 }
 
+export function usageDifference(usage: ReportUsage, before: ReportUsage | null) {
+  const difference = reportUsage();
+  for (const key of Object.keys(usage) as (keyof ReportUsage)[]) {
+    const step = usage[key];
+    if (!step) continue;
+    const previous = before?.[key];
+    difference[key] = {
+      model: step.model,
+      inputTokens: step.inputTokens - (previous?.inputTokens ?? 0),
+      cachedInputTokens: step.cachedInputTokens - (previous?.cachedInputTokens ?? 0),
+      cacheWriteTokens: step.cacheWriteTokens - (previous?.cacheWriteTokens ?? 0),
+      outputTokens: step.outputTokens - (previous?.outputTokens ?? 0),
+    };
+  }
+  return difference;
+}
+
 export function usageTotals(usage: ReportUsage) {
   const steps = Object.values(usage);
   return {

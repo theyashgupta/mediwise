@@ -28,11 +28,7 @@ function folder({ onTestFinished }) {
   return dir;
 }
 
-function exhaustedBatch(context, dir, ...args) {
-  const cwd = folder(context);
-  const env = { PATH: process.env.PATH, TMPDIR: tmpdir() };
-  const git = (...args) => execFileSync("git", args, { cwd, env });
-  git("init", "-q");
+function commitBase(git) {
   git(
     "-c",
     "user.name=eval",
@@ -47,6 +43,14 @@ function exhaustedBatch(context, dir, ...args) {
     "-qm",
     "base",
   );
+}
+
+function exhaustedBatch(context, dir, ...args) {
+  const cwd = folder(context);
+  const env = { PATH: process.env.PATH, TMPDIR: tmpdir() };
+  const git = (...args) => execFileSync("git", args, { cwd, env });
+  git("init", "-q");
+  commitBase(git);
   const script = join(import.meta.dirname, "../../scripts/eval-pattern.mjs");
   return spawnSync(process.execPath, [script, "--web", "--spent", "5", ...args], {
     env: {
@@ -103,6 +107,76 @@ test("the path gate rejects Tailwind directives in any extension and permits lon
   expect(rejectedPaths(cwd)).toEqual(["apps/web/src/style.txt", "apps/web/src/theme"]);
 });
 
+for (const [line, rejected] of [
+  ["@plugin 'x';", true],
+  ["  @config 'x';", true],
+  ["a {}@plugin 'x';", true],
+  ['a { b: c; @config"x"; }', true],
+  ["/* n */ @plugin 'x';", true],
+  ['@plugin/**/"x";', true],
+  ["@plugin", true],
+  [" * see @config", false],
+  ['"add @plugin here"', false],
+  ["// @config is read by the build", false],
+  ["@plugins", false],
+  ["@configuration", false],
+]) {
+  test(`the path gate ${rejected ? "rejects" : "permits"} ${line}`, (context) => {
+    const cwd = folder(context);
+    const path = "apps/web/src/style.css";
+    execFileSync("git", ["init", "-q"], { cwd });
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), line + "\n");
+    execFileSync("git", ["add", path], { cwd });
+    expect(rejectedPaths(cwd)).toEqual(rejected ? [path] : []);
+  });
+}
+
+for (const [file, text, rejected, before] of [
+  ["a.ts", "// @ts-expect-error reason", true],
+  ["a.ts", "// @ts-ignore", true],
+  ["a.ts", "// @ts-nocheck", true],
+  ["a.ts", "// prettier-ignore", true],
+  ["a.ts", "// eslint-disable", true],
+  ["a.tsx", "{/* prettier-ignore */}", true],
+  ["a.ts", "x(); // eslint-disable-line", true],
+  ["a.ts", "/*\n   @ts-ignore */", true],
+  ["a.ts", "/* eslint no-console: off */", true],
+  ["a.ts", "/** @public */", true],
+  ["a.ts", " * @beta", true],
+  ["a.ts", "/** @alias */", true],
+  ["a.ts", "/** @internal */", true],
+  ["a.ts", "/** Returns the label. @public */", true],
+  ["a.ts", " * Returns the label. @beta", true],
+  ["a.ts", '/** Label. */ const at = "@public";', false],
+  ["a.ts", "// the @internal API", false],
+  ["a.ts", "// eslint x: off", false],
+  ["a.ts", " * eslint is configured here", false],
+  ["a.ts", "// the @public API", false],
+  ["a.ts", "// the @ts-ignore rule", false],
+  ["a.ts", '"use @ts-ignore"', false],
+  ["a.test.ts", "// @ts-expect-error bad input", false],
+  ["a.ts", "  // @ts-ignore", false, "// @ts-ignore"],
+]) {
+  test(`the path gate ${rejected ? "rejects" : "permits"} ${text} in ${file}`, (context) => {
+    const cwd = folder(context);
+    const git = (...args) => execFileSync("git", args, { cwd });
+    git("init", "-q");
+    const path = "apps/web/src/" + file;
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    const stage = (line) => {
+      writeFileSync(join(cwd, path), line + "\n");
+      git("add", path);
+    };
+    if (before) {
+      stage(before);
+      commitBase(git);
+    }
+    stage(text);
+    expect(rejectedPaths(cwd)).toEqual(rejected ? [path] : []);
+  });
+}
+
 test("the path gate checks staged paths, modes and CSS additions", (context) => {
   const cwd = folder(context);
   const git = (...args) => execFileSync("git", args, { cwd });
@@ -143,14 +217,22 @@ test("the path gate checks staged paths, modes and CSS additions", (context) => 
 const setup = ["apply", "paths", "install", "build"];
 const clean = Object.fromEntries([...setup, ...checks].map((name) => [name, "success"]));
 const broken = { ...clean, lint: "failure" };
+const commentFailure = { ...clean, "comment-ratchet": "failure" };
 const unknown = "NOT SCORED";
 
 test.each(setup)("a failed %s on the control invalidates even a lint failure", (step) => {
   expect(staticScore(broken, { ...clean, [step]: "failure" }, broken)).toBe(unknown);
 });
 
-test.each(["apply", "install", "build"])("a failed %s prevents scoring", (step) => {
+test.each(["apply", "install"])("a failed %s prevents scoring", (step) => {
   expect(staticScore({ ...broken, [step]: "failure" }, clean, broken)).toBe(unknown);
+});
+
+test("a failed build fails the diff only with valid controls", () => {
+  const failed = { apply: "success", paths: "success", install: "success", build: "failure" };
+  expect(staticScore(failed, { ...clean, build: "failure" }, broken)).toBe(unknown);
+  expect(staticScore(failed, clean, clean)).toBe(unknown);
+  expect(staticScore(failed, clean, broken)).toBe("FAIL");
 });
 
 test("a rejected path fails only after apply and valid controls", () => {
@@ -163,11 +245,28 @@ test("a rejected path fails only after apply and valid controls", () => {
   expect(staticScore(clean, clean, broken)).toBe("PASS");
 });
 
-test.each(checks)("a new %s failure fails the diff", (name) => {
+test("a comment failure alone passes the diff", () => {
+  expect(staticScore(commentFailure, clean, broken)).toBe("PASS");
+});
+
+test("a lint failure still fails the diff with a comment failure", () => {
+  expect(staticScore({ ...commentFailure, lint: "failure" }, clean, broken)).toBe("FAIL");
+});
+
+test("a comment failure on the control prevents scoring", () => {
+  expect(staticScore(clean, commentFailure, broken)).toBe(unknown);
+  expect(staticScore(commentFailure, commentFailure, broken)).toBe(unknown);
+});
+
+const scoringChecks = checks.filter((name) => name !== "comment-ratchet");
+test.each(scoringChecks)("a new %s failure fails the diff", (name) => {
   const failure = { ...clean, [name]: "failure" };
   expect(staticScore(failure, clean, broken)).toBe("FAIL");
   expect(staticScore(failure, failure, broken)).toBe(unknown);
   expect(staticScore(clean, failure, broken)).toBe(unknown);
+});
+
+test.each(checks)("an incomplete %s step prevents scoring", (name) => {
   for (const status of [undefined, "skipped", "cancelled"]) {
     const incomplete = { ...clean, [name]: status };
     expect(staticScore(incomplete, clean, broken)).toBe(unknown);
@@ -305,8 +404,7 @@ for (const failure of ["list", "view"]) {
   });
 }
 
-test("only a nonempty set of passing evals succeeds", async (context) => {
-  const dir = folder(context);
+function staticRunner(dir, results) {
   const titles = [];
   const gh = (...args) => {
     if (args[0] === "workflow") {
@@ -324,12 +422,29 @@ test("only a nonempty set of passing evals succeeds", async (context) => {
       );
     }
     const title = titles[args[2]];
-    const result = / (must-fail|E2-1)@/.test(title) ? broken : clean;
+    const name = title.split(" ")[1].split("@")[0];
+    const result = name === "must-fail" ? broken : (results[name] ?? clean);
     const steps = Object.entries(result).map(([name, conclusion]) => ({ name, conclusion }));
     return JSON.stringify({ jobs: [{ steps }] });
   };
   const logs = [];
   const run = () => runStatic(dir, { gh, sleep: () => {}, log: (line) => logs.push(line) });
+  return { run, logs };
+}
+
+test("E1 passes all five diffs and reports the comment failure", async (context) => {
+  const dir = folder(context);
+  for (let n = 1; n <= 5; n++) save(dir, "E1-" + n, "aaaaaaa");
+  const { run, logs } = staticRunner(dir, { "E1-1": commentFailure });
+  const ok = await run();
+  expect(logs).toContain("E1-1 PASS comment-ratchet");
+  expect(logs).toContain("E1 PASS");
+  expect(ok).toBe(true);
+});
+
+test("only a nonempty set of passing evals succeeds", async (context) => {
+  const dir = folder(context);
+  const { run, logs } = staticRunner(dir, { "E2-1": broken });
   expect(await run()).toBe(false);
   for (let n = 1; n <= 5; n++) save(dir, "E2-" + n, "aaaaaaa");
   expect(await run()).toBe(true);

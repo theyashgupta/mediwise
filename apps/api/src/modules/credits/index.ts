@@ -1,5 +1,6 @@
 export {
   assertCanAddReport,
+  assertCanRetryReport,
   assertQuestionLeft,
   chargeReport,
   getCreditBalance,

@@ -13,5 +13,6 @@ export {
   reportUsage,
   type StepUsage,
   stepUsage,
+  usageDifference,
   usageTotals,
 } from "./extraction.usage.js";
