@@ -9,9 +9,25 @@ set -euo pipefail
 pass() { printf 'PASS  %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1" >&2; exit 1; }
 
-# Render free sleeps after 15 minutes idle, so the first request may take up to a minute.
-health=$(curl -fsS --max-time 120 --retry 3 --retry-all-errors "$API_URL/health") || fail "GET /health"
-[ "$(jq -r .status <<<"$health")" = ok ] || fail "GET /health status is not ok"
+wake=$(mktemp -d)
+trap 'rm -rf "$wake"' EXIT
+guide='See docs/DEPLOY.md, "Render free: sleep and wake".'
+code=$(curl -q -sS --max-time 120 -D "$wake/headers" \
+  -o "$wake/body" -w '%{http_code}' "$API_URL/health") || {
+  error=$?
+  if [ "$error" = 28 ]; then
+    fail "GET /health timed out. Do not send the request again. Find the cause in the Render logs. $guide"
+  fi
+  fail "GET /health: no answer (curl error $error)."
+}
+if [ "$code" = 429 ] && grep -Eiq '^x-render-routing:[[:space:]]*hibernate-rate-limited[[:space:]]*$' "$wake/headers"; then
+  fail "GET /health: Render refused the wake (HTTP 429). Do not send the request again. $guide"
+fi
+if grep -Eiq '^cf-mitigated:[[:space:]]*challenge[[:space:]]*$' "$wake/headers"; then
+  fail "GET /health: Cloudflare challenge page. Do not send the request again. $guide"
+fi
+[ "$code" = 200 ] || fail "GET /health returned HTTP $code. Expected HTTP 200."
+jq -e '.status == "ok"' "$wake/body" >/dev/null || fail "GET /health status is not ok"
 pass "GET /health"
 
 if [ -n "${WEB_URL:-}" ]; then
