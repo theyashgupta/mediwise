@@ -76,9 +76,14 @@ On 2026-12-26 Render did not wake the production API for about 30 minutes. `medi
 - Other projects report that Render sends it in front of a sleeping free service. Some link it to repeated or parallel requests ([report 1](https://github.com/W1neSkin/pdf-epub-converter/pull/5), [report 2](https://github.com/fredokim/boilplate-react/pull/3)). We found no statement from Render about this.
 - The cause of our failure is not known. The 2 candidates are 14 deploys in about 2 hours, and our health requests (about 1 each 10 minutes, plus retries).
 
-Fix: deploy the live commit again in Render. On 2026-12-26 the production API answered again after such a deploy: it was live in about 1 minute and `/health` answered 200.
+Fix: start a new full deploy of the live commit in Render. On 2026-12-26 the Render API call "trigger deploy" did this for `mediwise-api` (all times UTC):
 
-In the dashboard, open the service and select Manual Deploy, then Restart service. This deploys the live commit again, with the same configuration ([Render deploy docs](https://render.com/docs/deploys)). MEDI-313 does not name the method of the 2026-12-26 deploy, so Restart service is not proven for this failure. Do not use Deploy latest commit after a rollback or a failed deploy: it can deploy the bad commit. Do not use Deploy a specific commit: it turns off automatic deploys.
+- 05:49:03: deploy `dep-dcnlajqvcj2c73e30pc0` started (trigger `api`, the same commit `6c7f2fad`, full build, no cache clear).
+- 05:50:01: the deploy was live.
+- About 05:52: `/health` answered 200 to an outside request.
+- About 06:13: 1 request after 21 idle minutes woke the API normally (200 in 37.6 seconds).
+
+In the dashboard, the nearest option is Manual Deploy, then Deploy latest commit. Restart service and the dashboard options were not tried for this failure. After a rollback or a failed deploy, the latest commit can be the bad one, so check the commit first. Do not use Deploy a specific commit: it turns off automatic deploys ([Render deploy docs](https://render.com/docs/deploys)).
 
 ### Health check rule
 
