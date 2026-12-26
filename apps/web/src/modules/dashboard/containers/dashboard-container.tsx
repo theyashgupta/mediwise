@@ -106,7 +106,7 @@ export function DashboardContainer() {
             message={lastFailed.error ?? text.readFailed}
             retrying={retry.isPending}
             retryError={retry.error?.message}
-            onRetry={() => retry.mutate(lastFailed.id, { onSuccess: () => dashboard.refetch() })}
+            onRetry={() => retry.mutate(lastFailed.id)}
           />
         )}
         {latest && data.newSince.length > 0 && (
