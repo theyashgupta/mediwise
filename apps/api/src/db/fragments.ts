@@ -3,6 +3,7 @@ import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import {
   assistantQuestions,
   creditsLedger,
+  jobs,
   profiles,
   reportFiles,
   reportMarkers,
@@ -100,6 +101,17 @@ export async function prepareReportStatus(
       throw failure.cause;
     },
   };
+}
+
+/** Preserve completed and failed jobs because both count toward monthly spend. */
+export const unfinishedJobsOf = (reportIds: string[]) =>
+  and(
+    inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
+    inArray(jobs.status, ["queued", "running", "paused_budget"]),
+  );
+
+export async function closeReportJobs(tx: Tx, reportIds: string[]) {
+  await tx.update(jobs).set({ status: "done", error: null }).where(unfinishedJobsOf(reportIds));
 }
 
 export async function refundHeldCredits(tx: Tx, ownerUserId: string, unfinished: string[]) {

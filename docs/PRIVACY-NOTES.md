@@ -114,6 +114,7 @@ The app pins `@supabase/auth-js` to version 2.120.1. After an API 401, the `sign
 - Each job has the owner's user id in `jobs.user_id`. Migration 0031 fills it for older jobs from the payload or the report owner.
 - Account deletion deletes every job of the user, in each status. Before MEDI-167, done and failed jobs stayed.
 - The Claude spend of the current month then leaves out the jobs of a deleted account. The spend cap can let that much more spend through in that month.
+- If a read is still running when its job is deleted, a `lost_usage` job keeps the tokens that this attempt used. It never has a report id. For a deleted account, it also has no user id.
 
 ### JSON data download (MEDI-273)
 

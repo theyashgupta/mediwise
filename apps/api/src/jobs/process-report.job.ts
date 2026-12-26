@@ -7,12 +7,12 @@ import type { JobClaim } from "./jobs.repo.js";
 const payloadSchema = z.object({ reportId: z.uuid() });
 
 /** Retries and resumed jobs reuse the original debit. */
-export async function handleProcessReport(payload: unknown, usage: ReportUsage) {
+export async function handleProcessReport(payload: unknown, usage: ReportUsage, claim?: JobClaim) {
   const { reportId } = payloadSchema.parse(payload);
   const charged = await chargeReport(reportId, "job");
   if (charged === "skipped") return;
   if (!charged || !(await processReport(reportId, usage, false, "job"))) {
-    await refundReport(reportId);
+    await refundReport(reportId, claim);
   }
 }
 
@@ -21,9 +21,9 @@ export async function failProcessReport(payload: unknown, error: unknown, claim?
   if (parsed.success) await failReport(parsed.data.reportId, error, claim);
 }
 
-export async function pauseProcessReport(payload: unknown) {
+export async function pauseProcessReport(payload: unknown, claim?: JobClaim) {
   const parsed = payloadSchema.safeParse(payload);
-  if (parsed.success) await pauseReport(parsed.data.reportId);
+  if (parsed.success) await pauseReport(parsed.data.reportId, claim);
 }
 
 export async function finishedProcessReport(payload: unknown) {

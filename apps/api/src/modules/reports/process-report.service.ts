@@ -751,7 +751,7 @@ export async function failReport(
     undefined,
     claim,
   );
-  if (result === "missing") await refundReport(reportId);
+  if (result === "missing") await refundReport(reportId, claim);
 }
 
 function isDone(status: string | undefined) {
@@ -762,7 +762,7 @@ export async function isReportDone(reportId: string) {
   return isDone(await repo.findReportStatus(reportId));
 }
 
-export async function pauseReport(reportId: string) {
+export async function pauseReport(reportId: string, claim?: { id: string; attempts: number }) {
   const result = await repo.updateReportStatus(reportId, "paused", null, isDone);
-  if (result === "missing") await refundReport(reportId);
+  if (result === "missing") await refundReport(reportId, claim);
 }
