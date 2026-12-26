@@ -64,9 +64,9 @@ test("a visit batch keeps each report's markers, studies and measurements togeth
       pageIndex: 0,
     })),
   );
-  await db.insert(studyMeasurements).values(
-    rows.map(({ studyId, value }) => ({ studyId, key: "heart_rate", value, unit: "bpm" })),
-  );
+  await db
+    .insert(studyMeasurements)
+    .values(rows.map(({ studyId, value }) => ({ studyId, key: "heart_rate", value, unit: "bpm" })));
 
   const visits = await findVisits([ids.at(-1)!, randomUUID(), ids[0]!]);
 
