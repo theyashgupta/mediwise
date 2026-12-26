@@ -1,4 +1,4 @@
-import { AppError } from "../common/errors.js";
+import { AppError, ReadStoppedError } from "../common/errors.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
 import {
@@ -78,6 +78,7 @@ async function runJob(job: Job) {
     const final =
       !handler ||
       job.attempts >= maxAttempts ||
+      error instanceof ReadStoppedError ||
       (error instanceof AppError && error.status >= 400 && error.status < 500);
     let status: Job["status"] = final ? "failed" : "queued";
     let abandoned = job.attempts > lastFailureAttempt;

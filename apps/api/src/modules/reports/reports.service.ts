@@ -621,7 +621,7 @@ export async function retryReport(
   userId: string,
   id: string,
   locale: TextLocale = "en",
-  check = assertCanRetryReport,
+  source: "user" | "operator" = "user",
 ) {
   const report = await getReport(userId, id);
   if (report.status !== "failed")
@@ -630,7 +630,8 @@ export async function retryReport(
     throw new AppError(503, "MediWise cannot read reports at the moment. Try again later.");
   }
   await assertHealthDataConsent(userId);
-  await repo.requeueFailedReport(userId, id, check);
+  if (source === "operator") await repo.requeueFailedReport(userId, id, () => {}, true);
+  else await repo.requeueFailedReport(userId, id, assertCanRetryReport);
   return getReport(userId, id, locale);
 }
 

@@ -4,14 +4,14 @@ import { chargeReport, refundReport } from "../modules/credits/index.js";
 import { failReport, isReportDone, pauseReport, processReport } from "../modules/reports/index.js";
 import type { JobClaim } from "./jobs.repo.js";
 
-const payloadSchema = z.object({ reportId: z.uuid() });
+const payloadSchema = z.object({ reportId: z.uuid(), operatorRetry: z.literal(true).optional() });
 
 /** Retries and resumed jobs reuse the original debit. */
 export async function handleProcessReport(payload: unknown, usage: ReportUsage, claim?: JobClaim) {
-  const { reportId } = payloadSchema.parse(payload);
+  const { reportId, operatorRetry } = payloadSchema.parse(payload);
   const charged = await chargeReport(reportId, "job");
   if (charged === "skipped") return;
-  if (!charged || !(await processReport(reportId, usage, false, "job", claim?.id))) {
+  if (!charged || !(await processReport(reportId, usage, false, "job", operatorRetry, claim?.id))) {
     await refundReport(reportId, claim);
   }
 }

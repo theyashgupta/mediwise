@@ -5,6 +5,8 @@ export const errorClassLabels: Record<string, string> = {
   no_values: "No lab values found",
   duplicate: "Duplicate file",
   too_large: "Files too large",
+  daily_limit: "Daily read limit reached",
+  read_stopped: "Report not readable",
   missing_birth_date: "No date of birth",
   no_credits: "No credits left",
   upstream: "Upstream or network error",

@@ -5,8 +5,9 @@ import {
   type ExtractedReport,
   extractedReportSchema,
 } from "@mediwise/shared";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
-import { AppError } from "../../common/errors.js";
+import { AppError, ReadStoppedError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
 import { anthropic } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
@@ -16,8 +17,9 @@ import {
   renderPdfHeader,
   renderPdfPage,
 } from "../../lib/poppler.js";
+import { stepCostCents, userCostCentsLastDay, userDailyCostCapCents } from "../spend/index.js";
 import { checkedLabName } from "./extraction.header.js";
-import { addUsage, type StepUsage } from "./extraction.usage.js";
+import { addUsage, type ReportUsage, type StepUsage, usageDifference } from "./extraction.usage.js";
 
 export type ReportFileData = { mime: string; data: Buffer };
 export type ReportPage = { text: string; header?: Buffer } | { mime: string; image: Buffer };
@@ -122,6 +124,22 @@ const mappingTool: Anthropic.Tool = {
   input_schema: z.toJSONSchema(mapMarkersSchema) as Anthropic.Tool.InputSchema,
 };
 
+const jobRead = new AsyncLocalStorage<{
+  userId: string;
+  usage: ReportUsage;
+  before: ReportUsage;
+  operatorRetry: boolean;
+}>();
+
+export function withJobRead<T>(
+  userId: string,
+  usage: ReportUsage,
+  read: () => Promise<T>,
+  operatorRetry = false,
+) {
+  return jobRead.run({ userId, usage, before: structuredClone(usage), operatorRetry }, read);
+}
+
 /** Sonnet 5.5 rejects disabled and requires between_tools. */
 function thinkingOff(model: string): Anthropic.ThinkingConfigParam {
   return model === "claude-sonnet-5-5" ? { type: "between_tools" } : { type: "disabled" };
@@ -139,6 +157,13 @@ export async function callTool(
   content: Anthropic.ContentBlockParam[],
   usage: StepUsage,
 ) {
+  const job = jobRead.getStore();
+  if (job && !job.operatorRetry) {
+    const stored = await userCostCentsLastDay(job.userId);
+    const added = usageDifference(job.usage, job.before);
+    const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);
+    if (cost >= userDailyCostCapCents) throw new ReadStoppedError("daily_limit");
+  }
   const response = await anthropic.messages.create({
     model: usage.model,
     max_tokens: maxTokens,
@@ -150,6 +175,9 @@ export async function callTool(
     metadata: claudeMetadata(),
   });
   addUsage(usage, response.usage);
+  if (job && (response.stop_reason === "refusal" || response.stop_reason === "max_tokens")) {
+    throw new ReadStoppedError(response.stop_reason);
+  }
   if (response.stop_reason === "refusal") throw new Error(`Claude declined the ${tool.name} call`);
   if (response.stop_reason === "max_tokens") {
     throw new Error(`The ${tool.name} call ran past ${maxTokens} output tokens`);

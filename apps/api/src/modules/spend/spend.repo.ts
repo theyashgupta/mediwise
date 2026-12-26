@@ -5,6 +5,17 @@ import { assistantQuestions, jobs, paymentOrders, profiles, reports } from "../.
 
 const monthStartWithBoundUnit = sql`date_trunc(${"month"}, now())`;
 
+export async function listUserJobsLastDay(userId: string) {
+  return db
+    .select({
+      usage: jobs.usage,
+      inputTokens: jobs.inputTokens,
+      outputTokens: jobs.outputTokens,
+    })
+    .from(jobs)
+    .where(and(eq(jobs.userId, userId), gte(jobs.updatedAt, sql`now() - interval '24 hours'`)));
+}
+
 /**
  * Jobs queued before MEDI-30 have no user ID, so use the report's owner.
  *

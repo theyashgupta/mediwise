@@ -8,6 +8,7 @@ import { env } from "../config/env.js";
 import { pdfPageTexts } from "../lib/poppler.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { processReport } from "../modules/reports/index.js";
+import { userDailyCostCapCents } from "../modules/spend/index.js";
 import {
   failProcessReport,
   handleProcessReport,
@@ -119,6 +120,9 @@ const edge = vi.hoisted(() => ({
 }));
 
 vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../modules/spend/spend.repo.js", () => ({
+  listUserJobsLastDay: async () => [],
+}));
 vi.mock("../modules/storage-deletions/storage-deletions.repo.js", () => ({
   queueStorageDeletion: async (path: string) => {
     edge.queued.push(path);
@@ -533,7 +537,7 @@ test("a narrative call that throws leaves the report done without a narrative", 
   expect(report).toMatchObject({ narrative: null, narrativeStatus: "failed" });
 });
 
-test("a marker that moved status since its last earlier value is stored as a change finding", async () => {
+function earlierHemoglobin() {
   edge.earlier = [
     {
       date: "2023-02-01",
@@ -552,6 +556,48 @@ test("a marker that moved status since its last earlier value is stored as a cha
       studies: [],
     },
   ];
+}
+
+test("the report saves engine results when the limit blocks narrative and findings", async () => {
+  earlierHemoglobin();
+  const usage = reportUsage();
+  usage.map.model = "claude-sonnet-5-5";
+  const mapped = toolUse("map_markers", mappings);
+  mapped.usage.output_tokens = userDailyCostCapCents * 1_000;
+  edge.create
+    .mockResolvedValueOnce(classified("lab_panel"))
+    .mockResolvedValueOnce(toolUse("record_extraction", compact(extraction)))
+    .mockResolvedValueOnce(mapped);
+
+  await read(usage);
+
+  expect(edge.create).toHaveBeenCalledTimes(3);
+  expect(edge.saved[0]?.[1]).toMatchObject({ narrative: null, narrativeStatus: "failed" });
+  expect(edge.saved[0]?.[6]).toEqual([]);
+});
+
+test.each(["refusal", "max_tokens"])(
+  "a narrative %s saves the report without optional text",
+  async (reason) => {
+    edge.create
+      .mockResolvedValueOnce(classified("lab_panel"))
+      .mockResolvedValueOnce(toolUse("record_extraction", compact(extraction)))
+      .mockResolvedValueOnce(toolUse("map_markers", mappings))
+      .mockResolvedValueOnce({
+        stop_reason: reason,
+        content: [],
+        usage: { input_tokens: 7, output_tokens: 5 },
+      });
+
+    await read();
+
+    expect(edge.create.mock.calls[3]?.[0]).toMatchObject({ tools: [{ name: "write_narrative" }] });
+    expect(edge.saved[0]?.[1]).toMatchObject({ narrative: null, narrativeStatus: "failed" });
+  },
+);
+
+test("a marker that moved status since its last earlier value is stored as a change finding", async () => {
+  earlierHemoglobin();
   edge.create
     .mockResolvedValueOnce(classified("lab_panel"))
     .mockResolvedValueOnce(toolUse("record_extraction", compact(extraction)))
@@ -1322,6 +1368,44 @@ test("a re-read that keeps the stored classes makes no classify call", async () 
   });
   expect(edge.fileUpdates).toEqual([]);
 });
+
+test.each(["refusal", "max_tokens", "daily_limit"])(
+  "a findings %s saves the engine alert and keeps the narrative",
+  async (reason) => {
+    edge.files.length = 0;
+    addFile(0, textPdf([labPage, xrayPage]));
+    const usage = reportUsage();
+    const written = toolUse("write_narrative", draft);
+    if (reason === "daily_limit") {
+      usage.narrative.model = "claude-sonnet-5-5";
+      written.usage.output_tokens = userDailyCostCapCents * 1_000;
+    }
+    edge.create
+      .mockResolvedValueOnce(classified("lab_panel", "imaging_report"))
+      .mockResolvedValueOnce(studies(pelvisUsgStudy))
+      .mockResolvedValueOnce(toolUse("record_extraction", compact(extraction)))
+      .mockResolvedValueOnce(toolUse("map_markers", mappings))
+      .mockResolvedValueOnce(written);
+    if (reason !== "daily_limit") {
+      edge.create.mockResolvedValueOnce({
+        stop_reason: reason,
+        content: [],
+        usage: { input_tokens: 7, output_tokens: 5 },
+      });
+    }
+
+    await read(usage);
+
+    expect(edge.create).toHaveBeenCalledTimes(reason === "daily_limit" ? 5 : 6);
+    expect(edge.saved[0]?.[1]).toMatchObject({ narrativeStatus: "done" });
+    expect(edge.saved[0]?.[6]).toContainEqual(
+      expect.objectContaining({
+        kind: "study_alert",
+        body: "Your ultrasound report prints this line. Ask your doctor about this line of the report.",
+      }),
+    );
+  },
+);
 
 test("An adnexal mass line is the first finding, a doctor question and the first headline sentence", async () => {
   edge.files.length = 0;

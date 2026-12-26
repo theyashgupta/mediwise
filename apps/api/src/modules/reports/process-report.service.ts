@@ -14,7 +14,7 @@ import {
 import type { ExtractedMarker, ExtractedReport, PageClass } from "@mediwise/shared";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { AppError } from "../../common/errors.js";
+import { AppError, ReadStoppedError } from "../../common/errors.js";
 import { isAccountDeleted } from "../../db/deleted-accounts.js";
 import { claudeUser } from "../../lib/claude-user.js";
 import { keepPdfPages } from "../../lib/pdf-pages.js";
@@ -30,6 +30,7 @@ import {
   readPages,
   type ReportUsage,
   type StepUsage,
+  withJobRead,
 } from "../extraction/index.js";
 import { refundReport, skipReportJob } from "../credits/index.js";
 import {
@@ -160,63 +161,77 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
       ),
     );
     let firstFailure: { error: unknown } | undefined;
+    let stopped: ReadStoppedError | undefined;
+    const saveErrors: string[] = [];
     for (const [i, result] of results.entries()) {
       if (result.status === "rejected") {
+        if (result.reason instanceof ReadStoppedError) stopped ??= result.reason;
         firstFailure ??= { error: result.reason };
         continue;
       }
-      const { file, sha256, pages } = prepared[i]!;
-      let classes: PageClass[] | undefined = file.pageClasses?.filter(
-        (pageClass) => pageClass !== "identity_document",
-      );
-      let uploadedIndexes = file.pageClasses?.flatMap((pageClass, index) =>
-        pageClass === "identity_document" ? [] : [index],
-      );
-      const fresh = result.value;
-      if (fresh) {
-        batchSize = 4;
-        let next = 0;
-        const pageClasses =
-          file.pageClasses?.map((pageClass) =>
-            pageClass === "identity_document" ? pageClass : (fresh[next++] ?? pageClass),
-          ) ?? fresh;
-        const kept = fresh.flatMap((pageClass, index) =>
+      try {
+        const { file, sha256, pages } = prepared[i]!;
+        let classes: PageClass[] | undefined = file.pageClasses?.filter(
+          (pageClass) => pageClass !== "identity_document",
+        );
+        let uploadedIndexes = file.pageClasses?.flatMap((pageClass, index) =>
           pageClass === "identity_document" ? [] : [index],
         );
-        if (kept.length === 0) {
-          await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
-          await drainStorageDeletions();
-          continue;
-        }
-        const rewritten = kept.length < fresh.length;
-        if (rewritten) {
-          const raw = await download(file.storagePath);
-          await upload(file.storagePath, await keepPdfPages(raw, kept), file.mime);
-        }
-        const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
-        if (!updated) {
-          if (rewritten) {
-            await queueStorageDeletion(file.storagePath);
+        const fresh = result.value;
+        if (fresh) {
+          batchSize = 4;
+          let next = 0;
+          const pageClasses =
+            file.pageClasses?.map((pageClass) =>
+              pageClass === "identity_document" ? pageClass : (fresh[next++] ?? pageClass),
+            ) ?? fresh;
+          const kept = fresh.flatMap((pageClass, index) =>
+            pageClass === "identity_document" ? [] : [index],
+          );
+          if (kept.length === 0) {
+            await repo.updateReportFile(file.id, { sha256, pageClasses, skipReason: "identity" });
             await drainStorageDeletions();
+            continue;
           }
-          continue;
+          const rewritten = kept.length < fresh.length;
+          if (rewritten) {
+            const raw = await download(file.storagePath);
+            await upload(file.storagePath, await keepPdfPages(raw, kept), file.mime);
+          }
+          const updated = await repo.updateReportFile(file.id, { sha256, pageClasses });
+          if (!updated) {
+            if (rewritten) {
+              await queueStorageDeletion(file.storagePath);
+              await drainStorageDeletions();
+            }
+            continue;
+          }
+          classes = fresh;
+          uploadedIndexes ??= fresh.map((_, index) => index);
         }
-        classes = fresh;
-        uploadedIndexes ??= fresh.map((_, index) => index);
+        const sorted = pages.flatMap((page, index) => {
+          const pageClass = classes?.[index];
+          const pageIndex = uploadedIndexes?.[index];
+          return pageClass && pageIndex !== undefined ? [{ page, pageClass, pageIndex }] : [];
+        });
+        const labPages = sorted.filter(({ pageClass }) => pageClass === "lab_panel");
+        lab.push(...labPages.map(({ page }) => page));
+        labFiles.push(...labPages.map(() => file.id));
+        const study = sorted.filter(({ pageClass }) => studyClasses.has(pageClass));
+        if (study.length > 0) studyFiles.push({ fileId: file.id, pages: study });
+        if (sorted.length > 0 && sorted.every(({ pageClass }) => pageClass === "raw_image")) {
+          films.push(file.id);
+        }
+      } catch (error) {
+        firstFailure ??= { error };
+        saveErrors.push(error instanceof Error ? error.name : "unknown");
       }
-      const sorted = pages.flatMap((page, index) => {
-        const pageClass = classes?.[index];
-        const pageIndex = uploadedIndexes?.[index];
-        return pageClass && pageIndex !== undefined ? [{ page, pageClass, pageIndex }] : [];
-      });
-      const labPages = sorted.filter(({ pageClass }) => pageClass === "lab_panel");
-      lab.push(...labPages.map(({ page }) => page));
-      labFiles.push(...labPages.map(() => file.id));
-      const study = sorted.filter(({ pageClass }) => studyClasses.has(pageClass));
-      if (study.length > 0) studyFiles.push({ fileId: file.id, pages: study });
-      if (sorted.length > 0 && sorted.every(({ pageClass }) => pageClass === "raw_image")) {
-        films.push(file.id);
+    }
+    if (stopped) {
+      for (const name of saveErrors) {
+        log.error(`process_report report=${report.id} step=sort error=${name}`);
       }
+      throw stopped;
     }
     if (firstFailure) throw firstFailure.error;
     if (preparationFailure) throw preparationFailure.error;
@@ -534,6 +549,7 @@ export async function processReport(
   usage: ReportUsage,
   reclassify = false,
   source: "job" | "operator" = "operator",
+  operatorRetry = false,
   jobId?: string,
 ) {
   const report = await repo.findReportForProcessing(reportId);
@@ -553,8 +569,9 @@ export async function processReport(
   );
   if (started === "missing") return false;
   if (started === "skipped") return true;
+  const read = () => readReportFiles(report, usage, reclassify, skip, jobId);
   return claudeUser.run(report.ownerUserId, () =>
-    readReportFiles(report, usage, reclassify, skip, jobId),
+    source === "job" ? withJobRead(report.ownerUserId, usage, read, operatorRetry) : read(),
   );
 }
 
@@ -742,13 +759,16 @@ async function readReportFiles(
 
 export const readFailureMessage = "We could not read this report. Try again in a few minutes.";
 
-/** Refund failures but expose only AppError messages so provider and billing details stay private. */
+/** Expose only user-facing errors so provider and billing details stay private. */
 export async function failReport(
   reportId: string,
   error: unknown,
   claim?: { id: string; attempts: number },
 ) {
-  const message = error instanceof AppError ? error.message : readFailureMessage;
+  const message =
+    error instanceof AppError || error instanceof ReadStoppedError
+      ? error.message
+      : readFailureMessage;
   const result = await repo.updateReportStatus(
     reportId,
     "failed",

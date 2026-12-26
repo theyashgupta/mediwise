@@ -58,6 +58,12 @@ const hindi = {
   "Add a date of birth to this profile. Then try again.": review(
     "इस प्रोफ़ाइल में जन्म की तारीख डालें। फिर से कोशिश करें।",
   ),
+  "You reached your limit for reading reports today. Try again tomorrow.": review(
+    "आज आपकी रिपोर्ट पढ़ने की सीमा पूरी हो गई है। कल फिर कोशिश करें।",
+  ),
+  "We could not read this report. Upload clearer photos or a smaller PDF.": review(
+    "हम यह रिपोर्ट नहीं पढ़ सके। साफ़ फ़ोटो या छोटी PDF अपलोड करें।",
+  ),
   "We could not read this report. Try again in a few minutes.": review(
     "हम यह रिपोर्ट पढ़ नहीं सके। कुछ मिनट बाद फिर से कोशिश करें।",
   ),

@@ -577,6 +577,7 @@ export async function requeueFailedReport(
   ownerUserId: string,
   id: string,
   check: (uploads: number, waiting: number) => void,
+  operatorRetry?: true,
 ) {
   await db.transaction(async (tx) => {
     await lockActiveAccount(tx, ownerUserId);
@@ -600,7 +601,7 @@ export async function requeueFailedReport(
     await tx.insert(jobs).values({
       kind: "process_report",
       userId: ownerUserId,
-      payload: { reportId: id, userId: ownerUserId },
+      payload: { reportId: id, userId: ownerUserId, operatorRetry },
     });
   });
 }

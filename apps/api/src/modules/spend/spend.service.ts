@@ -4,6 +4,13 @@ import { type ReportUsage, usageDifference, usageTotals } from "../extraction/in
 import { claudeCostCents, stepCostCents } from "./spend.cost.js";
 import * as repo from "./spend.repo.js";
 
+export const userDailyCostCapCents = 200;
+
+export async function userCostCentsLastDay(userId: string) {
+  const jobs = await repo.listUserJobsLastDay(userId);
+  return jobs.reduce((sum, job) => sum + claudeCostCents(job), 0);
+}
+
 const warnEveryMs = 60 * 60 * 1000;
 const topUserCount = 10;
 let warnedAt = 0;
