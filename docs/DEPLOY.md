@@ -8,7 +8,10 @@ Production costs zero until users arrive. It runs in these places:
 | API and job worker (`apps/api`) | Render free web service `mediwise-api` (`srv-db6atpg473hc73dqkuo0`), `https://mediwise-api-ij2v.onrender.com`, Docker, region Singapore | `apps/api/Dockerfile`, `render.yaml` |
 | Postgres, Auth, Storage | Supabase project `mediwise-prod` (ref `adnvhcharmqykmlyrepq`, `ap-south-1` Mumbai) | `apps/api/src/db/migrations` |
 
-CI (`.github/workflows/check.yml`) runs `pnpm check` on every pull request and on every push to `main`. On pushes to `main` that affect the web app, `deploy-web.yml` deploys it.
+On draft pull requests, `.github/workflows/check.yml` runs `pnpm check` and `pnpm size`.
+Ready pull requests and main pushes run `pnpm check:static`, bundle size, coverage and e2e.
+The `check` gate on ready pull requests also requires the [applicable perf and Android jobs](testing.md#in-ci).
+On main pushes that affect the web app, `deploy-web.yml` calls `check.yml` before deployment.
 
 Never commit a secret. Put API values in the Render dashboard only. The web values live in the GitHub repository secrets and variables. `apps/web/.env.prod` in the main checkout holds a copy for the manual deploy, and git ignores it. `apps/api/.env.prod` is the local copy of the API values.
 

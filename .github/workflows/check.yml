@@ -11,6 +11,7 @@ on:
       - pnpm-lock.yaml
       - .github/workflows/deploy-web.yml
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # The deploy workflows call this one, so a deploy runs only after the unit and e2e jobs pass.
   workflow_call:
 
@@ -20,7 +21,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  static:
+    name: lint-and-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,11 +35,15 @@ jobs:
           cache: pnpm
       - run: sudo apt-get update && sudo apt-get install --yes poppler-utils
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - if: github.event.pull_request.draft
+        run: pnpm check
+      - if: ${{ !github.event.pull_request.draft }}
+        run: pnpm check:static
       # Builds web only, and fails when a chunk grows over 10% against scripts/bundle-size.json.
       - run: pnpm size
 
   e2e:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -92,9 +98,11 @@ jobs:
 
   # The perf job runs on a pull request only when the change can move a Lighthouse number.
   changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     outputs:
       web: ${{ steps.diff.outputs.web }}
+      android: ${{ steps.diff.outputs.android }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,6 +110,10 @@ jobs:
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          CAN_BUILD: >-
+            ${{ github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            github.actor != 'dependabot[bot]' }}
         run: |
           if [[ -z "$BASE" ]] || ! git diff --quiet "$BASE"...HEAD -- apps/web apps/api apps/e2e packages pnpm-lock.yaml .github/workflows/check.yml; then
             echo "web=true" >> "$GITHUB_OUTPUT"
@@ -109,10 +121,20 @@ jobs:
             echo "web=false" >> "$GITHUB_OUTPUT"
           fi
 
+          android=false
+          if [[ "$CAN_BUILD" == true ]]; then
+            git diff --quiet "${BASE:?}"...HEAD -- apps/mobile apps/web packages \
+              .github/workflows/android.yml .github/workflows/check.yml || {
+                [[ $? == 1 ]] || exit 1
+                android=true
+              }
+          fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+
   # Lighthouse budgets and INP on production builds. A separate job lets these checks run alongside e2e.
   perf:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -159,3 +181,31 @@ jobs:
             apps/e2e/playwright-report
             apps/e2e/test-results
           retention-days: 14
+
+  android:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
+  gate:
+    # GitHub treats skipped jobs as passing, so drafts need a separate name.
+    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}
+    needs: [changes, static, e2e, perf, android]
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          STATIC: ${{ needs.static.result }}
+          E2E: ${{ needs.e2e.result }}
+          PERF: ${{ needs.perf.result }}
+          ANDROID: ${{ needs.android.result }}
+          WEB: ${{ needs.changes.outputs.web }}
+          BUILD_ANDROID: ${{ needs.changes.outputs.android }}
+        run: |
+          [[ "$CHANGES" == success && "$STATIC" == success && "$E2E" == success ]] || exit 1
+          [[ "$PERF" == success || ( "$PERF" == skipped && "$WEB" == false ) ]] || exit 1
+          [[ "$ANDROID" == success || \
+            ( "$ANDROID" == skipped && "$BUILD_ANDROID" == false ) ]] || exit 1

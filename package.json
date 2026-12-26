@@ -13,6 +13,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "check": "prettier --check . && pnpm test:gates && turbo run typecheck lint test --concurrency 2 && pnpm deadcode && pnpm comment:ratchet",
+    "check:static": "prettier --check . && pnpm test:gates && turbo run typecheck lint --concurrency 2 && turbo run test --filter=@mediwise/mobile --filter=@mediwise/config && pnpm deadcode && pnpm comment:ratchet",
     "comment:ratchet": "node scripts/comment-ratchet.mjs",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",

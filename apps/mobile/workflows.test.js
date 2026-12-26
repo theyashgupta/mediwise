@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 
 test.each(["android", "ios"])("%s smoke builds use only dev settings", (platform) => {
@@ -135,9 +135,292 @@ test.each([
   expect(() => expectIosTriggers(workflow)).toThrow();
 });
 
-test.each(["pull_request", "push"])("android runs on %s changes to its own workflow", (event) => {
-  const trigger = readWorkflow("android")
-    .split(`\n  ${event}:\n`)[1]
-    .split(/\n {2}\S/)[0];
-  expect(trigger.split("paths:")[1]).toContain('- ".github/workflows/android.yml"');
+const check = readWorkflow("check");
+const android = readWorkflow("android");
+const title = readWorkflow("pr-title");
+
+function block(workflow, key) {
+  const body = workflow.split(`\n  ${key}:\n`)[1].split(/^ {2}\S|^[^\s#]/m)[0];
+  return body.replace(/^ +#.*\n/gm, "").trimEnd();
+}
+
+function rejectsChanges(workflow, verify, mutations) {
+  for (const [from, to] of mutations) {
+    const changed = workflow.replace(from, to);
+    expect(changed, from).not.toBe(workflow);
+    expect(() => verify(changed), from).toThrow();
+  }
+}
+
+function expectAndroid(workflow) {
+  expect(workflow.split("\non:\n")[1].split("\n\n")[0]).toBe(`  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android.yml"
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  workflow_dispatch:`);
+  for (const job of ["apk", "smoke"]) {
+    expect(block(workflow, job)).toContain(
+      "    if: github.event_name != 'pull_request' || " +
+        "(github.event.pull_request.head.repo.full_name == github.repository && " +
+        "github.actor != 'dependabot[bot]')",
+    );
+  }
+}
+
+test("Android runs by request, on matching main pushes and through the PR workflow", () => {
+  expectAndroid(android);
+  rejectsChanges(android, expectAndroid, [
+    ["workflow_call:", "pull_request:"],
+    ["workflow_dispatch:", "pull_request:"],
+    ["[main]", "[dev]"],
+    ['- ".github/workflows/android.yml"', '# - ".github/workflows/android.yml"'],
+    ["apps/mobile/**", "apps/api/**"],
+    ["github.actor !=", "github.actor =="],
+    ["needs: apk\n    if:", "needs: apk\n    # if:"],
+  ]);
+});
+
+function expectTitle(workflow) {
+  expect(block(workflow, "pull_request")).toBe(
+    "    types: [opened, edited, synchronize, reopened, ready_for_review]",
+  );
+  const condition =
+    "(github.event.action != 'edited' || github.event.changes.title) && " +
+    "(github.event.action != 'synchronize' || !github.event.pull_request.draft)";
+  const job = block(workflow, "title").replace(/\n +/g, " ");
+  expect(job).toContain(`    if: >- ${condition} `);
+  expect(job).toContain(` name: >- \${{ ${condition} && 'pr-title' || 'title-skipped' }} `);
+}
+
+test("body edits and draft pushes leave the previous title result intact", () => {
+  expectTitle(title);
+  rejectsChanges(title, expectTitle, [
+    [", ready_for_review", ""],
+    ["  title:", "  pr-title:"],
+    ["changes.title", "changes.body"],
+    ["!github.event.pull_request.draft", "true"],
+    ["'title-skipped'", "'pr-title'"],
+    ["draft) &&", "draft) ||"],
+  ]);
+});
+
+const ready = "${{ !github.event.pull_request.draft }}";
+
+function expectChecks(workflow) {
+  expect(block(workflow, "pull_request")).toBe(
+    "    types: [opened, synchronize, reopened, ready_for_review]",
+  );
+  expect(workflow).not.toMatch(/^  check:|^    name: check$/m);
+  const lint = block(workflow, "static");
+  expect(lint).toMatch(/^    name: lint-and-test$/m);
+  expect(lint).not.toMatch(/^    if:/m);
+  expect(lint).toContain("      - if: github.event.pull_request.draft\n        run: pnpm check\n");
+  expect(lint).toContain(`      - if: ${ready}\n        run: pnpm check:static\n`);
+  expect(lint).toMatch(/^      - run: pnpm size$/m);
+  const e2e = block(workflow, "e2e");
+  expect(e2e.startsWith(`    if: ${ready}\n`)).toBe(true);
+  expect(e2e).toMatch(/^      - run: pnpm coverage$/m);
+  const changes = block(workflow, "changes");
+  expect(changes.startsWith(`    if: ${ready}\n`)).toBe(true);
+  expect(changes).toContain("      web: ${{ steps.diff.outputs.web }}");
+  expect(changes).toContain("      android: ${{ steps.diff.outputs.android }}");
+  expect(changes.replace(/\n +/g, " ")).toContain(
+    " BASE: ${{ github.event.pull_request.base.sha }} CAN_BUILD: >- " +
+      "${{ github.event_name == 'pull_request' && " +
+      "github.event.pull_request.head.repo.full_name == github.repository && " +
+      "github.actor != 'dependabot[bot]' }}",
+  );
+  expect(block(workflow, "perf")).toContain(
+    "    needs: changes\n" +
+      "    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.web == 'true' }}\n",
+  );
+  expect(block(workflow, "android")).toBe(`    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
+    secrets: inherit`);
+}
+
+test("drafts run all unit tests and other runs split them between static and coverage", () => {
+  expectChecks(check);
+  rejectsChanges(check, expectChecks, [
+    [", ready_for_review", ""],
+    ["  pull_request:", "  pull_request:\n    paths: [apps/**]"],
+    ["  static:", "  check:\n  static:"],
+    ["lint-and-test", "check"],
+    ["- if: github.event.pull_request.draft", `- if: ${ready}`],
+    [`- if: ${ready}`, "- if: github.event.pull_request.draft"],
+    ["pnpm check:static", "pnpm check"],
+    ["pnpm size", "true"],
+    [`e2e:\n    if: ${ready}`, "e2e:"],
+    ["pnpm coverage", "true"],
+    [`changes:\n    if: ${ready}`, "changes:"],
+    ["steps.diff.outputs.web", "steps.diff.outputs.android"],
+    ["steps.diff.outputs.android", "steps.diff.outputs.web"],
+    ["github.event_name == 'pull_request' &&\n", "true &&\n"],
+    ["head.repo.full_name", "base.repo.full_name"],
+    ["dependabot[bot]", "another-bot"],
+    ["!github.event.pull_request.draft && needs", "needs"],
+    ["outputs.web == 'true'", "outputs.web == 'false'"],
+    ["android:\n    needs: changes", "android:"],
+    ["if: github.event_name == 'pull_request' && needs", "if: needs"],
+    ["outputs.android == 'true'", "outputs.android == 'false'"],
+    ["workflows/android.yml\n    secrets", "workflows/ios.yml\n    secrets"],
+    ["secrets: inherit", ""],
+  ]);
+});
+
+test("the diff selects web and eligible Android builds independently", { timeout: 30_000 }, () => {
+  const cwd = temporaryDirectory();
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+      cwd,
+      env: { PATH: "/usr/bin:/bin", HOME: cwd, GIT_CONFIG_NOSYSTEM: "1" },
+    });
+  git("init", "-q");
+  git("commit", "-qm", "base", "--allow-empty");
+  const output = join(cwd, "output");
+  function verify(workflow, web, androidBuild, canBuild = true, base = "HEAD^") {
+    writeFileSync(output, "");
+    const step = findStep(block(workflow, "changes"), "id: diff");
+    const result = runStep(step, cwd, {
+      GITHUB_OUTPUT: output,
+      BASE: base,
+      CAN_BUILD: String(canBuild),
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(output, "utf8")).toBe(`web=${web}\nandroid=${androidBuild}\n`);
+  }
+  for (const [path, web, build] of [
+    ["docs/testing.md", false, false],
+    ["apps/api/file", true, false],
+    ["apps/e2e/file", true, false],
+    ["pnpm-lock.yaml", true, false],
+    ["apps/mobile/file", false, true],
+    ["apps/web/file", true, true],
+    ["packages/shared/file", true, true],
+    [".github/workflows/android.yml", false, true],
+    [".github/workflows/check.yml", true, true],
+  ]) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), "change");
+    git("add", path);
+    git("commit", "-qm", path);
+    verify(check, web, build);
+    if (build) verify(check, web, false, false);
+    if (path === ".github/workflows/android.yml") {
+      rejectsChanges(check, (workflow) => verify(workflow, false, true), [
+        [".github/workflows/android.yml", ".github/workflows/ios.yml"],
+      ]);
+    }
+  }
+  verify(check, true, false, false, "");
+  const diff = findStep(block(check, "changes"), "id: diff");
+  const env = { BASE: "missing-base", CAN_BUILD: "true", GITHUB_OUTPUT: output };
+  expect(runStep(diff, cwd, env).status).toBe(1);
+  rejectsChanges(check, (workflow) => verify(workflow, true, true), [
+    [".github/workflows/check.yml || {", ".github/workflows/ios.yml || {"],
+  ]);
+  rejectsChanges(check, (workflow) => verify(workflow, true, false, false), [
+    ['"$CAN_BUILD" == true', "true"],
+  ]);
+});
+
+const guards = ["changes", "static", "e2e", "perf", "android"];
+
+function expectGate(workflow) {
+  const gate = block(workflow, "gate");
+  expect(gate).toContain(
+    "    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}\n",
+  );
+  expect(gate).toContain(`    needs: [${guards.join(", ")}]\n`);
+  expect(gate).toContain(
+    "    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n",
+  );
+  expect(gate.match(/^      - .+$/gm)).toEqual(["      - shell: bash"]);
+  const step = findStep(gate, "shell: bash");
+  for (const job of guards) {
+    expect(step).toContain(`          ${job.toUpperCase()}: \${{ needs.${job}.result }}\n`);
+  }
+  expect(step).toContain("          WEB: ${{ needs.changes.outputs.web }}\n");
+  expect(step).toContain("          BUILD_ANDROID: ${{ needs.changes.outputs.android }}\n");
+}
+
+test("only ready pull requests report the check gate after all guards finish", () => {
+  expectGate(check);
+  rejectsChanges(check, expectGate, [
+    ["'check-draft'", "'check'"],
+    ["perf, android]", "perf]"],
+    ["always() && ", ""],
+    ["'pull_request' && !github.event.pull_request.draft", "'pull_request'"],
+    ["needs.static.result", "needs.changes.result"],
+    ["WEB: ${{ needs.changes.outputs.web", "WEB: ${{ needs.changes.outputs.android"],
+    ["BUILD_ANDROID:", "BUILD:"],
+    ["- shell: bash", "- shell: sh"],
+  ]);
+});
+
+test("the gate accepts skips only for paths explicitly excluded by the diff", () => {
+  const cwd = temporaryDirectory();
+  const success = Object.fromEntries(guards.map((job) => [job.toUpperCase(), "success"]));
+  function verify(workflow, env, pass) {
+    const step = findStep(block(workflow, "gate"), "shell: bash");
+    const result = runStep(step, cwd, { ...success, WEB: "true", BUILD_ANDROID: "true", ...env });
+    expect(result.status, JSON.stringify(env)).toBe(pass ? 0 : 1);
+  }
+  verify(check, {}, true);
+  for (const job of Object.keys(success)) {
+    for (const status of ["failure", "cancelled", "skipped", ""]) {
+      verify(check, { [job]: status }, false);
+    }
+    rejectsChanges(check, (workflow) => verify(workflow, { [job]: "failure" }, false), [
+      [`"$${job}" == success`, "true"],
+    ]);
+  }
+  for (const [job, flag] of [
+    ["PERF", "WEB"],
+    ["ANDROID", "BUILD_ANDROID"],
+  ]) {
+    verify(check, { [job]: "skipped", [flag]: "false" }, true);
+    verify(check, { [job]: "skipped", [flag]: "" }, false);
+    verify(check, { [job]: "failure", [flag]: "false" }, false);
+    verify(check, { [job]: "cancelled", [flag]: "false" }, false);
+    rejectsChanges(check, (workflow) => verify(workflow, { [job]: "skipped" }, false), [
+      [`"$${flag}" == false`, "true"],
+    ]);
+  }
+  const skipped = { PERF: "skipped", ANDROID: "skipped", WEB: "false", BUILD_ANDROID: "false" };
+  verify(check, skipped, true);
+});
+
+function expectStatic(scripts, packages) {
+  const full = "turbo run typecheck lint test --concurrency 2";
+  const tests = "turbo run test --filter=@mediwise/mobile --filter=@mediwise/config";
+  expect(scripts.check.split(" && ")).toContain(full);
+  expect(scripts["check:static"]).toBe(
+    scripts.check.replace(full, `turbo run typecheck lint --concurrency 2 && ${tests}`),
+  );
+  const filters = scripts["check:static"].split(" ").filter((word) => word.startsWith("--filter="));
+  for (const pkg of packages) {
+    if (pkg.scripts?.test && !pkg.scripts.coverage) {
+      expect(filters).toContain(`--filter=${pkg.name}`);
+    }
+  }
+}
+
+test("check:static preserves every check and tests packages without coverage", () => {
+  const cwd = new URL("../../", import.meta.url);
+  const read = (path) => JSON.parse(readFileSync(new URL(path, cwd), "utf8"));
+  const { scripts } = read("package.json");
+  const packages = globSync(["apps/*/package.json", "packages/*/package.json"], { cwd }).map(read);
+  expectStatic(scripts, packages);
+  for (const command of ["pnpm test:gates", "pnpm deadcode", "--filter=@mediwise/config"]) {
+    const changed = { ...scripts, "check:static": scripts["check:static"].replace(command, "") };
+    expect(() => expectStatic(changed, packages)).toThrow();
+  }
+  const uncovered = { name: "@mediwise/new", scripts: { test: "vitest run" } };
+  expect(() => expectStatic(scripts, [...packages, uncovered])).toThrow();
 });

@@ -7,7 +7,12 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.github/workflows/android.yml",
+        "$TURBO_ROOT$/.github/workflows/check.yml",
         "$TURBO_ROOT$/.github/workflows/ios.yml",
+        "$TURBO_ROOT$/.github/workflows/pr-title.yml",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/*/package.json",
+        "$TURBO_ROOT$/packages/*/package.json",
         "$TURBO_ROOT$/apps/web/public/sw.js",
         "$TURBO_ROOT$/apps/web/public/_headers"
       ]
