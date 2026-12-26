@@ -1,6 +1,6 @@
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
-import { FormError } from "./form-error";
+import { FormError } from "@/common/components/form-error";
 
 type GoogleButtonProps = {
   pending: boolean;

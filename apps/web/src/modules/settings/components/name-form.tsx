@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { type UpdateMeInput, updateMeSchema } from "@mediwise/shared";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { FormError } from "@/common/components/form-error";
 import { getT, useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import {
@@ -59,11 +60,7 @@ export function NameForm({ name, submitting, error, onSubmit }: NameFormProps) {
             </FormItem>
           )}
         />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FormError message={error} />}
         <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
           {submitting ? copy.saving : copy.save}
         </Button>

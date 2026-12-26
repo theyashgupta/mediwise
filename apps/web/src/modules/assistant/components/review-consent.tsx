@@ -1,3 +1,4 @@
+import { FormError } from "@/common/components/form-error";
 import { useT } from "@/common/hooks/use-locale";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -24,11 +25,7 @@ export function ReviewConsent({ pending, error, onAgree }: ReviewConsentProps) {
         />
         <span>{t.consent}</span>
       </label>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FormError message={error} />}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import {
 import { Input } from "@/common/components/controls/input";
 import { cn } from "@/lib/utils";
 import { type NewPassword, newPasswordSchema } from "../config/schemas";
-import { FormError } from "./form-error";
+import { FormError } from "@/common/components/form-error";
 
 type PasswordFormProps = {
   submitting: boolean;

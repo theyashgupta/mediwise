@@ -1,5 +1,6 @@
 import { Layers } from "lucide-react";
 import { useState } from "react";
+import { FormError } from "@/common/components/form-error";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import { formatEpisodeDate } from "../config/episodes";
@@ -76,11 +77,7 @@ export function EpisodeProposal({
           {t.dismiss}
         </Button>
       </div>
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t.failed}
-        </p>
-      )}
+      {failed && <FormError message={t.failed} />}
     </form>
   );
 }

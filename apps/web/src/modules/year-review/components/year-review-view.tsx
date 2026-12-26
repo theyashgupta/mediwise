@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
+import { FormError } from "@/common/components/form-error";
 import { Section } from "@/common/components/section";
 import { StatusBadge } from "@/common/components/status-badge";
 import { StatTile } from "@/common/components/surface/stat-tile";
@@ -120,11 +121,7 @@ export function YearReviewView({
             <Button variant="outline" size="sm" disabled={writingIntro} onClick={onWriteIntro}>
               {t.yearReview.page.writeIntro}
             </Button>
-            {introError && (
-              <p role="alert" className="text-sm text-destructive">
-                {t.yearReview.page.introError}
-              </p>
-            )}
+            {introError && <FormError message={t.yearReview.page.introError} />}
           </div>
         )}
         <dl className="grid grid-cols-2 gap-2 sm:max-w-2xl sm:grid-cols-4">

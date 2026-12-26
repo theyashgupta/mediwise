@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FormError } from "@/modules/auth";
+import { FormError } from "@/common/components/form-error";
 import { EpisodeFields } from "./episode-fields";
 
 type EpisodeSettingsProps = {
@@ -79,11 +79,7 @@ export function EpisodeSettings({
             {t.delete}
           </Button>
         </div>
-        {failed && (
-          <p role="alert" className="text-sm text-destructive">
-            {t.failed}
-          </p>
-        )}
+        {failed && <FormError message={t.failed} />}
       </form>
       <Dialog
         open={confirming}
