@@ -613,6 +613,59 @@ async function seedDownload(dateOfBirth: string) {
   };
 }
 
+test("the data download keeps reports, markers and files consistent when a report arrives", async () => {
+  const userId = randomUUID();
+  const cipher = await cipherFor(userId);
+  const { profile, report, marker } = await seedSecondProfile(userId, "first", cipher);
+  const file = (reportId: string) => ({
+    reportId,
+    storagePath: `${userId}/${reportId}/0.pdf`,
+    name: cipher.encrypt(`${reportId}.pdf`),
+    mime: "application/pdf",
+    size: 1,
+  });
+  await db.insert(reportFiles).values(file(report.id));
+
+  const { pending } = await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table report_markers in access exclusive mode`);
+    const pending = Promise.allSettled([exportByOwner(userId), listFilesByOwner(userId)]);
+    const deadline = Date.now() + 3000;
+    while (true) {
+      const waiting = await tx.execute(sql`
+        select 1 from pg_locks
+        where relation = 'report_markers'::regclass and mode = 'AccessShareLock'
+          and not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+      if (waiting.length) break;
+      if (Date.now() >= deadline) {
+        throw new Error("Timed out waiting for the export to read report_markers");
+      }
+    }
+
+    const reportId = randomUUID();
+    await tx.insert(reports).values({ id: reportId, profileId: profile.id, sourceKind: "pdf" });
+    await tx.insert(schema.reportMarkers).values({ reportId, rawName: "second" });
+    await tx.insert(reportFiles).values(file(reportId));
+    return { pending };
+  });
+
+  const [data, files] = await pending;
+  if (data.status === "rejected") throw data.reason;
+  if (files.status === "rejected") throw files.reason;
+  const download = data.value;
+  const reportIds = download.reports.map(({ id }) => id);
+  expect.soft(reportIds).toEqual([report.id]);
+  expect(download.markers).toContainEqual(expect.objectContaining(marker));
+  expect(download.reportFiles).toContainEqual(expect.objectContaining({ reportId: report.id }));
+  for (const row of [...download.markers, ...download.reportFiles]) {
+    expect.soft(reportIds).toContain(row.reportId);
+  }
+  const stored = files.value.map(({ reportId, name }) => ({ reportId, name }));
+  const exported = download.reportFiles.map(({ reportId, name }) => ({ reportId, name }));
+  expect(stored).toHaveLength(exported.length);
+  expect(stored).toEqual(expect.arrayContaining(exported));
+});
+
 test("the data download holds a row of every kind that the account has", async () => {
   const owner = await seedDownload("1991-01-01");
   await seedDownload("1992-02-02");
