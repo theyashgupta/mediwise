@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
+import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
 import { creditsLedger, jobs, profiles, reportFiles, reports } from "../../db/schema.js";
 import type { AuthEnv } from "../../middleware/auth.js";
@@ -230,4 +231,30 @@ test("confirming a queued report again after an hour returns 200 without another
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ id: upload.id, status: "queued" });
   expect(await upload.queued()).toHaveLength(1);
+});
+
+test("the hard stop refuses an owner's retry and leaves the report failed", async () => {
+  const upload = await draft(0);
+  expect((await upload.confirm()).status).toBe(200);
+  const previous = env.CLAUDE_HARD_STOP;
+  env.CLAUDE_HARD_STOP = true;
+  onTestFinished(() => {
+    env.CLAUDE_HARD_STOP = previous;
+  });
+
+  const retry = () => upload.app.request(`/reports/${upload.id}/retry`, { method: "POST" });
+  expect((await retry()).status).toBe(409);
+  await chargeReport(upload.id, "job");
+  await failReport(upload.id, new Error("Read failed"));
+  await db.update(jobs).set({ status: "failed" }).where(eq(jobs.userId, upload.userId));
+  const ledger = await upload.ledger();
+  const response = await retry();
+
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({
+    title: "MediWise cannot read reports at the moment. Try again later.",
+  });
+  expect(await upload.rows()).toEqual([{ id: upload.id, status: "failed" }]);
+  expect(await upload.queued()).toMatchObject([{ status: "failed" }]);
+  expect(await upload.ledger()).toEqual(ledger);
 });

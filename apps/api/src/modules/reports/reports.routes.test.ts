@@ -171,6 +171,7 @@ const store = vi.hoisted(() => {
       findReportProfile: async (owner: string, id: string) =>
         find(owner, id) && { id: aliceProfile, sex: "male", ancestry: "south_asian" },
       listMarkerHistory: async () => historyRows,
+      listTranslationJobTokens: async () => [],
       findReadJobTokens: async () => ({ usage: null, inputTokens: 10_000, outputTokens: 1_000 }),
       updateReportNote: async (owner: string, id: string, note: string | null) => {
         const report = find(owner, id);
@@ -227,6 +228,12 @@ const aliceProfile = vi.hoisted(() => "5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a10");
 
 vi.mock("./reports.repo.js", () => store.repo);
 vi.mock("../profiles/profiles.repo.js", () => store.profilesRepo);
+vi.mock("../spend/spend.repo.js", () => ({
+  insertLostUsage: edge.insertLostUsage,
+  listJobsThisMonth: async () => [],
+  listQuestionsThisMonth: async () => [],
+}));
+
 vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
   listRemovablePaths: async (after?: string) => (after ? [] : store.queued.slice(0, 1000)),
   finishDeletions: async () => {},
@@ -243,7 +250,7 @@ vi.mock("../consents/consents.repo.js", () => ({
       : [];
   },
 }));
-const edge = vi.hoisted(() => ({ create: vi.fn() }));
+const edge = vi.hoisted(() => ({ create: vi.fn(), insertLostUsage: vi.fn() }));
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
 
 const app = new Hono<AuthEnv>()
@@ -281,6 +288,7 @@ async function list() {
 }
 
 beforeEach(() => {
+  edge.insertLostUsage.mockClear();
   store.reports.length = 0;
   store.files.length = 0;
   store.jobs.length = 0;
@@ -1321,6 +1329,12 @@ test("translating a report calls Claude once, stores the Hindi text and its toke
   const second = await call("POST", `/reports/${id}/translation`);
   expect(await second.json()).toEqual({ status: "done" });
   expect(edge.create).toHaveBeenCalledTimes(1);
+  expect(edge.insertLostUsage).toHaveBeenCalledOnce();
+  expect(edge.insertLostUsage).toHaveBeenCalledWith(
+    "alice",
+    expect.objectContaining({ inputTokens: 900, outputTokens: 400 }),
+    id,
+  );
   expect(store.insights.usage).toMatchObject({ inputTokens: 900, outputTokens: 400 });
 
   const detail = await readJson(`/reports/${id}`, "hi");

@@ -1,6 +1,5 @@
 import { and, eq, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { isAccountDeleted, lockUserCredits } from "../db/deleted-accounts.js";
 import { jobs } from "../db/schema.js";
 
 export type Job = typeof jobs.$inferSelect;
@@ -37,47 +36,29 @@ export type JobClaim = Pick<Job, "id" | "attempts">;
 
 export async function updateJob(
   job: JobClaim,
-  result: Pick<Job, "status" | "error" | "usage" | "inputTokens" | "outputTokens"> &
-    Partial<Pick<Job, "attempts">>,
+  result: Pick<Job, "status" | "error"> &
+    Partial<Pick<Job, "attempts" | "usage" | "inputTokens" | "outputTokens">>,
   retry: boolean,
 ) {
+  const claim = and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts));
   const resultRows = await db
     .update(jobs)
     .set({ ...result, updatedAt: sql`now()`, ...(retry && { runAfter: retryDelay }) })
+    .where(and(claim, eq(jobs.status, "running")));
+  if (resultRows.count) return true;
+  const [committed] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
     .where(
       and(
-        eq(jobs.id, job.id),
-        eq(jobs.attempts, job.attempts),
-        or(
-          eq(jobs.status, "running"),
-          and(
-            eq(jobs.status, "done"),
-            eq(jobs.status, result.status),
-            eq(jobs.inputTokens, result.inputTokens ?? 0),
-            eq(jobs.outputTokens, result.outputTokens ?? 0),
-          ),
-        ),
+        claim,
+        eq(jobs.status, "done"),
+        eq(jobs.status, result.status),
+        eq(jobs.inputTokens, result.inputTokens ?? 0),
+        eq(jobs.outputTokens, result.outputTokens ?? 0),
       ),
     );
-  return Boolean(resultRows.count);
-}
-
-export async function insertLostUsage(
-  ownerUserId: string | null,
-  tokens: Pick<Job, "usage" | "inputTokens" | "outputTokens">,
-) {
-  await db.transaction(async (tx) => {
-    await lockUserCredits(tx, ownerUserId ?? "");
-    const deleted = ownerUserId && (await isAccountDeleted(ownerUserId, tx));
-    const userId = (!deleted && ownerUserId) || null;
-    await tx.insert(jobs).values({
-      kind: "lost_usage",
-      status: "failed",
-      userId,
-      payload: { ...(userId && { userId }) },
-      ...tokens,
-    });
-  });
+  return Boolean(committed);
 }
 
 export async function finishPausedJob(id: string) {

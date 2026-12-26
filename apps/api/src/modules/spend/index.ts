@@ -2,6 +2,7 @@ export {
   getSpendSummary,
   isOverBudget,
   parkJob,
+  recordUsage,
   resumeParkedJobs,
   userCostCentsLastDay,
   userDailyCostCapCents,

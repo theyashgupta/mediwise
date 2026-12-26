@@ -90,26 +90,33 @@ test("other jobs and reads without usage leave no usage row", async () => {
   expect(await rows()).toEqual([]);
 });
 
-test("after job deletion a translation adds counts only to the newest read", async () => {
-  const { id, otherId, reportId, rows } = await fixture();
-  const usage = { ...reportUsage(), extract: counts };
-  const job = { kind: "process_report", payload: { reportId }, usage };
-  const older = new Date("2025-01-01");
-  const newer = new Date("2025-01-02");
-  await db.insert(jobs).values([
-    { ...job, id, createdAt: newer },
-    { ...job, id: otherId, createdAt: older },
-  ]);
-  await db.delete(jobs).where(inArray(jobs.id, [id, otherId]));
+test.each([false, true])(
+  "a translation adds counts only to the newest read (jobs deleted = %s)",
+  async (deleted) => {
+    const { id, otherId, reportId, rows } = await fixture();
+    const usage = { ...reportUsage(), extract: counts };
+    const job = { kind: "process_report", payload: { reportId }, usage };
+    const older = new Date("2025-01-01");
+    const newer = new Date("2025-01-02");
+    await db.insert(jobs).values([
+      { ...job, id, createdAt: newer },
+      { ...job, id: otherId, createdAt: older },
+    ]);
+    if (deleted) await db.delete(jobs).where(inArray(jobs.id, [id, otherId]));
 
-  const translation = { ...counts, outputTokens: 20 };
-  const extra = { ...translation, dropped: ["test text"] };
-  await saveTranslation(reportId, { hi: { status: "done", text: {} } }, extra);
-  expect(await rows()).toEqual([
-    { id: otherId, reportId, createdAt: older, usage },
-    { id, reportId, createdAt: newer, usage: { ...usage, translate: translation } },
-  ]);
-});
+    const translation = { ...counts, outputTokens: 20 };
+    const extra = { ...translation, dropped: ["test text"] };
+    await saveTranslation(reportId, { hi: { status: "done", text: {} } }, extra);
+    expect(await rows()).toEqual([
+      { id: otherId, reportId, createdAt: older, usage },
+      { id, reportId, createdAt: newer, usage: { ...usage, translate: translation } },
+    ]);
+    if (!deleted) {
+      const [jobRow] = await db.select().from(jobs).where(eq(jobs.id, id));
+      expect(jobRow?.usage).toEqual(usage);
+    }
+  },
+);
 
 test("the backfill skips other jobs, JSON null and extra text", async () => {
   const migration = new URL("./migrations/0036_read_usage.sql", import.meta.url);

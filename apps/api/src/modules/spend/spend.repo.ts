@@ -1,5 +1,6 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { isAccountDeleted, lockUserCredits } from "../../db/deleted-accounts.js";
 import { assistantQuestions, jobs, paymentOrders, profiles, reports } from "../../db/schema.js";
 
 const monthStart = sql`date_trunc('month', now())`;
@@ -83,4 +84,23 @@ export async function resumeParkedJobs() {
     .where(eq(jobs.status, "paused_budget"))
     .returning({ id: jobs.id });
   return resumed.length;
+}
+
+export async function insertLostUsage(
+  ownerUserId: string | null,
+  tokens: Pick<typeof jobs.$inferSelect, "usage" | "inputTokens" | "outputTokens">,
+  translationOf?: string,
+) {
+  await db.transaction(async (tx) => {
+    await lockUserCredits(tx, ownerUserId ?? "");
+    const deleted = ownerUserId && (await isAccountDeleted(ownerUserId, tx));
+    const userId = (!deleted && ownerUserId) || null;
+    await tx.insert(jobs).values({
+      kind: "lost_usage",
+      status: "failed",
+      userId,
+      payload: { ...(userId && { userId, translationOf }) },
+      ...tokens,
+    });
+  });
 }
