@@ -399,8 +399,6 @@ test("A9 repo and fragment comparison counts cannot drift", () => {
       "An omitted user filter must leave the query unscoped by user.",
     "modules/assistant/assistant.repo.ts#2":
       "Separate queries need a study ID join and an existence query returns a boolean.",
-    "modules/findings/findings.repo.ts#1":
-      "Separate measurement rows need a study ID join to rebuild each visit.",
     "modules/links/links.repo.ts#2":
       "The requested report can occupy either side of the link, so the join needs the opposite ID.",
     "modules/reports/reports.repo.ts#2":

@@ -139,7 +139,7 @@ export async function updateLinkState(
   return link;
 }
 
-export async function listLinks(reportId: string) {
+async function loadLinkedReports(reportId: string) {
   const links = await db
     .select(linkColumns)
     .from(reportLinks)
@@ -164,7 +164,14 @@ export async function listLinks(reportId: string) {
           })
           .from(reports)
           .where(inArray(reports.id, others));
-  const cipher = await cipherForReport(reportId);
+  return { links, others, rows };
+}
+
+export async function listLinks(reportId: string) {
+  const [{ links, others, rows }, cipher] = await Promise.all([
+    loadLinkedReports(reportId),
+    cipherForReport(reportId),
+  ]);
   return links.flatMap((link, index) => {
     const other = rows.find(({ id }) => id === others[index]);
     return other && cipher

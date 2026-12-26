@@ -228,16 +228,18 @@ export async function getDashboard(userId: string, profileId: string, locale: Te
 }
 
 /** Exclude settled findings so Home never suggests a question the report page has resolved. */
+async function findOpenFinding(reportId: string) {
+  const [stored, sequence] = await Promise.all([listFindings(reportId), loadSequence(reportId)]);
+  const open = sequence
+    ? settleStored(reportId, sequence, { findings: stored, doctorQuestions: [], narrative: null })
+        .findings
+    : stored;
+  return open[0] ? { reportId, title: open[0].title } : null;
+}
+
 async function findNewestFinding(reportIds: string[]) {
-  for (const reportId of reportIds) {
-    const [stored, sequence] = await Promise.all([listFindings(reportId), loadSequence(reportId)]);
-    const open = sequence
-      ? settleStored(reportId, sequence, { findings: stored, doctorQuestions: [], narrative: null })
-          .findings
-      : stored;
-    if (open[0]) return { reportId, title: open[0].title };
-  }
-  return null;
+  const findings = await Promise.all(reportIds.map(findOpenFinding));
+  return findings.find((finding) => finding !== null) ?? null;
 }
 
 type FamilyRow = Awaited<ReturnType<typeof repo.listFamilyDoneReports>>[number];

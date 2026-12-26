@@ -1,20 +1,30 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, expect, test, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { askQuestion } from "../modules/assistant/assistant.service.js";
 import { getDashboard } from "../modules/dashboard/dashboard.service.js";
-import { findEarlierVisits } from "../modules/findings/index.js";
+import { findEarlierVisits, findVisits } from "../modules/findings/index.js";
 import { listLinkedPairs, loadSequence, proposeLinks } from "../modules/links/index.js";
 import { getReportDetail } from "../modules/reports/index.js";
 import { db } from "./client.js";
 import { denseHistoryReports, insertDenseHistory } from "./dense-history.js";
-import { creditsLedger, findings, reportFiles, studies, studyMeasurements } from "./schema.js";
+import {
+  assistantQuestions,
+  creditsLedger,
+  findings,
+  profiles,
+  reportFiles,
+  studies,
+  studyMeasurements,
+  userKeys,
+} from "./schema.js";
 import { cipherFor } from "./user-keys.js";
 
 const proxy = await vi.hoisted(async () => {
   const { createConnection, createServer } = await import("node:net");
   const { once } = await import("node:events");
   const target = new URL(process.env.DATABASE_URL!);
-  const delay = 150;
+  const delay = Number(process.env.ROUND_TRIP_MS ?? 20);
   let connections = 0;
   let initialConnections = 0;
   let started = 0;
@@ -96,10 +106,10 @@ const proxy = await vi.hoisted(async () => {
     },
     stop() {
       started = 0;
-      expect([...pipelined]).toEqual([]);
       expect(peak).toBeLessThanOrEqual(10);
       expect([...outstanding]).toEqual([]);
       expect(connections).toBe(initialConnections);
+      return { queries, pipelined: [...pipelined] };
     },
   };
 });
@@ -114,13 +124,49 @@ vi.mock("../modules/extraction/index.js", async (importOriginal) => ({
   },
 }));
 
+const userId = randomUUID();
+
+beforeAll(async () => {
+  await Promise.all(Array.from({ length: 10 }, () => db.$client`select 1`));
+}, 15_000);
+
 afterAll(async () => {
-  await db.$client.end({ timeout: 2 });
-  await new Promise<void>((resolve) => proxy.server.close(() => resolve()));
-  vi.unstubAllEnvs();
+  try {
+    await db.delete(assistantQuestions).where(eq(assistantQuestions.userId, userId));
+    await db.delete(creditsLedger).where(eq(creditsLedger.userId, userId));
+    await db.delete(profiles).where(eq(profiles.ownerUserId, userId));
+    await db.delete(userKeys).where(eq(userKeys.userId, userId));
+  } finally {
+    await db.$client.end({ timeout: 2 });
+    await new Promise<void>((resolve) => proxy.server.close(() => resolve()));
+    vi.unstubAllEnvs();
+  }
+}, 15_000);
+
+test("only parameterless queries pipeline when the pool is full", async () => {
+  const count = 20;
+  proxy.start();
+  await Promise.all(Array.from({ length: count }, () => db.$client`select 1`));
+  const plain = proxy.stop();
+  expect(plain.queries).toBe(count);
+  expect(plain.pipelined.length).toBeGreaterThan(0);
+
+  proxy.start();
+  await Promise.all(Array.from({ length: count }, (_, i) => db.$client`select ${i}::int`));
+  expect(proxy.stop()).toEqual({ queries: count, pipelined: [] });
+}, 15_000);
+
+test("visit batches skip empty input and use four queries for multiple IDs", async () => {
+  proxy.start();
+  await findVisits([]);
+  expect(proxy.stop()).toEqual({ queries: 0, pipelined: [] });
+
+  proxy.start();
+  await findVisits([randomUUID(), randomUUID()]);
+  expect(proxy.stop()).toEqual({ queries: 4, pipelined: [] });
 });
 
-async function measure<T>(path: string, run: () => Promise<T>) {
+async function measure<T>(path: string, run: () => Promise<T>, minPeak = 1) {
   beforeClaude = undefined;
   proxy.start();
   try {
@@ -128,10 +174,10 @@ async function measure<T>(path: string, run: () => Promise<T>) {
     const { queries, depth, peak } = beforeClaude ?? proxy.snapshot();
     process.stdout.write(`${path} queries=${queries} depth=${depth} peak=${peak}\n`);
     expect(queries).toBeGreaterThan(0);
-    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeGreaterThanOrEqual(minPeak);
     return result;
   } finally {
-    proxy.stop();
+    expect(proxy.stop().pipelined).toEqual([]);
   }
 }
 
@@ -163,8 +209,6 @@ async function seedStudies(reportIds: string[]) {
 }
 
 test("database reads stay within ten connections without pipelining", async () => {
-  await Promise.all(Array.from({ length: 10 }, () => db.$client`select 1`));
-  const userId = randomUUID();
   const history = denseHistoryReports("2026-10-13");
   const { profileId, reportIds } = await insertDenseHistory(userId, history);
   const panel = history.findIndex(({ collectedAt }) => collectedAt === "2026-09-15");
@@ -178,7 +222,7 @@ test("database reads stay within ten connections without pipelining", async () =
   ]);
 
   const detail = () => getReportDetail(userId, reportId);
-  const report = await measure("getReportDetail", detail);
+  const report = await measure("getReportDetail", detail, 2);
   expect(report.studies[0]?.measurements[0]?.key).toBe("heart_rate");
   await measure("getReportDetail x3", () => Promise.all([detail(), detail(), detail()]));
 

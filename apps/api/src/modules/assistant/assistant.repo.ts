@@ -35,33 +35,34 @@ export type StoredSnapshot = Omit<Snapshot, "person"> & {
  * Decrypt birth dates here so the service can send age alone.
  */
 export async function findSnapshot(profileId: string): Promise<StoredSnapshot | undefined> {
-  const cipher = await cipherForProfile(profileId);
-  const [stored] = await db
-    .select({
-      dateOfBirth: profiles.dateOfBirth,
-      sex: profiles.sex,
-      ancestry: profiles.ancestry,
-    })
-    .from(profiles)
-    .where(eq(profiles.id, profileId));
+  const [cipher, [stored], reportRows] = await Promise.all([
+    cipherForProfile(profileId),
+    db
+      .select({
+        dateOfBirth: profiles.dateOfBirth,
+        sex: profiles.sex,
+        ancestry: profiles.ancestry,
+      })
+      .from(profiles)
+      .where(eq(profiles.id, profileId)),
+    db
+      .select({
+        id: reports.id,
+        date: visitDate,
+        createdAt: reports.createdAt,
+        labName: reports.labName,
+        score: reports.score,
+        tier: reports.tier,
+        coverage: reports.coverage,
+        verdict: reports.verdict,
+        patterns: reports.patterns,
+        episodeId: reports.episodeId,
+      })
+      .from(reports)
+      .where(and(eq(reports.profileId, profileId), eq(reports.status, "done"))),
+  ]);
   if (!stored || !cipher) return undefined;
   const person = { ...stored, dateOfBirth: cipher.decrypt(stored.dateOfBirth) };
-
-  const reportRows = await db
-    .select({
-      id: reports.id,
-      date: visitDate,
-      createdAt: reports.createdAt,
-      labName: reports.labName,
-      score: reports.score,
-      tier: reports.tier,
-      coverage: reports.coverage,
-      verdict: reports.verdict,
-      patterns: reports.patterns,
-      episodeId: reports.episodeId,
-    })
-    .from(reports)
-    .where(and(eq(reports.profileId, profileId), eq(reports.status, "done")));
   const reportIds = reportRows.map(({ id }) => id);
   if (reportIds.length === 0) {
     return {

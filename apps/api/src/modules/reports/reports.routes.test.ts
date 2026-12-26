@@ -90,6 +90,13 @@ const store = vi.hoisted(() => {
     credits,
     findingsRepo: {
       listFindings: async () => findingRows,
+      findVisits: async (ids: string[]) =>
+        new Map(
+          ids.flatMap((id) => {
+            const visit = visits.get(id);
+            return visit ? [[id, { profileId: aliceProfile, patterns: [], visit }] as const] : [];
+          }),
+        ),
       findVisit: async (id: string) => {
         const visit = visits.get(id);
         return visit && { profileId: aliceProfile, patterns: [], visit };

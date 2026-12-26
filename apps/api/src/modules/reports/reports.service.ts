@@ -112,22 +112,19 @@ export async function getReport(userId: string, id: string) {
 export async function getReportDetail(userId: string, id: string, locale: TextLocale = "en") {
   const report = await getReport(userId, id);
   const done = report.status === "done";
-  const [storedFiles, storedStudies, storedFindings, sequence, links] = await Promise.all([
-    repo.listReportFiles(id),
-    done ? repo.listStudies(id) : [],
-    done ? listFindings(id) : [],
-    done ? loadSequence(id) : undefined,
-    done ? listReportLinks(id) : [],
-  ]);
+  const [storedFiles, storedStudies, storedFindings, sequence, links, rows, followUps, insights] =
+    await Promise.all([
+      repo.listReportFiles(id),
+      done ? repo.listStudies(id) : [],
+      done ? listFindings(id) : [],
+      done ? loadSequence(id) : undefined,
+      done ? listReportLinks(id) : [],
+      done ? repo.listReportMarkers(id) : [],
+      done ? repo.listFollowUps(id) : [],
+      done ? repo.findReportInsights(id) : undefined,
+    ]);
   const files = describeFiles(storedFiles, storedStudies);
-  const [rows, storedFollowUps, insights] = done
-    ? await Promise.all([
-        repo.listReportMarkers(id),
-        repo.listFollowUps(id),
-        repo.findReportInsights(id),
-      ])
-    : [[], [], undefined];
-  const read = buildReportDetail(report, rows, storedFollowUps, insights, locale);
+  const read = buildReportDetail(report, rows, followUps, insights, locale);
   const settled = sequence
     ? settleStored(id, sequence, {
         findings: storedFindings,
