@@ -7,13 +7,39 @@ type MessagesClient = {
   };
 };
 
-const uncertainStatuses = new Set([408, 504, 524]);
+const noRetryStatuses = new Set([408, 504, 524]);
+
+function isUncertainStatus(status: number) {
+  return status === 408 || (status >= 500 && status !== 529);
+}
+
+const certificateErrors = new Set([
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "CERT_SIGNATURE_FAILURE",
+  "CERT_CHAIN_TOO_LONG",
+  "CERT_REVOKED",
+  "CERT_UNTRUSTED",
+  "CERT_REJECTED",
+  "INVALID_CA",
+  "PATH_LENGTH_EXCEEDED",
+  "INVALID_PURPOSE",
+  "HOSTNAME_MISMATCH",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
 
 function failedBeforeSend(cause: unknown) {
   if (typeof cause !== "object" || cause === null) return false;
   return (
     ("syscall" in cause && (cause.syscall === "connect" || cause.syscall === "getaddrinfo")) ||
-    ("code" in cause && cause.code === "UND_ERR_CONNECT_TIMEOUT")
+    ("code" in cause &&
+      typeof cause.code === "string" &&
+      (cause.code === "UND_ERR_CONNECT_TIMEOUT" || certificateErrors.has(cause.code)))
   );
 }
 
@@ -40,7 +66,7 @@ export function mayHaveBeenBilled(error: unknown) {
   if (error instanceof ClaudeConnectTimeout) return false;
   if (error instanceof Anthropic.APIConnectionError) return !neverSent(error.cause);
   if (error instanceof Anthropic.APIError) {
-    return error.status !== undefined && uncertainStatuses.has(error.status);
+    return error.status !== undefined && isUncertainStatus(error.status);
   }
   return !(error instanceof TypeError || error instanceof Anthropic.AnthropicError);
 }
@@ -68,7 +94,7 @@ const preventResend: Middleware = async (request, next) => {
       : new Anthropic.APIConnectionError({ cause: error instanceof Error ? error : undefined });
     throw new ClaudeFetchFailed(failure);
   }
-  if (!response.ok && !uncertainStatuses.has(response.status)) return response;
+  if (!response.ok && !noRetryStatuses.has(response.status)) return response;
 
   const headers = new Headers(response.headers);
   headers.set("x-should-retry", "false");
@@ -94,12 +120,18 @@ function createClient(): MessagesClient {
   return {
     messages: {
       async create(body) {
+        const request = client.messages.create(body);
         try {
-          return await client.messages.create(body);
+          await request.asResponse();
         } catch (error) {
           if (error instanceof ClaudeFetchFailed) throw error.connectionError;
           throw error;
         }
+        const message = await request.catch((cause: unknown) => {
+          throw new Error("Could not read the Claude response", { cause });
+        });
+        if (!message?.usage) throw new Error("Claude returned no usage");
+        return message;
       },
     },
   };

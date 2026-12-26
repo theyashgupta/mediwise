@@ -13,7 +13,10 @@ const forbidden = vi.hoisted(() =>
     throw new Error("Unexpected Anthropic call");
   }),
 );
-vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create: forbidden } } }));
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
+  anthropic: { messages: { create: forbidden } },
+}));
 const medgemma = {
   MEDGEMMA_MODEL: env.MEDGEMMA_MODEL,
   MEDGEMMA_BASE_URL: env.MEDGEMMA_BASE_URL,

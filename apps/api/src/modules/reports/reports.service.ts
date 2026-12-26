@@ -37,7 +37,14 @@ import { listReportLinks, loadSequence, settleStored } from "../links/index.js";
 import { reportUsage, stepUsage } from "../extraction/index.js";
 import { writeHindi } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { claudeCostCents, isOverBudget, recordUsage, runPaidCall } from "../spend/index.js";
+import {
+  atClaudeFailureLimit,
+  claudeCostCents,
+  isOverBudget,
+  recordUsage,
+  runPaidCall,
+  trackClaudeFailures,
+} from "../spend/index.js";
 import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./reports.repo.js";
 import { countMarkers, ruleTitle } from "./reports.title.js";
@@ -696,12 +703,12 @@ export async function translateReport(userId: string, id: string) {
     const fresh = await repo.findReportInsights(id);
     if (!fresh) throw new AppError(404, "We could not find this report");
     if (fresh.translations?.hi) return { status: fresh.translations.hi.status };
-    if (env.CLAUDE_HARD_STOP || (await isOverBudget())) {
+    if (env.CLAUDE_HARD_STOP || atClaudeFailureLimit(userId) || (await isOverBudget())) {
       throw new AppError(503, "We cannot write the Hindi text at the moment. Try again later.");
     }
     const usage = stepUsage(env.ANTHROPIC_NARRATIVE_MODEL);
     try {
-      const hindi = await writeHindi(english, printedNames, usage);
+      const hindi = await trackClaudeFailures(userId, writeHindi(english, printedNames, usage));
       const translation = hindi
         ? { status: "done" as const, text: Object.fromEntries(hindi) }
         : { status: "failed" as const, text: {} };

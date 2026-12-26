@@ -17,7 +17,14 @@ import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/
 import { findVisit } from "../findings/index.js";
 import { validateNarrative } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { isOverBudget, recordUsage, runPaidCall, stepCostCents } from "../spend/index.js";
+import {
+  atClaudeFailureLimit,
+  isOverBudget,
+  recordUsage,
+  runPaidCall,
+  stepCostCents,
+  trackClaudeFailures,
+} from "../spend/index.js";
 import * as repo from "./episodes.repo.js";
 
 const maxSummarySentences = 4;
@@ -301,7 +308,9 @@ async function summarizeEpisode(userId: string, id: string) {
   if (page.timeline.length === 0) return { ...page, summary: engineSummary(page) };
   const { facts, model, hash, cached } = summaryInput(current);
   if (cached) return { ...page, summary: cached };
-  if (await isOverBudget()) return { ...page, summary: engineSummary(page) };
+  if (atClaudeFailureLimit(userId) || (await isOverBudget())) {
+    return { ...page, summary: engineSummary(page) };
+  }
 
   const keys = [
     ...page.repeated.map(({ markerKey }) => markerKey),
@@ -310,7 +319,7 @@ async function summarizeEpisode(userId: string, id: string) {
   ];
   const usage = stepUsage(model);
   try {
-    const sentences = await writeSummary(facts, keys, usage);
+    const sentences = await trackClaudeFailures(userId, writeSummary(facts, keys, usage));
     await repo.saveSummary(id, { hash, sentences });
     return { ...page, summary: sentences ?? engineSummary(page) };
   } catch (error) {

@@ -179,7 +179,10 @@ vi.mock("../year-review/year-review.repo.js", () => ({
   saveIntro: async () => {},
 }));
 vi.mock("./episodes.repo.js", () => store.repo);
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: store.create } },
+}));
 
 const app = new Hono<AuthEnv>()
   .use(async (c, next) => {

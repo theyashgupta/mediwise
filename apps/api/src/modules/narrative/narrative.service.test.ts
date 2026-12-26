@@ -9,7 +9,10 @@ import {
 } from "./narrative.service.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 const profile: EngineProfile = { ageYears: 38, sex: "male", ancestry: "south_asian" };
 const output = runEngine({

@@ -4,6 +4,7 @@ const message = {
   id: "msg_test",
   type: "message",
   role: "assistant",
+  usage: { input_tokens: 5, output_tokens: 1 },
   content: [{ type: "text", text: "Hi" }],
 };
 
@@ -39,11 +40,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+function errorResponse(status: number) {
+  return new Response(null, { status, headers: { "retry-after-ms": "1" } });
+}
+
 test.each([429, 529])("the Claude client retries a %i and returns the message", async (status) => {
   const { fetch, create } = await setup();
-  fetch
-    .mockResolvedValueOnce(new Response(null, { status, headers: { "retry-after-ms": "1" } }))
-    .mockResolvedValueOnce(Response.json(message));
+  fetch.mockResolvedValueOnce(errorResponse(status)).mockResolvedValueOnce(Response.json(message));
 
   await expect(create()).resolves.toMatchObject(message);
   expect(fetch).toHaveBeenCalledTimes(2);
@@ -65,7 +68,13 @@ test.each([
 
 test.each([
   { status: 408, attempts: 1, billed: true },
+  { status: 500, attempts: 3, billed: true },
+  { status: 501, attempts: 3, billed: true },
+  { status: 502, attempts: 3, billed: true },
+  { status: 503, attempts: 3, billed: true },
   { status: 504, attempts: 1, billed: true },
+  { status: 520, attempts: 3, billed: true },
+  { status: 522, attempts: 3, billed: true },
   { status: 524, attempts: 1, billed: true },
   { status: 400, attempts: 1, billed: false },
   { status: 429, attempts: 3, billed: false },
@@ -74,9 +83,7 @@ test.each([
   "HTTP $status takes $attempts attempts (possible charge $billed)",
   async ({ status, attempts, billed }) => {
     const { fetch, create, expectBilling } = await setup();
-    fetch.mockImplementation(
-      async () => new Response(null, { status, headers: { "retry-after-ms": "1" } }),
-    );
+    fetch.mockImplementation(async () => errorResponse(status));
 
     const call = create();
     await expect(call).rejects.toMatchObject({ status });
@@ -84,6 +91,80 @@ test.each([
     expectBilling(await call.catch((error: unknown) => error), billed);
   },
 );
+
+async function setupToolAfter503() {
+  const { fetch, expectBilling } = await setup();
+  const { callTool, stepUsage } = await import("../modules/extraction/index.js");
+  const usage = stepUsage("claude-haiku-5-5");
+  fetch.mockResolvedValueOnce(errorResponse(503));
+  const call = () =>
+    callTool(
+      { name: "record", input_schema: { type: "object" } },
+      "Use record.",
+      [{ type: "text", text: "Test panel" }],
+      usage,
+    );
+  return { fetch, call, usage, expectBilling };
+}
+
+test("a 503 followed by a 200 returns the full tool result with no allowance", async () => {
+  const { fetch, call, usage } = await setupToolAfter503();
+  const input = { markers: [{ name: "Test marker", value: 7 }] };
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      ...message,
+      stop_reason: "tool_use",
+      content: [{ type: "tool_use", id: "tool_1", name: "record", input }],
+    }),
+  );
+
+  await expect(call()).resolves.toEqual(input);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(usage).toMatchObject({ inputTokens: 5, outputTokens: 1 });
+  expect(usage.unrecordedCalls).toBeUndefined();
+});
+
+test.each([
+  { status: 503, attempts: 3, billed: true },
+  { status: 400, attempts: 2, billed: false },
+  { status: 429, attempts: 3, billed: false },
+  { status: 529, attempts: 3, billed: false },
+])(
+  "after a 503, final HTTP $status takes $attempts attempts (possible charge $billed)",
+  async ({ status, attempts, billed }) => {
+    const { fetch, call, usage, expectBilling } = await setupToolAfter503();
+    fetch.mockImplementation(async () => errorResponse(status));
+
+    const result = call();
+    await expect(result).rejects.toMatchObject({ status });
+    expect(fetch).toHaveBeenCalledTimes(attempts);
+    expectBilling(await result.catch((error: unknown) => error), billed);
+    expect(usage.unrecordedCalls).toBe(billed ? 1 : undefined);
+  },
+);
+
+test.each([
+  {
+    kind: "empty body",
+    response: new Response(null, {
+      headers: { "content-type": "application/json", "content-length": "0" },
+    }),
+  },
+  { kind: "non-JSON content type", response: new Response("Unavailable") },
+  {
+    kind: "broken JSON",
+    response: new Response("{", { headers: { "content-type": "application/json" } }),
+  },
+  { kind: "missing usage", response: Response.json({ ...message, usage: undefined }) },
+])("HTTP 200 with $kind takes one attempt and may be billed", async ({ response }) => {
+  const { fetch, create, expectBilling } = await setup();
+  fetch.mockResolvedValueOnce(response);
+
+  const call = create();
+  await expect(call).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expectBilling(await call.catch((error: unknown) => error), true);
+});
 
 test("the Claude client rejects without retrying when the response body fails", async () => {
   const { fetch, create, expectBilling } = await setup();
@@ -154,6 +235,25 @@ test.each([
   failureCase(systemError("EADDRNOTAVAIL", "connect"), 3, false),
   failureCase(systemError("ENETDOWN", "connect"), 3, false),
   failureCase(connectTimeout(), 3, false),
+  ...[
+    "UNABLE_TO_GET_ISSUER_CERT",
+    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "DEPTH_ZERO_SELF_SIGNED_CERT",
+    "SELF_SIGNED_CERT_IN_CHAIN",
+    "CERT_HAS_EXPIRED",
+    "CERT_NOT_YET_VALID",
+    "CERT_SIGNATURE_FAILURE",
+    "CERT_CHAIN_TOO_LONG",
+    "CERT_REVOKED",
+    "CERT_UNTRUSTED",
+    "CERT_REJECTED",
+    "INVALID_CA",
+    "PATH_LENGTH_EXCEEDED",
+    "INVALID_PURPOSE",
+    "HOSTNAME_MISMATCH",
+    "ERR_TLS_CERT_ALTNAME_INVALID",
+  ].map((code) => failureCase(Object.assign(new Error(code), { code }), 3, false)),
   failureCase(
     new AggregateError(
       [systemError("ETIMEDOUT", "connect"), systemError("ECONNREFUSED", "connect")],
@@ -166,9 +266,13 @@ test.each([
   failureCase(systemError("ENETUNREACH", "read"), 1, true),
   failureCase(systemError("ETIMEDOUT", "read"), 1, true),
   failureCase(systemError("EPIPE", "write"), 1, true),
-  ...["ECONNRESET", "UND_ERR_SOCKET", "UNKNOWN"].map((code) =>
-    failureCase(Object.assign(new Error(code), { code }), 1, true),
-  ),
+  ...[
+    "ECONNRESET",
+    "EPIPE",
+    "ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC",
+    "UND_ERR_SOCKET",
+    "UNKNOWN",
+  ].map((code) => failureCase(Object.assign(new Error(code), { code }), 1, true)),
   { kind: "bare fetch failure", error: new TypeError("fetch failed"), attempts: 1, billed: true },
   failureCase(
     new AggregateError(

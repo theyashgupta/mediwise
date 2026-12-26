@@ -2,12 +2,38 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { log } from "../../middleware/logger.js";
 import { reportUsage, stepUsage, usageDifference } from "../extraction/index.js";
 import { insertLostUsage } from "./spend.repo.js";
-import { recordUsage, runPaidCall } from "./spend.service.js";
+import {
+  atClaudeFailureLimit,
+  recordUsage,
+  runPaidCall,
+  trackClaudeFailures,
+} from "./spend.service.js";
 
 vi.mock("./spend.repo.js", () => ({ insertLostUsage: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(insertLostUsage).mockClear();
+});
+
+test("only thrown Claude steps count and each failure expires after one hour", async () => {
+  const hour = 3_600_000;
+  const start = Date.now() - 2 * hour;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  onTestFinished(() => clock.mockRestore());
+  const failure = new Error("Offline");
+  const fail = () => trackClaudeFailures("reader", Promise.reject(failure));
+  await expect(fail()).rejects.toBe(failure);
+  clock.mockReturnValue(start + 1);
+  for (let i = 0; i < 3; i++) await expect(fail()).rejects.toBe(failure);
+  await trackClaudeFailures("reader", Promise.resolve(null));
+  expect(atClaudeFailureLimit("reader")).toBe(false);
+  await expect(fail()).rejects.toBe(failure);
+  clock.mockReturnValue(start + hour - 1);
+  expect(atClaudeFailureLimit("reader")).toBe(true);
+  clock.mockReturnValue(start + hour);
+  expect(atClaudeFailureLimit("reader")).toBe(false);
+  await expect(fail()).rejects.toBe(failure);
+  expect(atClaudeFailureLimit("reader")).toBe(true);
 });
 
 test("a translation with only an unrecorded call writes a usage row with zero tokens", async () => {

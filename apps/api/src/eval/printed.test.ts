@@ -6,7 +6,8 @@ import { pdfPageTexts } from "../lib/poppler.js";
 import { extractReport, stepUsage } from "../modules/extraction/index.js";
 import { fixtures, readPrinted, samples, samplesFor, score } from "./printed.js";
 
-vi.mock("../lib/anthropic.js", () => ({
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
   anthropic: {
     messages: {
       create() {
