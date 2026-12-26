@@ -13,12 +13,13 @@ const oldLinks = [
   },
 ];
 
-export function hedgeStoredFinding<T extends { kind: string; title: string; body: string }>(
+export function hedgeStoredFinding<T extends { kind: string; title: string; body?: string }>(
   finding: T,
 ) {
   if (finding.kind !== "link") return finding;
   const link = oldLinks.find(({ title }) => title === finding.title)?.current;
   if (!link) return finding;
+  if (finding.body === undefined) return { ...finding, title: link.name };
   const body = finding.body.includes(link.description)
     ? finding.body
     : `${finding.body} ${link.description}`;

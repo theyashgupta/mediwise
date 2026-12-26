@@ -36,6 +36,11 @@ describe.each([
     expect(hedgeStoredFinding({ ...stored, body: updated.body })).toEqual(updated);
   });
 
+  test("a citation gets the current link title without gaining a body", () => {
+    const citation = Object.freeze({ id: "finding-1", reportId: "report-1", kind: "link", title });
+    expect(hedgeStoredFinding(citation)).toStrictEqual({ ...citation, title: link.name });
+  });
+
   test("only an exact old link title changes the finding", () => {
     for (const row of [
       { ...stored, kind: "study" as const },

@@ -142,6 +142,12 @@ describe("validateFindingBody", () => {
     "CT detects a stone.",
     "The scan detected a stone.",
     "Read the report. The scan found a stone.",
+    "The scan finds a kidney stone.",
+    "The scan findings show a fatty liver.",
+    "Your scans show a kidney stone.",
+    "The ultrasound also shows a kidney stone.",
+    "The ultrasound of your liver shows fatty liver.",
+    "The ultrasound of the right kidney shows a stone.",
   ])('only scan_claim rejects "%s"', (body) => {
     const problems = validateFindingBody({ body, citedKeys: ["study_1"] }, scanKeys);
     expect(problems.map(({ rule }) => rule)).toEqual(["scan_claim"]);
@@ -154,6 +160,7 @@ describe("validateFindingBody", () => {
     "The ultrasound printed Liver span as 16 cm.",
     "Your lab report shows a high value.",
     "The scan report prints this line.",
+    "Ask if another scan can confirm it.",
   ])('the validator accepts "%s"', (body) => {
     expect(validateFindingBody({ body, citedKeys: ["study_1"] }, scanKeys)).toEqual([]);
   });
@@ -225,7 +232,9 @@ describe("validateFindingBody", () => {
     const studies = findingExamples.filter(({ citedKeys }) => citedKeys.includes("study_1"));
     expect(studies.length).toBeGreaterThan(0);
     for (const { body } of studies) {
-      expect(body).not.toMatch(/\b(scans?|ultrasounds?|fatty\s+liver|stones?)\b/i);
+      expect(body).not.toMatch(
+        /\b(scans?|ultrasounds?|fatty\s+liver|stones?|steatosis|calculus|CT)\b/i,
+      );
     }
   });
 
@@ -243,6 +252,7 @@ describe("writeFindings", () => {
     edge.create.mockResolvedValueOnce(toolUse([{ ...liverBody, number: 1 }]));
     await writeFindings([liver], [visit], stepUsage("claude-haiku-5-5"));
     expect(request(0).system[0]?.text).toContain("The scan report prints");
+    expect(request(0).system[0]?.text).toMatch(/^13\..*\b(anything|measurements?)\b/im);
   });
 
   test("each finding gets its body, the method note and the engine title and keys", async () => {

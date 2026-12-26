@@ -318,7 +318,9 @@ export const links: Pattern[] = [
       "The scan report mentions a fatty liver. Read the scan report to see what it says.",
     study: {
       kinds: ["ultrasound", "ct", "mri"],
-      says: "fatty liver|^(?=.*\\b(?:liver\\b|hepat)).*(?:fatty infiltration|steatosis)",
+      says:
+        "fatty liver|^(?=.*\\b(?:liver\\b|hepat))" +
+        "(?!.*\\b(?:pancrea|muscles?\\b|muscul|myosteat)).*(?:fatty infiltration|steatosis)",
     },
     conditions: ["alt", "ast", "ggt", "triglycerides", "hba1c", "glucose_fasting"].map(measured),
     minMatches: 1,

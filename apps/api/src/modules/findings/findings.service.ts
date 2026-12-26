@@ -30,7 +30,7 @@ export async function listFindings(reportId: string) {
 const maxWords = 20;
 const maxSentences = 3;
 const scanClaim =
-  /\b(?:scan|ultrasound|sonography|x-ray|ct|mri|imaging)(?:\s+(?:scan|report|findings|of\s+the\s+[a-z-]+))?\s+(?:shows|showed|reveals|revealed|confirms|confirmed|detects|detected|found)\b/i;
+  /\b(?:scans?|ultrasound|sonography|x-ray|ct|mri|imaging)(?:\s+(?:scan|report|findings|of\s+(?:the|your)\s+(?:(?:right|left)\s+)?[a-z-]+))?(?:\s+also)?\s+(?:shows?|showed|reveals?|revealed|confirms?|confirmed|detects?|detected|finds?|found)\b/i;
 const catalogNames = [...markers, ...derived, ...studyMarkers].flatMap((entry) =>
   [entry.name, entry.shortName ?? ""]
     .filter((name) => name.length >= 3)
@@ -131,7 +131,7 @@ Content rules:
 10. Use the status names optimal, watch and risk. Use the direction words improving, worsening and stable as the facts give them.
 11. Do not write about the lab or the test method. MediWise adds that note itself.
 12. A finding marked settled is not a current result. Say that the later report settles it. Do not name its line or marker in any other finding.
-13. Do not say that a scan shows, reveals, confirms, detects or finds a condition. Write "The scan report prints ..." instead.
+13. Do not say that a scan shows, reveals, confirms, detects or finds anything. This includes conditions and measurements. Write "The scan report prints ..." instead.
 
 Three bodies that pass every rule, as write_findings input:
 ${JSON.stringify({ findings: findingExamples })}`;
