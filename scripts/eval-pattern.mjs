@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { runHistory } from "./eval-history.mjs";
 import { webBases, webChecks, webTasks } from "./eval-web.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -211,6 +212,8 @@ export function removeEvalFiles(cwd) {
   for (const path of [
     "scripts/eval-pattern.mjs",
     "scripts/eval-web.mjs",
+    "scripts/eval-history.mjs",
+    "apps/api/eval-history.test.js",
     "scripts/eval-static.mjs",
     "scripts/eval-static-paths.mjs",
     ".github/workflows/eval-static.yml",
@@ -375,16 +378,21 @@ export function evaluate(next, log, { ids = Object.keys(tasks), spent = 0, count
 }
 
 function run() {
-  const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const { values } = parseArgs({
     options: {
       run: { type: "boolean" },
       web: { type: "boolean" },
+      history: { type: "boolean" },
+      nocard: { type: "boolean" },
+      change: { type: "string" },
+      runs: { type: "string" },
       only: { type: "string" },
       spent: { type: "string", default: "0" },
       replay: { type: "string" },
     },
   });
+  if (values.history) return runHistory(values);
+  const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const all = Object.keys(values.web ? webTasks : tasks);
   const ids = values.only ? all.filter((id) => id === values.only) : all;
   const spent = Number(values.spent);
