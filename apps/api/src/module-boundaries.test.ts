@@ -436,8 +436,8 @@ test("A9b repo, fragment and route decisions cannot drift", () => {
       "The webhook and order routes must return 404 before reading requests when payments are off.",
     "modules/profiles/profiles.repo.ts#2":
       "Existing self profiles can skip encryption. Markers without a file need the report lab.",
-    "modules/reports/reports.repo.ts#5":
-      "Open: Edits override generated titles. Reads need a cipher, null hashes cannot match, first pages lack cursors and usage merges need a base record.",
+    "modules/reports/reports.repo.ts#4":
+      "Open: Edits override generated titles. Reads need a cipher, null hashes cannot match and first pages lack cursors.",
     "modules/trends/trends.repo.ts#2":
       "Optional marker keys constrain both queries only for a single-marker lookup.",
   };

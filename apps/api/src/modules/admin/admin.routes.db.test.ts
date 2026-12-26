@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
 import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
@@ -255,6 +255,30 @@ async function abandonedRead() {
   };
   return { reportId, job, release, state };
 }
+
+test("the hard stop refuses an admin retry without queuing or charging the owner", async () => {
+  const { reportId, release, state } = await abandonedRead();
+  expect((await release()).status).toBe(204);
+  await giveConsents(userB, ["health_data"]);
+  const previous = env.CLAUDE_HARD_STOP;
+  env.CLAUDE_HARD_STOP = true;
+  onTestFinished(() => {
+    env.CLAUDE_HARD_STOP = previous;
+  });
+
+  const res = await app.request(`/admin/reports/${reportId}/retry`, { method: "POST", ...admin });
+
+  expect(res.status).toBe(503);
+  expect(await res.json()).toMatchObject({
+    title: "MediWise cannot read reports at the moment. Try again later.",
+  });
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+  const reads = await db
+    .select()
+    .from(jobs)
+    .where(sql`${jobs.payload}->>'reportId' = ${reportId}`);
+  expect(reads).toMatchObject([{ status: "failed" }]);
+});
 
 test("only the admin can release a held credit and a second release returns 404", async () => {
   const { release, state } = await abandonedRead();

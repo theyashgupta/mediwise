@@ -1,7 +1,7 @@
 import { log } from "../middleware/logger.js";
 import { isOverBudget, parkJob, resumeParkedJobs } from "../modules/spend/index.js";
-import type { JobClaim } from "./jobs.repo.js";
-import { pauseProcessReport } from "./process-report.job.js";
+import { finishPausedJob, type JobClaim } from "./jobs.repo.js";
+import { finishedProcessReport, pauseProcessReport } from "./process-report.job.js";
 
 const pauses: Record<string, (payload: unknown, claim: JobClaim) => Promise<void>> = {
   process_report: pauseProcessReport,
@@ -15,6 +15,10 @@ export async function parkIfOverBudget(job: JobClaim & { kind: string; payload: 
   if (!(await parkJob(job))) return true;
   mayHaveParked = true;
   await pauses[job.kind]?.(job.payload, job);
+  if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+    await finishPausedJob(job.id);
+    return true;
+  }
   log.info(`worker job=${job.id} kind=${job.kind} status=paused_budget`);
   return true;
 }

@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { env } from "../../config/env.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
+import { getSpendSummary, stepCostCents } from "../spend/index.js";
 import { listSeries } from "../trends/index.js";
-import { buildYearReview } from "./year-review.service.js";
+import { buildYearReview, writeYearReviewIntro } from "./year-review.service.js";
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
 
 test("audit row 20: the year in review score compares the two full panels, not the last glucose-only report", async () => {
   const userId = randomUUID();
@@ -16,4 +21,33 @@ test("audit row 20: the year in review score compares the two full panels, not t
     labCount: 3,
     score: { from: 81, to: 86 },
   });
+});
+
+test("Monthly spend includes both rejected intro drafts.", async () => {
+  const userId = randomUUID();
+  const { profileId } = await insertDenseHistory(userId, denseHistoryReports("2026-10-13"));
+  const before = await getSpendSummary();
+  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  onTestFinished(() => {
+    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+  });
+  create.mockResolvedValue({
+    stop_reason: "end_turn",
+    content: [],
+    usage: { input_tokens: 10_000, output_tokens: 0 },
+  });
+
+  await writeYearReviewIntro(userId, profileId);
+
+  expect(create).toHaveBeenCalledTimes(2);
+  const cost = stepCostCents({
+    model: env.ANTHROPIC_NARRATIVE_MODEL,
+    inputTokens: 20_000,
+    outputTokens: 0,
+    cachedInputTokens: 0,
+    cacheWriteTokens: 0,
+  });
+  const after = await getSpendSummary();
+  expect(after.costCents).toBeCloseTo(before.costCents + cost);
+  expect(after.reads).toBe(before.reads);
 });

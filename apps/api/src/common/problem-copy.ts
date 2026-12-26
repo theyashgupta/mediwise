@@ -35,6 +35,9 @@ const hindi = {
   "We do not accept new reports at the moment. Try again later.": review(
     "अभी हम नई रिपोर्ट नहीं ले रहे हैं। बाद में फिर कोशिश करें।",
   ),
+  "MediWise cannot read reports at the moment. Try again later.": review(
+    "MediWise अभी रिपोर्ट नहीं पढ़ सकता। बाद में फिर कोशिश करें।",
+  ),
   "Some files did not finish uploading": review("कुछ फ़ाइलें पूरी तरह अपलोड नहीं हुईं।"),
   "This upload is too old. Upload the report again.": review(
     "यह अपलोड बहुत पुराना है। रिपोर्ट फिर से अपलोड करें।",

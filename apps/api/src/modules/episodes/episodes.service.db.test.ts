@@ -1,11 +1,54 @@
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { expect, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
+import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
 import { episodes, profiles } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
+import { getSpendSummary, stepCostCents } from "../spend/index.js";
 import { insertEpisode } from "./episodes.repo.js";
-import { updateEpisode } from "./episodes.service.js";
+import { createEpisode, getEpisode, updateEpisode } from "./episodes.service.js";
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+
+beforeEach(() => {
+  create.mockReset();
+});
+
+test("an episode skips generation at the cap and still returns cached prose", async () => {
+  const userId = randomUUID();
+  const history = denseHistoryReports("2026-10-13").slice(0, 1);
+  const { profileId, reportIds } = await insertDenseHistory(userId, history);
+  const { id } = await createEpisode(userId, profileId, { name: "Autumn visit", reportIds });
+  const prose = "This episode covers one visit.";
+  const input = { sentences: [{ text: prose, citedKeys: [] }] };
+  create.mockResolvedValue({
+    content: [{ type: "tool_use", name: "write_summary", input }],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 1200, output_tokens: 90 },
+  });
+  const before = await getSpendSummary();
+  onTestFinished(() => {
+    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+  });
+
+  env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+  const paused = await getEpisode(userId, id);
+  expect(create).not.toHaveBeenCalled();
+  expect(paused.summary[0]).toBe("This episode has 1 report from one day.");
+  const [stored] = await db.select().from(episodes).where(eq(episodes.id, id));
+  expect(stored!.summary).toBeNull();
+
+  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  expect((await getEpisode(userId, id)).summary).toEqual([prose]);
+  expect(create).toHaveBeenCalledOnce();
+
+  env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+  expect((await getEpisode(userId, id)).summary).toEqual([prose]);
+  expect(create).toHaveBeenCalledOnce();
+});
 
 test("an empty patch returns the episode ID and leaves the stored episode unchanged", async () => {
   const userId = randomUUID();
@@ -26,4 +69,35 @@ test("an empty patch returns the episode ID and leaves the stored episode unchan
 
   await expect(updateEpisode(userId, id, {})).resolves.toEqual({ id });
   expect(await readEpisode()).toEqual(before);
+});
+
+test("Monthly spend includes both rejected episode drafts.", async () => {
+  const userId = randomUUID();
+  const history = denseHistoryReports("2026-10-13");
+  const { profileId, reportIds } = await insertDenseHistory(userId, history);
+  const { id } = await createEpisode(userId, profileId, { name: "Autumn visits", reportIds });
+  const before = await getSpendSummary();
+  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  onTestFinished(() => {
+    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+  });
+  create.mockResolvedValue({
+    stop_reason: "end_turn",
+    content: [],
+    usage: { input_tokens: 10_000, output_tokens: 0 },
+  });
+
+  await getEpisode(userId, id);
+
+  expect(create).toHaveBeenCalledTimes(2);
+  const cost = stepCostCents({
+    model: env.ANTHROPIC_NARRATIVE_MODEL,
+    inputTokens: 20_000,
+    outputTokens: 0,
+    cachedInputTokens: 0,
+    cacheWriteTokens: 0,
+  });
+  const after = await getSpendSummary();
+  expect(after.costCents).toBeCloseTo(before.costCents + cost);
+  expect(after.reads).toBe(before.reads);
 });

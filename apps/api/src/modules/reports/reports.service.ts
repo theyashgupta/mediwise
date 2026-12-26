@@ -34,10 +34,10 @@ import { assertHealthDataConsent } from "../consents/index.js";
 import { assertCanAddReport, assertCanRetryReport } from "../credits/index.js";
 import { listFindings } from "../findings/index.js";
 import { listReportLinks, loadSequence, settleStored } from "../links/index.js";
-import { stepUsage } from "../extraction/index.js";
+import { reportUsage, stepUsage } from "../extraction/index.js";
 import { writeHindi } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { claudeCostCents } from "../spend/index.js";
+import { claudeCostCents, isOverBudget, recordUsage } from "../spend/index.js";
 import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./reports.repo.js";
 import { countMarkers, ruleTitle } from "./reports.title.js";
@@ -223,8 +223,14 @@ function withClaudeText<T extends ClaudeText>(
 }
 
 async function reportCostCents(id: string) {
-  const job = await repo.findReadJobTokens(id);
-  return job ? Math.round(claudeCostCents(job) * 100) / 100 : null;
+  const [job, translations] = await Promise.all([
+    repo.findReadJobTokens(id),
+    repo.listTranslationJobTokens(id),
+  ]);
+  if (!job) return null;
+  const read = claudeCostCents(job);
+  const total = translations.reduce((sum, row) => sum + claudeCostCents(row), read);
+  return Math.round(total * 100) / 100;
 }
 
 const studyClasses = new Set<PageClass>([
@@ -620,6 +626,9 @@ export async function retryReport(
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
+  if (env.CLAUDE_HARD_STOP) {
+    throw new AppError(503, "MediWise cannot read reports at the moment. Try again later.");
+  }
   await assertHealthDataConsent(userId);
   if (source === "operator") await repo.requeueFailedReport(userId, id, () => {}, true);
   else await repo.requeueFailedReport(userId, id, assertCanRetryReport);
@@ -654,7 +663,6 @@ async function deleteStaleDrafts(userId: string) {
   if (deletedCount > 0) await drainStorageDeletions();
 }
 
-/** Cache failed translations too to avoid repeat charges and include usage in read costs and monthly spend. */
 export async function translateReport(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status !== "done") {
@@ -667,7 +675,7 @@ export async function translateReport(userId: string, id: string) {
   ]);
   const stored = insights?.translations?.hi;
   if (stored) return { status: stored.status };
-  if (env.CLAUDE_HARD_STOP) {
+  if (env.CLAUDE_HARD_STOP || (await isOverBudget())) {
     throw new AppError(503, "We cannot write the Hindi text at the moment. Try again later.");
   }
   const english = [
@@ -688,10 +696,14 @@ export async function translateReport(userId: string, id: string) {
     ),
   ];
   const usage = stepUsage(env.ANTHROPIC_NARRATIVE_MODEL);
-  const hindi = await writeHindi(english, printedNames, usage);
-  const translation = hindi
-    ? { status: "done" as const, text: Object.fromEntries(hindi) }
-    : { status: "failed" as const, text: {} };
-  await repo.saveTranslation(id, { ...insights?.translations, hi: translation }, usage);
-  return { status: translation.status };
+  try {
+    const hindi = await writeHindi(english, printedNames, usage);
+    const translation = hindi
+      ? { status: "done" as const, text: Object.fromEntries(hindi) }
+      : { status: "failed" as const, text: {} };
+    await repo.saveTranslation(id, { ...insights?.translations, hi: translation }, usage);
+    return { status: translation.status };
+  } finally {
+    await recordUsage(userId, { ...reportUsage(), translate: usage }, id);
+  }
 }

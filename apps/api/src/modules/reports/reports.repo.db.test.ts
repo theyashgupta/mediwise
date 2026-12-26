@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
 import { findings, profiles, reportFiles, reportMarkers, reports } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
+import { stepUsage } from "../extraction/index.js";
 import { listFindings } from "../findings/index.js";
 import {
   findReportById,
@@ -150,7 +151,8 @@ test("a failed status error and a translation are stored encrypted", async () =>
   const { userId, id } = await draft();
 
   await updateReportStatus(id, "failed", "We could not read this report.");
-  await saveTranslation(id, { hi: { status: "done", text: { a: "नमस्ते" } } }, {} as never);
+  const hi = { status: "done" as const, text: { a: "नमस्ते" } };
+  await saveTranslation(id, { hi }, stepUsage("test-model"));
 
   const raw = await rawReport(id);
   expect(raw.error).toMatch(v1);

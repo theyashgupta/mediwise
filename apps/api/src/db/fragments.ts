@@ -1,4 +1,4 @@
-import { and, eq, inArray, not, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, not, type SQL, sql } from "drizzle-orm";
 import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import {
   assistantQuestions,
@@ -103,12 +103,37 @@ export async function prepareReportStatus(
   };
 }
 
+const unfinishedJob = inArray(jobs.status, ["queued", "running", "paused_budget"]);
+
 /** Preserve completed and failed jobs because both count toward monthly spend. */
 export const unfinishedJobsOf = (reportIds: string[]) =>
-  and(
-    inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
-    inArray(jobs.status, ["queued", "running", "paused_budget"]),
-  );
+  and(inArray(sql`${jobs.payload}->>'reportId'`, reportIds), unfinishedJob);
+
+/** Replace job IDs to invalidate late claims while keeping recorded spend in its original month. */
+export async function retireJobs(tx: Tx, match: SQL | undefined, userId: string | null) {
+  if (!match) return;
+  const unused = and(isNull(jobs.usage), isNull(jobs.inputTokens), isNull(jobs.outputTokens));
+  await tx.delete(jobs).where(and(match, unused));
+  await tx
+    .update(jobs)
+    .set({ usage: sql`${jobs.usage} #- '{translate,rejections}'` })
+    .where(and(match, isNotNull(sql`${jobs.usage} #> '{translate,rejections}'`)));
+  const retired = await tx
+    .update(jobs)
+    .set({
+      id: sql`default`,
+      userId,
+      payload: sql`jsonb_strip_nulls(jsonb_build_object('userId', ${userId}::text))`,
+      error: null,
+    })
+    .where(match)
+    .returning({ id: jobs.id });
+  const ids = retired.map(({ id }) => id);
+  await tx
+    .update(jobs)
+    .set({ status: "failed" })
+    .where(and(inArray(jobs.id, ids), unfinishedJob));
+}
 
 export async function closeReportJobs(tx: Tx, reportIds: string[]) {
   await tx.update(jobs).set({ status: "done", error: null }).where(unfinishedJobsOf(reportIds));

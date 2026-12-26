@@ -1,11 +1,16 @@
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 import { db } from "../db/client.js";
 import { env } from "../config/env.js";
 import { assistantQuestions, jobs, profiles, reports } from "../db/schema.js";
 import { getSpendSummary, isOverBudget } from "../modules/spend/spend.service.js";
 import { parkIfOverBudget } from "./budget.js";
+
+beforeAll(async () => {
+  await db.delete(jobs);
+  await db.delete(assistantQuestions);
+});
 
 /** Jobs without detailed usage default to Sonnet 5.5 at one cent per 1,000 output tokens. */
 async function insertSpend(cents: number) {
