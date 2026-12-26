@@ -696,7 +696,9 @@ Run these from `apps/api` with the target environment loaded.
 
 First, update or stop each local API that runs an old build with `RUN_WORKER=true` on this database.
 
-Workers on the current build can stay on. Only the newest attempt of a job can return the credit for that read.
+After a deploy, wait for the old Render instance to log `worker stopped`.
+
+Workers on the current build can stay on. A late attempt that fails cannot return the credit for a read that a newer attempt completed.
 
 ## Logs
 

@@ -12,7 +12,10 @@ const edge = vi.hoisted(() => ({
 vi.mock("../modules/spend/spend.repo.js", () => ({
   listQuestionsThisMonth: async () => [],
   listJobsThisMonth: async () => [{ userId: null, status: "done", usage: null, ...edge.tokens }],
-  parkJob: async (id: string) => edge.jobs.set(id, "paused_budget"),
+  parkJob: async ({ id }: { id: string }) => {
+    edge.jobs.set(id, "paused_budget");
+    return true;
+  },
   resumeParkedJobs: async () => {
     const parked = [...edge.jobs].filter(([, status]) => status === "paused_budget");
     parked.forEach(([id]) => edge.jobs.set(id, "queued"));
@@ -31,7 +34,7 @@ vi.mock("../middleware/logger.js", () => ({
 }));
 
 const reportId = "0b8f7a52-2a4e-4f3c-9d5e-6f1a2b3c4d5e";
-const job = { id: "job-1", kind: "process_report", payload: { reportId } };
+const job = { id: "job-1", attempts: 1, kind: "process_report", payload: { reportId } };
 
 beforeEach(() => {
   edge.tokens = { inputTokens: 10_000, outputTokens: 0, reads: 1 };

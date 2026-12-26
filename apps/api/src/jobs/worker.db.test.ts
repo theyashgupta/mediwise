@@ -320,6 +320,55 @@ test("a superseded failure cannot refund a completed read during an operator rer
   await expectCompletedRead(film);
 });
 
+test("a failure delayed before the status write cannot refund a newer read", async () => {
+  const film = await filmJob(0);
+  film.download.mockResolvedValueOnce(Buffer.from("invalid image"));
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const original = reportsRepo.updateReportStatus;
+  const update = vi.spyOn(reportsRepo, "updateReportStatus");
+  const failing = new Promise<void>((resolve) => {
+    update.mockImplementation(async (...args) => {
+      if (args[1] === "failed") {
+        resolve();
+        await blocked;
+      }
+      return original(...args);
+    });
+  });
+  const first = startWorker().stop();
+  onTestFinished(async () => {
+    release();
+    await first;
+  });
+  try {
+    await Promise.race([
+      failing,
+      first.then(() => {
+        throw new Error("Worker stopped before the failed status write");
+      }),
+    ]);
+  } finally {
+    update.mockRestore();
+  }
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '11 minutes'` })
+    .where(eq(jobs.id, film.id));
+  await startWorker().stop();
+  await expectCompletedRead(film);
+
+  film.download.mockImplementationOnce(async () => {
+    release();
+    await first;
+    return film.image;
+  });
+  await expect(processReport(film.reportId, reportUsage())).resolves.toBe(true);
+  await expectCompletedRead(film);
+});
+
 test("a superseded success keeps the job running and blocks an operator reread", async () => {
   const film = await stalledFilmJob();
   const finishSecond = await stallWorker(film);

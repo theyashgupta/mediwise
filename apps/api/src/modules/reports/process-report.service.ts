@@ -736,9 +736,21 @@ async function readReportFiles(
 export const readFailureMessage = "We could not read this report. Try again in a few minutes.";
 
 /** Refund failures but expose only AppError messages so provider and billing details stay private. */
-export async function failReport(reportId: string, error: unknown) {
+export async function failReport(
+  reportId: string,
+  error: unknown,
+  claim?: { id: string; attempts: number },
+) {
   const message = error instanceof AppError ? error.message : readFailureMessage;
-  const result = await repo.updateReportStatus(reportId, "failed", message, isDone, [reportId]);
+  const result = await repo.updateReportStatus(
+    reportId,
+    "failed",
+    message,
+    isDone,
+    [reportId],
+    undefined,
+    claim,
+  );
   if (result === "missing") await refundReport(reportId);
 }
 

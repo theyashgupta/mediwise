@@ -4,7 +4,7 @@ import { logAlerts } from "../modules/admin/index.js";
 import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import { claimJob, type Job, refreshJobClaim, updateJob } from "./jobs.repo.js";
+import { claimJob, type Job, type JobClaim, updateJob } from "./jobs.repo.js";
 import {
   failProcessReport,
   finishedProcessReport,
@@ -13,7 +13,7 @@ import {
 
 type Handler = {
   run: (payload: unknown, usage: ReportUsage) => Promise<void>;
-  fail: (payload: unknown, error: unknown) => Promise<void>;
+  fail: (payload: unknown, error: unknown, claim: JobClaim) => Promise<void>;
 };
 
 const handlers: Record<string, Handler> = {
@@ -47,10 +47,6 @@ async function runJob(job: Job) {
     await handler.run(job.payload, usage);
     await finish();
   } catch (error) {
-    if (!(await refreshJobClaim(job))) {
-      log.warn(`${line} status=superseded error=${errorMessage(error)}`);
-      return;
-    }
     const message = errorMessage(error);
     const final =
       !handler ||
@@ -61,7 +57,7 @@ async function runJob(job: Job) {
     let detail = message;
     if (final && handler && !abandoned) {
       try {
-        await handler.fail(job.payload, error);
+        await handler.fail(job.payload, error, job);
       } catch (failure) {
         if (job.attempts === lastFailureAttempt) {
           abandoned = true;
@@ -88,7 +84,7 @@ async function runJob(job: Job) {
     );
     if (job.attempts > lastFailureAttempt && handler) {
       try {
-        await handler.fail(job.payload, error);
+        await handler.fail(job.payload, error, job);
       } catch (failure) {
         detail = `${message} failure=${errorMessage(failure)}`;
       }
