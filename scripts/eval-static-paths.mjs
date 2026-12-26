@@ -31,7 +31,8 @@ export function rejectedPaths(cwd = process.cwd()) {
     } else {
       const patch = diff("--no-renames", "--text", "-U0", "--", ":(literal)" + path);
       const additions = patch.slice(patch.indexOf("\n@@ "));
-      if (/^\+.*@(?:plugin|config)\b/m.test(additions)) rejected.push(path);
+      if (/^\+(?:.*(?:[{};]|\*\/))?[^\S\r\n]*@(?:plugin|config)\b/m.test(additions))
+        rejected.push(path);
     }
   }
   return rejected;

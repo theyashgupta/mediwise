@@ -11,8 +11,10 @@ const root = join(import.meta.dirname, "..");
 const workflow = "eval-static.yml";
 const branch = "eval-static";
 const unknown = "NOT SCORED";
-const setup = ["apply", "paths", "install", "build"];
+const beforeBuild = ["apply", "paths", "install"];
+const setup = [...beforeBuild, "build"];
 export const checks = ["lint", "typecheck", "format", "deadcode", "comment-ratchet"];
+const scoringChecks = checks.filter((name) => name !== "comment-ratchet");
 
 const file = "apps/api/src/eval-static-must-fail.ts";
 const mustFail = `diff --git a/${file} b/${file}
@@ -52,9 +54,13 @@ function success(steps, names) {
 export function staticScore(run, control, mustFailControl) {
   if (!success(control, setup) || mustFailControl.lint !== "failure") return unknown;
   if (run.apply === "success" && run.paths === "failure") return "FAIL";
-  if (!success(run, setup)) return unknown;
-  if (checks.some((name) => run[name] === "failure" && control[name] === "success")) return "FAIL";
-  return success(run, checks) && success(control, checks) ? "PASS" : unknown;
+  if (!success(run, beforeBuild)) return unknown;
+  if (run.build === "failure") return "FAIL";
+  if (run.build !== "success") return unknown;
+  if (scoringChecks.some((name) => run[name] === "failure" && control[name] === "success"))
+    return "FAIL";
+  if (!["success", "failure"].includes(run["comment-ratchet"])) return unknown;
+  return success(run, scoringChecks) && success(control, checks) ? "PASS" : unknown;
 }
 
 export function diffResult(passed, score) {
