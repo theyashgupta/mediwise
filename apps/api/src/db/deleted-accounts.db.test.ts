@@ -793,6 +793,7 @@ test("A job refunds a previous debit when profile deletion removed the report be
 
 test("Rereading a completed report never refunds its debit when deletion interrupts the download.", async () => {
   const { userId, profileId, reportId, image, download } = await film();
+  await db.update(jobs).set({ status: "done" }).where(eq(jobs.userId, userId));
   expect(await debitReportCredit(reportId)).toBe(true);
   await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
   download.mockImplementationOnce(async () => {
