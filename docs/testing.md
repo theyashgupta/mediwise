@@ -47,7 +47,7 @@ A web page test renders the whole app in jsdom with Testing Library. It uses the
 
 ## Coverage
 
-`pnpm coverage` runs the `coverage` scripts for these packages: api, web, engine, shared and design-tokens. The CI `e2e` job runs it after `supabase start`, so the job log shows the four numbers (statements, branches, functions, lines) of each package.
+`pnpm coverage` runs the `coverage` scripts for these packages: api, web, engine, shared and design-tokens. The CI `e2e_1` job runs it after `supabase start`, so the job log shows the four numbers (statements, branches, functions, lines) of each package.
 
 - The api coverage runs the unit project and the db project together (`apps/api/vitest.coverage.config.ts`) and counts both. The repos and the encryption code run their SQL only in the db project. Start the local Supabase before you run it on your machine.
 
@@ -64,7 +64,7 @@ A file that ends in `.db.test.ts` runs only in the db project (`apps/api/vitest.
 - It runs with `CLAUDE_STUB=true`, an empty `ANTHROPIC_API_KEY` and `CLAUDE_MONTHLY_CAP_CENTS=100`. It never calls Claude or Supabase auth.
 - Each test makes its own user id with `randomUUID()`, so tests do not share rows.
 - History tests seed the dense fixture with `insertDenseHistory` from `apps/api/src/db/dense-history.ts`, the same rows as `db:seed-history`. A test named "audit row N" covers row N of [research/continuous-history.md](research/continuous-history.md).
-- In CI the db tests run inside `pnpm coverage` in the `e2e` job, after `supabase start` and before `pnpm e2e`. `pnpm test:db` runs them alone, without coverage.
+- In CI the db tests run inside `pnpm coverage` in the `e2e_1` job, after `supabase start` and before `pnpm e2e`. `pnpm test:db` runs them alone, without coverage.
 
 ### Row level security
 
@@ -187,30 +187,36 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 
 `check.yml` runs when a pull request opens, reopens, gets a new commit or becomes ready for review.
 
-- On a draft, only `lint-and-test` runs in this workflow. It runs `pnpm check` and `pnpm size`.
-  The skipped gate has the name `check-draft`, so it cannot satisfy the required `check`.
+- Every edit to a ready pull request cancels the current run and starts a full run.
+  This includes changes to the title, body or base branch.
+- Draft edits run no jobs and leave active checks running.
+  When a draft opens, reopens or gets a new commit, only `lint-and-test` runs.
+  It runs `pnpm check` and `pnpm size`.
 - On ready pull requests, main pushes and deploy calls, `lint-and-test` runs `pnpm check:static`
   and `pnpm size`. The static checks include the mobile and config tests.
-- In parallel, `e2e` starts Supabase, runs the other unit tests and database tests with
-  `pnpm coverage`, installs Chromium and runs `pnpm e2e`. The job has a 20-minute limit.
-  On failure, it uploads the Playwright report and traces as `playwright-report`.
+- `e2e_1` and `e2e_2` split the Playwright tests. Each starts its own Supabase, installs Chromium
+  and has a 20-minute limit. Only `e2e_1` runs `pnpm coverage` for unit and database tests.
+  If one shard fails, the other continues. The failed shard uploads its report and traces as
+  `playwright-report-1` or `playwright-report-2`.
 - On ready pull requests, `changes` selects [performance checks](#performance-budgets) for changes
   to `apps/web`, `apps/api`, `apps/e2e`, `packages`, `pnpm-lock.yaml` or `check.yml`.
 - For ready pull requests from the same repository, except those from Dependabot, `changes`
   selects Android for changes to `apps/mobile`, `apps/web`, `packages`, `android.yml` or `check.yml`.
-  Android also runs on matching main pushes and by hand. iOS runs on matching main pushes and by hand.
-- The ready PR gate reports `check` only after `changes`, `lint-and-test`, `e2e`, `perf` and Android
-  finish. The gate requires success from each job unless `changes` explicitly excluded a skipped
-  `perf` or Android job.
+  Android also runs on matching main pushes and by hand.
+- iOS runs outside the gate on ready pull requests and main pushes that change `apps/mobile/**`
+  or `.github/workflows/ios.yml`. It skips pull requests from forks and Dependabot.
+  It also runs nightly at 20:30 UTC and by hand. Only pull request updates cancel earlier runs.
+- On ready pull requests, the `check` gate requires `changes`, `lint-and-test`, `e2e_1` and `e2e_2`
+  to pass. It checks each shard separately, even after a rerun. Only `perf` and Android may skip,
+  and only when `changes` excludes that job.
+  The gate then checks the current title against Conventional Commits, even on a gate-only rerun.
+  Only `check` is required for merge.
 - On every push to `main`, including in forks, `deploy-web.yml` calls `check.yml` once.
   Deployment requires a successful `check` result and a run that has not been cancelled.
   Static checks, coverage, e2e and perf must pass. Deploy jobs use `queue: max` to preserve
   pending builds and run one at a time. On `main`, newer [web changes](DEPLOY.md#deploy-the-web)
   cause a notice and skip the upload. A newer docs-only commit permits the upload.
   Manual rollbacks from tags or other branches skip the comparison with `main` and log a notice.
-- The separate `pr-title` check runs when a pull request opens, reopens, changes title or becomes
-  ready for review, and on new commits to ready pull requests. Other edits and draft pushes skip
-  the job under a different name to preserve the previous result.
 
 ## Bundle size
 
@@ -244,7 +250,7 @@ Update the baseline only when the growth is necessary, or when a chunk is new, r
 ## Performance budgets
 
 `pnpm perf` runs `apps/e2e/perf/budgets.spec.ts` with `apps/e2e/playwright.perf.config.ts`.
-When `changes` selects `perf`, it can run alongside `e2e` and `lint-and-test`.
+When `changes` selects `perf`, it can run alongside `e2e_1`, `e2e_2` and `lint-and-test`.
 On ready pull requests, the `check` gate waits for the `perf` result.
 
 - It needs the local Supabase of the e2e suite (`supabase start --workdir apps/e2e`). The API is the same as in `pnpm e2e`: `CLAUDE_STUB=true` and no Claude key.
