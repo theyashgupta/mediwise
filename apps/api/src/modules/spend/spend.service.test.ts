@@ -1,13 +1,42 @@
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { log } from "../../middleware/logger.js";
 import { reportUsage, stepUsage, usageDifference } from "../extraction/index.js";
-import { insertLostUsage } from "./spend.repo.js";
-import { recordUsage, runPaidCall } from "./spend.service.js";
+import { insertLostUsage, listUserJobsLastDay } from "./spend.repo.js";
+import { isAtDailyCostLimit, recordUsage, runPaidCall } from "./spend.service.js";
 
-vi.mock("./spend.repo.js", () => ({ insertLostUsage: vi.fn() }));
+vi.mock("./spend.repo.js", () => ({ insertLostUsage: vi.fn(), listUserJobsLastDay: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(insertLostUsage).mockClear();
+  vi.mocked(listUserJobsLastDay).mockReset();
+});
+
+test.each([
+  { inputTokens: 0, limited: false },
+  { inputTokens: 1_000_000, limited: true },
+])(
+  "a retried daily cost read returns $limited for $inputTokens input tokens",
+  async ({ inputTokens, limited }) => {
+    vi.mocked(listUserJobsLastDay)
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce([{ usage: null, inputTokens, outputTokens: 0 }]);
+
+    await expect(isAtDailyCostLimit("owner", reportUsage(), "job")).resolves.toBe(limited);
+    expect(vi.mocked(listUserJobsLastDay).mock.calls).toEqual([
+      ["owner", "job"],
+      ["owner", "job"],
+    ]);
+  },
+);
+
+test("the second daily cost read error propagates without a third read", async () => {
+  const error = new Error("Still offline");
+  vi.mocked(listUserJobsLastDay)
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockRejectedValue(error);
+
+  await expect(isAtDailyCostLimit("owner", reportUsage())).rejects.toBe(error);
+  expect(listUserJobsLastDay).toHaveBeenCalledTimes(2);
 });
 
 test("a translation with only an unrecorded call writes a usage row with zero tokens", async () => {

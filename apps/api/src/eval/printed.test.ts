@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test, vi } from "vitest";
-import { pdfPageTexts } from "../lib/poppler.js";
+import { expect, onTestFinished, test, vi } from "vitest";
+import * as poppler from "../lib/poppler.js";
 import { extractReport, stepUsage } from "../modules/extraction/index.js";
-import { fixtures, readPrinted, samples, samplesFor, score } from "./printed.js";
+import { fixtures, pagesFor, readPrinted, samples, samplesFor, score } from "./printed.js";
 
 vi.mock("../lib/anthropic.js", () => ({
   anthropic: {
@@ -16,12 +16,39 @@ vi.mock("../lib/anthropic.js", () => ({
   },
 }));
 
+test("image input renders one PDF page at a time in page order", async () => {
+  const texts = vi.spyOn(poppler, "pdfPageTexts").mockResolvedValue(["A", "B", "C"]);
+  const header = vi.spyOn(poppler, "renderPdfHeader").mockResolvedValue(Buffer.from("header"));
+  let active = 0;
+  let peak = 0;
+  const render = vi.spyOn(poppler, "renderPdfPage").mockImplementation(async (_, index) => {
+    active++;
+    peak = Math.max(peak, active);
+    await Promise.resolve();
+    active--;
+    return Buffer.from([index]);
+  });
+  onTestFinished(() => {
+    texts.mockRestore();
+    header.mockRestore();
+    render.mockRestore();
+  });
+
+  const pages = await pagesFor("sample-2024", "image");
+
+  expect(peak).toBe(1);
+  expect(render.mock.calls.map(([, index]) => index)).toEqual([0, 1, 2]);
+  expect(pages).toEqual(
+    [0, 1, 2].map((index) => ({ mime: "image/jpeg", image: Buffer.from([index]) })),
+  );
+});
+
 test.each(samples)("%s matches the printed rows and golden count", async (sample) => {
   const truth = await readPrinted(sample);
   const golden = join(fixtures, "golden", sample);
   expect(truth.markers).toHaveLength(JSON.parse(await readFile(golden + ".json", "utf8")).total);
   const pdf = await readFile(golden + ".pdf");
-  const pages = await pdfPageTexts(pdf);
+  const pages = await poppler.pdfPageTexts(pdf);
   if (sample === "intl-uk-nhs-app-style") {
     expect(pages).toEqual([null, null, null]);
     const reviewed = await readFile(join(fixtures, "printed", sample + ".json"));
