@@ -22,14 +22,17 @@ export async function recordUsage(
   context = "spend",
 ) {
   const totals = usageTotals(usage);
-  const hasUnrecordedCalls = Object.values(usage).some((step) => step.unrecordedCalls);
-  if (!totals.inputTokens && !totals.outputTokens && !hasUnrecordedCalls) return;
+  const unrecordedCalls = Object.values(usage).reduce(
+    (sum, step) => sum + (step.unrecordedCalls ?? 0),
+    0,
+  );
+  if (!totals.inputTokens && !totals.outputTokens && !unrecordedCalls) return;
   try {
     const tokens = { usage: usageDifference(usage, null), ...totals };
     await repo.insertLostUsage(ownerUserId, tokens, translationOf);
   } catch (error) {
     log.error(
-      `${context} step=lost_usage input_tokens=${totals.inputTokens} output_tokens=${totals.outputTokens} error=${errorMessage(error)}`,
+      `${context} step=lost_usage input_tokens=${totals.inputTokens} output_tokens=${totals.outputTokens} unrecorded_calls=${unrecordedCalls} error=${errorMessage(error)}`,
     );
   }
 }

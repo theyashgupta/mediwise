@@ -1,4 +1,8 @@
-import Anthropic, { type APIConnectionError, type Middleware } from "@anthropic-ai/sdk";
+import Anthropic, {
+  type APIConnectionError,
+  type APIRequest,
+  type MiddlewareNext,
+} from "@anthropic-ai/sdk";
 import { env } from "../config/env.js";
 
 type MessagesClient = {
@@ -17,15 +21,12 @@ const neverSentCodes = new Set([
   "EHOSTUNREACH",
 ]);
 
+/** A failed connect, DNS lookup or refused connection proves that no request left, so a resend is safe. */
 function neverSent(error: unknown) {
   const cause = error instanceof Error ? error.cause : undefined;
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    "code" in cause &&
-    typeof cause.code === "string" &&
-    neverSentCodes.has(cause.code)
-  );
+  if (typeof cause !== "object" || cause === null) return false;
+  if ("syscall" in cause && cause.syscall === "connect") return true;
+  return "code" in cause && typeof cause.code === "string" && neverSentCodes.has(cause.code);
 }
 
 class ClaudeConnectTimeout extends Anthropic.APIConnectionTimeoutError {}
@@ -39,13 +40,20 @@ class ClaudeFetchFailed extends Error {
   }
 }
 
+/**
+ * Reserve spend when Claude may have processed a request without returning usage.
+ *
+ * @remarks
+ * Invalid headers can throw a TypeError before fetch. The SDK wraps a dropped response body
+ * in APIConnectionError.
+ */
 export function mayHaveBeenBilled(error: unknown) {
   if (error instanceof ClaudeConnectTimeout) return false;
   if (error instanceof Anthropic.APIConnectionError) return !neverSent(error.cause);
   if (error instanceof Anthropic.APIError) {
     return error.status !== undefined && uncertainStatuses.has(error.status);
   }
-  return !(error instanceof Anthropic.AnthropicError);
+  return !(error instanceof TypeError || error instanceof Anthropic.AnthropicError);
 }
 
 function isTimeoutOrAbort(error: unknown) {
@@ -55,7 +63,14 @@ function isTimeoutOrAbort(error: unknown) {
   );
 }
 
-const preventResend: Middleware = async (request, next) => {
+/**
+ * Avoid a second charge when the first request may have reached Claude.
+ *
+ * @remarks
+ * The SDK retries nested fetch errors and timeout messages. The wrapper hides both until
+ * the SDK finishes its retry decision.
+ */
+async function preventResend(request: APIRequest, next: MiddlewareNext) {
   let response: Response;
   try {
     response = await next(request);
@@ -80,10 +95,10 @@ const preventResend: Middleware = async (request, next) => {
     statusText: response.statusText,
     headers,
   });
-};
+}
 
 /**
- * Restore connection errors outside middleware because the SDK retries even a nested fetch error.
+ * Restore SDK connection errors after the retry decision.
  *
  * @remarks
  * The stub import is lazy, so production never loads the fixtures.

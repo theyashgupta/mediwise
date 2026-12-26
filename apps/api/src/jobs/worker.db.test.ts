@@ -255,7 +255,8 @@ test("an operator retry at the limit survives a budget pause and a worker retry"
     .update(jobs)
     .set({ updatedAt: sql`now() - interval '25 hours'` })
     .where(and(eq(jobs.userId, userId), eq(jobs.kind, "lost_usage")));
-  expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(cost, 8);
+  const allowance = spend.stepCostCents({ ...reportUsage().classify, unrecordedCalls: 1 });
+  expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(cost + allowance, 8);
   env.CLAUDE_MONTHLY_CAP_CENTS += cost;
 
   const next = randomUUID();

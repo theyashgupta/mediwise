@@ -195,7 +195,7 @@ test("a failed cost insert leaves the Hindi translation available", async () => 
   expect(errors).toHaveBeenCalledOnce();
   expect(errors).toHaveBeenCalledWith(
     expect.stringMatching(
-      /^spend step=lost_usage input_tokens=10000 output_tokens=0 error=.*: Offline$/s,
+      /^spend step=lost_usage input_tokens=10000 output_tokens=0 unrecorded_calls=0 error=.*: Offline$/s,
     ),
   );
   expect(create).toHaveBeenCalledOnce();

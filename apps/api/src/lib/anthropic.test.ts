@@ -7,10 +7,10 @@ const message = {
   content: [{ type: "text", text: "Hi" }],
 };
 
-async function setup() {
+async function setup(apiKey = "test-key") {
   vi.resetModules();
   vi.stubEnv("CLAUDE_STUB", "false");
-  vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  vi.stubEnv("ANTHROPIC_API_KEY", apiKey);
   const fetch = vi.fn<typeof globalThis.fetch>();
   vi.stubGlobal("fetch", fetch);
   const client = await import("./anthropic.js");
@@ -129,14 +129,21 @@ test("the Claude client retries a connection error and returns the message", asy
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-function fetchFailure(code: string) {
+function fetchFailure(code: string, syscall?: string) {
   const message = code === "UND_ERR_CONNECT_TIMEOUT" ? "Connect Timeout Error" : code;
-  const cause = Object.assign(new Error(message), { code });
+  const cause = Object.assign(new Error(message), { code, syscall });
   return new TypeError("fetch failed", { cause });
 }
 
 test.each([
   { kind: "bare fetch failure", error: new TypeError("fetch failed"), attempts: 1, billed: true },
+  { kind: "read ETIMEDOUT", error: fetchFailure("ETIMEDOUT", "read"), attempts: 1, billed: true },
+  ...["ETIMEDOUT", "EADDRNOTAVAIL", "ENETDOWN"].map((code) => ({
+    kind: `connect ${code}`,
+    error: fetchFailure(code, "connect"),
+    attempts: 3,
+    billed: false,
+  })),
   ...["ECONNRESET", "UND_ERR_SOCKET", "EPIPE", "UNKNOWN"].map((code) => ({
     kind: code,
     error: fetchFailure(code),
@@ -164,8 +171,11 @@ test.each([
   },
 );
 
-test("an SDK configuration error cannot have been billed", async () => {
-  const { Anthropic, expectBilling } = await setup();
-  const error = new Anthropic.AnthropicError("Invalid client configuration");
-  expectBilling(error, false);
+test("an invalid API key header fails before fetch and cannot have been billed", async () => {
+  const { create, fetch, expectBilling } = await setup("invalid\nkey");
+
+  const call = create();
+  await expect(call).rejects.toBeInstanceOf(TypeError);
+  expect(fetch).not.toHaveBeenCalled();
+  expectBilling(await call.catch((error: unknown) => error), false);
 });

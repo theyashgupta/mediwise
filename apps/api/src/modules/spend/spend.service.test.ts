@@ -1,4 +1,5 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { log } from "../../middleware/logger.js";
 import { reportUsage, stepUsage, usageDifference } from "../extraction/index.js";
 import { insertLostUsage } from "./spend.repo.js";
 import { recordUsage } from "./spend.service.js";
@@ -37,5 +38,20 @@ test("a stale attempt saves only its own unrecorded calls even without tokens", 
     "owner",
     { usage: expected, inputTokens: 0, outputTokens: 0 },
     undefined,
+  );
+});
+
+test("a failed usage write logs unrecorded calls across all steps", async () => {
+  const error = vi.spyOn(log, "error").mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  vi.mocked(insertLostUsage).mockRejectedValueOnce(new Error("Offline"));
+  const usage = reportUsage();
+  usage.classify.unrecordedCalls = 1;
+  usage.extract.unrecordedCalls = 2;
+
+  await recordUsage("owner", usage);
+
+  expect(error).toHaveBeenCalledWith(
+    "spend step=lost_usage input_tokens=0 output_tokens=0 unrecorded_calls=3 error=Offline",
   );
 });
