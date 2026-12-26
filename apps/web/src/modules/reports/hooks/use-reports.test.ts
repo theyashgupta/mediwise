@@ -2,10 +2,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { queryClient } from "@/config/query-client";
 import { fakeNetwork, resetApp, selfProfile } from "@/test/render-app";
-import { useAllReports } from "./use-reports";
+import { useAllReports, useReport } from "./use-reports";
 
 afterEach(resetApp);
 
@@ -144,4 +144,64 @@ test("invalidating reports requests page two again and keeps the newer answer", 
   rerender();
   expect(result.current.data).toEqual([first, updated]);
   expect(result.current.failed).toBe(false);
+});
+
+function watchReport() {
+  const report = { id: "00000000-0000-4000-8000-000000000123", status: "processing" };
+  const requests = fakeNetwork({ [`GET /reports/${report.id}`]: () => report });
+  renderHook(() => useReport(report.id), {
+    wrapper: ({ children }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
+  });
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  return { report, requests, advance };
+}
+
+test("a report polls every 500 ms until fetch ten, then every 3 seconds until done", async () => {
+  vi.useFakeTimers();
+  try {
+    const { report, requests, advance } = watchReport();
+    await advance(450);
+    expect(requests).toHaveLength(1);
+    await advance(100);
+    expect(requests).toHaveLength(2);
+    await advance(4_000);
+    expect(requests).toHaveLength(10);
+    await advance(2_900);
+    expect(requests).toHaveLength(10);
+    report.status = "done";
+    await advance(100);
+    expect(requests).toHaveLength(11);
+    await advance(3_000);
+    expect(requests).toHaveLength(11);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("retrying a failed report starts fast polling again", async () => {
+  vi.useFakeTimers();
+  try {
+    const { report, requests, advance } = watchReport();
+    await advance(4_550);
+    expect(requests).toHaveLength(10);
+    report.status = "failed";
+    await advance(3_000);
+    expect(requests).toHaveLength(11);
+    await advance(3_000);
+    expect(requests).toHaveLength(11);
+
+    report.status = "queued";
+    const retry = queryClient.invalidateQueries({ queryKey: ["reports"] });
+    await advance(450);
+    await retry;
+    expect(requests).toHaveLength(12);
+    await advance(100);
+    expect(requests).toHaveLength(13);
+  } finally {
+    vi.useRealTimers();
+  }
 });
