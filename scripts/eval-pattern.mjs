@@ -211,6 +211,10 @@ export function removeEvalFiles(cwd) {
   for (const path of [
     "scripts/eval-pattern.mjs",
     "scripts/eval-web.mjs",
+    "scripts/eval-static.mjs",
+    "scripts/eval-static-paths.mjs",
+    ".github/workflows/eval-static.yml",
+    "apps/api/eval-static.test.js",
     "apps/api/eval-pattern.test.js",
     "docs/architecture/backend-rearchitecture-plan.md",
     "docs/architecture/frontend-rearchitecture-plan.md",
@@ -263,21 +267,29 @@ export function score(id, base, files, passes, readSnapshot) {
   return checks(id, base, files, (cmd) => built && passes(cmd), readSnapshot);
 }
 
+export function clearMetadata(out, id) {
+  for (const file of readdirSync(out)) {
+    if (file.startsWith(id + "-") && /^\d+\.json$/.test(file.slice(id.length + 1))) {
+      rmSync(join(out, file), { force: true });
+    }
+  }
+}
+
 /**
  * Runs one session in a fresh worktree and scores it.
  *
  * @remarks
  * The worktree path is fixed, so the lab keeps one folder and one `node_modules` for all runs.
  */
-function attempt(commit, id, n, allowance, replay) {
+function attempt(commit, id, n, allowance, replay, out) {
   const cwd = workspace;
   const web = id in webTasks;
   const worktree = (...args) => execFileSync("git", ["worktree", ...args], { cwd: root });
   const git = (...args) =>
     execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
-  const out = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
-  mkdirSync(out, { recursive: true });
-  worktree("add", "--detach", cwd, webBases[id] ?? commit);
+  const metadata = join(out, `${id}-${n}.json`);
+  const revision = webBases[id] ?? commit;
+  worktree("add", "--detach", cwd, revision);
   try {
     removeEvalFiles(cwd);
     git("add", "-A");
@@ -291,19 +303,15 @@ function attempt(commit, id, n, allowance, replay) {
     const base = read();
     let child;
     if (replay) cpSync(join(replay, id), cwd, { recursive: true });
-    else {
-      child = session(cwd, web ? webTasks[id] : tasks[id], allowance);
-      writeFileSync(join(out, `${id}-${n}.jsonl`), child.stdout ?? "");
-    }
+    else child = session(cwd, web ? webTasks[id] : tasks[id], allowance);
+    writeFileSync(join(out, `${id}-${n}.jsonl`), child?.stdout ?? "");
     git("add", "-A");
     /** Git writes the file itself, because a trimmed diff is not a valid patch. */
     git("diff", "--cached", `--output=${join(out, `${id}-${n}.diff`)}`, tree);
     const result = child ? sessionResult(child) : { cost: 0, ok: true };
-    if (child) {
-      console.log("session:", { id, n, cost: result.cost, ok: result.ok, out });
-      if (keySource(child.stdout) !== "ANTHROPIC_API_KEY")
-        throw new Error("The session did not bill the API key.");
-    }
+    console.log("session:", { id, n, cost: result.cost, ok: result.ok, out });
+    if (child && keySource(child.stdout) !== "ANTHROPIC_API_KEY")
+      throw new Error("The session did not bill the API key.");
     const io = {
       passes,
       fetch,
@@ -325,10 +333,18 @@ function attempt(commit, id, n, allowance, replay) {
     const scores = web
       ? webChecks(id, base, read(), io)
       : score(id, base, read(), passes, readSnapshot);
+    if (result.ok) {
+      const passed = sessionPassed(result.ok, scores);
+      writeFileSync(metadata, JSON.stringify({ base: revision, passed }));
+    }
     return { ...result, scores };
   } finally {
     worktree("remove", "--force", cwd);
   }
+}
+
+function sessionPassed(ok, scores) {
+  return ok && Object.values(scores).every(Boolean);
 }
 
 export function evaluate(next, log, { ids = Object.keys(tasks), spent = 0, count = runs } = {}) {
@@ -340,7 +356,7 @@ export function evaluate(next, log, { ids = Object.keys(tasks), spent = 0, count
         if (allowance < budget(0)) break;
         const { cost, ok, scores } = next(id, allowance, n);
         spent += cost;
-        const passed = ok && Object.values(scores).every(Boolean);
+        const passed = sessionPassed(ok, scores);
         log({ id, n, cost, spent, ok, passed, scores });
         /** A session that the cap or an API error stopped measures nothing, so the eval is INVALID. */
         if (!ok) break;
@@ -380,7 +396,11 @@ function run() {
   }
   if (!values.replay && !process.env.ANTHROPIC_API_KEY)
     throw new Error("Set ANTHROPIC_API_KEY. Stopping.");
-  const next = (id, allowance, n) => attempt(commit, id, n, allowance, values.replay);
+  const folder = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
+  const out = values.replay ? join(folder, "replay") : folder;
+  mkdirSync(out, { recursive: true });
+  for (const id of ids) clearMetadata(out, id);
+  const next = (id, allowance, n) => attempt(commit, id, n, allowance, values.replay, out);
   const options = { ids, spent, count: values.replay ? 1 : runs };
   if (!evaluate(next, console.log, options) && !values.replay) process.exitCode = 1;
 }

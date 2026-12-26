@@ -37,6 +37,7 @@ Each check is a command or a fixed text test on the files of the worktree. A che
 
 The runner is `scripts/eval-pattern.mjs` with the flag `--web`. The checks are in `scripts/eval-web.mjs`.
 The score uses vitest and file checks only. Static checks run only in GitHub CI, so the score marks them `NOT SCORED`.
+The [static score](static-score.md) adds one GitHub CI result per diff.
 
 - `NOT SCORED`: C1, C6, C12 and the typecheck part of C13. WL2 and WL4 are ESLint rules, so C6 has no score.
 - C3: the runner updates the inline snapshots. The only new lines are the entries of `/report-dates`.

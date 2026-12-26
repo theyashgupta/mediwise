@@ -60,6 +60,7 @@ In Supabase, add `me.theyashgupta.mediwise.test://auth/callback**` to the redire
 
 ## Render free: sleep and wake
 
+- Render gives each workspace 750 free instance hours each month. That covers only 1 service that stays awake all month. If the workspace uses all the hours, Render suspends its free web services until the next month.
 - Render stops a free web service after 15 minutes with no incoming request.
 - The next request wakes it. That first request can take up to a minute. The web waits for the answer. Render can refuse the wake (see below).
 - The job worker sleeps with the API. A report upload wakes the API, and the web asks for the report status while it waits, so the API stays awake until the report is done.
@@ -94,17 +95,28 @@ This rule applies to each check by a person or an agent.
 3. If the answer is 429 with `hibernate-rate-limited`, or a page with `cf-mitigated: challenge`, stop the requests and use the fix above.
 4. If the request times out, do not send it again. A timeout does not prove that Render refused the wake. Find the cause in the Render logs. If they show no cause, use the fix above.
 
-`scripts/smoke.sh` and the Keep-alive workflow do not follow this rule yet. Each sends more than 1 request to the API, and `curl` retries a 429. Do not run them by hand while Render refuses to wake the API.
+`scripts/smoke.sh` sends 1 wake request to the API. The Keep-alive workflow sends 1 to the API and 1 to the CMS. A refused wake gets no retry.
 
 ## Keep the free projects awake
 
-The Supabase free plan pauses a project after about one week with no database request. `.github/workflows/keep-alive.yml` runs every day at 05:17 and 17:47 UTC, and on demand (Actions, Keep-alive, Run workflow).
+The Supabase free plan pauses a project after about one week with no database request. The cron entries in `.github/workflows/keep-alive.yml` specify 05:17 and 17:47 UTC each day. To start a run manually, select **Actions > Keep-alive > Run workflow**.
 
-- It sends `GET <project URL>/storage/v1/bucket` with the anon key to `mediwise-prod` (secrets `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and to `mediwise-dev` (secrets `DEV_SUPABASE_URL`, `DEV_SUPABASE_ANON_KEY`). Storage runs a select on `storage.buckets` and returns 200 with an empty list. The REST tables are not used: the anon role has no grant on them, so PostgREST returns 401.
-- It sends `GET https://cms.mediwise.theyashgupta.me/api/content/export?locale=en` (90 s limit, this also queries schema `cms`) and `GET https://mediwise-api-ij2v.onrender.com/health`.
-- Each call uses `curl --fail --retry 3`. A Supabase call that does not return 200 fails the job, and GitHub sends an email to the owner. A CMS or API failure shows only as a warning.
-- The job summary has one line for each target.
-- GitHub disables a scheduled workflow after 60 days with no repository activity. The last step runs `gh workflow enable` for `keep-alive.yml` and `supply-chain-scan.yml`, and this resets the 60-day count. It runs also when a ping fails.
+[GitHub can delay a scheduled run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) when its load is high. Do not expect the exact start time. We measured these start times from 2026-12-16 to 2026-12-25.
+
+- Morning runs started between 10:47 and 15:59 UTC.
+- Evening runs started between 20:34 and 23:49 UTC.
+
+The job summary shows 1 line per target.
+
+- **Supabase**. The workflow sends `GET <project URL>/storage/v1/bucket` with the anon key to each project. For `mediwise-prod`, it uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. For `mediwise-dev`, it uses `DEV_SUPABASE_URL` and `DEV_SUPABASE_ANON_KEY`. Each request uses `curl --fail --retry 3` with a 30-second timeout per attempt. If either project fails to return 200, the job fails.
+- **CMS export**. The workflow sends 1 request to `GET https://cms.mediwise.theyashgupta.me/api/content/export?locale=en`. This request also queries the `cms` schema. A CMS failure gives a warning.
+- **API reads**. The workflow sends 1 request to `GET https://mediwise-api-ij2v.onrender.com/health/reads`. An API failure fails the job.
+
+Supabase Storage queries `storage.buckets` and returns 200 with an empty list. The anon role has no grant on the REST tables, so PostgREST returns 401 for those tables.
+
+For each Render service, the workflow waits up to 120 seconds. The workflow never retries either Render request.
+
+GitHub disables a scheduled workflow after 60 days with no repository activity. The last step runs `gh workflow enable` for `keep-alive.yml` and `supply-chain-scan.yml`. This resets the 60-day count even when a request fails.
 
 To check it, open the Actions tab, select Keep-alive and read the summary of the last run.
 
@@ -367,7 +379,15 @@ The emails say "The link expires after 1 hour", so `otp_expiry` stays `3600`. Bo
 
 ## Smoke test
 
-`scripts/smoke.sh` checks: `/health` (it waits up to 2 minutes for Render to wake), CORS for the web origin, the SPA rewrite, the `noindex` header on `/share/*`, the public share route (`GET /share/:token` answers 404 without sign-in, not 401), sign in through Supabase, `GET /me`, create a profile, list its reports, download its CSV (`GET /profiles/:id/export.csv` starts with the BOM and the header row), delete the profile. It needs `curl` and `jq`.
+`scripts/smoke.sh` needs `curl` and `jq`. It sends 1 `GET /health` request to wake the API. It waits up to 120 seconds and never retries the wake request.
+
+After the API returns 200 with `status` set to `ok`, the script continues.
+
+1. If you set `WEB_URL`, it checks CORS with another `GET /health` request. It also checks the SPA rewrite and the `noindex` header on `/share/*`.
+2. It checks that `GET /share/:token` returns 404 for an unknown token without sign-in.
+3. It signs in through Supabase and checks `GET /me`.
+4. It creates a profile, lists its reports and downloads its CSV file. It checks that `GET /profiles/:id/export.csv` starts with the BOM and the first column name.
+5. It deletes the profile.
 
 ```sh
 API_URL=https://mediwise-api-ij2v.onrender.com \

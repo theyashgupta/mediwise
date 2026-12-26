@@ -29,27 +29,49 @@ jobs:
           DEV_KEY: ${{ secrets.DEV_SUPABASE_ANON_KEY }}
         run: |
           failed=0
-          ping() {
-            local name=$1 must=$2 max=$3 url=$4 key=${5:-} code
-            local args=(--silent --output /dev/null --write-out '%{http_code}' --fail --retry 3 --max-time "$max")
+          headers_file=$(mktemp)
+          trap 'rm -f "$headers_file"' EXIT
+          supabase() {
+            local name=$1 url=$2 key=$3 code
+            local args=(--silent --output /dev/null --write-out '%{http_code}' --fail --retry 3 --max-time 30)
             if [ -n "$key" ]; then args+=(--header "apikey: $key" --header "Authorization: Bearer $key"); fi
             code=$(curl "${args[@]}" "$url") || true
             if [ "$code" = 200 ]; then
               echo "- $name: 200" >> "$GITHUB_STEP_SUMMARY"
-            elif [ "$must" = yes ]; then
+            else
               echo "::error::$name answered ${code:-no response}"
               echo "- $name: FAILED (${code:-no response})" >> "$GITHUB_STEP_SUMMARY"
               failed=1
-            else
-              echo "::warning::$name answered ${code:-no response}"
-              echo "- $name: warning (${code:-no response})" >> "$GITHUB_STEP_SUMMARY"
             fi
           }
-          ping "mediwise-prod" yes 30 "$PROD_URL/storage/v1/bucket" "$PROD_KEY"
-          ping "mediwise-dev" yes 30 "$DEV_URL/storage/v1/bucket" "$DEV_KEY"
-          ping "CMS export" no 90 "https://cms.mediwise.theyashgupta.me/api/content/export?locale=en"
-          ping "API health" no 90 "https://mediwise-api-ij2v.onrender.com/health"
-          ping "API reads" yes 90 "https://mediwise-api-ij2v.onrender.com/health/reads"
+          render() {
+            local name=$1 level=$2 url=$3 code message error=0
+            local guide='Do not send the request again. See docs/DEPLOY.md, "Render free: sleep and wake".'
+            code=$(curl -q -s --max-time 120 -D "$headers_file" \
+              -o /dev/null -w '%{http_code}' "$url") || error=$?
+            if [ "$error" = 28 ]; then
+              message="Request timed out. Find the cause in the Render logs. $guide"
+            elif [ "$error" != 0 ]; then
+              message="No answer (curl error $error)."
+            elif [ "$code" = 429 ] && grep -Eiq '^x-render-routing:[[:space:]]*hibernate-rate-limited[[:space:]]*$' "$headers_file"; then
+              message="Render refused the wake (HTTP 429). $guide"
+            elif grep -Eiq '^cf-mitigated:[[:space:]]*challenge[[:space:]]*$' "$headers_file"; then
+              message="Cloudflare challenge page. $guide"
+            elif [ "$code" != 200 ]; then
+              message="HTTP $code"
+            else
+              message=200
+            fi
+            if [ "$message" != 200 ]; then
+              echo "::$level::$name: $message"
+              if [ "$level" = error ]; then failed=1; fi
+            fi
+            echo "- $name: $message" >> "$GITHUB_STEP_SUMMARY"
+          }
+          supabase "mediwise-prod" "$PROD_URL/storage/v1/bucket" "$PROD_KEY"
+          supabase "mediwise-dev" "$DEV_URL/storage/v1/bucket" "$DEV_KEY"
+          render "CMS export" warning "https://cms.mediwise.theyashgupta.me/api/content/export?locale=en"
+          render "API reads" error "https://mediwise-api-ij2v.onrender.com/health/reads"
           exit "$failed"
 
       # Enabling a workflow resets its 60-day inactivity timer, so no dummy commit is needed.
