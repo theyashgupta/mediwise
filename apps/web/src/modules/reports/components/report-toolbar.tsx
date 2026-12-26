@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { useAfterMenuClose } from "@/common/hooks/use-after-menu-close";
 import { useT } from "@/common/hooks/use-locale";
 import { GlassButton } from "@/common/components/surface/glass";
 import { IconAction } from "@/common/components/icon-action";
@@ -47,6 +48,7 @@ export function ReportToolbar({
   onDelete,
 }: ReportToolbarProps) {
   const t = useT();
+  const deleteReport = useAfterMenuClose(onDelete);
   const { header, status } = detail;
   const description = [
     (header.titleEdited || !header.title) && formatReportDate(header.collectedAt, detail.createdAt),
@@ -87,7 +89,7 @@ export function ReportToolbar({
           align="end"
           className="w-auto"
           onCloseAutoFocus={(event) => {
-            if (!focusTitleRef.current) return;
+            if (!focusTitleRef.current) return deleteReport.onCloseAutoFocus();
             focusTitleRef.current = false;
             event.preventDefault();
             document.getElementById("report-title")?.focus();
@@ -109,7 +111,7 @@ export function ReportToolbar({
               variant="destructive"
               className="min-h-11 md:min-h-8"
               data-testid="report-delete"
-              onSelect={onDelete}
+              onSelect={deleteReport.onSelect}
             >
               <Trash2 aria-hidden />
               {t.report.delete}
