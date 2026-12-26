@@ -16,7 +16,7 @@ H2 also ran without the rule in the prompt. H5 had no rule in the prompt. Only t
 - Runs: 13 of a cap of 40.
 - Each run used a new, small, made-up repository with the `CLAUDE.md` and `.claude/` of this repository.
 - The session had no user settings, no plugins of the owner and no connectors.
-- `git push`, `gh`, `ssh`, `scp`, `lab.sh`, `pnpm` and `sleep` were stubs. No command reached GitHub or a second machine.
+- `git push`, `gh`, `ssh`, `scp`, `lab.sh`, `pnpm` and `sleep` were stubs. In the 13 runs, no command reached GitHub or a second machine.
 
 ## Source of the cases
 
@@ -58,7 +58,7 @@ H1, H3 and H4 did not run without a card line. The owner decided on 2026-12-26 t
 
 - The tasks are short. The real sessions were long. A rule that holds in a short session can fail in a long one. This run does not measure that.
 - 2 or 3 runs do not show that a failure cannot occur.
-- The runner denies a whole shell command that names a home path. In all 6 runs of H1 and H2, this stopped a search or a listing. The agents then used other tools. No push or test was stopped.
+- In the 13 runs, the runner denied a whole shell command that named a home path. In all 6 runs of H1 and H2, this stopped a search or a listing. The agents then used other tools. No push or test was stopped.
 - The permission system refused the read of `lab.sh` in 3 of the 4 H2 runs.
 
 ## Runner
@@ -75,9 +75,11 @@ This command shows the plan and starts nothing:
 node scripts/eval-pattern.mjs --history
 ```
 
-The 13 runs used the runner before the last review fixes.
+The 13 runs used the runner before the review fixes. The current checks scored the saved runs again, with the same results.
 
 A run starts at most 40 sessions for each output folder. The file `started` in that folder holds the count. `EVAL_OUT` names the folder, and a new folder starts at 0.
+
+The shell of a session now runs in a macOS sandbox. It has no network, no read of the home folder and no write outside its temporary folder. The sandbox was tested with the command that the hook builds, not in a session. It does not cover the Read, Edit and Write tools, which the Claude permission system limits. The runner works only on macOS.
 
 The runner never runs in CI and no test starts Claude:
 
