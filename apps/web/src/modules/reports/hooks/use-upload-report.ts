@@ -14,7 +14,7 @@ async function deleteDraft(id: string) {
     await Promise.race([
       deleteReport(id),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Draft deletion timed out")), 10_000);
+        timer = setTimeout(reject, 10_000);
       }),
     ]);
   } catch (error) {
