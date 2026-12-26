@@ -775,8 +775,11 @@ test.each(["failed", "draft"] as const)(
   async (status) => {
     const { userId, reportId } = await fixture();
     await db.update(reports).set({ status }).where(eq(reports.id, reportId));
-    const enqueue = status === "failed" ? requeueFailedReport : queueDraftReport;
-    await race(userId, () => enqueue(userId, reportId));
+    await race(userId, () =>
+      status === "failed"
+        ? requeueFailedReport(userId, reportId, () => {})
+        : queueDraftReport(userId, reportId),
+    );
     expect(await db.$count(jobs, eq(jobs.userId, userId))).toBe(0);
     const [report] = await db
       .select({ status: reports.status })

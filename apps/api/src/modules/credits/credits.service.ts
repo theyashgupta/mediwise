@@ -29,7 +29,6 @@ export function assertCanAddReport(usage: CreditUsage) {
   }
 }
 
-/** A refunded read still counts because Claude was already paid. */
 export function assertCanRetryReport(uploads: number, waiting: number) {
   if (uploads + waiting >= dailyReadLimitForRetry) {
     throw new AppError(

@@ -214,9 +214,9 @@ const store = vi.hoisted(() => {
         id: string,
         check: (uploads: number, waiting: number) => void,
       ) => {
-        check(credits.get(owner)?.readsToday ?? 0, waiting(owner));
         const report = find(owner, id);
         if (report?.status !== "failed") return;
+        check(credits.get(owner)?.readsToday ?? 0, waiting(owner));
         report.status = "queued";
         jobs.push(id);
       },

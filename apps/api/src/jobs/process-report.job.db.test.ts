@@ -18,8 +18,10 @@ import * as storage from "../lib/storage.js";
 import type { AuthEnv } from "../middleware/auth.js";
 import { giveConsents } from "../modules/consents/index.js";
 import { findBalance } from "../modules/credits/credits.repo.js";
+import { assertCanRetryReport } from "../modules/credits/index.js";
 import { reportUsage } from "../modules/extraction/index.js";
 import { reportsRoutes } from "../modules/reports/index.js";
+import { requeueFailedReport } from "../modules/reports/reports.repo.js";
 import { failProcessReport, handleProcessReport } from "./process-report.job.js";
 
 const createMessage = vi.hoisted(() => vi.fn());
@@ -187,6 +189,20 @@ test("only one parallel retry can queue the last read before it is debited", asy
   expect(await account.jobIds()).toHaveLength(1);
   await account.runQueuedReads();
   expect(createMessage).toHaveBeenCalledTimes(1);
+});
+
+test("requeuing an already queued report at the limit succeeds without adding a job", async () => {
+  const account = await retryAccount();
+  const id = await account.failedReport();
+  expect((await account.retry(id)).status).toBe(200);
+  await account.seedRefundedReads(10);
+  const before = await account.jobIds();
+  expect(before).toHaveLength(1);
+
+  await expect(
+    requeueFailedReport(account.userId, id, assertCanRetryReport),
+  ).resolves.toBeUndefined();
+  expect(await account.jobIds()).toEqual(before);
 });
 
 test("a debit older than one day leaves the tenth read available for a retry", async () => {

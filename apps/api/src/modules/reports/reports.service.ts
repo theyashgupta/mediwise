@@ -611,12 +611,17 @@ export async function backfillReportTitles() {
   return ids.length;
 }
 
-export async function retryReport(userId: string, id: string, locale: TextLocale = "en") {
+export async function retryReport(
+  userId: string,
+  id: string,
+  locale: TextLocale = "en",
+  check = assertCanRetryReport,
+) {
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
   await assertHealthDataConsent(userId);
-  await repo.requeueFailedReport(userId, id, assertCanRetryReport);
+  await repo.requeueFailedReport(userId, id, check);
   return getReport(userId, id, locale);
 }
 

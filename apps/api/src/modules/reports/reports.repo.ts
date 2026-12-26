@@ -566,13 +566,13 @@ export async function requeueFailedReport(
       ),
     );
     const { waiting } = await findCreditUsage(ownerUserId, tx);
-    check(uploads, waiting);
     const updated = await tx
       .update(reports)
       .set({ status: "queued", error: null })
       .where(and(eq(reports.id, id), eq(reports.status, "failed"), ownedBy(ownerUserId)))
       .returning({ id: reports.id });
     if (updated.length === 0) return;
+    check(uploads, waiting);
     await tx.delete(jobs).where(unfinishedJobsOf([id]));
     await tx.insert(jobs).values({
       kind: "process_report",
