@@ -7,6 +7,8 @@ import { db } from "../../db/client.js";
 import { creditsLedger, jobs, profiles, reportFiles, reports } from "../../db/schema.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { giveConsents } from "../consents/index.js";
+import { chargeReport } from "../credits/index.js";
+import { failReport } from "./process-report.service.js";
 import { reportsRoutes } from "./reports.routes.js";
 
 const list = vi.hoisted(() => vi.fn());
@@ -21,31 +23,19 @@ vi.mock("../../lib/storage.js", () => ({
 
 const objects = [{ name: "0.pdf", metadata: { size: 1 } }];
 
-async function draft(minutes: 0 | 59 | 61) {
+async function uploadAccount(credits: number) {
   const userId = randomUUID();
   const profileId = randomUUID();
-  const id = randomUUID();
   await giveConsents(userId, ["health_data"]);
-  await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
+  if (credits > 0) {
+    await db.insert(creditsLedger).values({ userId, reason: "grant", delta: credits });
+  }
   await db.insert(profiles).values({
     id: profileId,
     ownerUserId: userId,
     name: "Test",
     relation: "self",
     ancestry: "unknown",
-  });
-  await db.insert(reports).values({
-    id,
-    profileId,
-    sourceKind: "pdf",
-    status: "draft",
-    createdAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
-  });
-  await db.insert(reportFiles).values({
-    reportId: id,
-    storagePath: `${userId}/${id}/0.pdf`,
-    mime: "application/pdf",
-    size: 1,
   });
   list.mockReset().mockResolvedValue(objects);
   onTestFinished(async () => {
@@ -61,7 +51,15 @@ async function draft(minutes: 0 | 59 | 61) {
     .onError(handleError);
 
   return {
-    id,
+    userId,
+    profileId,
+    app,
+    rows: () =>
+      db
+        .select({ id: reports.id, status: reports.status })
+        .from(reports)
+        .where(eq(reports.profileId, profileId))
+        .orderBy(reports.id),
     create: () =>
       app.request("/reports", {
         method: "POST",
@@ -71,6 +69,29 @@ async function draft(minutes: 0 | 59 | 61) {
           files: [{ name: "report.pdf", mime: "application/pdf", size: 1 }],
         }),
       }),
+  };
+}
+
+async function draft(minutes: 0 | 59 | 61) {
+  const upload = await uploadAccount(1);
+  const { userId, profileId, app } = upload;
+  const id = randomUUID();
+  await db.insert(reports).values({
+    id,
+    profileId,
+    sourceKind: "pdf",
+    status: "draft",
+    createdAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
+  });
+  await db.insert(reportFiles).values({
+    reportId: id,
+    storagePath: `${userId}/${id}/0.pdf`,
+    mime: "application/pdf",
+    size: 1,
+  });
+  return {
+    ...upload,
+    id,
     remove: () => app.request(`/reports/${id}`, { method: "DELETE" }),
     confirm: () => app.request(`/reports/${id}/uploaded`, { method: "POST" }),
     ledger: () => db.select().from(creditsLedger).where(eq(creditsLedger.userId, userId)),
@@ -82,6 +103,53 @@ async function draft(minutes: 0 | 59 | 61) {
         .where(eq(reports.id, id)),
   };
 }
+
+test("POST /reports creates five drafts and rejects the sixth without writing a row", async () => {
+  const upload = await uploadAccount(6);
+  for (let i = 0; i < 5; i++) {
+    expect((await upload.create()).status).toBe(201);
+  }
+  const before = await upload.rows();
+  expect(before).toHaveLength(5);
+  for (const row of before) expect(row.status).toBe("draft");
+  expect((await upload.create()).status).toBe(429);
+  expect(await upload.rows()).toEqual(before);
+});
+
+test("POST /reports returns 402 without creating a draft when there are no credits", async () => {
+  const upload = await uploadAccount(0);
+  expect((await upload.create()).status).toBe(402);
+  expect(await upload.rows()).toEqual([]);
+});
+
+test("two parallel uploads with one free credit create only one draft", async () => {
+  const upload = await uploadAccount(1);
+  const responses = await Promise.all([upload.create(), upload.create()]);
+  expect(responses.map((response) => response.status).toSorted()).toEqual([201, 402]);
+  expect(await upload.rows()).toMatchObject([{ status: "draft" }]);
+});
+
+test("a failed and retried upload leaves room for four more reports today", async () => {
+  const upload = await uploadAccount(6);
+  expect((await upload.create()).status).toBe(201);
+  const [report] = await upload.rows();
+  const id = report!.id;
+  const path = `/reports/${id}`;
+  expect((await upload.app.request(`${path}/uploaded`, { method: "POST" })).status).toBe(200);
+  await chargeReport(id, "job");
+  await failReport(id, new Error("Read failed"));
+  const retry = await upload.app.request(`${path}/retry`, { method: "POST" });
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toMatchObject({ id, status: "queued" });
+
+  for (let i = 0; i < 4; i++) {
+    expect((await upload.create()).status).toBe(201);
+  }
+  const before = await upload.rows();
+  expect(before).toHaveLength(5);
+  expect((await upload.create()).status).toBe(429);
+  expect(await upload.rows()).toEqual(before);
+});
 
 test("a fresh draft holds the only credit until deletion without changing the ledger", async () => {
   const upload = await draft(0);
