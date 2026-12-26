@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
+import { createListeners } from "@/common/utils/listeners";
 import { tryStorage } from "@/common/utils/try-storage";
 
 export type Theme = "light" | "dark" | "system";
 
 const storageKey = "theme";
 const themeColors = { light: "#FBFAF7", dark: "#181715" };
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 let current: Theme | undefined;
 
 /**
@@ -15,12 +16,8 @@ let current: Theme | undefined;
  * Storage can throw in private windows, so a failure means "system".
  */
 function readTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(storageKey);
-    return stored === "light" || stored === "dark" ? stored : "system";
-  } catch {
-    return "system";
-  }
+  const stored = tryStorage(() => localStorage.getItem(storageKey), null);
+  return stored === "light" || stored === "dark" ? stored : "system";
 }
 
 /**
@@ -49,16 +46,10 @@ function setTheme(theme: Theme) {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
   applyThemeColor(theme);
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
 export function useTheme() {
-  const theme = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => (current ??= readTheme()),
-  );
+  const theme = useSyncExternalStore(subscribe, () => (current ??= readTheme()));
   return { theme, setTheme };
 }
