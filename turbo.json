@@ -33,6 +33,7 @@
         "$TURBO_ROOT$/docs/review/hindi-catalog.md",
         "$TURBO_ROOT$/scripts/comment-ratchet.mjs",
         "$TURBO_ROOT$/scripts/eval-pattern.mjs",
+        "$TURBO_ROOT$/scripts/eval-history.mjs",
         "$TURBO_ROOT$/scripts/eval-static.mjs",
         "$TURBO_ROOT$/scripts/eval-static-paths.mjs",
         "$TURBO_ROOT$/.github/workflows/eval-static.yml",
