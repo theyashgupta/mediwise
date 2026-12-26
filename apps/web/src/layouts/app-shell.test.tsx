@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { router } from "@/app/router";
 import { queryClient } from "@/config/query-client";
 import { messages } from "@/config/messages";
+import { formatCount } from "@/config/messages/locales";
 import {
   familyNetwork,
   fakeNetwork,
@@ -89,7 +90,7 @@ describe.each(["en", "hi"] as const)("the shell in %s", (locale) => {
     expect(within(menu).getByTestId("menu-settings").getAttribute("href")).toBe("/settings");
     const credits = within(menu).getByTestId("menu-credits");
     expect(credits.getAttribute("href")).toBe("/credits");
-    expect(credits.textContent).toContain(t.credits.left(me.credits));
+    expect(credits.textContent).toBe(`${t.shell.pages.credits}${formatCount(locale, me.credits)}`);
     expect(within(menu).getByTestId("menu-theme").textContent).toContain(t.me.menu.theme);
     expect(within(menu).getByText(me.email)).toBeTruthy();
     expect(within(menu).getByTestId("sign-out").textContent).toBe(t.me.menu.signOut);

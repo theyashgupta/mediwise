@@ -10,6 +10,13 @@ test("a problem body becomes its title and detail", async () => {
   expect(error.message).toBe("Conflict. Try again.");
 });
 
+test("a Hindi title and detail have only a space after the danda", async () => {
+  const error = await problemError(
+    response(401, { title: "साइन इन ज़रूरी है।", detail: "आगे बढ़ने के लिए साइन इन करें।" }),
+  );
+  expect(error.message).toBe("साइन इन ज़रूरी है। आगे बढ़ने के लिए साइन इन करें।");
+});
+
 test("a server error shows a plain message instead of the API title", async () => {
   const error = await problemError(response(500, { title: "Internal Server Error" }));
   expect(error.message).toBe("We could not complete this request. Try again in a few minutes.");
