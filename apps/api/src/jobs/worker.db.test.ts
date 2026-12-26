@@ -18,6 +18,7 @@ import { forgetUserKey } from "../db/user-keys.js";
 import * as storage from "../lib/storage.js";
 import { log } from "../middleware/logger.js";
 import { findBalance } from "../modules/credits/credits.repo.js";
+import { assertCanRetryReport } from "../modules/credits/index.js";
 import { reportUsage, usageTotals } from "../modules/extraction/index.js";
 import { deleteMe } from "../modules/me/me.service.js";
 import { deleteProfile } from "../modules/profiles/profiles.repo.js";
@@ -464,7 +465,7 @@ test("a stale attempt of a failed job cannot refund a deleted successful retry",
   expect(failed).toMatchObject({ status: "failed", attempts: 2 });
   expect(await findBalance(film.userId)).toBe(1);
 
-  await reportsRepo.requeueFailedReport(film.userId, film.reportId);
+  await reportsRepo.requeueFailedReport(film.userId, film.reportId, assertCanRetryReport);
   await startWorker().stop();
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
   expect(rows.find((row) => row.id !== film.id)).toMatchObject({ status: "done", attempts: 1 });
