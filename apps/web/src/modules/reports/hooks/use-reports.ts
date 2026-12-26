@@ -1,6 +1,24 @@
-import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 import { getReport, getReports } from "../api";
 import { inProgress } from "../config/status";
+import type { ReportSummary } from "../types";
+
+async function invalidateIfReportFinished(
+  client: QueryClient,
+  previous: ReportSummary[] | undefined,
+  current: ReportSummary[],
+) {
+  if (!previous) return;
+  const pending = new Set(previous.filter((row) => inProgress(row.status)).map((row) => row.id));
+  if (current.some((row) => pending.has(row.id) && !inProgress(row.status))) {
+    await client.invalidateQueries({ refetchType: "none" });
+  }
+}
 
 /**
  * Pages through one profile's reports, newest first.
@@ -14,14 +32,11 @@ export function useReports(profileId: string | undefined) {
     queryFn: async ({ client, queryKey, pageParam }) => {
       const page = await getReports(profileId ?? "", pageParam);
       const cached = client.getQueryData<InfiniteData<typeof page>>(queryKey);
-      const finished = cached?.pages.some(({ items }) =>
-        items.some(
-          (old) =>
-            inProgress(old.status) &&
-            page.items.some((row) => row.id === old.id && !inProgress(row.status)),
-        ),
+      await invalidateIfReportFinished(
+        client,
+        cached?.pages.flatMap((old) => old.items),
+        page.items,
       );
-      if (finished) await client.invalidateQueries({ refetchType: "none" });
       return page;
     },
     initialPageParam: undefined as string | undefined,
@@ -37,7 +52,7 @@ export function useReports(profileId: string | undefined) {
 export function useAllReports(profileId: string | undefined) {
   return useQuery({
     queryKey: ["reports", "list", profileId, "all"],
-    queryFn: async () => {
+    queryFn: async ({ client, queryKey }) => {
       if (!profileId) return [];
       let page = await getReports(profileId);
       const items = [...page.items];
@@ -45,6 +60,8 @@ export function useAllReports(profileId: string | undefined) {
         page = await getReports(profileId, page.nextCursor);
         items.push(...page.items);
       }
+      const cached = client.getQueryData<ReportSummary[]>(queryKey);
+      await invalidateIfReportFinished(client, cached, items);
       return items;
     },
     enabled: Boolean(profileId),
