@@ -90,6 +90,12 @@ test.each(["?host=", "?%68ost="])(
   },
 );
 
+test("Drizzle enforces TLS when a raw @ in the password makes the host ambiguous", () => {
+  const credentials = drizzleCredentials("postgres://u:p@localhost,127.0.0.1:x@db.example.com/t");
+  expect(credentials).not.toHaveProperty("url");
+  expect(["require", "verify-full"]).toContain(credentials.ssl);
+});
+
 test("Drizzle uses decoded credentials and requires TLS for a remote database", () => {
   const url = "postgres://test%40example.com:p%2Fss%3Aword@db.example.com:6543/test";
   expect(drizzleCredentials(url)).toStrictEqual({
@@ -123,6 +129,9 @@ test.each([
   ["?%73slmode=require", undefined, "verify-full"],
   ["?sslnegotiation=direct", undefined, "verify-full"],
   ["?sslrootcert=system", undefined, "verify-full"],
+  ["?application_name=a?b&sslmode=verify-full", undefined, "verify-full"],
+  [`?sslcert=${file}`, undefined, "verify-full"],
+  [`?sslkey=${file}`, undefined, "verify-full"],
   ["", "prefer", "verify-full"],
   ["", "require", "verify-full"],
   ["", "verify-ca", "verify-full"],

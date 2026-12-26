@@ -32,11 +32,18 @@ export function connect(url: string, options?: Parameters<typeof postgres>[1]) {
 }
 
 function migrateSsl(url: string, pgSslMode?: string): "require" | "verify-full" | { ca: string } {
-  const params = new Map(new URLSearchParams(url.split("?")[1]));
+  const params = new Map(new URLSearchParams(url.split("?").slice(1).join("?")));
   const rootCert = params.get("sslrootcert");
   if (rootCert && rootCert !== "system") return { ca: readFileSync(rootCert, "utf8") };
 
-  const mode = params.get("sslmode") || params.get("ssl") || rootCert || pgSslMode || "";
+  const mode =
+    params.get("sslmode") ||
+    params.get("ssl") ||
+    rootCert ||
+    params.get("sslcert") ||
+    params.get("sslkey") ||
+    pgSslMode ||
+    "";
   const unverified = ["", "disable", "false", "0", "no-verify"].includes(mode);
   return unverified && params.get("sslnegotiation") !== "direct" ? "require" : "verify-full";
 }
@@ -45,7 +52,7 @@ export function drizzleCredentials(url: string, pgSslMode?: string) {
   if (!url) return { url };
 
   const { host, port, user, pass, database, connection } = postgres(url).options;
-  if (isLocal(host) && !("host" in connection)) return { url };
+  if (isLocal(host) && !("host" in connection) && url.split("@").length <= 2) return { url };
 
   return {
     host: host[0]!,
