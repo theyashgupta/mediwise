@@ -1,6 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { ReadStoppedError } from "../../common/errors.js";
+import { log } from "../../middleware/logger.js";
 import { reportUsage } from "../extraction/index.js";
 import { processReport, readReport } from "./process-report.service.js";
 
@@ -149,6 +151,8 @@ const files = vi.hoisted(() => ({
   }[],
   raw: new Map<string, Buffer>(),
   skipped: new Map<string, string>(),
+  failSaveId: "",
+  saveError: new TypeError("Save failed"),
   known: false,
   queued: new Set<string>(),
   events: [] as string[],
@@ -165,6 +169,7 @@ vi.mock("./reports.repo.js", () => ({
   updateReportStatus: async () => {},
   listProfileFileHashes: async () => (files.known ? ["hash"] : []),
   updateReportFile: async (id: string, row: { skipReason?: string }) => {
+    if (id === files.failSaveId) throw files.saveError;
     if (!row.skipReason) return true;
     files.skipped.set(id, row.skipReason);
     files.events.push(row.skipReason);
@@ -187,6 +192,7 @@ beforeEach(() => {
   files.rows.length = 0;
   files.raw.clear();
   files.skipped.clear();
+  files.failSaveId = "";
   files.known = false;
   files.events.length = 0;
   files.queued.clear();
@@ -352,6 +358,37 @@ test("classification of ten photos peaks at four concurrent calls", async () => 
   await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
   expect(calls).toHaveLength(10);
   expect(timing.peak).toBe(4);
+});
+
+test.each([
+  { rule: "a stop overrides an earlier network error", stop: 3, network: 2, save: null },
+  { rule: "a stop overrides a later network error", stop: 2, network: 3, save: null },
+  { rule: "a stop overrides a save error after identity removal", stop: 3, network: null, save: 2 },
+  { rule: "identity removal follows a failed save", stop: 3, network: null, save: 1 },
+  { rule: "a save error without a stop rejects the read", stop: null, network: null, save: 1 },
+])("$rule", async ({ stop, network, save }) => {
+  await photos([1, 2, 3, 4]);
+  const identity = save === 1 ? 2 : 1;
+  if (save !== null) files.failSaveId = `file-${save}`;
+  const stopped = new ReadStoppedError("refusal");
+  const errors = vi.spyOn(log, "error");
+  onTestFinished(() => {
+    errors.mockRestore();
+  });
+  stubClassification((photo) => {
+    const index = photo - 1;
+    if (index === network) throw new Error("Connection lost");
+    if (index === stop) throw stopped;
+    return index === identity ? "identity_document" : "lab_panel";
+  });
+  const expected = stop === null ? files.saveError : stopped;
+  await expect(processReport("r", reportUsage())).rejects.toBe(expected);
+  expect(stopped.name).toBe("ReadStoppedError");
+  expect(files.skipped.get(`file-${identity}`)).toBe("identity");
+  expect(files.remove).toHaveBeenCalledWith([`path-${identity}`]);
+  if (save !== null && stop !== null) {
+    expect(errors).toHaveBeenCalledWith("process_report report=r step=sort error=TypeError");
+  }
 });
 
 test("a refusal preserves usage from slower siblings and stops the next batch", async () => {

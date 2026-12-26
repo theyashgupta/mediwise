@@ -615,13 +615,14 @@ export async function retryReport(
   userId: string,
   id: string,
   locale: TextLocale = "en",
-  check = assertCanRetryReport,
+  source: "user" | "operator" = "user",
 ) {
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
   await assertHealthDataConsent(userId);
-  await repo.requeueFailedReport(userId, id, check);
+  if (source === "operator") await repo.requeueFailedReport(userId, id, () => {}, true);
+  else await repo.requeueFailedReport(userId, id, assertCanRetryReport);
   return getReport(userId, id, locale);
 }
 

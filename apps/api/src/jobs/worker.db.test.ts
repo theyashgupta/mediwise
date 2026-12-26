@@ -6,6 +6,7 @@ import { AppError } from "../common/errors.js";
 import { env } from "../config/env.js";
 import { db } from "../db/client.js";
 import {
+  consentRecords,
   creditsLedger,
   jobs,
   profiles,
@@ -17,36 +18,36 @@ import {
 import { forgetUserKey } from "../db/user-keys.js";
 import * as storage from "../lib/storage.js";
 import { log } from "../middleware/logger.js";
+import { retryFailedReport } from "../modules/admin/admin.service.js";
+import { giveConsents } from "../modules/consents/index.js";
 import { findBalance } from "../modules/credits/credits.repo.js";
 import { assertCanRetryReport } from "../modules/credits/index.js";
 import { reportUsage } from "../modules/extraction/index.js";
+import { listFindings } from "../modules/findings/index.js";
 import { deleteProfile } from "../modules/profiles/profiles.repo.js";
-import { processReport } from "../modules/reports/index.js";
+import { processReport, retryReport } from "../modules/reports/index.js";
 import * as reportsRepo from "../modules/reports/reports.repo.js";
 import { deleteReportById } from "../modules/reports/reports.service.js";
-import { getSpendSummary } from "../modules/spend/spend.service.js";
+import * as spend from "../modules/spend/index.js";
 import * as jobsRepo from "./jobs.repo.js";
 import { startWorker } from "./worker.js";
 
-vi.mock("../lib/anthropic.js", () => ({
-  anthropic: {
-    messages: {
-      create: async () => ({
-        content: [{ type: "tool_use", name: "classify_pages", input: { pages: ["raw_image"] } }],
-        usage: {
-          input_tokens: 7,
-          cache_read_input_tokens: 3,
-          cache_creation_input_tokens: 2,
-          output_tokens: 5,
-        },
-      }),
-    },
-  },
-}));
+const create = vi.hoisted(() => vi.fn());
+
+vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
 
 async function workerJob(attempts: number) {
+  create.mockReset().mockResolvedValue({
+    content: [{ type: "tool_use", name: "classify_pages", input: { pages: ["raw_image"] } }],
+    usage: {
+      input_tokens: 7,
+      cache_read_input_tokens: 3,
+      cache_creation_input_tokens: 2,
+      output_tokens: 5,
+    },
+  });
   const cap = env.CLAUDE_MONTHLY_CAP_CENTS;
-  env.CLAUDE_MONTHLY_CAP_CENTS = (await getSpendSummary()).costCents + 100;
+  env.CLAUDE_MONTHLY_CAP_CENTS = (await spend.getSpendSummary()).costCents + 100;
   const userId = randomUUID();
   const profileId = randomUUID();
   const reportId = randomUUID();
@@ -113,6 +114,316 @@ async function filmJob(attempts: number) {
   });
   return { ...job, image, download };
 }
+
+async function unclassifiedFilm(cents = 0) {
+  const film = await filmJob(0);
+  await db
+    .update(reportFiles)
+    .set({ pageClasses: null })
+    .where(eq(reportFiles.reportId, film.reportId));
+  await db.update(jobs).set({ usage: null }).where(eq(jobs.id, film.id));
+  if (cents) {
+    const usage = reportUsage();
+    usage.extract.model = "claude-sonnet-5-5";
+    usage.extract.outputTokens = cents * 1_000;
+    await db.insert(jobs).values({
+      userId: film.userId,
+      kind: "lost_usage",
+      payload: { userId: film.userId },
+      status: "failed",
+      usage,
+    });
+    env.CLAUDE_MONTHLY_CAP_CENTS += cents;
+  }
+  return film;
+}
+
+async function expectStoppedRead({ id, reportId, userId }: FilmJob, error: string) {
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ status: "failed", attempts: 1 });
+  expect(await reportsRepo.findReportById(userId, reportId)).toMatchObject({
+    status: "failed",
+    error,
+  });
+  expect(await findBalance(userId)).toBe(1);
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, reportId))
+    .orderBy(creditsLedger.delta);
+  expect(entries).toEqual([
+    { reason: "upload", delta: -1 },
+    { reason: "refund", delta: 1 },
+  ]);
+}
+
+test("lost usage at the daily limit stops the first attempt before Claude and refunds it", async () => {
+  const film = await unclassifiedFilm(spend.userDailyCostCapCents);
+  await startWorker().stop();
+
+  expect(create).not.toHaveBeenCalled();
+  await expectStoppedRead(
+    film,
+    "You reached your limit for reading reports today. Try again tomorrow.",
+  );
+});
+
+test.each(["no", "near-limit"])("a user with %s prior spend finishes the read", async (prior) => {
+  const cents = prior === "no" ? 0 : spend.userDailyCostCapCents - 0.5;
+  const film = await unclassifiedFilm(cents);
+  await startWorker().stop();
+
+  expect(create).toHaveBeenCalledTimes(1);
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "done", attempts: 1 });
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("done");
+  await expectSingleDebit(film);
+});
+
+async function failedFilmAtLimit() {
+  const film = await unclassifiedFilm(spend.userDailyCostCapCents);
+  await giveConsents(film.userId, ["health_data"]);
+  onTestFinished(async () => {
+    await db.delete(consentRecords).where(eq(consentRecords.userId, film.userId));
+  });
+  await startWorker().stop();
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("failed");
+  expect(create).not.toHaveBeenCalled();
+  return film;
+}
+
+async function prioritizeQueuedReport(userId: string) {
+  await db
+    .update(jobs)
+    .set({ runAfter: new Date("1900-01-01T00:00:00Z") })
+    .where(
+      and(eq(jobs.userId, userId), eq(jobs.kind, "process_report"), eq(jobs.status, "queued")),
+    );
+}
+
+test("an operator retry at the limit survives a budget pause and a worker retry", async () => {
+  const { userId, reportId, profileId } = await failedFilmAtLimit();
+  await retryFailedReport(reportId);
+  await prioritizeQueuedReport(userId);
+  const cap = env.CLAUDE_MONTHLY_CAP_CENTS;
+  env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+  await startWorker().stop();
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("paused");
+  env.CLAUDE_MONTHLY_CAP_CENTS = cap;
+  const claim = vi.spyOn(jobsRepo, "claimJob").mockResolvedValueOnce(undefined);
+  onTestFinished(() => claim.mockRestore());
+  await startWorker().stop();
+  await prioritizeQueuedReport(userId);
+  create.mockRejectedValueOnce(new Error("Connection lost"));
+  await startWorker().stop();
+  const [retry] = await db
+    .select()
+    .from(jobs)
+    .where(and(eq(jobs.userId, userId), eq(jobs.status, "queued")));
+  expect(retry).toMatchObject({ attempts: 1 });
+  await prioritizeQueuedReport(userId);
+  const { classify } = reportUsage();
+  const price = spend.stepCostCents({ ...classify, outputTokens: 1_000_000 });
+  classify.outputTokens = Math.ceil((spend.userDailyCostCapCents * 1_000_000) / price);
+  create.mockResolvedValueOnce({
+    content: [{ type: "tool_use", name: "classify_pages", input: { pages: ["raw_image"] } }],
+    usage: { input_tokens: 0, output_tokens: classify.outputTokens },
+  });
+  const monthly = (await spend.getSpendSummary()).costCents;
+  await startWorker().stop();
+
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("done");
+  const [done] = await db.select().from(jobs).where(eq(jobs.id, retry!.id));
+  expect(done).toMatchObject({ status: "done", attempts: 2, userId });
+  const cost = spend.stepCostCents(classify);
+  expect((await spend.getSpendSummary()).costCents).toBeCloseTo(monthly + cost);
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '25 hours'` })
+    .where(and(eq(jobs.userId, userId), eq(jobs.kind, "lost_usage")));
+  expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(cost, 8);
+  env.CLAUDE_MONTHLY_CAP_CENTS += cost;
+
+  const next = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.reportId, next));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, next));
+  });
+  await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
+  await db.insert(reports).values({ id: next, profileId, sourceKind: "photos", status: "draft" });
+  await db.insert(reportFiles).values({
+    reportId: next,
+    storagePath: next,
+    mime: "image/jpeg",
+    size: 100,
+    pageClasses: ["lab_panel"],
+  });
+  await reportsRepo.queueDraftReport(userId, next);
+  await prioritizeQueuedReport(userId);
+  await startWorker().stop();
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(await reportsRepo.findReportById(userId, next)).toMatchObject({
+    status: "failed",
+    error: "You reached your limit for reading reports today. Try again tomorrow.",
+  });
+  expect(await findBalance(userId)).toBe(1);
+});
+
+test.each(["refusal", "max_tokens"])(
+  "an operator retry ends on %s and a new user retry still obeys the daily limit",
+  async (reason) => {
+    const { userId, reportId } = await failedFilmAtLimit();
+    await retryFailedReport(reportId);
+    await prioritizeQueuedReport(userId);
+    create.mockResolvedValueOnce({
+      stop_reason: reason,
+      content: [],
+      usage: { input_tokens: 7, output_tokens: 5 },
+    });
+    await startWorker().stop();
+    expect(await reportsRepo.findReportById(userId, reportId)).toMatchObject({
+      status: "failed",
+      error: "We could not read this report. Upload clearer photos or a smaller PDF.",
+    });
+    expect(await findBalance(userId)).toBe(1);
+    await retryReport(userId, reportId);
+    await prioritizeQueuedReport(userId);
+    await startWorker().stop();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await reportsRepo.findReportById(userId, reportId)).toMatchObject({
+      status: "failed",
+      error: "You reached your limit for reading reports today. Try again tomorrow.",
+    });
+    expect(await findBalance(userId)).toBe(1);
+  },
+);
+
+const stoppedSteps = [
+  { step: "classification", tool: "classify_pages" },
+  { step: "extraction", tool: "record_extraction" },
+  { step: "mapping", tool: "map_markers" },
+  { step: "study page", tool: "record_studies" },
+  { step: "narrative", tool: "write_narrative" },
+  { step: "findings", tool: "write_findings" },
+];
+
+test.each(
+  ["refusal", "max_tokens"].flatMap((reason) => stoppedSteps.map((row) => ({ ...row, reason }))),
+)("a stopped call at $step with $reason runs once", async ({ step, tool, reason }) => {
+  const film = await filmJob(0);
+  const study = step === "study page" || step === "findings";
+  const pageClass = study ? "imaging_report" : "lab_panel";
+  await db
+    .update(reportFiles)
+    .set({ pageClasses: step === "classification" ? null : [pageClass] })
+    .where(eq(reportFiles.reportId, film.reportId));
+  const inputs: Record<string, unknown> = {
+    record_extraction: {
+      age: 37,
+      panels: [
+        {
+          name: null,
+          rows: [
+            ["Haemoglobin", 13.5, "g/dL", null, 1],
+            ["Mystery Factor", 7, "U", null, 1],
+          ],
+        },
+      ],
+    },
+    map_markers: { mappings: [{ index: 1, markerKey: null }] },
+    record_studies: {
+      ageYears: 37,
+      studies: [
+        {
+          page: 1,
+          kind: "ultrasound",
+          bodyRegion: "Pelvis",
+          performedAt: "2025-02-01",
+          signedBy: null,
+          findings: null,
+          impression: "Heterogenous, solid, round to oval mass lesion in left adnexa.",
+          familyHistory: null,
+          measurements: [],
+        },
+      ],
+    },
+  };
+  const calls: string[] = [];
+  create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
+    const name = tools[0]!.name;
+    calls.push(name);
+    const usage = { input_tokens: 7, output_tokens: 5 };
+    if (name === tool) return { stop_reason: reason, content: [], usage };
+    return { content: [{ type: "tool_use", name, input: inputs[name] }], usage };
+  });
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await startWorker().stop();
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+    if (job?.status !== "queued") break;
+    await db
+      .update(jobs)
+      .set({ runAfter: sql`now()` })
+      .where(eq(jobs.id, film.id));
+  }
+
+  expect(calls.filter((name) => name === tool)).toHaveLength(1);
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  if (step !== "narrative" && step !== "findings") {
+    expect(job).toMatchObject({ status: "failed", attempts: 1 });
+    expect(await reportsRepo.findReportById(film.userId, film.reportId)).toMatchObject({
+      status: "failed",
+      error: "We could not read this report. Upload clearer photos or a smaller PDF.",
+    });
+    expect(await findBalance(film.userId)).toBe(1);
+    const entries = await db
+      .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+      .from(creditsLedger)
+      .where(eq(creditsLedger.reportId, film.reportId))
+      .orderBy(creditsLedger.delta);
+    expect(entries).toEqual([
+      { reason: "upload", delta: -1 },
+      { reason: "refund", delta: 1 },
+    ]);
+    return;
+  }
+  expect(job).toMatchObject({ status: "done", attempts: 1 });
+  const [report] = await db.select().from(reports).where(eq(reports.id, film.reportId));
+  expect(report?.status).toBe("done");
+  await expectSingleDebit(film);
+  if (step === "narrative") {
+    expect(report).toMatchObject({ narrative: null, narrativeStatus: "failed" });
+  } else {
+    expect(await listFindings(film.reportId)).toContainEqual(
+      expect.objectContaining({
+        kind: "study_alert",
+        body: "Your ultrasound report prints this line. Ask your doctor about this line of the report.",
+      }),
+    );
+  }
+});
+
+test("a Claude network error queues a retry and keeps the debit", async () => {
+  const film = await unclassifiedFilm();
+  create.mockRejectedValueOnce(new Error("Connection lost"));
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "queued", attempts: 1 });
+  await expectSingleDebit(film);
+});
+
+test("an operator can reclassify a completed report at the daily limit", async () => {
+  const { id, reportId, userId } = await unclassifiedFilm(spend.userDailyCostCapCents);
+  await db.update(jobs).set({ status: "done" }).where(eq(jobs.id, id));
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  await db.insert(creditsLedger).values({ userId, reportId, reason: "upload", delta: -1 });
+
+  await expect(processReport(reportId, reportUsage(), true)).resolves.toBe(true);
+  expect(create).toHaveBeenCalledTimes(1);
+  await expectSingleDebit({ reportId, userId });
+});
 
 test("an unreadable image fails on the first attempt and refunds the credit once", async () => {
   const { id, userId, reportId, download } = await filmJob(0);

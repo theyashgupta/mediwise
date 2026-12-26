@@ -50,7 +50,11 @@ const history = {
   },
   eventLimit: 200,
 };
-const failed = [{ id: failedId, createdAt: "2026-10-14T05:00:00.000Z", errorClass: "upstream" }];
+const failed = [
+  { id: failedId, createdAt: "2026-10-14T05:00:00.000Z", errorClass: "upstream" },
+  { id: "r2", createdAt: "2026-10-14T04:00:00.000Z", errorClass: "daily_limit" },
+  { id: "r3", createdAt: "2026-10-14T03:00:00.000Z", errorClass: "read_stopped" },
+];
 
 const shell = { "GET /me": () => me, "GET /profiles": () => [selfProfile] };
 const admin = {
@@ -91,6 +95,8 @@ test("the admin sees report credits and question packs apart, every amount in ru
   const packEvents = within(main()).getByTestId("admin-question-packs-events");
   expect(within(packEvents).getByText("Question used")).toBeTruthy();
   expect(within(main()).getByText("Upstream or network error")).toBeTruthy();
+  expect(within(main()).getByText("Daily read limit reached")).toBeTruthy();
+  expect(within(main()).getByText("Report not readable")).toBeTruthy();
   expect(main().textContent).not.toContain("$");
   expect(within(main()).queryByText(/Claude spend|cost per read/i)).toBeNull();
   expect(within(main()).queryByText(selfProfile.name)).toBeNull();
