@@ -75,8 +75,13 @@ export async function createReport(userId: string, input: CreateReportInput) {
     files,
     assertCanAddReport,
   );
-  const uploads = await Promise.all(files.map((file) => createSignedUploadUrl(file.storagePath)));
-  return { id, uploadUrls: uploads.map((upload) => upload.signedUrl) };
+  try {
+    const uploads = await Promise.all(files.map((file) => createSignedUploadUrl(file.storagePath)));
+    return { id, uploadUrls: uploads.map((upload) => upload.signedUrl) };
+  } catch (error) {
+    await deleteReportById(userId, id).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Verify declared sizes because signed URLs cannot enforce them. */

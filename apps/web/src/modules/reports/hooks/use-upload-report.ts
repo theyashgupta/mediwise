@@ -9,13 +9,21 @@ import { toReportFile } from "./use-selected-files";
 const pendingDeletes = new Set<string>();
 
 async function deleteDraft(id: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await deleteReport(id);
+    await Promise.race([
+      deleteReport(id),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Draft deletion timed out")), 10_000);
+      }),
+    ]);
   } catch (error) {
     if (!(error instanceof ProblemError && error.status === 404)) {
       pendingDeletes.add(id);
       return;
     }
+  } finally {
+    clearTimeout(timer);
   }
   pendingDeletes.delete(id);
 }
@@ -53,7 +61,9 @@ export function useUploadReport() {
       try {
         await markReportUploaded(id);
       } catch (error) {
-        if (error instanceof ProblemError && error.status === 409) await deleteDraft(id);
+        if (error instanceof ProblemError && (error.status === 403 || error.status === 409)) {
+          await deleteDraft(id);
+        }
         throw error;
       }
       return id;

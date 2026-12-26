@@ -10,9 +10,12 @@ import { giveConsents } from "../consents/index.js";
 import { reportsRoutes } from "./reports.routes.js";
 
 const list = vi.hoisted(() => vi.fn());
+const createSignedUploadUrl = vi.hoisted(() =>
+  vi.fn(async () => ({ signedUrl: "https://storage.example/0.pdf" })),
+);
 vi.mock("../../lib/storage.js", () => ({
   list,
-  createSignedUploadUrl: async () => ({ signedUrl: "https://storage.example/0.pdf" }),
+  createSignedUploadUrl,
   remove: async () => {},
 }));
 
@@ -86,6 +89,17 @@ test("a fresh draft holds the only credit until deletion without changing the le
 
   expect((await upload.create()).status).toBe(402);
   expect((await upload.remove()).status).toBe(204);
+  expect((await upload.create()).status).toBe(201);
+  expect(await upload.ledger()).toEqual(before);
+});
+
+test("a failed upload URL leaves the only credit available for the next report", async () => {
+  const upload = await draft(0);
+  expect((await upload.remove()).status).toBe(204);
+  const before = await upload.ledger();
+  createSignedUploadUrl.mockRejectedValueOnce(new Error("Storage unavailable"));
+
+  expect((await upload.create()).status).toBe(500);
   expect((await upload.create()).status).toBe(201);
   expect(await upload.ledger()).toEqual(before);
 });
