@@ -461,7 +461,7 @@ test("a stale attempt of a failed job cannot refund a deleted successful retry",
   expect(failed).toMatchObject({ status: "failed", attempts: 2 });
   expect(await findBalance(film.userId)).toBe(1);
 
-  await reportsRepo.requeueFailedReport(film.userId, film.reportId);
+  await reportsRepo.requeueFailedReport(film.userId, film.reportId, () => {});
   await startWorker().stop();
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
   expect(rows.find((row) => row.id !== film.id)).toMatchObject({ status: "done", attempts: 1 });
