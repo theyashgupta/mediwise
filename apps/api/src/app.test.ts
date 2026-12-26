@@ -1,3 +1,4 @@
+import { healthResponseSchema } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
 import { app } from "./app.js";
 
@@ -16,7 +17,9 @@ vi.mock("./modules/credits/credits.repo.js", () => ({
 }));
 
 test("the health module is mounted at /health", async () => {
-  expect((await app.request("/health")).status).toBe(200);
+  const res = await app.request("/health");
+  expect(res.status).toBe(200);
+  expect(healthResponseSchema.parse(await res.json()).status).toBe("ok");
 });
 
 test("an unknown path returns a 404 problem", async () => {

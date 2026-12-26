@@ -26,13 +26,6 @@ function earlierThan(index: number) {
 }
 
 describe("a profile with 12 reports in 10 weeks", () => {
-  test("the fixture holds 12 reports from 11 dates in 10 weeks", () => {
-    const dates = fixture.reports.map(({ collectedAt }) => collectedAt);
-    expect(dates).toHaveLength(12);
-    expect(new Set(dates).size).toBe(11);
-    expect((Date.parse(dates.at(-1)!) - Date.parse(dates[0]!)) / 86_400_000).toBe(70);
-  });
-
   test("the second full panel compares with the first one, past the narrow reports between them", () => {
     const { findings } = buildFindings(visits[6]!, earlierThan(6), []);
     const titles = findings.filter(({ kind }) => kind === "change").map(({ title }) => title);

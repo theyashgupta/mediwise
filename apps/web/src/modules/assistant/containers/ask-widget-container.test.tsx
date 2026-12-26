@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { messages } from "@/config/messages";
@@ -118,10 +118,16 @@ test("the mascot listens while the user types, thinks while the question runs, t
   await waitFor(() => expect(mascotIn(panel)?.getAttribute("data-state")).toBe("thinking"));
   expect(within(panel).getByRole("status").textContent).toBe(t.writing);
 
-  answer(reply);
-  expect(await within(panel).findByText(reply.sentences[0]!.text)).toBeTruthy();
-  expect(mascotIn(panel)?.getAttribute("data-state")).toBe("talking");
-  await waitFor(() => expect(mascotIn(panel)?.getAttribute("data-state")).toBe("idle"), {
-    timeout: 4000,
-  });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    answer(reply);
+    expect(await within(panel).findByText(reply.sentences[0]!.text)).toBeTruthy();
+    expect(mascotIn(panel)?.getAttribute("data-state")).toBe("talking");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2400);
+    });
+    expect(mascotIn(panel)?.getAttribute("data-state")).toBe("idle");
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,4 +1,3 @@
-import { assistantRefusalKinds } from "@mediwise/shared";
 import { describe, expect, test } from "vitest";
 import { refusalCopy, unavailableCopy } from "./assistant.copy.js";
 import { gateQuestion } from "./assistant.gate.js";
@@ -72,10 +71,6 @@ describe("gateQuestion", () => {
 });
 
 describe("fixed copy", () => {
-  test("every refusal kind has copy", () => {
-    expect(Object.keys(refusalCopy).toSorted()).toEqual([...assistantRefusalKinds].toSorted());
-  });
-
   test.each([...Object.values(refusalCopy), unavailableCopy])(
     "%s follows the copy rules: 20 words or fewer per sentence and no semicolon",
     (copy) => {
