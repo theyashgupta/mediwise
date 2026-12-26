@@ -60,7 +60,7 @@ class BrowserAuthClient extends AuthClient {
     };
   }
 
-  override async updateUser(...args: Parameters<AuthClient["updateUser"]>) {
+  override async updateUser(...args: Parameters<InstanceType<typeof AuthClient>["updateUser"]>) {
     const result = await super.updateUser(...args);
     const verifier = result.error && this.verifiers.get(result.error);
     if (verifier && !(await this.storage.getItem(this.verifierKey))) {
