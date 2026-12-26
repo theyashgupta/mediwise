@@ -74,15 +74,21 @@ async function runJob(job: Job) {
     if (!written && detail) log.error(`${line} status=stale error=${detail}`);
     else log.info(`${line} status=${written ? "done" : "stale"}`);
   };
+  let ran = false;
   try {
     if (!handler) throw new Error(`No handler for job kind ${job.kind}`);
     if (job.attempts > maxAttempts) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
     await handler.run(job.payload, usage, job);
+    ran = true;
     await finish();
   } catch (error) {
     const message = errorMessage(error);
+    if (ran) {
+      log.warn(`${line} report=done error=${message}`);
+      return finish(message);
+    }
     const final =
       !handler ||
       job.attempts >= maxAttempts ||

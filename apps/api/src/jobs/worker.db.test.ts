@@ -505,6 +505,45 @@ test("tokens count once when the reply to a committed done update is lost", asyn
   });
 });
 
+test("tokens count once when a profile is deleted mid-read and the done reply is lost", async () => {
+  const film = await stalledFilmJob(true);
+  const originalSave = reportsRepo.saveReportResult;
+  const save = vi.spyOn(reportsRepo, "saveReportResult").mockImplementationOnce(async (...args) => {
+    await deleteProfile(film.userId, film.profileId);
+    return originalSave(...args);
+  });
+  onTestFinished(() => save.mockRestore());
+  const original = jobsRepo.updateJob;
+  const update = vi.spyOn(jobsRepo, "updateJob").mockImplementationOnce(async (...args) => {
+    await original(...args);
+    throw new Error("Reply lost");
+  });
+  onTestFinished(() => update.mockRestore());
+
+  await film.finishFirst(film.image);
+
+  const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    id: film.id,
+    kind: "process_report",
+    status: "done",
+    attempts: 1,
+    inputTokens: 28,
+    outputTokens: 5,
+    usage: { classify: { inputTokens: 11, outputTokens: 5 }, extract: { inputTokens: 12 } },
+  });
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, film.reportId))
+    .orderBy(creditsLedger.delta);
+  expect(entries).toEqual([
+    { reason: "upload", delta: -1 },
+    { reason: "refund", delta: 1 },
+  ]);
+});
+
 test("report deletion keeps earlier usage and the running attempt's new tokens", async () => {
   const film = await stalledFilmJob(true);
   await db
