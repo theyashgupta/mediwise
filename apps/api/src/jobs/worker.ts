@@ -1,10 +1,22 @@
 import { AppError } from "../common/errors.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
-import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
+import {
+  type ReportUsage,
+  reportUsage,
+  usageDifference,
+  usageTotals,
+} from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import { claimJob, type Job, type JobClaim, updateJob } from "./jobs.repo.js";
+import {
+  claimJob,
+  finishPausedJob,
+  insertLostUsage,
+  type Job,
+  type JobClaim,
+  updateJob,
+} from "./jobs.repo.js";
 import {
   failProcessReport,
   finishedProcessReport,
@@ -12,7 +24,7 @@ import {
 } from "./process-report.job.js";
 
 type Handler = {
-  run: (payload: unknown, usage: ReportUsage) => Promise<void>;
+  run: (payload: unknown, usage: ReportUsage, claim: JobClaim) => Promise<void>;
   fail: (payload: unknown, error: unknown, claim: JobClaim) => Promise<void>;
 };
 
@@ -28,23 +40,46 @@ const lastFailureAttempt = 9;
  * A crash on the last attempt must not buy another try.
  *
  * @remarks
- * Include tokens from failed attempts and retries in the spend cap.
+ * The spend cap includes tokens from failed and stale attempts.
  */
 async function runJob(job: Job) {
   const handler = handlers[job.kind];
+  const before = structuredClone(job.usage);
   const usage = job.usage ?? reportUsage();
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
-  const finish = async () => {
-    await updateJob(job, { status: "done", error: null, ...tokens() }, false);
-    log.info(`${line} status=done`);
+  const write = async (result: Parameters<typeof updateJob>[1], retry: boolean) => {
+    const written = await updateJob(job, result, retry);
+    if (written) return true;
+    const difference = usageDifference(usage, before);
+    const totals = usageTotals(difference);
+    if (totals.inputTokens || totals.outputTokens) {
+      try {
+        await insertLostUsage(job.userId, { usage: difference, ...totals });
+      } catch (error) {
+        log.error(`${line} step=lost_usage error=${errorMessage(error)}`);
+      }
+    }
+    try {
+      if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+        await finishPausedJob(job.id);
+      }
+    } catch (error) {
+      log.error(`${line} step=finish_paused error=${errorMessage(error)}`);
+    }
+    return false;
+  };
+  const finish = async (detail?: string) => {
+    const written = await write({ status: "done", error: null, ...tokens() }, false);
+    if (!written && detail) log.error(`${line} status=stale error=${detail}`);
+    else log.info(`${line} status=${written ? "done" : "stale"}`);
   };
   try {
     if (!handler) throw new Error(`No handler for job kind ${job.kind}`);
     if (job.attempts > maxAttempts) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
-    await handler.run(job.payload, usage);
+    await handler.run(job.payload, usage, job);
     await finish();
   } catch (error) {
     const message = errorMessage(error);
@@ -70,10 +105,9 @@ async function runJob(job: Job) {
     }
     if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
       log.warn(`${line} report=done error=${detail}`);
-      return finish();
+      return finish(detail);
     }
-    await updateJob(
-      job,
+    const written = await write(
       {
         status,
         error: message,
@@ -89,7 +123,7 @@ async function runJob(job: Job) {
         detail = `${message} failure=${errorMessage(failure)}`;
       }
     }
-    const outcome = abandoned ? "abandoned" : final ? status : "retry";
+    const outcome = !written ? "stale" : abandoned ? "abandoned" : final ? status : "retry";
     log.error(`${line} status=${outcome} error=${detail}`);
   }
 }

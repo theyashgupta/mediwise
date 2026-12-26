@@ -23,6 +23,7 @@ import {
   type Tx,
 } from "../../db/deleted-accounts.js";
 import {
+  closeReportJobs,
   expiredDraft,
   findCreditUsage,
   markerLabName,
@@ -31,6 +32,7 @@ import {
   refundHeldCredits,
   reportColumns,
   reportFileNames,
+  unfinishedJobsOf,
 } from "../../db/fragments.js";
 import {
   findings,
@@ -53,13 +55,6 @@ const ownedBy = (ownerUserId: string) =>
   inArray(
     reports.profileId,
     db.select({ id: profiles.id }).from(profiles).where(eq(profiles.ownerUserId, ownerUserId)),
-  );
-
-/** Preserve completed and failed jobs because both count toward monthly spend. */
-const unfinishedJobsOf = (reportIds: string[]) =>
-  and(
-    inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
-    inArray(jobs.status, ["queued", "running", "paused_budget"]),
   );
 
 export async function findReportById(ownerUserId: string, id: string) {
@@ -659,6 +654,8 @@ async function deleteOwnedReports(
       .where(match)
       .returning({ id: reports.id, status: reports.status });
     const unfinished = deleted.filter(({ status }) => isUnfinished(status)).map(({ id }) => id);
+    const completed = deleted.filter(({ status }) => !isUnfinished(status)).map(({ id }) => id);
+    await closeReportJobs(tx, completed);
     await refundHeldCredits(tx, ownerUserId, unfinished);
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));

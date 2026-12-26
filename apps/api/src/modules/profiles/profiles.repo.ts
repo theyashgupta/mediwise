@@ -1,7 +1,12 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, ne, not, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
-import { doneReportsOf, expiredDraft, refundHeldCredits } from "../../db/fragments.js";
+import {
+  closeReportJobs,
+  doneReportsOf,
+  expiredDraft,
+  refundHeldCredits,
+} from "../../db/fragments.js";
 import {
   assistantQuestions,
   clearedQuestion,
@@ -172,6 +177,14 @@ export async function deleteProfile(ownerUserId: string, id: string) {
         ),
       )
       .for("update");
+    const done = await tx
+      .select({ id: reports.id })
+      .from(reports)
+      .where(and(eq(reports.profileId, id), eq(reports.status, "done")));
+    await closeReportJobs(
+      tx,
+      done.map((report) => report.id),
+    );
     await tx.delete(profiles).where(owned);
     await refundHeldCredits(
       tx,
