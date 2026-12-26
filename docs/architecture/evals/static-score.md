@@ -29,6 +29,7 @@ The diff is code that a model wrote, and the repository is public, so its runs a
 The build can execute a file of the diff, because some build tools load files from source folders. Thus safety does not depend on a path list.
 
 - Dispatch each run with `--ref eval-static`. Yash pushes this branch one time, from `main`. A cache that a run writes there is not visible to `main`, so it cannot reach the deploy workflow.
+- The job has `if: github.ref == 'refs/heads/eval-static'`, so a dispatch without the flag runs nothing on `main`.
 - The job has `permissions: contents: read` and no secret. The checkout sets `persist-credentials: false`.
 - The job restores and saves no cache, so set `package-manager-cache: false`. One run cannot change the next one.
 - The job reads `diff` from an environment variable, never from a `${{ }}` expression inside a script.
