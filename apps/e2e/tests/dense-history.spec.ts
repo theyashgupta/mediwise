@@ -1,22 +1,10 @@
-import {
-  expect,
-  type Locator,
-  type Page,
-  type PlaywrightTestOptions,
-  test,
-} from "@playwright/test";
-import { apiEnv, apiPort } from "../local-env";
-import { runCommand } from "../run-command";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { apiPort } from "../local-env";
+import { profileName, test, withDenseHistory } from "./dense-history";
 
-const password = "e2e-Password-1";
-const profileName = "Dense History";
 const dayMs = 86_400_000;
 
-let seededState: PlaywrightTestOptions["storageState"];
-
-test.use({
-  storageState: async ({ storageState }, provide) => provide(seededState ?? storageState),
-});
+withDenseHistory();
 
 /** Fails when two of the text boxes in a chart overlap: value labels, date ticks and value ticks. */
 async function expectNoOverlap(texts: Locator) {
@@ -39,34 +27,6 @@ async function expectNoOverlap(texts: Locator) {
     }
   }
 }
-
-test.beforeAll(async ({ browser }) => {
-  const email = `e2e-dense-${Date.now()}@example.com`;
-  const page = await browser.newPage();
-  try {
-    await page.goto("/signup");
-    await page.getByTestId("auth-email").fill(email);
-    await page.getByTestId("auth-password").fill(password);
-    await page.getByTestId("auth-consent-terms").check();
-    await page.getByTestId("auth-consent-health_data").check();
-    await page.getByTestId("auth-submit").click();
-    await expect(page.getByTestId("profile-menu")).toBeVisible();
-
-    runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
-      env: { ...process.env, ...apiEnv },
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-
-    await page.goto("/");
-    const switcher = page.getByTestId("profile-menu");
-    await switcher.click();
-    await page.getByTestId("profile-option").filter({ hasText: profileName }).click();
-    await expect(switcher).toContainText(profileName);
-    seededState = await page.context().storageState();
-  } finally {
-    await page.close();
-  }
-});
 
 /** Formats the day `days` before today as Home prints it, for example "6 Oct". */
 function daysBefore(days: number) {
