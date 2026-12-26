@@ -317,6 +317,22 @@ describe("runLinks", () => {
     "Query 5 mm renal calculus, no calculus seen",
     "Grade 1 fatty liver, no focal lesion",
     "Renal calculus 5 mm, hydronephrosis not seen",
+    "Fatty liver.\nNot detected",
+    "Fatty liver.\nNot noted",
+    "Fatty liver.\nNot present",
+    "Fatty liver.\nNot identified",
+    "Fatty liver.\nNot evident",
+    "Fatty liver.\nNot visualised",
+    "Fatty liver.\nNot appreciated",
+    "Fatty liver.\nAbsent",
+    "Fatty liver.\nNegative",
+    "Fatty liver.\nResolved",
+    "Fatty liver.\nExcluded",
+    "Fatty liver.\nRuled out",
+    "Fatty liver.\nNo longer visible",
+    "Fatty liver.\nNo evidence today",
+    "Earlier fatty liver",
+    "Renal calculus passed",
   ])('an ultrasound that says "%s" produces no link', (impression) => {
     expect(ultrasoundLinks(impression)).toEqual([]);
   });
