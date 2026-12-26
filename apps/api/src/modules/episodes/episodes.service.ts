@@ -287,44 +287,42 @@ async function writeSummary(facts: string, keys: string[], usage: StepUsage) {
 }
 
 /** Include model, prompt and facts in the hash and cache rejections as null to avoid paying twice. */
-async function summaryFor(
-  userId: string,
-  id: string,
-  cached: { hash: string; sentences: string[] | null } | null,
-  episode: Episode,
-) {
-  if (episode.timeline.length === 0) return engineSummary(episode);
-  const facts = episodeFacts(episode);
+function summaryInput({ page, summary }: Awaited<ReturnType<typeof loadEpisode>>) {
+  const facts = episodeFacts(page);
   const model = env.ANTHROPIC_NARRATIVE_MODEL;
   const hash = createHash("sha256").update(`${model}\n${system}\n${facts}`).digest("hex");
-  if (cached?.hash === hash) return cached.sentences ?? engineSummary(episode);
-
-  const keys = [
-    ...episode.repeated.map(({ markerKey }) => markerKey),
-    ...episode.outstanding.markers.map(({ markerKey }) => markerKey),
-    ...episode.studies.map((_, index) => studyKey(index)),
-  ];
-  return runPaidCall(userId, async () => {
-    const stored = await repo.findOwnedEpisode(userId, id);
-    if (!stored) throw notFound();
-    if (stored.summary?.hash === hash) return stored.summary.sentences ?? engineSummary(episode);
-    if (await isOverBudget()) return engineSummary(episode);
-    const usage = stepUsage(model);
-    try {
-      const sentences = await writeSummary(facts, keys, usage);
-      await repo.saveSummary(id, { hash, sentences });
-      return sentences ?? engineSummary(episode);
-    } catch (error) {
-      log.warn("Episode summary failed", error);
-      return engineSummary(episode);
-    } finally {
-      log.info(`Episode summary cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
-      await recordUsage(userId, { ...reportUsage(), narrative: usage });
-    }
-  });
+  const cached = summary?.hash === hash ? (summary.sentences ?? engineSummary(page)) : null;
+  return { facts, model, hash, cached };
 }
 
-export async function getEpisode(userId: string, id: string) {
+async function summarizeEpisode(userId: string, id: string) {
+  const current = await loadEpisode(userId, id);
+  const { page } = current;
+  if (page.timeline.length === 0) return { ...page, summary: engineSummary(page) };
+  const { facts, model, hash, cached } = summaryInput(current);
+  if (cached) return { ...page, summary: cached };
+  if (await isOverBudget()) return { ...page, summary: engineSummary(page) };
+
+  const keys = [
+    ...page.repeated.map(({ markerKey }) => markerKey),
+    ...page.outstanding.markers.map(({ markerKey }) => markerKey),
+    ...page.studies.map((_, index) => studyKey(index)),
+  ];
+  const usage = stepUsage(model);
+  try {
+    const sentences = await writeSummary(facts, keys, usage);
+    await repo.saveSummary(id, { hash, sentences });
+    return { ...page, summary: sentences ?? engineSummary(page) };
+  } catch (error) {
+    log.warn("Episode summary failed", error);
+    return { ...page, summary: engineSummary(page) };
+  } finally {
+    log.info(`Episode summary cost ${stepCostCents(usage).toFixed(4)} cents`, usage);
+    await recordUsage(userId, { ...reportUsage(), narrative: usage });
+  }
+}
+
+async function loadEpisode(userId: string, id: string) {
   const stored = await repo.findOwnedEpisode(userId, id);
   if (!stored) throw notFound();
   const rows = await repo.listEpisodeReports(id);
@@ -342,6 +340,23 @@ export async function getEpisode(userId: string, id: string) {
     markerCount: byId.get(row.reportId)?.markerCount ?? 0,
   }));
   const { summary, ...fields } = stored;
-  const sentences = await summaryFor(userId, id, summary, episode);
-  return { ...fields, ...episode, timeline, summary: sentences };
+  return { page: { ...fields, ...episode, timeline }, summary };
+}
+
+export async function getEpisode(userId: string, id: string) {
+  const initial = await loadEpisode(userId, id);
+  const { page } = initial;
+  if (page.timeline.length === 0) return { ...page, summary: engineSummary(page) };
+  if (initial.summary) {
+    const { cached } = summaryInput(initial);
+    if (cached) return { ...page, summary: cached };
+  }
+  return runPaidCall(
+    userId,
+    () => summarizeEpisode(userId, id),
+    async () => {
+      const { page } = await loadEpisode(userId, id);
+      return { ...page, summary: engineSummary(page) };
+    },
+  );
 }
