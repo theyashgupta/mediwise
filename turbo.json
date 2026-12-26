@@ -27,6 +27,7 @@
     },
     "@mediwise/api#test": {
       "dependsOn": ["transit"],
+      "passThroughEnv": ["TEST_DATABASE_NAME", "LAB_PORT"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs/review/hindi-catalog.md",
@@ -40,6 +41,7 @@
     },
     "@mediwise/api#coverage": {
       "dependsOn": ["transit"],
+      "passThroughEnv": ["TEST_DATABASE_NAME", "LAB_PORT"],
       "cache": false
     },
     "@mediwise/config#test": {
