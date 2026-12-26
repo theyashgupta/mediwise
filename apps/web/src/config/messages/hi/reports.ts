@@ -72,9 +72,7 @@ export const reports: Messages["reports"] = {
     whatsApp: "WhatsApp पर भेजें",
     whatsAppText: (url: string) => `MediWise से मेरी लैब रिपोर्ट का सारांश: ${url}`,
     listTitle: "शेयर लिंक",
-    listDescription: review(
-      "इनमें से किसी भी लिंक वाला व्यक्ति, लिंक बंद होने तक यह रिपोर्ट देख सकता है।",
-    ),
+    listDescription: review("इनमें से किसी भी लिंक वाला व्यक्ति, लिंक बंद होने तक यह रिपोर्ट देख सकता है।"),
     listEndsOn: (date: string) => `${date} को बंद होगा`,
     madeOn: (date: string) => `${date} को बना।`,
     notOpened: "अभी तक नहीं खुला।",
@@ -128,9 +126,7 @@ export const reports: Messages["reports"] = {
     markers: "मार्कर",
     showAllMarkers: (count: number) => review(`सभी ${formatCount("hi", count)} मार्कर दिखाएँ`),
     studies: "स्टडी",
-    studiesNote: review(
-      "छपी रिपोर्ट से कॉपी किया गया। MediWise स्कैन की फ़ोटो या ECG ट्रेस नहीं पढ़ता।",
-    ),
+    studiesNote: review("छपी रिपोर्ट से कॉपी किया गया। MediWise स्कैन की फ़ोटो या ECG ट्रेस नहीं पढ़ता।"),
     signedBy: (name: string) => `${name} के हस्ताक्षर`,
     familyHistory: (text: string) => review(`परिवार का मेडिकल इतिहास: ${text}`),
     imageNotRead: (name: string) => `${name}: बिना रिपोर्ट की फ़ोटो। MediWise ने इसे नहीं पढ़ा।`,

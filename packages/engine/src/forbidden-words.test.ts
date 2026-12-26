@@ -147,11 +147,7 @@ describe("forbidden words", () => {
       "diabetes",
       "deficiency",
     ]);
-    expect(forbiddenWords("रोज़ एक गोली लें। यह दवा मधुमेह के लिए है।")).toEqual([
-      "गोली",
-      "दवा",
-      "मधुमेह",
-    ]);
+    expect(forbiddenWords("रोज़ एक गोली लें। यह दवा मधुमेह के लिए है।")).toEqual(["गोली", "दवा", "मधुमेह"]);
   });
 
   test("the matcher leaves marker names and plain habits alone", () => {

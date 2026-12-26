@@ -5,9 +5,7 @@ import { formatCount } from "../locales";
 
 export const assistant: Messages["assistant"] = {
   askReport: "इस रिपोर्ट के बारे में पूछें",
-  consent: review(
-    "मैं सहमत हूं कि MediWise की टीम जांच के लिए एक महीने तक मेरे सवाल और उत्तर पढ़ सकती है।",
-  ),
+  consent: review("मैं सहमत हूं कि MediWise की टीम जांच के लिए एक महीने तक मेरे सवाल और उत्तर पढ़ सकती है।"),
   title: "अपनी रिपोर्ट के बारे में पूछें",
   titleFor: (name: string) => `${name} की रिपोर्ट के बारे में पूछें`,
   onlyReports: "उत्तर केवल आपकी रिपोर्ट से आते हैं।",
@@ -50,9 +48,7 @@ export const assistant: Messages["assistant"] = {
   },
   clearDialog: {
     title: "यह चैट साफ़ करें?",
-    description: review(
-      "MediWise इस प्रोफ़ाइल के सभी सवाल और उत्तर हटा देगा। आप उन्हें वापस नहीं पा सकते।",
-    ),
+    description: review("MediWise इस प्रोफ़ाइल के सभी सवाल और उत्तर हटा देगा। आप उन्हें वापस नहीं पा सकते।"),
     cancel: "रद्द करें",
     confirm: "चैट साफ़ करें",
     clearing: "साफ़ हो रहा है",

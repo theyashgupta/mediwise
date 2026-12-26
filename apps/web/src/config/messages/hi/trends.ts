@@ -54,9 +54,7 @@ export const trends: Messages["trends"] = {
   },
   watch: {
     title: review("इन पर नज़र रखें"),
-    description: review(
-      "ताज़ा मान में जोखिम या ध्यान दें वाले मार्कर, या पिछले मान से बिगड़े मार्कर।",
-    ),
+    description: review("ताज़ा मान में जोखिम या ध्यान दें वाले मार्कर, या पिछले मान से बिगड़े मार्कर।"),
     none: review("कोई मार्कर जोखिम में, ध्यान दें में या पहले से बिगड़ा हुआ नहीं है।"),
     change: (delta: string, date: string) => `${date} से ${delta}`,
     worsening: (change: string) => review(`बिगड़ रहा है, ${change}`),
@@ -85,9 +83,7 @@ export const trends: Messages["trends"] = {
     sinceBefore: "पिछली रिपोर्ट के बाद से",
     band: review("आपकी प्रोफ़ाइल के लिए सबसे अच्छी रेंज"),
     labNote: (n: number) =>
-      review(
-        `इस चार्ट में ${formatCount("hi", n)} लैब के नतीजे हैं। रेंज हर लैब में अलग हो सकती है।`,
-      ),
+      review(`इस चार्ट में ${formatCount("hi", n)} लैब के नतीजे हैं। रेंज हर लैब में अलग हो सकती है।`),
   },
   compare: {
     title: "रिपोर्ट की तुलना करें",

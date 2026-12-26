@@ -20,9 +20,7 @@ export const dashboard: Messages["dashboard"] = {
   upload: "रिपोर्ट अपलोड करें",
   incomplete: {
     title: (name: string) => `${name} की प्रोफ़ाइल पूरी करें`,
-    body: review(
-      "जन्म की तारीख और लिंग डालें। MediWise इनसे हर मार्कर को सही रेंज के हिसाब से स्कोर करता है।",
-    ),
+    body: review("जन्म की तारीख और लिंग डालें। MediWise इनसे हर मार्कर को सही रेंज के हिसाब से स्कोर करता है।"),
     action: "प्रोफ़ाइल पूरी करें",
   },
   approximateBirth: {
@@ -96,24 +94,18 @@ export const dashboard: Messages["dashboard"] = {
   more: "और",
   doctor: {
     title: review("डॉक्टर से मिलें"),
-    source: review(
-      "आपकी कैलिब्रेटेड रेंज से काफ़ी बाहर के नतीजों और आपकी स्टडी रिपोर्ट की लाइनों से।",
-    ),
+    source: review("आपकी कैलिब्रेटेड रेंज से काफ़ी बाहर के नतीजों और आपकी स्टडी रिपोर्ट की लाइनों से।"),
     now: review("आज"),
     soon: review("जल्द"),
   },
   suggestion: {
     markers: review("इस सुझाव के पीछे के मार्कर"),
     openStudy: review("स्टडी रिपोर्ट खोलें"),
-    disclaimer: review(
-      "MediWise जानकारी के लिए है। इस पर कुछ भी करने से पहले अपने डॉक्टर से पूछें।",
-    ),
+    disclaimer: review("MediWise जानकारी के लिए है। इस पर कुछ भी करने से पहले अपने डॉक्टर से पूछें।"),
   },
   patterns: {
     title: review("सभी रिपोर्ट के पैटर्न"),
-    source: review(
-      "हम आपकी सभी रिपोर्ट में हर मार्कर की सबसे नई वैल्यू पर मार्कर के समूह जाँचते हैं।",
-    ),
+    source: review("हम आपकी सभी रिपोर्ट में हर मार्कर की सबसे नई वैल्यू पर मार्कर के समूह जाँचते हैं।"),
     markers: review("इस पैटर्न के मार्कर"),
     change: {
       new: review("नया"),

@@ -27,11 +27,7 @@ const cholesterol: LifestyleText = {
 };
 
 const triglycerides: LifestyleText = {
-  habits: [
-    "मिठाइयाँ और मीठे पेय कम लें, और सफ़ेद चावल, सफ़ेद ब्रेड और मैदा कम खाएँ।",
-    lessAlcohol,
-    activity,
-  ],
+  habits: ["मिठाइयाँ और मीठे पेय कम लें, और सफ़ेद चावल, सफ़ेद ब्रेड और मैदा कम खाएँ।", lessAlcohol, activity],
   raises: ["चीनी, सफ़ेद चावल और मैदा", "शराब", "वज़न बढ़ना"],
   lowers: ["नियमित कसरत", "कम चीनी और कम शराब", weightLoss],
 };

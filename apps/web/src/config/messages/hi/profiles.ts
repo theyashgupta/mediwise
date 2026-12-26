@@ -42,9 +42,7 @@ export const profiles: Messages["profiles"] = {
     sexHint: review("कई लैब रेंज लिंग के हिसाब से अलग होती हैं।"),
     ancestry: "वंश",
     ancestryPlaceholder: "वंश चुनें",
-    ancestryHint: review(
-      "MediWise कुछ रेंज वंश के हिसाब से तय करता है, जैसे ब्लड शुगर और कोलेस्ट्रॉल।",
-    ),
+    ancestryHint: review("MediWise कुछ रेंज वंश के हिसाब से तय करता है, जैसे ब्लड शुगर और कोलेस्ट्रॉल।"),
     permission: review("मेरे पास इस व्यक्ति की रिपोर्ट जोड़ने की अनुमति है"),
     guardian: review("मैं इस बच्चे का माता-पिता या अभिभावक हूँ"),
     errors: {
@@ -63,9 +61,7 @@ export const profiles: Messages["profiles"] = {
   sheet: {
     editTitle: "प्रोफ़ाइल बदलें",
     addTitle: "परिवार का सदस्य जोड़ें",
-    description: review(
-      "MediWise उम्र, लिंग और वंश से तय करता है कि हर मार्कर का स्कोर किस रेंज से निकले।",
-    ),
+    description: review("MediWise उम्र, लिंग और वंश से तय करता है कि हर मार्कर का स्कोर किस रेंज से निकले।"),
     save: "बदलाव सेव करें",
     add: "प्रोफ़ाइल जोड़ें",
   },
