@@ -7,7 +7,10 @@ type MessagesClient = {
   };
 };
 
-const uncertainStatuses = new Set([408, 500, 502, 503, 504, 524]);
+function isUncertainStatus(status: number) {
+  return status === 408 || (status >= 500 && status !== 529);
+}
+
 const certificateErrors = new Set([
   "UNABLE_TO_GET_ISSUER_CERT",
   "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
@@ -61,7 +64,7 @@ export function mayHaveBeenBilled(error: unknown) {
   if (error instanceof ClaudeConnectTimeout) return false;
   if (error instanceof Anthropic.APIConnectionError) return !neverSent(error.cause);
   if (error instanceof Anthropic.APIError) {
-    return error.status !== undefined && uncertainStatuses.has(error.status);
+    return error.status !== undefined && isUncertainStatus(error.status);
   }
   return !(error instanceof TypeError || error instanceof Anthropic.AnthropicError);
 }
@@ -89,7 +92,7 @@ const preventResend: Middleware = async (request, next) => {
       : new Anthropic.APIConnectionError({ cause: error instanceof Error ? error : undefined });
     throw new ClaudeFetchFailed(failure);
   }
-  if (!response.ok && !uncertainStatuses.has(response.status)) return response;
+  if (!response.ok && !isUncertainStatus(response.status)) return response;
 
   const headers = new Headers(response.headers);
   headers.set("x-should-retry", "false");

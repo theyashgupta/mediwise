@@ -67,9 +67,12 @@ test.each([
 test.each([
   { status: 408, attempts: 1, billed: true },
   { status: 500, attempts: 1, billed: true },
+  { status: 501, attempts: 1, billed: true },
   { status: 502, attempts: 1, billed: true },
   { status: 503, attempts: 1, billed: true },
   { status: 504, attempts: 1, billed: true },
+  { status: 520, attempts: 1, billed: true },
+  { status: 522, attempts: 1, billed: true },
   { status: 524, attempts: 1, billed: true },
   { status: 400, attempts: 1, billed: false },
   { status: 429, attempts: 3, billed: false },
