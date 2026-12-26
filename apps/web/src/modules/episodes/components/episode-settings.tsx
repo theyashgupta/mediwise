@@ -85,7 +85,12 @@ export function EpisodeSettings({
           </p>
         )}
       </form>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
+      <Dialog
+        open={confirming}
+        onOpenChange={(open) => {
+          if (!deleting) setConfirming(open);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t.deleteDialog.title}</DialogTitle>
@@ -94,7 +99,9 @@ export function EpisodeSettings({
           {deleteFailed && <FormError message={t.deleteDialog.failed} />}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">{t.deleteDialog.cancel}</Button>
+              <Button variant="outline" disabled={deleting}>
+                {t.deleteDialog.cancel}
+              </Button>
             </DialogClose>
             <Button variant="destructive" onClick={onDelete} disabled={deleting}>
               {deleting ? t.deleteDialog.deleting : t.deleteDialog.confirm}

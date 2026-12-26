@@ -67,6 +67,35 @@ test("a failed delete shows an alert inside the episode delete dialog", async ()
   );
 });
 
+test("the dialog stays open during deletion and shows an alert if the request fails", async () => {
+  let failDelete!: () => void;
+  const response = new Promise<Response>((resolve) => {
+    failDelete = () => resolve(problem(500));
+  });
+  familyNetwork({
+    [`GET ${path}`]: () => episode,
+    [`DELETE ${path}`]: () => response,
+  });
+  await renderApp(path);
+  await userEvent.click(await screen.findByRole("button", { name: "Delete the episode" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete this episode?" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  try {
+    await within(dialog).findByRole("button", { name: "Deleting" });
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog", { name: "Delete this episode?" })).toBe(dialog);
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+    expect(cancel.hasAttribute("disabled")).toBe(true);
+  } finally {
+    failDelete();
+  }
+
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    "We could not delete the episode. Try again.",
+  );
+});
+
 test("opening a family member's episode makes that member the active profile", async () => {
   network();
   await renderApp(path);

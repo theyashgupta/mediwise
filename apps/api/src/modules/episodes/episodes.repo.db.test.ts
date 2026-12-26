@@ -84,10 +84,9 @@ test("moving the earliest report to a new episode advances the original episode'
   ];
   await db.insert(reports).values(rows);
 
-  await insertEpisode(
-    { profileId, name: "Thyroid tests", note: null, startedOn: "2025-05-01" },
-    [earlierId],
-  );
+  await insertEpisode({ profileId, name: "Thyroid tests", note: null, startedOn: "2025-05-01" }, [
+    earlierId,
+  ]);
 
   expect((await rawEpisode(episodeId)).startedOn).toBe("2025-05-09");
 });
