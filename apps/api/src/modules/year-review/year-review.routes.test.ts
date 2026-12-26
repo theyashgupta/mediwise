@@ -1,9 +1,11 @@
+import { setImmediate } from "node:timers/promises";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
+import { runPaidCall } from "../spend/index.js";
 import { yearReviewRoutes } from "./year-review.routes.js";
 
 const profileId = vi.hoisted(() => "5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a10");
@@ -424,6 +426,42 @@ describe("cache", () => {
     await writeIntro();
     expect(store.create).toHaveBeenCalledTimes(2);
   });
+});
+
+test("a queued intro excludes a deleted report from the prompt, review and cache key", async () => {
+  store.reports.push({ id: "r4", collectedAt: "2025-04-01", score: 91, labName: "Moon Labs" });
+  marker("r4", "creatinine", 1.1, "optimal", "mg/dL");
+
+  const [, { status, body }] = await Promise.all([
+    runPaidCall("alice", async () => {
+      await setImmediate();
+      store.reports.pop();
+    }),
+    writeIntro(),
+  ]);
+
+  expect(status).toBe(200);
+  const request = store.create.mock.calls[0]![0];
+  expect(request.messages[0].content[0].text).toContain("2024-03-09 to 2025-03-29. Reports: 3");
+  expect(JSON.stringify(request)).not.toContain("creatinine");
+  expect(body).toMatchObject({ to: "2025-03-29", reportCount: 3, score: { to: 86 } });
+  expect(body.measuredOnce.map(({ markerKey }) => markerKey)).toEqual(["vitamin_b12", "ferritin"]);
+  expect(body.intro).toEqual(goodIntro.map(({ text }) => text));
+  expect(await writeIntro()).toEqual({ status, body });
+  expect(store.create).toHaveBeenCalledTimes(1);
+});
+
+test("a queued intro returns 404 without calling Claude if only one visit remains", async () => {
+  const [, { status }] = await Promise.all([
+    runPaidCall("alice", async () => {
+      await setImmediate();
+      store.reports.splice(1, 2);
+    }),
+    writeIntro(),
+  ]);
+
+  expect(status).toBe(404);
+  expect(store.create).not.toHaveBeenCalled();
 });
 
 test("parallel requests for one profile get the same intro with one Claude call", async () => {

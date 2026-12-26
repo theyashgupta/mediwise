@@ -1,9 +1,11 @@
+import { setImmediate } from "node:timers/promises";
 import { policyVersion } from "@mediwise/shared";
 import { Hono } from "hono";
 import { beforeEach, expect, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
 import { env } from "../../config/env.js";
 import type { AuthEnv } from "../../middleware/auth.js";
+import { runPaidCall } from "../spend/index.js";
 import { reportsRoutes } from "./reports.routes.js";
 import { backfillReportTitles, egfrEquation } from "./reports.service.js";
 
@@ -95,7 +97,7 @@ const store = vi.hoisted(() => {
     insights,
     credits,
     findingsRepo: {
-      listFindings: async () => findingRows,
+      listFindings: async () => [...findingRows],
       findVisits: async (ids: string[]) =>
         new Map(
           ids.flatMap((id) => {
@@ -160,7 +162,7 @@ const store = vi.hoisted(() => {
         drop((r) => r.owner === owner && r.id === id && r.status !== "processing"),
       deleteDraftsCreatedBefore: async (owner: string, before: Date) =>
         drop((r) => r.owner === owner && r.status === "draft" && r.createdAt < before),
-      listReportMarkers: async () => markerRows,
+      listReportMarkers: async () => [...markerRows],
       listFollowUps: async () => followUpRows,
       findReportInsights: async () => insights.current,
       saveTranslation: async (_id: string, translations: object, usage: object) => {
@@ -291,6 +293,7 @@ async function list() {
 }
 
 beforeEach(() => {
+  edge.create.mockReset();
   edge.insertLostUsage.mockClear();
   store.reports.length = 0;
   store.files.length = 0;
@@ -1310,22 +1313,98 @@ test("a Hindi report with no translation keeps the Claude text in English and sa
   expect(detail.findings[0]?.title).toBe("TSH 12 has risk status");
 });
 
+const hindiResponse = {
+  content: [
+    {
+      type: "tool_use",
+      id: "toolu_1",
+      name: "write_hindi",
+      input: {
+        items: Object.values(hindiText).map((text, i) => ({ n: i + 1, text })),
+      },
+    },
+  ],
+  stop_reason: "tool_use",
+  usage: { input_tokens: 900, output_tokens: 400 },
+};
+
+test("a queued Hindi request returns 404 without calling Claude if the report was deleted", async () => {
+  const id = await doneReport();
+  const [, response] = await Promise.all([
+    runPaidCall("alice", async () => {
+      await setImmediate();
+      store.reports.pop();
+      store.insights.current = undefined;
+    }),
+    call("POST", `/reports/${id}/translation`),
+  ]);
+
+  expect(response.status).toBe(404);
+  expect(edge.create).not.toHaveBeenCalled();
+});
+
+test("a queued Hindi request returns 409 without calling Claude if the report is no longer done", async () => {
+  const id = await doneReport();
+  const [, response] = await Promise.all([
+    runPaidCall("alice", async () => {
+      await setImmediate();
+      store.reports[0]!.status = "processing";
+    }),
+    call("POST", `/reports/${id}/translation`),
+  ]);
+
+  expect(response.status).toBe(409);
+  expect(edge.create).not.toHaveBeenCalled();
+});
+
+test("a queued Hindi request sends only the current names, narrative, findings and questions", async () => {
+  const id = await doneReport();
+  const insights = store.insights.current;
+  const finding = store.findingRows[0]!;
+  const marker = store.markerRows[0]!;
+  store.insights.current = {
+    doctorQuestions: ["When should I check Ferritin?"],
+    narrative: { sections: [{ sentences: [{ text: "Ferritin is low." }] }] },
+  };
+  store.findingRows[0] = { ...finding, title: "Low Ferritin", body: "Check Ferritin again." };
+  store.markerRows[0] = stored({ markerKey: "ferritin" });
+  edge.create.mockResolvedValue(hindiResponse);
+
+  const [, response] = await Promise.all([
+    runPaidCall("alice", async () => {
+      await setImmediate();
+      store.insights.current = insights;
+      store.findingRows[0] = finding;
+      store.markerRows[0] = marker;
+    }),
+    call("POST", `/reports/${id}/translation`),
+  ]);
+
+  const [names, sentences] = edge.create.mock.calls[0]![0].messages[0].content;
+  expect(names.text).toContain("TSH");
+  expect(names.text).not.toContain("Ferritin");
+  expect(sentences.text).not.toContain("Ferritin");
+  for (const text of Object.keys(hindiText)) expect(sentences.text).toContain(text);
+  expect(await response.json()).toEqual({ status: "done" });
+  expect(edge.create).toHaveBeenCalledTimes(1);
+  expect(store.insights.current).toMatchObject({ translations: { hi: { text: hindiText } } });
+});
+
+test("parallel Hindi requests for one report call Claude once", async () => {
+  const id = await doneReport();
+  edge.create.mockResolvedValue(hindiResponse);
+  const responses = await Promise.all([
+    call("POST", `/reports/${id}/translation`),
+    call("POST", `/reports/${id}/translation`),
+  ]);
+
+  for (const response of responses) expect(await response.json()).toEqual({ status: "done" });
+  expect(edge.create).toHaveBeenCalledTimes(1);
+});
+
 test("translating a report calls Claude once, stores the Hindi text and its tokens, and a second call reuses it", async () => {
   const id = await doneReport();
-  edge.create.mockReset().mockResolvedValueOnce({
-    content: [
-      {
-        type: "tool_use",
-        id: "toolu_1",
-        name: "write_hindi",
-        input: {
-          items: Object.values(hindiText).map((text, i) => ({ n: i + 1, text })),
-        },
-      },
-    ],
-    stop_reason: "tool_use",
-    usage: { input_tokens: 900, output_tokens: 400 },
-  });
+  edge.create.mockResolvedValueOnce(hindiResponse);
 
   const first = await call("POST", `/reports/${id}/translation`);
   expect(await first.json()).toEqual({ status: "done" });

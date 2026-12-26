@@ -671,41 +671,43 @@ async function deleteStaleDrafts(userId: string) {
 }
 
 export async function translateReport(userId: string, id: string) {
+  const unfinished = "MediWise can write the Hindi text only after it reads the report";
   const report = await getReport(userId, id);
-  if (report.status !== "done") {
-    throw new AppError(409, "MediWise can write the Hindi text only after it reads the report");
-  }
-  const [insights, storedFindings, rows] = await Promise.all([
-    repo.findReportInsights(id),
-    listFindings(id),
-    repo.listReportMarkers(id),
-  ]);
-  const stored = insights?.translations?.hi;
+  if (report.status !== "done") throw new AppError(409, unfinished);
+  const insights = await repo.findReportInsights(id);
+  if (!insights) throw new AppError(404, "We could not find this report");
+  const stored = insights.translations?.hi;
   if (stored) return { status: stored.status };
-  const english = [
-    ...new Set([
-      ...(insights?.narrative?.sections ?? [])
-        .flatMap((section) => section.sentences.map((sentence) => sentence.text))
-        .filter((text) => !text.startsWith(alertHeadlineStart)),
-      ...storedFindings.flatMap((finding) => [finding.title, finding.body]),
-      ...(insights?.doctorQuestions ?? []).map(hedgeStoredQuestion),
-    ]),
-  ];
-  const printedNames = [
-    ...new Set(
-      rows.flatMap((row) => {
-        const entry = row.markerKey ? catalog.get(row.markerKey)?.entry : undefined;
-        return entry ? [entry.name, ...(entry.shortName ? [entry.shortName] : [])] : [];
-      }),
-    ),
-  ];
   return runPaidCall(userId, async () => {
-    const fresh = await repo.findReportInsights(id);
+    const current = await getReport(userId, id);
+    if (current.status !== "done") throw new AppError(409, unfinished);
+    const [fresh, storedFindings, rows] = await Promise.all([
+      repo.findReportInsights(id),
+      listFindings(id),
+      repo.listReportMarkers(id),
+    ]);
     if (!fresh) throw new AppError(404, "We could not find this report");
     if (fresh.translations?.hi) return { status: fresh.translations.hi.status };
     if (env.CLAUDE_HARD_STOP || atClaudeFailureLimit(userId) || (await isOverBudget())) {
       throw new AppError(503, "We cannot write the Hindi text at the moment. Try again later.");
     }
+    const english = [
+      ...new Set([
+        ...(fresh.narrative?.sections ?? [])
+          .flatMap((section) => section.sentences.map((sentence) => sentence.text))
+          .filter((text) => !text.startsWith(alertHeadlineStart)),
+        ...storedFindings.flatMap((finding) => [finding.title, finding.body]),
+        ...(fresh.doctorQuestions ?? []).map(hedgeStoredQuestion),
+      ]),
+    ];
+    const printedNames = [
+      ...new Set(
+        rows.flatMap((row) => {
+          const entry = row.markerKey ? catalog.get(row.markerKey)?.entry : undefined;
+          return entry ? [entry.name, ...(entry.shortName ? [entry.shortName] : [])] : [];
+        }),
+      ),
+    ];
     const usage = stepUsage(env.ANTHROPIC_NARRATIVE_MODEL);
     try {
       const hindi = await trackClaudeFailures(userId, writeHindi(english, printedNames, usage));
