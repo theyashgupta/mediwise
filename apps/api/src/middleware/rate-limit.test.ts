@@ -1,0 +1,114 @@
+import { Hono } from "hono";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { hourlyLimit } from "./rate-limit.js";
+
+const hourMs = 60 * 60 * 1000;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function createLimiter() {
+  const limit = hourlyLimit({
+    perHour: 2,
+    method: "GET",
+    key: (c) => c.req.path,
+    detail: { en: "Try again later.", hi: "बाद में फिर से कोशिश करें।" },
+  });
+  const app = new Hono().use(limit).get("*", (c) => c.body(null, 204));
+  return { request: (key: string) => app.request(`/${key}`), keys: limit.keys };
+}
+
+test("a request for another key removes a key idle for exactly one hour", async () => {
+  const { request, keys } = createLimiter();
+  expect((await request("idle")).status).toBe(204);
+  expect((await request("idle")).status).toBe(204);
+  expect(keys().length).toBe(1);
+
+  vi.setSystemTime(hourMs);
+  expect((await request("other")).status).toBe(204);
+  expect(keys().length).toBe(1);
+});
+
+test("a key keeps its fresh request when its older request expires", async () => {
+  const { request } = createLimiter();
+  expect((await request("mixed")).status).toBe(204);
+  vi.setSystemTime(hourMs / 2);
+  expect((await request("mixed")).status).toBe(204);
+
+  vi.setSystemTime(hourMs);
+  await request("other");
+  expect((await request("mixed")).status).toBe(204);
+  const res = await request("mixed");
+  expect(res.status).toBe(429);
+  expect(res.headers.get("Retry-After")).toBe("1800");
+});
+
+test("a limited key keeps its retry deadline as other keys expire", async () => {
+  const { request } = createLimiter();
+  await request("first");
+  vi.setSystemTime(1000);
+  await request("second");
+  vi.setSystemTime(10_000);
+  expect((await request("limited")).status).toBe(204);
+  expect((await request("limited")).status).toBe(204);
+
+  vi.setSystemTime(hourMs);
+  await request("third");
+  const first = await request("limited");
+  expect(first.status).toBe(429);
+  expect(first.headers.get("Retry-After")).toBe("10");
+
+  vi.setSystemTime(hourMs + 1500);
+  await request("fourth");
+  const second = await request("limited");
+  expect(second.status).toBe(429);
+  expect(second.headers.get("Retry-After")).toBe("9");
+});
+
+test("the 10,001st key displaces the key idle longest and leaves 10,000 keys", async () => {
+  const { request, keys } = createLimiter();
+  await request("recent");
+  vi.setSystemTime(1000);
+  await request("idle");
+  await request("idle");
+  vi.setSystemTime(2000);
+  for (let i = 0; i < 9998; i++) await request(`key-${i}`);
+  expect(keys().length).toBe(10_000);
+
+  vi.setSystemTime(3000);
+  expect((await request("recent")).status).toBe(204);
+  expect((await request("idle")).status).toBe(429);
+  expect((await request("new")).status).toBe(204);
+  expect(keys().length).toBe(10_000);
+  expect((await request("recent")).status).toBe(429);
+  expect((await request("idle")).status).toBe(204);
+  expect((await request("idle")).status).toBe(204);
+  expect((await request("idle")).status).toBe(429);
+});
+
+test("a key over 10,000 characters takes at most 64 characters to store", async () => {
+  const { request, keys } = createLimiter();
+  expect((await request("x".repeat(10_001))).status).toBe(204);
+  const stored = keys();
+  expect(stored.length).toBe(1);
+  expect(stored[0]?.length).toBeLessThanOrEqual(64);
+});
+
+test("long keys that differ only in the last character have separate counts", async () => {
+  const { request } = createLimiter();
+  const prefix = "x".repeat(10_000);
+  const first = `${prefix}a`;
+  const second = `${prefix}b`;
+  expect((await request(first)).status).toBe(204);
+  expect((await request(first)).status).toBe(204);
+  expect((await request(first)).status).toBe(429);
+  expect((await request(second)).status).toBe(204);
+  expect((await request(second)).status).toBe(204);
+  expect((await request(second)).status).toBe(429);
+});
