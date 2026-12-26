@@ -20,8 +20,10 @@ export function stepCostCents(step: StepUsage) {
   const input =
     step.inputTokens +
     step.cacheWriteTokens * cacheWriteRate +
-    step.cachedInputTokens * price.cacheRead;
-  return (input * price.input + step.outputTokens * price.output) / 1_000_000;
+    step.cachedInputTokens * price.cacheRead +
+    (step.unrecordedInputTokens ?? 0);
+  const output = step.outputTokens + (step.unrecordedOutputTokens ?? 0);
+  return (input * price.input + output * price.output) / 1_000_000;
 }
 
 /** Legacy totals-only jobs ran entirely on Sonnet 5.5. */

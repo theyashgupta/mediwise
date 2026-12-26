@@ -7,6 +7,9 @@ export type StepUsage = {
   cachedInputTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
+  unrecordedCalls?: number;
+  unrecordedInputTokens?: number;
+  unrecordedOutputTokens?: number;
 };
 export type ReportUsage = {
   classify: StepUsage;
@@ -48,19 +51,61 @@ export function addUsage(step: StepUsage, usage: Anthropic.Usage) {
   step.outputTokens += usage.output_tokens;
 }
 
+const charsPerToken = 3.5;
+const tokensPerImage = 4_800;
+const maxUnrecordedInputTokens = 100_000;
+const maxUnrecordedOutputTokens = 16_000;
+
+export function addUnrecordedCall(
+  step: StepUsage,
+  body: Anthropic.MessageCreateParamsNonStreaming,
+) {
+  let chars = body.tools ? JSON.stringify(body.tools).length : 0;
+  let extraTokens = 0;
+  const inputs = [body.system ?? [], ...body.messages.map((message) => message.content)];
+  for (const content of inputs) {
+    if (typeof content === "string") {
+      chars += content.length;
+      continue;
+    }
+    for (const block of content) {
+      if (block.type === "text") chars += block.text.length;
+      else if (block.type === "image") extraTokens += tokensPerImage;
+      else extraTokens = maxUnrecordedInputTokens;
+    }
+  }
+  const estimate = Math.ceil(chars / charsPerToken) + extraTokens;
+  step.unrecordedCalls = (step.unrecordedCalls ?? 0) + 1;
+  step.unrecordedInputTokens =
+    (step.unrecordedInputTokens ?? 0) + Math.min(estimate, maxUnrecordedInputTokens);
+  step.unrecordedOutputTokens =
+    (step.unrecordedOutputTokens ?? 0) + Math.min(body.max_tokens, maxUnrecordedOutputTokens);
+}
+
+const unrecordedFields = [
+  "unrecordedCalls",
+  "unrecordedInputTokens",
+  "unrecordedOutputTokens",
+] as const;
+
 export function usageDifference(usage: ReportUsage, before: ReportUsage | null) {
   const difference = reportUsage();
   for (const key of Object.keys(usage) as (keyof ReportUsage)[]) {
     const step = usage[key];
     if (!step) continue;
     const previous = before?.[key];
-    difference[key] = {
+    const delta: StepUsage = {
       model: step.model,
       inputTokens: step.inputTokens - (previous?.inputTokens ?? 0),
       cachedInputTokens: step.cachedInputTokens - (previous?.cachedInputTokens ?? 0),
       cacheWriteTokens: step.cacheWriteTokens - (previous?.cacheWriteTokens ?? 0),
       outputTokens: step.outputTokens - (previous?.outputTokens ?? 0),
     };
+    for (const field of unrecordedFields) {
+      const added = (step[field] ?? 0) - (previous?.[field] ?? 0);
+      if (added > 0) delta[field] = added;
+    }
+    difference[key] = delta;
   }
   return difference;
 }

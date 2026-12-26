@@ -42,3 +42,17 @@ test("an unknown model never costs less than Sonnet 5.5 for the same tokens", ()
   expect(unknown).toBeGreaterThanOrEqual(stepCostCents({ ...tokens, model: "claude-sonnet-5-5" }));
   expect(stepCostCents({ ...none, model: "claude-unknown", cachedInputTokens: million })).toBe(20);
 });
+
+test.each([
+  { model: "claude-haiku-5-5", allowance: 1.7, recorded: 10 },
+  { model: "claude-sonnet-5-5", allowance: 34, recorded: 200 },
+  { model: "claude-unknown", allowance: 34, recorded: 200 },
+])("$model prices the stored allowance once", ({ model, allowance, recorded }) => {
+  const legacy = { ...none, model, inputTokens: million };
+  const countOnly = { ...legacy, unrecordedCalls: 2 };
+  const step = { ...countOnly, unrecordedInputTokens: 10_000, unrecordedOutputTokens: 32_000 };
+
+  expect(stepCostCents(legacy)).toBe(recorded);
+  expect(stepCostCents(countOnly)).toBe(recorded);
+  expect(stepCostCents(step)).toBeCloseTo(recorded + allowance, 8);
+});
