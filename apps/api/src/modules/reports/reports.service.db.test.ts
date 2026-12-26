@@ -9,7 +9,6 @@ import { cipherFor } from "../../db/user-keys.js";
 import { log } from "../../middleware/logger.js";
 import { reportUsage, stepUsage, usageTotals } from "../extraction/index.js";
 import { getSpendSummary, stepCostCents } from "../spend/index.js";
-import * as spendRepo from "../spend/spend.repo.js";
 import { getMarkerDetail, getReportDetail, translateReport } from "./reports.service.js";
 
 const create = vi.hoisted(() => vi.fn());
@@ -174,15 +173,30 @@ test("a failed cost insert leaves the Hindi translation available", async () => 
   await prepareTranslation(id);
   const errors = vi.spyOn(log, "error").mockImplementation(() => {});
   onTestFinished(() => errors.mockRestore());
-  const insert = vi.spyOn(spendRepo, "insertLostUsage");
-  insert.mockRejectedValueOnce(new Error("Offline"));
-  onTestFinished(() => insert.mockRestore());
+  await db.execute(sql`
+    CREATE FUNCTION test_reject_lost_usage() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'Offline';
+    END;
+    $$
+  `);
+  onTestFinished(async () => {
+    await db.execute(sql`DROP TRIGGER IF EXISTS test_reject_lost_usage ON jobs`);
+    await db.execute(sql`DROP FUNCTION test_reject_lost_usage()`);
+  });
+  await db.execute(sql`
+    CREATE TRIGGER test_reject_lost_usage BEFORE INSERT ON jobs
+    FOR EACH ROW WHEN (NEW.kind = 'lost_usage')
+    EXECUTE FUNCTION test_reject_lost_usage()
+  `);
 
   await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
   await expect(translateReport(userId, id)).resolves.toEqual({ status: "done" });
-  expect(insert).toHaveBeenCalledOnce();
+  expect(errors).toHaveBeenCalledOnce();
   expect(errors).toHaveBeenCalledWith(
-    "spend step=lost_usage input_tokens=10000 output_tokens=0 error=Offline",
+    expect.stringMatching(
+      /^spend step=lost_usage input_tokens=10000 output_tokens=0 error=.*: Offline$/s,
+    ),
   );
   expect(create).toHaveBeenCalledOnce();
 });
