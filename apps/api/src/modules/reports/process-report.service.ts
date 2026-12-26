@@ -523,6 +523,11 @@ function fileLabs(
   return [...labs].map(([id, labName]) => ({ id, labName: labName ?? null }));
 }
 
+function checkRereadJobs(state: { latest: string; hasUnfinished: boolean } | undefined) {
+  if (state?.hasUnfinished) throw new Error("A job for this report is unfinished.");
+  if (state && state.latest !== "done") throw new Error("The latest job for this report failed.");
+}
+
 /** Workers lack request context, so carry the owner on each call and keep failed-attempt usage on the job. */
 export async function processReport(
   reportId: string,
@@ -535,7 +540,14 @@ export async function processReport(
   if (!report && source === "job") return false;
   if (!report) throw new Error(`Report ${reportId} not found`);
   const skip = (status: string) => source === "job" && skipReportJob(status);
-  const started = await repo.updateReportStatus(reportId, "processing", null, skip);
+  const started = await repo.updateReportStatus(
+    reportId,
+    "processing",
+    null,
+    skip,
+    [],
+    source === "operator" ? checkRereadJobs : undefined,
+  );
   if (started === "missing") return false;
   if (started === "skipped") return true;
   return claudeUser.run(report.ownerUserId, () => readReportFiles(report, usage, reclassify, skip));

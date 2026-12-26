@@ -19,6 +19,7 @@ import * as storage from "../lib/storage.js";
 import { log } from "../middleware/logger.js";
 import { findBalance } from "../modules/credits/credits.repo.js";
 import { reportUsage } from "../modules/extraction/index.js";
+import { processReport } from "../modules/reports/index.js";
 import * as reportsRepo from "../modules/reports/reports.repo.js";
 import { getSpendSummary } from "../modules/spend/spend.service.js";
 import * as jobsRepo from "./jobs.repo.js";
@@ -252,6 +253,78 @@ test("a report completed during download keeps the other worker's result and deb
   expect(download).toHaveBeenCalledTimes(1);
   expect(await read()).toEqual(completed);
   expect(await findBalance(userId)).toBe(0);
+});
+
+test("a stale job cannot refund a completed report during an operator reread", async () => {
+  const { userId, reportId, image, download } = await filmJob(3);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  await db.insert(creditsLedger).values({ userId, reportId, reason: "upload", delta: -1 });
+  download.mockImplementationOnce(async () => {
+    await startWorker().stop();
+    return image;
+  });
+
+  const [reread] = await Promise.allSettled([processReport(reportId, reportUsage())]);
+
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, reportId));
+  expect(entries).toEqual([{ reason: "upload", delta: -1 }]);
+  expect(await findBalance(userId)).toBe(0);
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("done");
+  expect(reread).toMatchObject({ status: "rejected", reason: expect.any(Error) });
+});
+
+test.each([
+  ["queued", false],
+  ["running", false],
+  ["paused_budget", false],
+  ["failed", false],
+  ["done", true],
+  [null, true],
+] as const)("an operator reread with job status %s is allowed: %s", async (status, allowed) => {
+  const { id, userId, reportId, download } = await filmJob(0);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  await db.insert(creditsLedger).values({ userId, reportId, reason: "upload", delta: -1 });
+  if (status) await db.update(jobs).set({ status }).where(eq(jobs.id, id));
+  else await db.delete(jobs).where(eq(jobs.id, id));
+
+  const reread = processReport(reportId, reportUsage());
+  if (allowed) {
+    await expect(reread).resolves.toBe(true);
+    expect(download).toHaveBeenCalledTimes(1);
+  } else {
+    await expect(reread).rejects.toThrow(Error);
+    expect(download).not.toHaveBeenCalled();
+  }
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("done");
+  expect(await findBalance(userId)).toBe(0);
+  expect(await db.$count(creditsLedger, eq(creditsLedger.reportId, reportId))).toBe(1);
+});
+
+test("an older unfinished job blocks an operator reread even when the newest job is done", async () => {
+  const { id, userId, reportId, download } = await filmJob(3);
+  await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));
+  await db
+    .update(jobs)
+    .set({ createdAt: new Date(0) })
+    .where(eq(jobs.id, id));
+  const latestId = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(jobs).where(eq(jobs.id, latestId));
+  });
+  await db.insert(jobs).values({
+    id: latestId,
+    userId,
+    payload: { userId, reportId },
+    kind: "process_report",
+    status: "done",
+  });
+
+  await expect(processReport(reportId, reportUsage())).rejects.toThrow(Error);
+  expect(download).not.toHaveBeenCalled();
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("done");
 });
 
 test("A job refunds the credit and stays running for reclaim when the failed status write throws.", async () => {

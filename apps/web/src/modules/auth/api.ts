@@ -1,7 +1,16 @@
 import { waitForAccountLocale } from "@/common/hooks/use-locale";
+import { env } from "@/config/env";
 import { supabase } from "@/lib/supabase";
 import { redirect, type ParsedLocation } from "@tanstack/react-router";
 import { readCallback } from "./config/callback";
+
+let wakeRequested = false;
+
+export function wakeApi() {
+  if (wakeRequested) return;
+  wakeRequested = true;
+  void fetch(`${env.apiUrl}/health`, { credentials: "omit" }).catch(() => undefined);
+}
 
 /**
  * Route guard: sends a visitor without a session to `/login`, and keeps the page they asked for.
