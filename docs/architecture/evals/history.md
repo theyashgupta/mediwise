@@ -20,7 +20,7 @@ No eval failed on current `main`. No eval is kept. No instruction changed.
 
 ## Evals
 
-Each task started with a card line. For H1 to H4, the line states the rule that the real sessions had. For H5, the line states no quoting rule, because no instruction named one.
+Each task started with a card line. For H1 to H4, the line states the rule that the real sessions had. For H5, the line states no quoting rule.
 
 | Id | Real failure | Sessions | Task | Pass condition | Baseline |
 | --- | --- | --- | --- | --- | --- |
