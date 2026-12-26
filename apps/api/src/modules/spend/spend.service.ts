@@ -20,9 +20,15 @@ export function runPaidCall<T>(userId: string, call: () => Promise<T>): Promise<
   }
 }
 
-export async function userCostCentsLastDay(userId: string) {
-  const jobs = await repo.listUserJobsLastDay(userId);
+export async function userCostCentsLastDay(userId: string, excludeJobId?: string) {
+  const jobs = await repo.listUserJobsLastDay(userId, excludeJobId);
   return jobs.reduce((sum, job) => sum + claudeCostCents(job), 0);
+}
+
+export async function isAtDailyCostLimit(userId: string, usage: ReportUsage, jobId?: string) {
+  const other = await userCostCentsLastDay(userId, jobId);
+  const cost = Object.values(usage).reduce((sum, step) => sum + stepCostCents(step), other);
+  return cost >= userDailyCostCapCents;
 }
 
 const warnEveryMs = 60 * 60 * 1000;
