@@ -45,7 +45,9 @@ async function storedRead(cents: number, userId = randomUUID()) {
   onTestFinished(async () => {
     await db.delete(jobs).where(eq(jobs.userId, userId));
   });
+  const jobId = randomUUID();
   await db.insert(jobs).values({
+    id: jobId,
     userId,
     kind: "process_report",
     payload: { userId },
@@ -53,7 +55,7 @@ async function storedRead(cents: number, userId = randomUUID()) {
     attempts: 2,
     usage,
   });
-  return { userId, usage };
+  return { userId, usage, jobId };
 }
 
 test("a job at the daily limit stops before the first Claude request", async () => {
@@ -88,13 +90,18 @@ test("a job checks for new spending by the same user before each call", async ()
 });
 
 test("a retry counts stored usage once and stops the next step over the limit", async () => {
-  const { userId, usage } = await storedRead(userDailyCostCapCents - 0.5);
+  const { userId, usage, jobId } = await storedRead(userDailyCostCapCents - 0.5);
   respondWithRecord(600);
 
-  await withJobRead(userId, usage, async () => {
-    await expect(read(usage.extract)).resolves.toEqual({ ok: true });
-    await expectStopped(read(usage.map), limitMessage);
-  });
+  await withJobRead(
+    userId,
+    usage,
+    async () => {
+      await expect(read(usage.extract)).resolves.toEqual({ ok: true });
+      await expectStopped(read(usage.map), limitMessage);
+    },
+    { jobId },
+  );
   expect(edge.create).toHaveBeenCalledTimes(1);
 });
 
