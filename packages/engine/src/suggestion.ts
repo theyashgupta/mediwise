@@ -1,4 +1,4 @@
-import { derived, markers } from "./catalog/index.js";
+import { catalogByKey } from "./catalog/index.js";
 import type { TextLocale } from "./catalog/text.js";
 import { deviation } from "./status.js";
 import type { MarkerStatus, TrendDirection } from "./types.js";
@@ -19,8 +19,6 @@ export type TrendSuggestionInput = {
 
 type Rule =
   "measure" | "supplement" | "retest" | "retestChange" | "measureChange" | "closer" | "keep";
-
-const catalog = new Map([...markers, ...derived].map((entry) => [entry.key, entry]));
 
 const copy: Record<TextLocale, Record<Rule, (name: string, weeks: string) => string>> = {
   en: {
@@ -71,7 +69,7 @@ function pickRule(
  * The retest weeks are the catalog interval for the status when it has one, else 8 to 12 weeks like the retest follow-up.
  */
 export function trendSuggestion(input: TrendSuggestionInput, locale: TextLocale = "en"): string {
-  const entry = catalog.get(input.markerKey);
+  const entry = catalogByKey.get(input.markerKey);
   const rule = pickRule(input, entry?.supplementable === true);
   const weeks = entry?.retest?.find(({ status }) => status === input.status)?.weeks;
   const weeksText =
