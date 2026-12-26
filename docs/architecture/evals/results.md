@@ -40,6 +40,6 @@
 ## Stays open
 
 - No result has a lint or typecheck score. The diff of E2 run 5 has an import with a missing space, which a Prettier check would likely reject.
-- The repository does not say where a business limit belongs: in the service, in `config/constants.ts` or in `packages/shared`.
+- `.claude/rules/structure.md` now says where a business limit belongs, and it does not permit `config/constants.ts`. The E2 check still accepts that file, so it can pass a result that breaks the rule.
 - The E2 sessions edited database tests (`*.db.test.ts`). The score does not run them.
 - The first run (before the last rule fixes) gave E1 3 of 5 and E2 3 of 5. That run also scored the static parts, so do not compare the two runs directly.

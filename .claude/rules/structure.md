@@ -53,7 +53,7 @@ modules/<feature>/
 common/             errors.ts (AppError), problem.ts (error responses), validate.ts, locale.ts
 middleware/         auth.ts, logger.ts, rate-limit.ts
 db/                 client.ts, schema.ts, fragments.ts (shared SQL), account lock, encryption, operator scripts, migrations/
-config/             env.ts, constants.ts
+config/             env.ts, constants.ts (fixed values such as dayMs, not business limits).
 lib/                clients of outside systems (Supabase, Anthropic, storage, PDF).
 jobs/               worker.ts, budget.ts and one file for each job handler.
 eval/               eval scripts. No module imports them.
@@ -95,6 +95,17 @@ It holds the rules of the feature.
 - Do not put here: Hono, Drizzle, `db/client.js`, SQL.
 - Copy: `modules/shares/shares.service.ts`.
 - Gates: lint (imports). Only `extraction.service.ts` imports `lib/anthropic.js`.
+
+#### Business limits
+
+A business limit is a maximum on what a user can have or do, such as profiles for each account.
+
+- Put the number in a named constant in a service file of the module that decides. Example: `readsPerDay` in `credits.service.ts`.
+- If the web also reads the number, put it in `packages/shared` instead. Example: `maxProfilesPerUser`.
+- Do not put it in `config/constants.ts`, a repo or a routes file.
+- A length or size limit of a request field stays in its zod schema, in `*.schemas.ts` or `packages/shared`.
+- An hourly request limit of a route stays in `middleware/rate-limit.ts`, with `hourlyLimit`.
+- Gate: no automatic check finds the place of the number. The code review checks it.
 
 ### Repo: `<feature>.repo.ts`
 
