@@ -298,6 +298,25 @@ describe("runLinks", () => {
     "Grade 1 fatty liver; no",
     "Status post removal of 5 mm renal calculus, no residual fragments",
     "Earlier 5 mm renal calculus passed, no residual calculus",
+    "Post PCNL for 12 mm renal calculus, no residual calculus",
+    "Post URSL for 8 mm ureteric calculus, no residual stone",
+    "5 mm renal calculus on last scan, no calculus now",
+    "5 mm renal calculus seen in 2022, no stone on present scan",
+    "5 mm renal calculus noted in 2019, this is not seen now",
+    "Known 5 mm renal calculus, no calculus seen",
+    "Renal calculus 5 mm, now expelled, no hydronephrosis",
+    "Grade 2 fatty liver in 2021, liver now normal, no focal lesion",
+    "Renal calculus 5 mm, not found",
+    "Renal calculus 5 mm, not demonstrated on this study",
+    "Grade 1 fatty liver, not observed on this scan",
+    "Grade 1 fatty liver, not confirmed",
+    "Fatty liver (grade 1), not visible",
+    "Renal calculus ≥ 3 mm, hydronephrosis: not seen",
+    "Renal calculus of at least 3 mm, hydronephrosis: not seen",
+    "Fatty liver grade 0, no focal lesion",
+    "Query 5 mm renal calculus, no calculus seen",
+    "Grade 1 fatty liver, no focal lesion",
+    "Renal calculus 5 mm, hydronephrosis not seen",
   ])('an ultrasound that says "%s" produces no link', (impression) => {
     expect(ultrasoundLinks(impression)).toEqual([]);
   });
@@ -306,7 +325,6 @@ describe("runLinks", () => {
     "Grade 1 fatty liver",
     "Grade 1 fatty liver, gall bladder free of calculi",
     "Grade 1 fatty liver; ascites: nil",
-    "Grade 1 fatty liver, no focal lesion",
     "Grade 1 fatty liver, ascites: nil",
     "Ascites: nil, grade 1 fatty liver",
     "Gall bladder absent, grade 1 fatty liver",
@@ -324,10 +342,25 @@ describe("runLinks", () => {
     "Right renal calculus 5 mm, left kidney free of calculi",
     "Right renal calculus 6 mm.\nNot causing hydronephrosis",
     "Renal calculus. Not obstructing.",
-    "Renal calculus 5 mm, hydronephrosis not seen",
     "Nonobstructing renal calculus 4 mm",
   ])('an ultrasound that says "%s" produces only the kidney stone link', (impression) => {
     expect(ultrasoundLinks(impression)).toMatchObject([{ key: "kidney_stone_on_scan" }]);
+  });
+
+  test("runLinks handles long runs of spaces and closing parentheses in under 500 ms", () => {
+    const output = runEngine({
+      profile,
+      values: [value("alt", 30, "U/L"), value("creatinine", 1, "mg/dL")],
+    });
+    const impressions = [
+      "fatty liver" + " ".repeat(20000) + "x",
+      "fatty liver" + ")".repeat(20000) + "x",
+    ];
+    const start = performance.now();
+    for (const impression of impressions) {
+      runLinks(output, [{ id: "scan-1", kind: "ultrasound", impression }]);
+    }
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
 

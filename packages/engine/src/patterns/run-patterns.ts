@@ -12,7 +12,7 @@ import type {
   PatternStudy,
 } from "../types.js";
 import { links, patterns } from "./catalog.js";
-import { linkOnlyNegation, negation, unassertedFinding } from "./negation.js";
+import { linkOnlyNegation, negation, sentenceNegation, unassertedFinding } from "./negation.js";
 
 const maxDoctorQuestions = 8;
 const entries = new Map<string, Marker>([...markers, ...derived].map((e) => [e.key, e]));
@@ -84,7 +84,7 @@ const standaloneVerdict =
 
 function isBareVerdict(clause: string) {
   const verdict = clause
-    .replace(/^[-*•–—:([\s]+|[)\]\s]+$/g, "")
+    .replace(/^[-*•–—:([\s]+|(?<![)\]\s])[)\]\s]+$/g, "")
     .replace(/^(?:(?:is|are|was|were|has|now|could|can|currently)\s+)+/i, "");
   return (
     /^no longer\b/i.test(verdict) ||
@@ -102,7 +102,7 @@ function hasPositiveFinding(impression: string, says: RegExp) {
     const verdictIndex = clauses.findIndex(isBareVerdict);
     const negated = nextStartsWithVerdict || verdictIndex !== -1;
     nextStartsWithVerdict = verdictIndex === 0;
-    if (negated) continue;
+    if (negated || sentenceNegation.test(sentence)) continue;
 
     const hasNegation = clauses.some(
       (clause) => negation.test(clause) || linkOnlyNegation.test(clause),
@@ -122,15 +122,19 @@ function hasPositiveFinding(impression: string, says: RegExp) {
  *
  * @remarks
  * Unjoined newlines and periods before whitespace or end of text split sentences, and commas and semicolons split clauses.
- * A bare verdict negates its sentence.
- * Only a verdict in the first clause also negates the immediately preceding non-empty sentence.
+ * A sentence containing "no", "not", "without", "negative for" or "absence of" never links, even with a grade or size.
+ * A bare verdict negates its sentence and, if it starts the sentence, the preceding non-empty sentence.
  */
 function studiesSaying(study: NonNullable<Pattern["study"]>, studies: PatternStudy[]) {
   const says = new RegExp(study.says, "i");
   return studies.filter(({ kind, impression }) => {
     if (!study.kinds.includes(kind) || !impression) return false;
     const withoutLists = impression.replace(negativeList, "no");
-    const joined = withoutLists.replace(/[ \t]*\r?\n[ \t]*/g, "\n").replace(continuation, " ");
+    const joined = withoutLists
+      .split("\n")
+      .map((line) => line.trim())
+      .join("\n")
+      .replace(continuation, " ");
     return [...new Set([impression, withoutLists, joined])].every((text) =>
       hasPositiveFinding(text, says),
     );
