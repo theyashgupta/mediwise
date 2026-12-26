@@ -16,7 +16,7 @@ overrides:
   seroval@>=1.5.5 <1.6.11: 1.6.11
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   ip-address@<10.7.4: 10.7.4
-  esbuild@<=0.24.2: 0.25.0
+  '@esbuild-kit/core-utils>esbuild': 0.25.0
 
 importers:
 
@@ -6241,7 +6241,7 @@ packages:
       '@rsbuild/core': '*'
       '@rspack/core': '*'
       bun-types-no-globals: '*'
-      esbuild: 0.25.0
+      esbuild: '*'
       rolldown: '*'
       rollup: '*'
       unloader: '*'
