@@ -1,5 +1,5 @@
 import { waitForAccountLocale } from "@/common/hooks/use-locale";
-import { api } from "@/lib/api";
+import { env } from "@/config/env";
 import { supabase } from "@/lib/supabase";
 import { redirect, type ParsedLocation } from "@tanstack/react-router";
 import { readCallback } from "./config/callback";
@@ -9,7 +9,7 @@ let wakeRequested = false;
 export function wakeApi() {
   if (wakeRequested) return;
   wakeRequested = true;
-  void fetch(api.health.$url(), { credentials: "omit" }).catch(() => undefined);
+  void fetch(`${env.apiUrl}/health`, { credentials: "omit" }).catch(() => undefined);
 }
 
 /**
