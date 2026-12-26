@@ -55,17 +55,17 @@ export const me: InferResponseType<typeof api.me.$get, 200> = {
 };
 
 /**
- * jsdom lacks the layout and pointer APIs that Radix Select and sonner call.
+ * Adds the layout and pointer APIs that Radix Select and sonner call, where jsdom lacks them.
  *
  * @remarks
- * These are browser stand-ins, not fakes of app code. Each one does nothing, as a headless browser would.
+ * Each one is a do-nothing browser stand-in. `matchMedia` replaces the jsdom one, so each test starts with the phone layout.
  */
 function polyfillBrowser() {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => undefined;
   Element.prototype.scrollIntoView ??= () => undefined;
   window.scrollTo = () => undefined;
-  window.matchMedia ??= (query: string) =>
+  window.matchMedia = (query: string) =>
     ({
       matches: false,
       media: query,
@@ -202,12 +202,13 @@ export async function renderInApp(ui: ReactNode, { locale = "en" }: { locale?: L
  * Unmounts the page and forgets the session, the cache, storage, toasts and the fake network.
  *
  * @remarks
- * Sonner keeps toasts in a module store, so a toast would otherwise show again in the next test.
+ * Sonner keeps toasts and jsdom keeps its frame timer across tests, and a dropped fake timer stops all later frames.
  */
 export function resetApp() {
   toast.getToasts().forEach(({ id }) => toast.dismiss(id));
   cleanup();
   queryClient.clear();
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
   localStorage.clear();
   vi.unstubAllGlobals();
 }
