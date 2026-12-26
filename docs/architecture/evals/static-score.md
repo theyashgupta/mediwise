@@ -62,7 +62,7 @@ The path check keeps a diff from changing a check. A rejected diff is a FAIL. Th
 - Reject symlinks, submodules and paths with any segment that starts with a dot. Reject a `package.json`, a `package.yaml` and a `prettier.config.*` file, because Prettier loads them.
 - Reject `apps/web/src/config/site-files.*` and `*__virtual.*` under `apps/web/src/routes/`. The build executes these files.
 - Tailwind can import files with any extension. Reject `@plugin` and `@config` at the start of an added line or after `{`, `}`, `;` or `*/`. Ignore whitespace before the directive. No space is necessary after the name. For example, reject `@plugin/**/"x";`. Permit mentions elsewhere in text, strings and JSDoc. Permit longer names such as `@plugins` and `@configuration`.
-- Reject a net increase in suppression directives per `.ts` or `.tsx` file, except in `.test.ts` and `.test.tsx` files. These directives can hide errors from TypeScript, Prettier or ESLint.
+- Reject a net increase in suppression directives per `.ts` or `.tsx` file, except in `.test.ts` and `.test.tsx` files. Count `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `prettier-ignore`, all `eslint-disable` variants and `/* eslint ... */` configuration comments. Also count the Knip tags `@public`, `@beta` and `@alias`. These directives can hide errors or unused exports. A directive moved to another file counts as new in that file.
 
 ## Score
 

@@ -17,7 +17,7 @@ function forbidden(path) {
 function addsDirectives(path, changes) {
   if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path)) return false;
   const directive =
-    /(?:^[ \t*]*|\/[/*][/* \t]*)(?:@ts-expect-error|@ts-ignore|@ts-nocheck|prettier-ignore|eslint-disable)/g;
+    /\/\*\s*eslint\s|(?:^[ \t*]*|\/[/*][/* \t]*)(?:@ts-expect-error|@ts-ignore|@ts-nocheck|prettier-ignore|eslint-disable|@(?:public|beta|alias)\b)/g;
   let increase = 0;
   for (const line of changes.split("\n")) {
     if (line[0] !== "+" && line[0] !== "-") continue;
