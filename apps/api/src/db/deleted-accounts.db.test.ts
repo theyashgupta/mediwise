@@ -1,5 +1,6 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -11,7 +12,11 @@ import {
   pauseProcessReport,
 } from "../jobs/process-report.job.js";
 import * as storage from "../lib/storage.js";
-import { insertClearedQuestion, insertQuestion } from "../modules/assistant/assistant.repo.js";
+import {
+  insertClearedQuestion,
+  insertQuestion,
+  upsertReview,
+} from "../modules/assistant/assistant.repo.js";
 import { insertConsents } from "../modules/consents/consents.repo.js";
 import {
   debitQuestionPack,
@@ -29,7 +34,12 @@ import { deleteEpisode, setReportEpisode } from "../modules/episodes/episodes.se
 import { reportUsage } from "../modules/extraction/index.js";
 import { insertDetectedLinks, upsertUserLink } from "../modules/links/links.repo.js";
 import { deleteAllByOwner } from "../modules/me/me.repo.js";
-import { insertOrder } from "../modules/payments/payments.repo.js";
+import {
+  findOrderById,
+  insertOrder,
+  recordPurchase,
+  recordRefund,
+} from "../modules/payments/payments.repo.js";
 import {
   deleteProfile,
   insertProfile,
@@ -48,8 +58,10 @@ import {
 import { processReport } from "../modules/reports/process-report.service.js";
 import { deleteOldDrafts } from "../modules/retention/retention.repo.js";
 import { db } from "./client.js";
+import { hashUserId } from "./deleted-accounts.js";
 import {
   assistantQuestions,
+  assistantReviews,
   consentRecords,
   creditsLedger,
   deletionLog,
@@ -175,6 +187,141 @@ test("Account deletion waits for the owner's credit lock and commits the account
   expect(await db.$count(profiles, eq(profiles.id, profileId))).toBe(0);
   const rows = await db.select().from(deletionLog).where(eq(deletionLog.userIdHash, userIdHash));
   expect(rows).toMatchObject([{ scope: "account", counts: { profiles: 1, reports: 1 } }]);
+});
+
+async function testOrder(userId: string, providerPaymentId?: string) {
+  const id = randomUUID();
+  await insertOrder({ id, userId, packId: "test", credits: 5, amount: 9900, providerPaymentId });
+  onTestFinished(async () => {
+    await db.delete(creditsLedger).where(eq(creditsLedger.paymentOrderId, id));
+    await db.delete(paymentOrders).where(eq(paymentOrders.id, id));
+  });
+  return id;
+}
+
+async function billingFixture() {
+  const userId = testOwner();
+  const providerPaymentId = randomUUID();
+  const id = await testOrder(userId, providerPaymentId);
+  const credit = { id: randomUUID(), paymentOrderId: id, paymentRef: providerPaymentId };
+  await db.insert(creditsLedger).values({
+    ...credit,
+    userId,
+    reason: "purchase",
+    delta: 5,
+    note: "Test note",
+  });
+  return { userId, id, providerPaymentId, credit };
+}
+
+async function expectBilling(
+  account: Awaited<ReturnType<typeof billingFixture>>,
+  deleted: boolean,
+) {
+  const { id, providerPaymentId, credit } = account;
+  const userId = deleted ? null : account.userId;
+  expect(await findOrderById(id)).toMatchObject({ userId, providerPaymentId });
+  const [row] = await db.select().from(creditsLedger).where(eq(creditsLedger.id, credit.id));
+  expect(row).toMatchObject({ ...credit, userId, note: deleted ? null : "Test note", delta: 5 });
+}
+
+async function gradeAnswer(userId: string) {
+  const questionId = randomUUID();
+  await db.insert(assistantQuestions).values({ id: questionId, userId, clearedAt: new Date() });
+  await db.insert(assistantReviews).values({ questionId, verdict: "pass" });
+  return questionId;
+}
+
+const gradeCount = (id: string) => db.$count(assistantReviews, eq(assistantReviews.questionId, id));
+
+test("account deletion removes only the owner's billing links and notes", async () => {
+  const owner = await billingFixture();
+  const other = await billingFixture();
+
+  await deleteAllByOwner(owner.userId, { userIdHash: hashUserId(owner.userId) });
+
+  await expectBilling(owner, true);
+  await expectBilling(other, false);
+});
+
+test("account deletion removes only the owner's grades even for cleared questions", async () => {
+  const userId = testOwner();
+  const question = await gradeAnswer(userId);
+  const other = await gradeAnswer(testOwner());
+
+  await deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
+
+  expect(await gradeCount(question)).toBe(0);
+  expect(await gradeCount(other)).toBe(1);
+});
+
+test("a review submitted after account deletion cannot restore a grade", async () => {
+  const userId = testOwner();
+  const id = randomUUID();
+  await db.insert(assistantQuestions).values({ id, userId, question: "What changed?" });
+  await deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
+
+  await upsertReview(id, "minor");
+
+  expect(await gradeCount(id)).toBe(0);
+});
+
+test.each(["purchase", "refund"])(
+  "a %s webhook that read the order before deletion records no account ID",
+  async (reason) => {
+    const userId = testOwner();
+    const id = await testOrder(userId);
+    const order = (await findOrderById(id))!;
+    expect(order.userId).toBe(userId);
+    await deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
+
+    const paymentRef = randomUUID();
+    if (reason === "purchase") await recordPurchase(order, paymentRef);
+    else await recordRefund(order, paymentRef, 2);
+
+    const rows = await db.select().from(creditsLedger).where(eq(creditsLedger.paymentOrderId, id));
+    expect(rows).toMatchObject([{ userId: null, reason, paymentRef }]);
+  },
+);
+
+test("a report refund after account deletion leaves only the unlinked debit", async () => {
+  const { userId, reportId } = await fixture();
+  onTestFinished(async () => {
+    await db.delete(creditsLedger).where(eq(creditsLedger.reportId, reportId));
+  });
+  await db.insert(creditsLedger).values({ userId, reportId, reason: "upload", delta: -1 });
+  await deleteAllByOwner(userId, { userIdHash: hashUserId(userId) });
+
+  await expect(refundReportCredit(reportId)).resolves.toBeUndefined();
+
+  const rows = await db.select().from(creditsLedger).where(eq(creditsLedger.reportId, reportId));
+  expect(rows).toMatchObject([{ userId: null, reason: "upload", delta: -1 }]);
+});
+
+test("the backfill removes billing links and grades only for previously deleted accounts", async () => {
+  const owner = await billingFixture();
+  const other = await billingFixture();
+  const question = await gradeAnswer(owner.userId);
+  const kept = await gradeAnswer(other.userId);
+  const userIdHash = hashUserId(owner.userId);
+  const [row] = await db.execute<{ hash: string }>(sql`
+    select encode(sha256(convert_to(${owner.userId}, 'UTF8')), 'hex') as hash
+  `);
+  expect(row?.hash).toBe(userIdHash);
+  await db.insert(deletionLog).values({
+    userIdHash,
+    scope: "account",
+    counts: { profiles: 0, reports: 0, files: 0, questions: 1 },
+  });
+
+  const migration = new URL("./migrations/0035_unlink_deleted_accounts.sql", import.meta.url);
+  const statements = readFileSync(migration, "utf8").split("--> statement-breakpoint");
+  for (const statement of statements.slice(2)) await db.execute(sql.raw(statement));
+
+  await expectBilling(owner, true);
+  await expectBilling(other, false);
+  expect(await gradeCount(question)).toBe(0);
+  expect(await gradeCount(kept)).toBe(1);
 });
 
 const deletedGrantMessage = "This account is deleted. No credits were added.";
@@ -897,7 +1044,16 @@ test.each(["during download", "before the save transaction"])(
 test("The job finishes without recreating data when account deletion commits during download.", async () => {
   const { userId, profileId, reportId, payload, image, download } = await film();
   const userIdHash = hash(userId);
+  let ledgerIds: string[] = [];
+  onTestFinished(async () => {
+    await db.delete(creditsLedger).where(inArray(creditsLedger.id, ledgerIds));
+  });
   download.mockImplementationOnce(async () => {
+    const rows = await db
+      .select({ id: creditsLedger.id })
+      .from(creditsLedger)
+      .where(eq(creditsLedger.userId, userId));
+    ledgerIds = rows.map((row) => row.id);
     await deleteAllByOwner(userId, { userIdHash });
     return image;
   });
@@ -910,10 +1066,12 @@ test("The job finishes without recreating data when account deletion commits dur
   expect(await db.$count(reportFiles, eq(reportFiles.reportId, reportId))).toBe(0);
   expect(await db.$count(userKeys, eq(userKeys.userId, userId))).toBe(0);
   expect(await db.$count(jobs, eq(jobs.userId, userId))).toBe(0);
+  expect(await db.$count(creditsLedger, eq(creditsLedger.userId, userId))).toBe(0);
   const ledger = await db
-    .select({ reason: creditsLedger.reason })
+    .select({ reason: creditsLedger.reason, userId: creditsLedger.userId })
     .from(creditsLedger)
-    .where(eq(creditsLedger.userId, userId));
+    .where(or(inArray(creditsLedger.id, ledgerIds), eq(creditsLedger.reportId, reportId)));
+  expect(ledger.every((row) => row.userId === null)).toBe(true);
   expect(ledger.map((row) => row.reason).sort()).toEqual(["grant", "upload"]);
 });
 

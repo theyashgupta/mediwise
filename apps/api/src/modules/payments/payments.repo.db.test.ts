@@ -8,8 +8,11 @@ import { findOrderById, insertOrder, recordPurchase } from "./payments.repo.js";
 
 async function newOrder() {
   const id = randomUUID();
-  await insertOrder({ id, userId: randomUUID(), packId: "test-pack", credits: 5, amount: 9900 });
-  return (await findOrderById(id))!;
+  const userId = randomUUID();
+  await insertOrder({ id, userId, packId: "test-pack", credits: 5, amount: 9900 });
+  const order = await findOrderById(id);
+  if (!order?.userId) throw new Error("The new order has no owner.");
+  return { ...order, userId: order.userId };
 }
 
 async function purchaseRows(orderId: string) {

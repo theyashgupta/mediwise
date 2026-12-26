@@ -20,7 +20,7 @@ const total = (kind: string, events: number, credits: number, amountPaise = 0) =
 });
 const event = (
   id: string,
-  userId: string,
+  userId: string | null,
   kind: string,
   credits: number | null,
   amountPaise: number | null = null,
@@ -94,6 +94,21 @@ test("the admin sees report credits and question packs apart, every amount in ru
   expect(main().textContent).not.toContain("$");
   expect(within(main()).queryByText(/Claude spend|cost per read/i)).toBeNull();
   expect(within(main()).queryByText(selfProfile.name)).toBeNull();
+});
+
+test("a credit event for a deleted account shows Deleted account without a filter button", async () => {
+  fakeNetwork({
+    ...admin,
+    "GET /admin/credits": () => ({
+      ...history,
+      reportCredits: { ...history.reportCredits, events: [event("e5", null, "upload", -1)] },
+    }),
+  });
+  await renderApp("/admin");
+
+  const table = await screen.findByTestId("admin-report-credits-events");
+  expect(within(table).getByText("Deleted account")).toBeTruthy();
+  expect(within(table).queryByRole("button")).toBeNull();
 });
 
 test("an event table shows the 10 newest rows and a Show all button that shows the rest", async () => {

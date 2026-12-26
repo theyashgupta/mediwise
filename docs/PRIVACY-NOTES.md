@@ -62,6 +62,16 @@ The app pins `@supabase/auth-js` to version 2.118.0. It calls three private meth
 - The retention sweep deletes a row 2 years after the deletion. Each row stays for at least one year and at most 2 years, so the policy line "We keep each deletion record for at least one year" stays true.
 - The data download (`GET /me/export`) reads nothing from this table.
 
+### Billing records after account deletion
+
+- We keep paid orders for tax records and credits for accurate accounts. Unpaid orders also stay.
+- Account deletion clears `payment_orders.user_id` before `credits_ledger.user_id` and `credits_ledger.note` in the same transaction. Operator notes can identify people.
+- Payment and refund webhooks read the account ID under the order lock. A late webhook preserves the empty account ID.
+- The ledger keeps `report_id` to distinguish report refunds from payment refunds. It keeps `payment_order_id` for accounting.
+- We keep `payment_ref` and `provider_payment_id` to match provider events. The provider can link payment IDs to people.
+- Migration 0035 applies the same cleanup to earlier account deletions. It matches the SHA-256 of each UTF-8 account ID against account entries in `deletion_log`.
+- It also deletes grades through `assistant_questions.user_id`. The backfill cannot match accounts once their deletion log entries expire.
+
 ### Visit notes
 
 - The owner can write one note per report, 1,000 characters or fewer, in `reports.note`. The note is free text and can hold health data.
@@ -81,7 +91,7 @@ The app pins `@supabase/auth-js` to version 2.118.0. It calls three private meth
 - These counts keep the question quota, the daily limit and the monthly Claude spend correct. The kept row holds no text.
 - In the review month (`ASSISTANT_REVIEW=true`), an account asks only after it agrees to the review on the Ask page. `consent_records` keeps an `assistant_review` row with the time and the policy version.
 - The maintainer reads a sample of questions and answers with `pnpm --filter @mediwise/api assistant:review`. The sample holds only questions asked after the account agreed. The command never shows a profile name or an email.
-- Each verdict is a row in `assistant_reviews` with the question id, the verdict and the time. Account deletion removes the consent and keeps the verdict, which holds no text. The data download includes the consent.
+- Each verdict is a row in `assistant_reviews` with the question id, the verdict and the time. Account deletion removes the consent and all verdicts, including those for previously cleared questions. The data download includes the consent.
 - Questions go to Anthropic, the same as report text. MediWise is built to follow the DPDP Act 2023 and Rules 2025. This note gives no legal advice.
 
 ### Retention sweep (MEDI-167)

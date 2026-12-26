@@ -324,7 +324,7 @@ export const paymentOrders = pgTable(
   "payment_orders",
   {
     id: uuid().primaryKey(),
-    userId: text("user_id").notNull(),
+    userId: text("user_id"),
     packId: text("pack_id").notNull(),
     credits: integer().notNull(),
     amount: integer().notNull(),
@@ -347,7 +347,7 @@ export const creditsLedger = pgTable(
   "credits_ledger",
   {
     id: uuid().primaryKey().defaultRandom(),
-    userId: text("user_id").notNull(),
+    userId: text("user_id"),
     delta: integer().notNull(),
     reason: creditReason().notNull(),
     reportId: uuid("report_id"),
