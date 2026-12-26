@@ -25,15 +25,36 @@ describe.each([
     citedStudyIds: ["study-1"],
   });
 
-  test("an old link keeps its original body and adds the current description once", () => {
+  test("an old link hides the scan claim and adds the current description once", () => {
     const updated = hedgeStoredFinding(stored);
     expect(updated).toEqual({
       ...stored,
       title: link.name,
-      body: `${stored.body} ${link.description}`,
+      body: `Read the report. ${link.description}`,
     });
     expect(hedgeStoredFinding(updated)).toEqual(updated);
     expect(hedgeStoredFinding({ ...stored, body: updated.body })).toEqual(updated);
+  });
+
+  test("an old link keeps other sentences in order, including passive wording", () => {
+    const body =
+      "What changed? The scan clearly shows a finding! A finding was seen on the scan. " +
+      "The ultrasound also shows a change. Read the results.";
+    expect(hedgeStoredFinding({ ...stored, body }).body).toBe(
+      `What changed? A finding was seen on the scan. Read the results. ${link.description}`,
+    );
+  });
+
+  test("only the catalog description remains when every sentence is a scan claim", () => {
+    const body = "The ultrasound shows grade I fatty liver. Your scan results show a kidney stone.";
+    expect(hedgeStoredFinding({ ...stored, body }).body).toBe(link.description);
+  });
+
+  test("a description already in the old body stays once after claim removal", () => {
+    const body = `${stored.body} ${link.description}`;
+    expect(hedgeStoredFinding({ ...stored, body }).body).toBe(
+      `Read the report. ${link.description}`,
+    );
   });
 
   test("a citation gets the current link title without gaining a body", () => {

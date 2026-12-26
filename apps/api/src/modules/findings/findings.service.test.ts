@@ -12,12 +12,15 @@ import {
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
 vi.mock("./findings.repo.js", () => ({
-  listFindings: async () => [
+  listFindings: async (reportId: string) => [
     {
       kind: "link",
       severity: "watch",
       title: "Kidney stone on the scan",
-      body: "Read the results.",
+      body:
+        reportId === "old-claim"
+          ? "The ultrasound shows a kidney stone. Read the results."
+          : "Read the results.",
       citedKeys: ["calcium"],
       citedStudyIds: [studyId],
     },
@@ -124,6 +127,14 @@ test("listFindings hedges an old kidney stone link for every reader", async () =
         "Read the scan report to see what it says.",
     },
   ]);
+});
+
+test("listFindings hides a scan claim and keeps the remaining sentence", async () => {
+  const [finding] = await listFindings("old-claim");
+  expect(finding?.body).toBe(
+    "Read the results. The scan report mentions a kidney stone. " +
+      "Read the scan report to see what it says.",
+  );
 });
 
 describe("validateFindingBody", () => {

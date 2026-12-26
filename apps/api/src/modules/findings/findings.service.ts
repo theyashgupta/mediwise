@@ -5,6 +5,7 @@ import {
   type FindingDraft,
   hedgeStoredFinding,
   markers,
+  scanClaim,
   type Settlement,
   studyMarkers,
   type Visit,
@@ -29,8 +30,6 @@ export async function listFindings(reportId: string) {
 
 const maxWords = 20;
 const maxSentences = 3;
-const scanClaim =
-  /\b(?:scans?|ultrasounds?|sonography|x-rays?|ct|mri|imaging)(?:\s+(?:scan|report|results?|findings|of\s+(?:the|your|both)\s+(?:(?:right|left)\s+)?[a-z-]+))?(?:\s+(?:also|clearly))?\s+(?:shows?|showed|reveals?|revealed|confirms?|confirmed|detects?|detected|finds?|found)\b/i;
 const catalogNames = [...markers, ...derived, ...studyMarkers].flatMap((entry) =>
   [entry.name, entry.shortName ?? ""]
     .filter((name) => name.length >= 3)

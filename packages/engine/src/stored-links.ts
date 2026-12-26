@@ -1,5 +1,8 @@
 import { links } from "./patterns/catalog.js";
 
+export const scanClaim =
+  /\b(?:scans?|ultrasounds?|sonography|x-rays?|ct|mri|imaging)(?:\s+(?:scan|report|results?|findings|of\s+(?:the|your|both)\s+(?:(?:right|left)\s+)?[a-z-]+))?(?:\s+(?:also|clearly))?\s+(?:shows?|showed|reveals?|revealed|confirms?|confirmed|detects?|detected|finds?|found)\b/i;
+
 const oldLinks = [
   {
     title: "Fatty liver on the scan",
@@ -20,10 +23,16 @@ export function hedgeStoredFinding<T extends { kind: string; title: string; body
   const link = oldLinks.find(({ title }) => title === finding.title)?.current;
   if (!link) return finding;
   if (finding.body === undefined) return { ...finding, title: link.name };
-  const body = finding.body.includes(link.description)
-    ? finding.body
-    : `${finding.body} ${link.description}`;
-  return { ...finding, title: link.name, body };
+  const sentences = finding.body
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => sentence && !scanClaim.test(sentence));
+  const body = sentences.join(" ");
+  return {
+    ...finding,
+    title: link.name,
+    body: body.includes(link.description) ? body : [...sentences, link.description].join(" "),
+  };
 }
 
 export function hedgeStoredQuestion(question: string) {

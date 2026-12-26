@@ -145,7 +145,9 @@ Left kidney shows 5 mm renal calculus, right kidney not visualised, not in renal
 - The validator rejects direct claims such as "The ultrasound shows a stone."
   It misses passive wording such as "A stone was seen on the ultrasound."
 - When MediWise displays an older report, it replaces the two exact old link titles and their matching doctor questions.
-  It appends the current catalog description once and leaves the body Claude wrote intact.
+  For those links, it hides each sentence that the scan claim rule rejects. Passive wording still appears.
+  It keeps the other sentences in order and appends the current catalog description once.
+  If every sentence makes a scan claim, only the description appears.
   The assistant uses the current title in its context and citation labels. Its context also includes the description.
   The data download keeps the original stored text.
 - Hindi translations use the exact English text as the lookup key.
