@@ -91,6 +91,7 @@ export const episodes: Messages["episodes"] = {
       cancel: "रद्द करें",
       confirm: "हटाएँ",
       deleting: "हटा रहे हैं",
+      failed: "हम एपिसोड हटा नहीं सके। फिर से कोशिश करें।",
     },
     deleted: (name: string) => `हमने ${name} हटा दिया।`,
   },

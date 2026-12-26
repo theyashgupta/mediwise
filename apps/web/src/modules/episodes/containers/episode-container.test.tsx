@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   familyNetwork,
   memberProfile,
+  problem,
   renderApp,
   resetApp,
   selfProfile,
@@ -49,6 +51,21 @@ function network(self = selfProfile) {
 }
 
 afterEach(resetApp);
+
+test("a failed delete shows an alert inside the episode delete dialog", async () => {
+  familyNetwork({
+    [`GET ${path}`]: () => episode,
+    [`DELETE ${path}`]: () => problem(500),
+  });
+  await renderApp(path);
+  await userEvent.click(await screen.findByRole("button", { name: "Delete the episode" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Delete this episode?" }));
+  await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
+
+  expect((await dialog.findByRole("alert")).textContent).toBe(
+    "We could not delete the episode. Try again.",
+  );
+});
 
 test("opening a family member's episode makes that member the active profile", async () => {
   network();

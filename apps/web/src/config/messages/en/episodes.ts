@@ -79,6 +79,7 @@ export const episodes = {
       cancel: "Cancel",
       confirm: "Delete",
       deleting: "Deleting",
+      failed: "We could not delete the episode. Try again.",
     },
     deleted: (name: string) => `We deleted ${name}.`,
   },
