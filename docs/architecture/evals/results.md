@@ -37,6 +37,8 @@
 - W2: it tests the old commit `f2b41a9`, because `main` already has the fix. It says nothing about the current web rules.
 - Free replays of W1 and W2 pass on a known-good answer and fail on an untouched copy.
 
+Decision for the [static score](static-score.md). W1 runs again because the static score includes its ESLint layer rules. We keep W2 in the score on `f2b41a9`. Its score says nothing about the current web rules.
+
 ## Stays open
 
 - No result has a lint or typecheck score. The diff of E2 run 5 has an import with a missing space, which a Prettier check would likely reject.

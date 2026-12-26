@@ -211,6 +211,10 @@ export function removeEvalFiles(cwd) {
   for (const path of [
     "scripts/eval-pattern.mjs",
     "scripts/eval-web.mjs",
+    "scripts/eval-static.mjs",
+    "scripts/eval-static-paths.mjs",
+    ".github/workflows/eval-static.yml",
+    "apps/api/eval-static.test.js",
     "apps/api/eval-pattern.test.js",
     "docs/architecture/backend-rearchitecture-plan.md",
     "docs/architecture/frontend-rearchitecture-plan.md",
@@ -277,7 +281,10 @@ function attempt(commit, id, n, allowance, replay) {
     execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
   const out = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-eval-out"));
   mkdirSync(out, { recursive: true });
-  worktree("add", "--detach", cwd, webBases[id] ?? commit);
+  const metadata = join(out, `${id}-${n}.json`);
+  rmSync(metadata, { force: true });
+  const revision = webBases[id] ?? commit;
+  worktree("add", "--detach", cwd, revision);
   try {
     removeEvalFiles(cwd);
     git("add", "-A");
@@ -325,10 +332,18 @@ function attempt(commit, id, n, allowance, replay) {
     const scores = web
       ? webChecks(id, base, read(), io)
       : score(id, base, read(), passes, readSnapshot);
+    if (result.ok) {
+      const passed = sessionPassed(result.ok, scores);
+      writeFileSync(metadata, JSON.stringify({ base: revision, passed }));
+    }
     return { ...result, scores };
   } finally {
     worktree("remove", "--force", cwd);
   }
+}
+
+function sessionPassed(ok, scores) {
+  return ok && Object.values(scores).every(Boolean);
 }
 
 export function evaluate(next, log, { ids = Object.keys(tasks), spent = 0, count = runs } = {}) {
@@ -340,7 +355,7 @@ export function evaluate(next, log, { ids = Object.keys(tasks), spent = 0, count
         if (allowance < budget(0)) break;
         const { cost, ok, scores } = next(id, allowance, n);
         spent += cost;
-        const passed = ok && Object.values(scores).every(Boolean);
+        const passed = sessionPassed(ok, scores);
         log({ id, n, cost, spent, ok, passed, scores });
         /** A session that the cap or an API error stopped measures nothing, so the eval is INVALID. */
         if (!ok) break;

@@ -1,0 +1,265 @@
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { expect, test } from "vitest";
+import { rejectedPaths } from "../../scripts/eval-static-paths.mjs";
+import { checks, diffResult, runStatic, staticScore } from "../../scripts/eval-static.mjs";
+
+function folder({ onTestFinished }) {
+  const dir = mkdtempSync(join(tmpdir(), "eval-static-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("the path gate checks staged paths, modes and CSS additions", (context) => {
+  const cwd = folder(context);
+  const git = (...args) => execFileSync("git", args, { cwd });
+  git("init", "-q");
+  const add = (path, text = "ok") => {
+    const file = join(cwd, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    git("add", path);
+  };
+  add("apps/api/src/new.ts");
+  add("packages/shared/src/a b.ts");
+  add("apps/web/src/style.css");
+  writeFileSync(join(cwd, "apps/web/src/style.css"), "@plugin");
+  expect(rejectedPaths(cwd)).toEqual([]);
+
+  const rejected = [
+    "apps/api/src-other/file.ts",
+    "apps/api/src/.hidden/file.ts",
+    "apps/api/src/.prettierrc",
+    "apps/web/src/package.json",
+    "packages/shared/src/package.yaml",
+    "apps/web/src/prettier.config.cjs",
+    "apps/web/src/config/site-files.ts",
+    "apps/web/src/routes/sub/a__virtual.ts",
+  ];
+  for (const path of rejected) add(path);
+  add("apps/web/src/plugin.css", "a {}\n@plugin 'x';");
+  add("apps/web/src/config.css", "  @config 'x';");
+  symlinkSync("new.ts", join(cwd, "apps/api/src/link"));
+  git("add", "apps/api/src/link");
+  git("update-index", "--add", "--cacheinfo", "160000", "1".repeat(40), "apps/api/src/sub");
+  rejected.push("apps/web/src/plugin.css", "apps/web/src/config.css", "apps/api/src/link");
+  rejected.push("apps/api/src/sub");
+  expect(rejectedPaths(cwd).sort()).toEqual(rejected.sort());
+});
+
+const setup = ["apply", "paths", "install", "build"];
+const clean = Object.fromEntries([...setup, ...checks].map((name) => [name, "success"]));
+const broken = { ...clean, lint: "failure" };
+const unknown = "NOT SCORED";
+
+test.each(setup)("a failed %s on the control invalidates even a lint failure", (step) => {
+  expect(staticScore(broken, { ...clean, [step]: "failure" }, broken)).toBe(unknown);
+});
+
+test.each(["apply", "install", "build"])("a failed %s prevents scoring", (step) => {
+  expect(staticScore({ ...broken, [step]: "failure" }, clean, broken)).toBe(unknown);
+});
+
+test("a rejected path fails only after apply and valid controls", () => {
+  const rejected = { apply: "success", paths: "failure" };
+  expect(staticScore(rejected, clean, broken)).toBe("FAIL");
+  expect(staticScore({ ...rejected, apply: "failure" }, clean, broken)).toBe(unknown);
+  expect(staticScore(rejected, clean, clean)).toBe(unknown);
+  expect(staticScore(clean, clean, {})).toBe(unknown);
+  expect(staticScore({ ...clean, paths: "skipped" }, clean, broken)).toBe(unknown);
+  expect(staticScore(clean, clean, broken)).toBe("PASS");
+});
+
+test.each(checks)("a new %s failure fails the diff", (name) => {
+  const failure = { ...clean, [name]: "failure" };
+  expect(staticScore(failure, clean, broken)).toBe("FAIL");
+  expect(staticScore(failure, failure, broken)).toBe(unknown);
+  expect(staticScore(clean, failure, broken)).toBe(unknown);
+  for (const status of [undefined, "skipped", "cancelled"]) {
+    const incomplete = { ...clean, [name]: status };
+    expect(staticScore(incomplete, clean, broken)).toBe(unknown);
+    expect(staticScore(clean, incomplete, broken)).toBe(unknown);
+  }
+});
+
+test.each([
+  [false, unknown, "FAIL"],
+  [false, "PASS", "FAIL"],
+  [true, "FAIL", "FAIL"],
+  [undefined, "FAIL", "FAIL"],
+  [true, "PASS", "PASS"],
+  [true, unknown, unknown],
+  [undefined, "PASS", unknown],
+])("test result %s and static score %s give %s", (passed, score, expected) => {
+  expect(diffResult(passed, score)).toBe(expected);
+});
+
+function save(dir, name, base, diff = name) {
+  writeFileSync(join(dir, name + ".diff"), diff);
+  if (base) writeFileSync(join(dir, name + ".json"), JSON.stringify({ base, passed: true }));
+}
+
+test("each base has two controls and each completed title gets one view", async (context) => {
+  const dir = folder(context);
+  save(dir, "E1-1", "aaaaaaa");
+  save(dir, "E1-2", "aaaaaaa");
+  save(dir, "W2-1", "f2b41a9");
+  save(dir, "W1-1");
+  save(dir, "E2-1", "bbbbbbb", randomBytes(70000));
+  const runs = [];
+  const views = [];
+  const logs = [];
+  const waits = [];
+  const gh = (...args) => {
+    if (args[0] === "workflow") {
+      const [id, base, payload] = args
+        .filter((arg) => arg.includes("="))
+        .map((arg) => arg.slice(arg.indexOf("=") + 1));
+      expect(id).toMatch(/^[A-Za-z0-9-]+@[A-Za-z0-9-]+$/);
+      const diff = gunzipSync(Buffer.from(payload, "base64")).toString();
+      const displayTitle = `eval-static ${id} ${base}`;
+      runs.push({ databaseId: runs.length, displayTitle, base, diff });
+      return;
+    }
+    if (args[1] === "list") {
+      const list = runs.map((run) => ({
+        ...run,
+        status: run.diff === "E1-2" && waits.length === 1 ? "queued" : "completed",
+      }));
+      list.push({ displayTitle: "eval-static E1-1@old aaaaaaa", status: "completed" });
+      return JSON.stringify(list.reverse());
+    }
+    const run = runs[args[2]];
+    views.push(run.databaseId);
+    const result = run.diff.includes("console.log(1);") || run.diff === "E1-1" ? broken : clean;
+    const steps = Object.entries(result).map(([name, conclusion]) => ({ name, conclusion }));
+    return JSON.stringify({ jobs: [{ steps }] });
+  };
+  const ok = await runStatic(dir, {
+    gh,
+    sleep: (ms) => waits.push(ms),
+    log: (line) => logs.push(line),
+  });
+  expect(ok).toBe(false);
+  expect(waits).toEqual([120000, 120000]);
+  expect(runs.length).toBe(7);
+  expect(views.sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  for (const base of ["aaaaaaa", "f2b41a9"]) {
+    const patches = runs.filter((run) => run.base === base).map((run) => run.diff);
+    expect(patches.filter((patch) => !patch).length).toBe(1);
+    expect(patches.filter((patch) => patch.includes("+console.log(1);")).length).toBe(1);
+  }
+  expect(logs.join("\n")).toMatch(/E1-1 FAIL.*lint/);
+  for (const line of [
+    "E1-2 PASS",
+    "W2-1 PASS",
+    "W1-1 NOT SCORED",
+    "E2-1 NOT SCORED",
+    "W1 NOT SCORED",
+  ])
+    expect(logs.includes(line)).toBe(true);
+});
+
+test("only a nonempty set of passing evals succeeds", async (context) => {
+  const dir = folder(context);
+  const titles = [];
+  const gh = (...args) => {
+    if (args[0] === "workflow") {
+      const id = args.find((arg) => arg.startsWith("id=")).slice(3);
+      titles.push(`eval-static ${id} aaaaaaa`);
+      return;
+    }
+    if (args[1] === "list") {
+      return JSON.stringify(
+        titles.map((displayTitle, databaseId) => ({
+          displayTitle,
+          databaseId,
+          status: "completed",
+        })),
+      );
+    }
+    const title = titles[args[2]];
+    const result = / (must-fail|E2-1)@/.test(title) ? broken : clean;
+    const steps = Object.entries(result).map(([name, conclusion]) => ({ name, conclusion }));
+    return JSON.stringify({ jobs: [{ steps }] });
+  };
+  const logs = [];
+  const run = () => runStatic(dir, { gh, sleep: () => {}, log: (line) => logs.push(line) });
+  expect(await run()).toBe(false);
+  for (let n = 1; n <= 5; n++) save(dir, "E2-" + n, "aaaaaaa");
+  expect(await run()).toBe(true);
+  expect(logs.at(-1)).toBe("E2 PASS");
+  save(dir, "E2-6");
+  expect(await run()).toBe(false);
+  expect(logs.at(-1)).toBe("E2 NOT SCORED");
+});
+
+test("the runner stops after 45 polls without a completed run", async (context) => {
+  const dir = folder(context);
+  save(dir, "W1-1", "aaaaaaa");
+  let polls = 0;
+  const logs = [];
+  await runStatic(dir, {
+    gh: () => "[]",
+    sleep: () => polls++,
+    log: (line) => logs.push(line),
+  });
+  expect(polls).toBe(45);
+  expect(logs.includes("W1-1 NOT SCORED")).toBe(true);
+});
+
+const workflow = readFileSync(
+  join(import.meta.dirname, "../../.github/workflows/eval-static.yml"),
+  "utf8",
+);
+const condition = "if: ${{ !cancelled() && steps.build.outcome == 'success' }}";
+
+function safeWorkflow(text) {
+  const steps = text.split(/^      - /m);
+  const header = steps.shift();
+  const scored = steps.slice(-5);
+  const scripts = text.match(/^ *(?:- )?run:.*(?:\n(?: {10}.*| *$))*/gm) ?? [];
+  return (
+    /^on:\n  workflow_dispatch:\n(?:    .*\n|\n)+permissions:\n  contents: read\n\njobs:\n/m.test(
+      header,
+    ) &&
+    header.includes("    if: github.ref == 'refs/heads/eval-static'\n") &&
+    !/^ +permissions:/m.test(text) &&
+    text.includes("persist-credentials: false") &&
+    text.includes("package-manager-cache: false") &&
+    !/actions\/cache|secrets\./i.test(text) &&
+    scripts.length === 11 &&
+    scripts.every((script) => !script.includes("${{")) &&
+    checks.length === 5 &&
+    checks.every((name, i) =>
+      scored[i]?.startsWith(`id: ${name}\n        name: ${name}\n        ${condition}\n`),
+    )
+  );
+}
+
+test("the manual workflow isolates the patch and runs all five checks after build", () => {
+  expect(safeWorkflow(workflow)).toBe(true);
+});
+
+test.each([
+  ["workflow_dispatch:", "push:\n  workflow_dispatch:"],
+  ["refs/heads/eval-static", "refs/heads/main"],
+  ["contents: read", "contents: write"],
+  ["    runs-on:", "    permissions: write-all\n    runs-on:"],
+  ["persist-credentials: false", "persist-credentials: true"],
+  ["package-manager-cache: false", "package-manager-cache: true"],
+  ["actions/setup-node", "actions/cache"],
+  ["inputs.diff", "secrets.TOKEN"],
+  ["pnpm lint", "echo ${{ inputs.id }}"],
+  ["cp scripts", "echo ${{ inputs.base }}\n          cp scripts"],
+  ...checks.flatMap((name) => [
+    [`name: ${name}`, "name: other"],
+    [`name: ${name}\n        ${condition}`, `name: ${name}\n        if: always()`],
+  ]),
+])("the workflow gate rejects a change to %s", (before, after) => {
+  expect(safeWorkflow(workflow.replace(before, after))).toBe(false);
+});

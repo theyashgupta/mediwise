@@ -1,0 +1,84 @@
+name: eval-static
+run-name: eval-static ${{ inputs.id }} ${{ inputs.base }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        required: true
+        type: string
+      base:
+        required: true
+        type: string
+      diff:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    if: github.ref == 'refs/heads/eval-static'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate inputs
+        env:
+          ID: ${{ inputs.id }}
+          BASE: ${{ inputs.base }}
+        run: |
+          [[ "$ID" =~ ^[A-Za-z0-9@-]+$ ]] || exit 1
+          [[ "$BASE" =~ ^[0-9a-f]{7,40}$ ]] || exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select base
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          cp scripts/eval-static-paths.mjs "$RUNNER_TEMP/"
+          git checkout --detach "$BASE"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: apply
+        name: apply
+        shell: bash
+        env:
+          DIFF: ${{ inputs.diff }}
+        run: printf '%s' "$DIFF" | base64 --decode | gunzip | git apply --index --allow-empty
+      - id: paths
+        name: paths
+        run: node "$RUNNER_TEMP/eval-static-paths.mjs"
+      - id: install
+        name: install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: build
+        name: build
+        run: |
+          pnpm exec turbo run build --filter @mediwise/web^...
+          pnpm --filter @mediwise/web exec vite build
+      - id: lint
+        name: lint
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm lint
+      - id: typecheck
+        name: typecheck
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm typecheck
+      - id: format
+        name: format
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm exec prettier --check .
+      - id: deadcode
+        name: deadcode
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm deadcode
+      - id: comment-ratchet
+        name: comment-ratchet
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm comment:ratchet
