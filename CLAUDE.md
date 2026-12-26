@@ -27,6 +27,17 @@ See [Test builds use dev](docs/DEPLOY.md#test-builds-use-dev) for setup.
 - `pnpm eval:narrative [runs] [sample.pdf]` - reads the two made-up samples and the real ones listed in `~/Work/mediwise-samples/narrative.json` once, writes each narrative `runs` times (default 3) and prints the first-try pass rate, the rejection reasons and the narrative cost. It calls Claude and stops past $1. Never run it in CI.
 - `pnpm --filter @mediwise/api assistant:review [YYYY-MM-DD]` - walks the review-month sample of one UTC day with the cited facts. The sample holds every refusal, fallback and flagged answer, and 1 in 5 of the rest. Keys p, m and c store `pass`, `minor` or `critical` in `assistant_reviews`. It never prints a profile name or an email.
 
+## Agent commands
+
+- Install the packages one time when the workspace is made, on each machine that uses them. Install again only when `pnpm-lock.yaml` changes or an install did not complete. For the lab Mac, install with `lab.sh run`. `node_modules` stays there between runs.
+- Use `~/.claude/scripts/lab.sh` for each command on the lab Mac. Do not call `ssh lab`, `scp` or `rsync` to the lab Mac directly. Exit code 255 from `lab.sh` usually means that the lab Mac does not answer.
+- `lab.sh run`, `start` and `sync` delete the lab files that your workspace does not have, and replace the files that differ. `node_modules`, `dist`, `coverage`, `test-results` and `playwright-report` stay. Copy each other result back with `lab.sh get` first.
+- Start a command that can run longer than 60 s in the background. Then wait for its exit notice. Do not poll with `sleep`.
+- A stopped process gives no exit notice. If a command takes much longer than usual, read its state with `ps` one time. State `T` means stopped. Then send `kill -CONT <pid>` one time. Do this only for a process that you started. If its state is `T` again, stop it by its pid and write that in your report.
+- For a lab command that ends, run `lab.sh run` in the background. Use `lab.sh start` only for a server, because it gives no exit notice.
+- Do not use `run`, `start` or `sync` again until a background `lab.sh run` ends. A server from `start` can stay active.
+- If `lab.sh` cannot do a step, write that in your report.
+
 ## Read before you write code
 
 - `docs/PRODUCT.md` (what is in and out of v1), `docs/DECISIONS.md` (do not change a decision inside a ticket), `docs/tickets/NOTES.md` (overrides ticket text).
