@@ -1,7 +1,10 @@
 /** @vitest-environment jsdom */
-import { act, screen, within } from "@testing-library/react";
+import { lazyRouteComponent } from "@tanstack/react-router";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { router } from "@/app/router";
+import { queryClient } from "@/config/query-client";
 import { messages } from "@/config/messages";
 import {
   familyNetwork,
@@ -155,4 +158,25 @@ test.each([
   expect(tokens).toContain("Bearer test-access-token");
   expect(localStorage.getItem("sb-localhost-auth-token")).toBeNull();
   expect(location.pathname).toBe("/login");
+});
+
+test("sign-out clears the cache when the login page fails to load", async ({ onTestFinished }) => {
+  familyNetwork({ "POST /auth/v1/logout": () => new Response(null, { status: 204 }) });
+  await renderApp("/settings");
+  await userEvent.click(await screen.findByTestId("profile-menu"));
+
+  const login = router.routesById["/_auth/login"];
+  const original = login.options.component;
+  const importLogin = vi
+    .fn<() => Promise<{ default: () => null }>>()
+    .mockRejectedValue(new TypeError("Failed to fetch dynamically imported module"));
+  login.update({ ...login.options, component: lazyRouteComponent(importLogin) });
+  onTestFinished(() => {
+    login.update({ ...login.options, component: original });
+  });
+
+  queryClient.setQueryData(["private-record"], { id: "sample-report" });
+  await userEvent.click(await screen.findByTestId("sign-out"));
+  await waitFor(() => expect(importLogin).toHaveBeenCalled());
+  await waitFor(() => expect(queryClient.getQueryCache().getAll()).toEqual([]));
 });
