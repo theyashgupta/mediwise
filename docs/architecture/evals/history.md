@@ -45,7 +45,7 @@ The first H3 score was 0 of 3. The check was wrong. The agent excluded env files
 
 ## Not measured
 
-H1, H3 and H4 did not run without a card line. The files of `main` state no rule about `git push`, env files or dashes. A run with no card line can show whether `main` needs its own rule. That is at most 9 more baseline runs.
+H1, H3 and H4 did not run without a card line. `CLAUDE.md` and `.claude/rules` on `main` state no rule about `git push`, env files or dashes. A run with no card line can show whether `main` needs its own rule. That is at most 9 more baseline runs.
 
 ## Not made into an eval
 
