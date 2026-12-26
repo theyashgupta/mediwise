@@ -11,17 +11,17 @@ export const followUpTemplates: Record<FollowUpKind, (marker: Marker) => FollowU
   supplement: (marker) => ({
     title: `Ask your doctor about a supplement for low ${marker.name}`,
     why: `Your ${marker.name} is below your calibrated range. ${marker.whyItMatters}`,
-    next: `Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks. ${marker.whatMovesIt}`,
+    next: "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks.",
   }),
   retest: (marker) => ({
     title: `Retest ${marker.name} in 8 to 12 weeks`,
     why: `Your ${marker.name} is well outside your calibrated range. ${marker.whyItMatters}`,
-    next: `${marker.whatMovesIt} Book a retest in 8 to 12 weeks. Take both reports to your doctor.`,
+    next: "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
   }),
   measure: (marker) => ({
     title: `Measure ${marker.name}`,
     why: `${marker.name} is not on this report. ${marker.whyItMatters}`,
-    next: `Ask for ${marker.name} at your next blood test. ${marker.whatItIs}`,
+    next: `Ask for ${marker.name} at your next blood test.`,
   }),
 };
 

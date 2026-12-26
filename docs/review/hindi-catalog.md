@@ -7538,13 +7538,9 @@ The engine builds these sentences from a template. The counts, the marker name a
 - EN:
   - Ask your doctor whether a supplement suits you and what dose to take.
   - Retest in 8 to 12 weeks.
-  - Midday sun on bare skin, supplements and fortified foods raise it.
-  - Little time outdoors, darker skin, covering clothing, obesity and some medicines lower it.
 - HI:
   - डॉक्टर से पूछें कि क्या सप्लीमेंट आपके लिए ठीक है और कितनी खुराक लेनी है।
   - 8 से 12 हफ़्ते में दोबारा टेस्ट करें।
-  - खुली त्वचा पर दोपहर की धूप, सप्लीमेंट और फ़ोर्टिफ़ाइड खाना इसे बढ़ाते हैं।
-  - बाहर कम समय बिताना, गहरी रंगत वाली त्वचा, शरीर ढकने वाले कपड़े, मोटापा और कुछ दवाएँ इसे घटाती हैं।
 
 **retest, title**
 
@@ -7568,13 +7564,9 @@ The engine builds these sentences from a template. The counts, the marker name a
 **retest, next**
 
 - EN:
-  - Genetics, saturated and trans fats and weight gain raise it.
-  - Soluble fibre, fewer saturated fats, exercise and medicines such as statins lower it.
   - Book a retest in 8 to 12 weeks.
   - Take both reports to your doctor.
 - HI:
-  - जीन, सैचुरेटेड और ट्रांस फ़ैट और वज़न बढ़ना इसे बढ़ाते हैं।
-  - घुलनशील फ़ाइबर, कम सैचुरेटेड फ़ैट, व्यायाम और स्टैटिन जैसी दवाएँ इसे घटाती हैं।
   - 8 से 12 हफ़्ते में दोबारा टेस्ट बुक करें।
   - दोनों रिपोर्ट अपने डॉक्टर को दिखाएँ।
 
@@ -7601,12 +7593,8 @@ The engine builds these sentences from a template. The counts, the marker name a
 
 - EN:
   - Ask for Fasting insulin at your next blood test.
-  - Insulin is the hormone that moves sugar from blood into cells.
-  - Fasting insulin shows how hard the pancreas works to hold fasting sugar in range.
 - HI:
   - अपने अगले ब्लड टेस्ट में Fasting insulin का टेस्ट माँगें।
-  - इंसुलिन वह हॉर्मोन है जो शुगर को खून से कोशिकाओं में ले जाता है।
-  - Fasting insulin दिखाता है कि फ़ास्टिंग शुगर को रेंज में रखने के लिए पैंक्रियास कितनी मेहनत करता है।
 
 ### Alert headline
 

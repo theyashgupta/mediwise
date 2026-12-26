@@ -149,7 +149,7 @@
       "markerKey": "insulin_fasting",
       "title": "Measure Fasting insulin",
       "why": "Fasting insulin is not on this report. High fasting insulin with normal sugar is an early sign of insulin resistance, often years before prediabetes. Combined with glucose it gives HOMA-IR.",
-      "next": "Ask for Fasting insulin at your next blood test. Insulin is the hormone that moves sugar from blood into cells. Fasting insulin shows how hard the pancreas works to hold fasting sugar in range.",
+      "next": "Ask for Fasting insulin at your next blood test.",
       "rank": 1
     },
     {
@@ -157,7 +157,7 @@
       "markerKey": "ldl_cholesterol",
       "title": "Measure LDL cholesterol",
       "why": "LDL cholesterol is not on this report. LDL is the best-proven cause of heart attack and stroke, and lower is better for arteries. ATP III calls under 100 mg/dL optimal and 160 or above high.",
-      "next": "Ask for LDL cholesterol at your next blood test. LDL cholesterol is the cholesterol that low-density lipoprotein particles carry. These particles can lodge in artery walls and build plaque.",
+      "next": "Ask for LDL cholesterol at your next blood test.",
       "rank": 2
     },
     {
@@ -165,7 +165,7 @@
       "markerKey": "hdl_cholesterol",
       "title": "Measure HDL cholesterol",
       "why": "HDL cholesterol is not on this report. Low HDL is under 40 mg/dL in men and under 50 in women. It is linked with higher heart risk and insulin resistance. Raising HDL with drugs did not cut heart attacks, so HDL is a signal rather than a target.",
-      "next": "Ask for HDL cholesterol at your next blood test. HDL cholesterol is the cholesterol that high-density lipoprotein carries. This lipoprotein returns cholesterol from tissues to the liver. People often call HDL good cholesterol.",
+      "next": "Ask for HDL cholesterol at your next blood test.",
       "rank": 3
     },
     {
@@ -173,7 +173,7 @@
       "markerKey": "triglycerides",
       "title": "Measure Triglycerides",
       "why": "Triglycerides is not on this report. Under 150 mg/dL is normal and 200 or above is high, by ATP III. High triglycerides with low HDL is a typical pattern of insulin resistance and raises heart risk.",
-      "next": "Ask for Triglycerides at your next blood test. Triglycerides are fats made from the calories you do not burn right away. They rise after meals, so a fasting test is best.",
+      "next": "Ask for Triglycerides at your next blood test.",
       "rank": 4
     },
     {
@@ -181,7 +181,7 @@
       "markerKey": "apolipoprotein_b",
       "title": "Measure Apolipoprotein B",
       "why": "Apolipoprotein B is not on this report. ApoB predicts heart risk at least as well as LDL and better when triglycerides are high. ESC/EAS sets under 100 mg/dL for moderate risk, and AHA/ACC treats 130 or above as a risk enhancer.",
-      "next": "Ask for Apolipoprotein B at your next blood test. Every LDL, VLDL and Lp(a) particle carries exactly one ApoB protein. Measuring ApoB counts the harmful particles directly.",
+      "next": "Ask for Apolipoprotein B at your next blood test.",
       "rank": 5
     },
     {
@@ -189,7 +189,7 @@
       "markerKey": "hs_crp",
       "title": "Measure High-sensitivity CRP",
       "why": "High-sensitivity CRP is not on this report. The AHA and CDC class under 1 mg/L as low heart risk. They class 1 to 3 as average and above 3 as high. A value above 10 usually reflects a passing infection, so you should repeat the test when you are well.",
-      "next": "Ask for High-sensitivity CRP at your next blood test. hs-CRP measures the same protein as CRP but detects much lower levels. That makes it useful for spotting quiet, long-term inflammation.",
+      "next": "Ask for High-sensitivity CRP at your next blood test.",
       "rank": 6
     },
     {
@@ -197,7 +197,7 @@
       "markerKey": "alt",
       "title": "Measure ALT (SGPT)",
       "why": "ALT (SGPT) is not on this report. ALT is the most liver-specific routine enzyme, and a raised value is often the first sign of fatty liver. The ACG sets the healthy upper limit at 33 U/L for men and 25 for women. This is lower than many lab ranges.",
-      "next": "Ask for ALT (SGPT) at your next blood test. ALT is an enzyme made mostly in liver cells. When those cells are inflamed or damaged, ALT leaks into blood.",
+      "next": "Ask for ALT (SGPT) at your next blood test.",
       "rank": 7
     },
     {
@@ -205,7 +205,7 @@
       "markerKey": "tsh",
       "title": "Measure Thyroid stimulating hormone",
       "why": "Thyroid stimulating hormone is not on this report. TSH is the most sensitive screen for an underactive or overactive thyroid. The ATA and AACE use 0.45 to 4.12 as the reference range from a large US survey. A TSH above 10 usually prompts treatment.",
-      "next": "Ask for Thyroid stimulating hormone at your next blood test. The pituitary gland makes TSH to tell the thyroid how much hormone to release. When thyroid output drops, TSH rises, and when output is high, TSH falls.",
+      "next": "Ask for Thyroid stimulating hormone at your next blood test.",
       "rank": 8
     },
     {
@@ -213,7 +213,7 @@
       "markerKey": "vitamin_b12",
       "title": "Measure Vitamin B12",
       "why": "Vitamin B12 is not on this report. Low B12 causes tiredness, tingling, memory problems and large-cell anaemia, and nerve damage can become permanent. The BSH treats under 200 pg/mL as likely deficient and 200 to 300 as a grey zone.",
-      "next": "Ask for Vitamin B12 at your next blood test. The body needs vitamin B12 to make red blood cells and to keep nerves healthy. It comes almost only from animal foods such as milk, yogurt (curd), eggs, fish and meat.",
+      "next": "Ask for Vitamin B12 at your next blood test.",
       "rank": 9
     },
     {
@@ -221,7 +221,7 @@
       "markerKey": "ferritin",
       "title": "Measure Ferritin",
       "why": "Ferritin is not on this report. Low ferritin is the earliest sign of iron deficiency, often before hemoglobin falls. The WHO calls under 15 ng/mL deficient in healthy adults. The AGA uses under 45 to diagnose iron deficiency in anaemia.",
-      "next": "Ask for Ferritin at your next blood test. Ferritin is the protein that stores iron inside cells, and a small amount circulates in blood. Its blood level tracks total iron stores.",
+      "next": "Ask for Ferritin at your next blood test.",
       "rank": 10
     }
   ],

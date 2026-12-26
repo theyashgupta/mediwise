@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { hindiCopyProblems } from "./catalog/index.js";
+import { hindiCopyProblems, markers } from "./catalog/index.js";
+import { followUpTemplates } from "./follow-ups.js";
 import { runEngine } from "./index.js";
 import {
   categoryLabel,
@@ -60,6 +61,46 @@ describe("follow-ups", () => {
 
   test("an English follow-up is returned as stored", () => {
     for (const followUp of followUps) expect(localizeFollowUp(followUp, "en")).toBe(followUp);
+  });
+
+  test("an old English retest keeps its title and reason when the marker name changes", () => {
+    const ldl = markers.find((entry) => entry.key === "ldl_cholesterol")!;
+    const next = "Book a retest in 8 to 12 weeks. Take both reports to your doctor.";
+    const stored = {
+      kind: "retest" as const,
+      markerKey: ldl.key,
+      title: "Retest LDL in 8 to 12 weeks",
+      why: "Your LDL was high.",
+      next: `${ldl.whatMovesIt} ${next}`,
+    };
+    expect(localizeFollowUp(stored, "en")).toEqual({ ...stored, next });
+  });
+
+  test("both locales keep the stored instruction when a text rule title changes", () => {
+    const rule = followUps.find((item) => item.markerKey === "anti_hbs")!;
+    const stored = { ...rule, next: "Ask about a booster." };
+    const older = { ...stored, title: "Previous booster question" };
+    expect(localizeFollowUp(stored, "en")).toBe(stored);
+    expect(localizeFollowUp(older, "en")).toBe(older);
+    expect(localizeFollowUp(older, "hi")).toBe(older);
+  });
+
+  test("an English template still gets a new next step when its marker has text rules", () => {
+    const marker = markers.find((entry) => entry.key === "anti_hbs")!;
+    const stored = {
+      ...followUpTemplates.measure(marker),
+      kind: "measure" as const,
+      markerKey: marker.key,
+      next: marker.whatItIs,
+    };
+    expect(localizeFollowUp(stored, "en").next).toBe(
+      `Ask for ${marker.name} at your next blood test.`,
+    );
+  });
+
+  test.each(["unknown_key", null])("marker key %s leaves the English row intact", (markerKey) => {
+    const stored = { ...followUps[0]!, markerKey, next: "Stored next step." };
+    expect(localizeFollowUp(stored, "en")).toBe(stored);
   });
 });
 

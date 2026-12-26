@@ -2,6 +2,7 @@ import { categories, derived, markers, studyMarkers } from "./catalog/index.js";
 import type { Category, Marker } from "./catalog/schema.js";
 import { type FollowUpText, markerText, type TextLocale } from "./catalog/text.js";
 import { alertHeadlineStart } from "./findings.js";
+import { followUpTemplates } from "./follow-ups.js";
 import type { FollowUpKind } from "./types.js";
 
 const catalog = new Map(
@@ -73,7 +74,7 @@ const hindiFollowUps: Record<FollowUpKind, (marker: Marker) => FollowUpText> = {
     return {
       title: `कम ${marker.name} के लिए सप्लीमेंट के बारे में डॉक्टर से पूछें`,
       why: `आपका ${marker.name} आपकी कैलिब्रेटेड रेंज से कम है। ${text.whyItMatters}`,
-      next: `डॉक्टर से पूछें कि क्या सप्लीमेंट आपके लिए ठीक है और कितनी खुराक लेनी है। 8 से 12 हफ़्ते में दोबारा टेस्ट करें। ${text.whatMovesIt}`,
+      next: "डॉक्टर से पूछें कि क्या सप्लीमेंट आपके लिए ठीक है और कितनी खुराक लेनी है। 8 से 12 हफ़्ते में दोबारा टेस्ट करें।",
     };
   },
   retest: (marker) => {
@@ -81,7 +82,7 @@ const hindiFollowUps: Record<FollowUpKind, (marker: Marker) => FollowUpText> = {
     return {
       title: `8 से 12 हफ़्ते में ${marker.name} का दोबारा टेस्ट करें`,
       why: `आपका ${marker.name} आपकी कैलिब्रेटेड रेंज से काफ़ी बाहर है। ${text.whyItMatters}`,
-      next: `${text.whatMovesIt} 8 से 12 हफ़्ते में दोबारा टेस्ट बुक करें। दोनों रिपोर्ट अपने डॉक्टर को दिखाएँ।`,
+      next: "8 से 12 हफ़्ते में दोबारा टेस्ट बुक करें। दोनों रिपोर्ट अपने डॉक्टर को दिखाएँ।",
     };
   },
   measure: (marker) => {
@@ -89,30 +90,35 @@ const hindiFollowUps: Record<FollowUpKind, (marker: Marker) => FollowUpText> = {
     return {
       title: `${marker.name} का टेस्ट कराएँ`,
       why: `${marker.name} इस रिपोर्ट में नहीं है। ${text.whyItMatters}`,
-      next: `अपने अगले ब्लड टेस्ट में ${marker.name} का टेस्ट माँगें। ${text.whatItIs}`,
+      next: `अपने अगले ब्लड टेस्ट में ${marker.name} का टेस्ट माँगें।`,
     };
   },
 };
 
 /**
- * Returns a stored follow-up in a locale, or the stored copy when the marker or the locale has no text.
+ * Localizes a follow-up while preserving stored instructions for unrecognized text rules.
  *
  * @remarks
- * A follow-up whose title is one of the marker's text rule titles came from that rule, so it takes the rule's Hindi copy.
- * Every other follow-up came from the template of its kind.
+ * Older English templates included catalog prose that can name medicines.
+ * A text rule's title can change, so a missing title match alone cannot identify a template.
  */
 export function localizeFollowUp<
   T extends FollowUpText & { kind: FollowUpKind; markerKey: string | null },
 >(followUp: T, locale: TextLocale): T {
   const marker = followUp.markerKey ? catalog.get(followUp.markerKey) : undefined;
-  if (locale !== "hi" || !marker) return followUp;
+  if (!marker) return followUp;
   const rules = markerText(marker, "en").textRuleFollowUps ?? [];
-  const rule = rules.findIndex(({ title }) => title === followUp.title);
-  const hindi =
-    rule >= 0
-      ? markerText(marker, "hi").textRuleFollowUps?.[rule]
-      : hindiFollowUps[followUp.kind](marker);
-  return hindi ? { ...followUp, ...hindi } : followUp;
+  const { title, next } = followUpTemplates[followUp.kind](marker);
+  const isTemplate = rules.length === 0 || followUp.title === title;
+  if (locale === "en") {
+    return !isTemplate || followUp.next === next ? followUp : { ...followUp, next };
+  }
+  const rule = rules.findIndex((item) => item.title === followUp.title);
+  if (rule >= 0) {
+    const hindi = markerText(marker, "hi").textRuleFollowUps?.[rule];
+    return hindi ? { ...followUp, ...hindi } : followUp;
+  }
+  return isTemplate ? { ...followUp, ...hindiFollowUps[followUp.kind](marker) } : followUp;
 }
 
 const hindiStudyKinds: Record<string, string> = {
