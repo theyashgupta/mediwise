@@ -5,7 +5,8 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { extractReport, stepUsage } from "../modules/extraction/index.js";
 import { overContext, ModelFailure, openaiCall, type RequestRecord } from "./openai-client.js";
 
-vi.mock("../lib/anthropic.js", () => ({
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
   anthropic: {
     messages: {
       create() {

@@ -3,7 +3,10 @@ import { stepUsage } from "../extraction/index.js";
 import { type HindiUsage, validateHindi, writeHindi } from "./narrative.hindi.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 const english = [
   "LDL cholesterol is 162 mg/dL, which has risk status.",

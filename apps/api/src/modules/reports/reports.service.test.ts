@@ -58,7 +58,10 @@ const hindi = {
   [question]: "मेरी स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है। क्या मुझे और टेस्ट कराने हैं?",
 };
 
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 vi.mock("../findings/findings.repo.js", () => ({
   listFindings: async () => [oldFinding],
@@ -167,6 +170,36 @@ function mockHindiDraft() {
     usage: { input_tokens: 400, output_tokens: 80 },
   });
 }
+
+test("five failed translations pause new calls for one user but keep stored Hindi", async ({
+  onTestFinished,
+}) => {
+  const hour = 3_600_000;
+  const start = Date.now() - 2 * hour;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  onTestFinished(() => {
+    clock.mockRestore();
+    edge.create.mockReset();
+  });
+  const translate = (user = "reader", id = "old") => {
+    edge.findReportById.mockResolvedValueOnce({ status: "done" });
+    return translateReport(user, id);
+  };
+  const failure = new Error("Offline");
+  edge.create.mockReset().mockRejectedValue(failure);
+  for (let i = 0; i < 5; i++) await expect(translate()).rejects.toBe(failure);
+  await expect(translate()).rejects.toMatchObject({
+    status: 503,
+    message: "We cannot write the Hindi text at the moment. Try again later.",
+  });
+  await expect(translate("reader", "translated")).resolves.toEqual({ status: "done" });
+  expect(edge.create).toHaveBeenCalledTimes(5);
+  await expect(translate("other")).rejects.toBe(failure);
+  expect(edge.create).toHaveBeenCalledTimes(6);
+  clock.mockReturnValue(start + hour);
+  await expect(translate()).rejects.toBe(failure);
+  expect(edge.create).toHaveBeenCalledTimes(7);
+});
 
 test("translation stores Hindi under the hedged finding and question", async () => {
   mockHindiDraft();
