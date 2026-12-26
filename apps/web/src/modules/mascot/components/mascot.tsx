@@ -3,12 +3,13 @@ import { cn } from "@/lib/utils";
 export type MascotState = "idle" | "listening" | "thinking" | "talking";
 
 const drop = "M16 3s-9.1 9.88-9.1 16.9a9.1 9.1 0 0 0 18.2 0c0-7.02-9.1-16.9-9.1-16.9Z";
-const ease = "motion-safe:transition-all motion-safe:duration-(--duration-slow) ease-standard";
+const ease =
+  "motion-safe:transition-[translate,rotate,scale,opacity] motion-safe:duration-(--duration-slow) ease-standard";
 
 const poses = {
   idle: {
-    figure: "motion-safe:animate-mascot-breathe",
-    eyes: "motion-safe:animate-mascot-blink",
+    figure: "",
+    eyes: "",
     smile: "",
     open: "opacity-0",
   },

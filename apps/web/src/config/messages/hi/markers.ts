@@ -32,13 +32,14 @@ export const markers: Messages["markers"] = {
   trajectory: {
     first: "यह पहला मान है। अगली रिपोर्ट बदलाव की दिशा दिखाएगी।",
     since: (date: string) => `${date} की रिपोर्ट के बाद से।`,
-    band: review("इस रिपोर्ट के लिए सबसे अच्छी रेंज"),
+    band: (range: string) => review(`सबसे अच्छी रेंज ${range}`),
   },
   sit: {
     optimal: (range: string) => review(`सबसे अच्छी रेंज ${range}।`),
     watch: (range: string) => review(`ध्यान दें रेंज ${range}।`),
-    labBar: review("लैब रेंज (पतली पट्टी)"),
-    source: review("कैलिब्रेटेड रेंज का स्रोत:"),
+    risk: (range: string) => review(`जोखिम रेंज ${range}।`),
+    either: (first: string, second: string) => `${first} या ${second}`,
+    calibratedSource: review("कैलिब्रेटेड रेंज का स्रोत"),
     noCalibrated: review(
       "आपकी प्रोफ़ाइल पर कोई कैलिब्रेटेड रेंज लागू नहीं होती। MediWise लैब रेंज का इस्तेमाल करता है।",
     ),

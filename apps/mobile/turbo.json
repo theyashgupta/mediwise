@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/workflows/android.yml",
+        "$TURBO_ROOT$/.github/workflows/ios.yml",
+        "$TURBO_ROOT$/apps/web/public/sw.js",
+        "$TURBO_ROOT$/apps/web/public/_headers"
+      ]
+    },
+    "bundle": {
+      "dependsOn": ["@mediwise/web#build:native"],
+      "outputs": ["www/**"]
+    },
+    "sync": {
+      "dependsOn": ["bundle"],
+      "cache": false
+    }
+  }
+}

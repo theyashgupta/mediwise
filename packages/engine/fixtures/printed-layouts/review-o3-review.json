@@ -1,0 +1,37 @@
+{
+  "note": "O3. The current cell is blank.",
+  "pages": [
+    [
+      "Test                      Result                    Control                   Unit",
+      "Urea                      28                                                  mg/dL",
+      "PT                                                  12                        seconds",
+      "Sodium                    138                                                 mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["PT", 12, "seconds", null, 1],
+      "why": "Control as current result",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

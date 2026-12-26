@@ -5,14 +5,41 @@ Production costs zero until users arrive. It runs in these places:
 | Part | Where | Source |
 |---|---|---|
 | Web (`apps/web`) | Cloudflare Pages project `mediwise`, `https://app.mediwise.theyashgupta.me` (alias `https://mediwise.pages.dev`), static Vite build that GitHub Actions uploads with `wrangler pages deploy` | `apps/web/public/_redirects`, `.github/workflows/deploy-web.yml` |
-| Landing page (`apps/landing`) | Cloudflare Pages project `mediwise-landing`, `https://mediwise.theyashgupta.me` (alias `https://mediwise-landing.pages.dev`), static Next.js export that GitHub Actions uploads with `wrangler pages deploy` | `apps/landing/next.config.ts`, `.github/workflows/deploy-landing.yml` |
 | API and job worker (`apps/api`) | Render free web service `mediwise-api` (`srv-db6atpg473hc73dqkuo0`), `https://mediwise-api-ij2v.onrender.com`, Docker, region Singapore | `apps/api/Dockerfile`, `render.yaml` |
-| CMS (`apps/cms`) | Render free web service `mediwise-cms`, Docker, region Singapore. See CMS (MEDI-192). | `apps/cms/Dockerfile`, `render.yaml` |
 | Postgres, Auth, Storage | Supabase project `mediwise-prod` (ref `adnvhcharmqykmlyrepq`, `ap-south-1` Mumbai) | `apps/api/src/db/migrations` |
 
-CI (`.github/workflows/check.yml`) runs `pnpm check` on every push and pull request. On a push to `main`, `deploy-web.yml` and `deploy-landing.yml` deploy the web and the landing page (see Deploy the web).
+CI (`.github/workflows/check.yml`) runs `pnpm check` on every pull request and on every push to `main`. On pushes to `main` that affect the web app, `deploy-web.yml` deploys it.
 
 Never commit a secret. Put API values in the Render dashboard only. The web values live in the GitHub repository secrets and variables. `apps/web/.env.prod` in the main checkout holds a copy for the manual deploy, and git ignores it. `apps/api/.env.prod` is the local copy of the API values.
+
+## Test builds use dev
+
+The iOS Debug and Android debug workflows build MediWise Test.
+They use the Render service `mediwise-api-dev` and the Supabase project `mediwise-dev`.
+
+A local Debug build uses the backend from the web files of the last sync.
+The Debug build fails if the synced web files contain a production API or Supabase host.
+Replace any production values in `apps/web/.env.native.local` with dev values.
+Before you build, run the sync again from the repository root.
+
+```sh
+pnpm turbo run sync --filter @mediwise/mobile --force
+```
+
+Set these variables on `mediwise-api-dev` in Render.
+
+- `DATABASE_URL`
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ANTHROPIC_API_KEY`
+- `ANTHROPIC_USER_SALT`
+- `DATA_KEY_V1`
+
+Use the existing dev key for `DATA_KEY_V1`. A new key cannot decrypt stored dev data.
+A local API with `RUN_WORKER` enabled on the same dev database can take the same report jobs.
+
+Set the three `DEV_VITE_` GitHub secrets in the [table below](#web-github-settings-secrets-and-variables-actions).
+In Supabase, add `me.theyashgupta.mediwise.test://auth/callback**` to the redirect URLs for `mediwise-dev`.
 
 ## Build
 
@@ -35,11 +62,29 @@ Never commit a secret. Put API values in the Render dashboard only. The web valu
 - A job cut off by a stop is claimed again after 10 minutes.
 - The rate limits count in memory, so a stop resets them (see Production limits in the API).
 
+## Keep the free projects awake
+
+The Supabase free plan pauses a project after about one week with no database request. `.github/workflows/keep-alive.yml` runs every day at 05:17 and 17:47 UTC, and on demand (Actions, Keep-alive, Run workflow).
+
+- It sends `GET <project URL>/storage/v1/bucket` with the anon key to `mediwise-prod` (secrets `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and to `mediwise-dev` (secrets `DEV_SUPABASE_URL`, `DEV_SUPABASE_ANON_KEY`). Storage runs a select on `storage.buckets` and returns 200 with an empty list. The REST tables are not used: the anon role has no grant on them, so PostgREST returns 401.
+- It sends `GET https://cms.mediwise.theyashgupta.me/api/content/export?locale=en` (90 s limit, this also queries schema `cms`) and `GET https://mediwise-api-ij2v.onrender.com/health`.
+- Each call uses `curl --fail --retry 3`. A Supabase call that does not return 200 fails the job, and GitHub sends an email to the owner. A CMS or API failure shows only as a warning.
+- The job summary has one line for each target.
+- GitHub disables a scheduled workflow after 60 days with no repository activity. The last step runs `gh workflow enable` for `keep-alive.yml` and `supply-chain-scan.yml`, and this resets the 60-day count. It runs also when a ping fails.
+
+To check it, open the Actions tab, select Keep-alive and read the summary of the last run.
+
+If a project pauses:
+
+1. Restore the project in the Supabase dashboard.
+2. For `mediwise-prod`, redeploy `mediwise-api` and `mediwise-cms` in Render. For `mediwise-dev`, redeploy `mediwise-api-dev`. The CMS source lives in the private repository `theyashgupta/mediwise-site`.
+3. Run Keep-alive by hand and make sure that each line shows 200.
+
 ## Environment variables
 
 ### API (Render service, Environment)
 
-`render.yaml` declares every variable. Render asks for each `sync: false` value when you create the Blueprint.
+This table covers `mediwise-api`. For `mediwise-api-dev`, see [Test builds use dev](#test-builds-use-dev). Render asks for each `sync: false` value when you create the Blueprint.
 
 | Variable | Required | Value in production |
 |---|---|---|
@@ -50,7 +95,7 @@ Never commit a secret. Put API values in the Render dashboard only. The web valu
 | `ANTHROPIC_USER_SALT` | yes | Random string of 32 or more characters, for example `openssl rand -hex 32`. Server only. Each Claude call sends an HMAC-SHA256 of the user id with this key as `metadata.user_id`. When it is empty, the calls send no user id. Do not change it, because a new value gives each user a new id at Anthropic. |
 | `DATA_KEY_V1` | yes, until a rotation ends | Master key of the field encryption: 32 random bytes as base64, from `openssl rand -base64 32`. Server only. The API does not start without it. Keep a copy in the password manager: without this key, the encrypted columns cannot be read again. Never change it in place. To rotate, see "Field encryption (MEDI-166)". |
 | `DATA_KEY_V2` | no | Newer master key during a rotation, same format. When it is set, new user keys are wrapped with it. |
-| `CORS_ORIGINS` | yes | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev`, set by `render.yaml`. Origins that CORS allows, separated by commas. The first one is the main app origin, and Cashfree sends the buyer back there. |
+| `CORS_ORIGINS` | yes | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost`, set by `render.yaml`. Origins that CORS allows, separated by commas. The first one is the main app origin, and Cashfree sends the buyer back there. |
 | `WEB_ORIGIN` | no | Old name for one CORS origin. The API reads it only when `CORS_ORIGINS` is empty. Remove it after one release. |
 | `RUN_WORKER` | yes | `true`, set by `render.yaml`. The report worker runs only when this is `true`. |
 | `SUPABASE_JWT_SECRET` | no | Set only if the project signs access tokens with HS256. ES256 and RS256 tokens verify against the public JWKS. |
@@ -60,7 +105,7 @@ Never commit a secret. Put API values in the Render dashboard only. The web valu
 | `ANTHROPIC_FINDINGS_MODEL` | no | Default `claude-haiku-5-5`. Writes the text of each finding. |
 | `CLAUDE_MONTHLY_CAP_CENTS` | no | Default `2000` (20 USD). Over the cap, the worker pauses every read and logs one warning per hour. Raise it and restart the service to resume the paused reads. |
 | `CLAUDE_HARD_STOP` | no | Default `false`. Set `true` to refuse every new upload with a 503. Reads already in the queue still run. |
-| `ADMIN_USER_ID` | no | Supabase user id that can open `/admin`, call `GET /admin/spend`, `GET /admin/credits`, `GET /admin/failed-reports` and `POST /admin/reports/:id/retry`, and that gets `costCents` in `GET /reports/:id`. Empty means the route answers 404 for everyone and no report shows a cost. |
+| `ADMIN_USER_ID` | no | Supabase user id that can open `/admin`, call `GET /admin/spend`, `GET /admin/credits`, `GET /admin/failed-reports`, `POST /admin/reports/:id/retry` and `POST /admin/reports/:id/release`, and that gets `costCents` in `GET /reports/:id`. Empty means the route answers 404 for everyone and no report shows a cost. |
 | `ASSISTANT_ENABLED` | no | Default `false`. When `false`, every assistant route answers 404 and the web hides the Ask page entry points. |
 | `ASSISTANT_REVIEW` | no | Default `false`. With `ASSISTANT_ENABLED=true`, only accounts that agree to the review on the Ask page can ask. The web reads it from `GET /me`, so no web variable exists. |
 | `PAYMENTS_ENABLED` | no | Default `false`. When `false`, every `/payments` route answers 404. Set `true` only when the maintainer says enable. |
@@ -72,24 +117,27 @@ Never commit a secret. Put API values in the Render dashboard only. The web valu
 | `NODE_ENV`, `NO_COLOR` | no | The Dockerfile sets `production` and `1`. |
 | `DEV_USER_ID` | no | Used only when `NODE_ENV=test`. Do not set it. |
 
-### Web and landing page (GitHub, Settings, Secrets and variables, Actions)
+### Web (GitHub, Settings, Secrets and variables, Actions)
 
-Vite reads the `VITE_` variables when the web builds. The deploy workflows build on GitHub Actions, so the values live in the repository secrets and variables. The Pages projects have no build of their own, so variables set in the Cloudflare dashboard do nothing. After you change a value, run the deploy again (Actions, `deploy-web`, Run workflow).
+Vite reads the `VITE_` variables when the web builds. The web workflow builds on GitHub Actions, so the values live in the repository secrets and variables. The Pages project has no build of its own, so variables set in the Cloudflare dashboard do nothing. After you change a value, run the deploy again (Actions, `deploy-web`, Run workflow).
 
 The orchestrator sets these. Use the exact names. A workflow never prints a secret.
 
 | Name | Kind | Required | Value in production |
 |---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | secret | yes | Cloudflare API token with the Cloudflare Pages Edit permission. Both workflows use it. |
-| `CLOUDFLARE_ACCOUNT_ID` | secret | yes | Cloudflare account id that owns `mediwise` and `mediwise-landing`. |
+| `CLOUDFLARE_API_TOKEN` | secret | yes | Cloudflare API token with the Cloudflare Pages Edit permission. |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | yes | Cloudflare account id that owns `mediwise`. |
 | `VITE_API_URL` | secret | yes | `https://mediwise-api-ij2v.onrender.com`. No trailing slash. |
 | `VITE_SUPABASE_URL` | secret | yes | `https://adnvhcharmqykmlyrepq.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | secret | yes | Anon (publishable) key of `mediwise-prod`. |
+| `DEV_VITE_API_URL` | secret | Mobile tests | Service URL for `mediwise-api-dev` without a trailing slash. |
+| `DEV_VITE_SUPABASE_URL` | secret | Mobile tests | Project URL for `mediwise-dev`. |
+| `DEV_VITE_SUPABASE_ANON_KEY` | secret | Mobile tests | Anon key for `mediwise-dev`. |
 | `VITE_PAYMENTS_ENABLED` | variable | no | Default `false`. `true` shows the credit packs and the Buy button. Set it with `PAYMENTS_ENABLED=true` on the API, never alone. |
 | `VITE_CASHFREE_MODE` | variable | no | `sandbox` (default) or `production`. Must match `CASHFREE_ENV`. |
-| `CMS_URL` | variable | no | Public URL of `mediwise-cms`, with no trailing slash. The landing build reads the FAQ and the security page from it. The web build reads the legal pages from it. Empty means each build uses its committed snapshot. |
+| `CMS_URL` | variable | no | Public URL of `mediwise-cms`, with no trailing slash. The web build uses the committed legal pages if this value is empty. |
 
-The workflows also set the public origins in plain text, because they are not secret: `VITE_APP_ORIGIN` and `VITE_LANDING_URL` for the web, `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` for the landing page. See Custom domains.
+The web workflow sets `VITE_APP_ORIGIN` and `VITE_LANDING_URL` directly. See Custom domains.
 
 ## First deploy (runbook)
 
@@ -104,10 +152,10 @@ Do the steps in this order. The API URL must exist before the web build, and the
 
 1. Sign in at dashboard.render.com with GitHub. No payment card is needed for the free plan.
 2. Click New, Blueprint. Connect the `theyashgupta/mediwise` repository. Give Render access to this repository only.
-3. Render reads `render.yaml` and shows one service: `mediwise-api`, Docker, Free, Singapore.
-4. Enter the `sync: false` values: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_USER_SALT`. `render.yaml` sets `CORS_ORIGINS`.
+3. `render.yaml` declares `mediwise-api` and `mediwise-api-dev`. Both use Docker on the free plan in Singapore. Manage `mediwise-cms` separately in the Render dashboard.
+4. Enter the `sync: false` values for each service separately. Use [Test builds use dev](#test-builds-use-dev) for `mediwise-api-dev`.
 5. Click Apply. Wait for the first deploy to show Live.
-6. Copy the service URL (`https://mediwise-api-ij2v.onrender.com`). This is `VITE_API_URL`.
+6. Copy the `mediwise-api` URL to `VITE_API_URL`. Copy the `mediwise-api-dev` URL to `DEV_VITE_API_URL`.
 7. Check: `curl https://mediwise-api-ij2v.onrender.com/health` returns `{"status":"ok",...}`.
 
 ### 3. Cloudflare Pages (web)
@@ -337,7 +385,7 @@ On an iPhone, open the app in Safari on two different days. On the second visit,
 ## Deploy a change
 
 - Merge to `main` and push. Render builds and deploys `main` on its own.
-- GitHub Actions deploys the web and the landing page when the push changes their files (next sections).
+- GitHub Actions deploys the web app when a push changes its files or dependencies.
 - Render waits for `/health` to answer 200 before it moves traffic to the new deploy. A failed health check keeps the old deploy live.
 - On `SIGTERM` the API lets the job in hand finish, then exits.
 - A wrangler deploy with `--branch` set to any name other than `main` is a preview. CORS blocks preview URLs, because `CORS_ORIGINS` names the production origins only.
@@ -377,60 +425,11 @@ npx wrangler pages deploy apps/web/dist --project-name mediwise --branch main
 
 The first line builds with the production variables. It sets `VITE_API_URL` on the command line, because an empty value in `.env.prod` makes the web call `http://localhost:3001`. It also sets the two public origins, because without them the OG tags and the manifest name `http://localhost:5173`. The second line uploads `apps/web/dist` as the production deploy of `https://app.mediwise.theyashgupta.me`. Wrangler prints a URL for the new deploy.
 
-## Deploy the landing page
+## Web legal pages (MEDI-194)
 
-`.github/workflows/deploy-landing.yml` deploys the landing page with the same steps as the web. These are the differences:
+The CMS source lives in the private repository `theyashgupta/mediwise-site`.
 
-- It starts on a push to `main` that changes `apps/landing`, `packages`, `pnpm-lock.yaml`, `apps/api/src/modules/payments/payments.config.ts` or the brand files in `apps/web/public` (favicons, `apple-touch-icon.png`, `og-image.png`).
-- It also starts on a `repository_dispatch` of type `cms-published`, which the CMS sends after a publish.
-- It uploads `apps/landing/out` to the project `mediwise-landing`, branch `main`.
-- The last step loads `https://mediwise.theyashgupta.me` and fails when the page has no `MediWise` title.
-
-### Manual fallback
-
-The landing page is a static Next.js export. Run from the repository root of the main checkout, on an up-to-date `main`:
-
-```sh
-NEXT_PUBLIC_SITE_URL=https://mediwise.theyashgupta.me NEXT_PUBLIC_APP_URL=https://app.mediwise.theyashgupta.me \
-  pnpm turbo run build --filter @mediwise/landing
-npx wrangler pages deploy apps/landing/out --project-name mediwise-landing --branch main
-```
-
-- The first line builds `packages/engine` and `packages/shared` first, then writes the page to `apps/landing/out`. The build needs network access, because `next/font` downloads Inter, Instrument Serif and JetBrains Mono from Google Fonts.
-- The build copies the favicons and `og-image.png` from `apps/web/public`. After the logo changes, run `node scripts/generate-brand-assets.mjs`, then build and deploy the landing page again.
-- The prices come from `apps/api/src/modules/payments/payments.config.ts` and the counts come from the engine catalog when the page builds. After a change to either file, build and deploy the landing page again.
-- The links to the app (Sign in, Read my report, the policy pages) point to `NEXT_PUBLIC_APP_URL`. Without the two variables, every link and the canonical URL name `localhost`.
-- The project `mediwise-landing` exists. Do not create it again. A deploy with `--branch` set to any name other than `main` is a preview.
-
-The FAQ and the security page come from the CMS. Before `next build`, `apps/landing/scripts/pull-content.ts` reads `GET $CMS_URL/api/content/export` for `en` and `hi` and writes `apps/landing/content/en.json` and `hi.json`. When `CMS_URL` is empty, the CMS does not answer in 90 s, or the export has no security page or no FAQ items, the script keeps the committed snapshot, prints one warning and the build continues. To refresh the committed snapshot, run `CMS_URL=<CMS URL> node apps/landing/scripts/pull-content.ts`, check the diff and commit both files.
-
-To check a build before you deploy it, serve `apps/landing/out` with a static server that compresses, such as `npx serve apps/landing/out`. Python's `http.server` does not compress, so Lighthouse scores it too low.
-
-## CMS (MEDI-192)
-
-Payload 3 in `apps/cms` holds the text that the maintainer edits. That is terms, privacy, refunds, contact, the security page and the FAQ. The landing page and the web app read it at build time through one export endpoint. They never read it at run time.
-
-| Part | Value |
-|---|---|
-| Service | Render free web service `mediwise-cms`, Docker, region Singapore, `autoDeploy: false` until the first manual deploy |
-| Admin | `<CMS URL>/admin`, one admin user |
-| Export | `GET <CMS URL>/api/content/export?locale=en` or `?locale=hi` |
-| Database | Schema `cms` in the Supabase database. Payload migrations in `apps/cms/src/migrations` create the tables. |
-
-### Environment variables (Render service `mediwise-cms`)
-
-`render.yaml` declares every variable with `sync: false`. Keep a local copy in `apps/cms/.env.prod` in the main checkout. Git ignores it.
-
-| Variable | Required | Value in production |
-|---|---|---|
-| `DATABASE_URI` | yes | Supabase session pooler URI (port 5432) for a role that owns schema `cms`. The CMS runs its migrations at boot with this URI. |
-| `PAYLOAD_SECRET` | yes | Random string of 32 or more characters, from `openssl rand -hex 32`. Server only. A new value signs out the admin. |
-| `CMS_ADMIN_EMAIL` | yes | Email of the one admin user. The seed reads it. |
-| `CMS_ADMIN_PASSWORD` | yes | Password of the one admin user. The seed uses it only when it creates the user. |
-| `GITHUB_DISPATCH_TOKEN` | no | Fine-grained GitHub token for `theyashgupta/mediwise` only, with the Contents permission (read and write). Empty means that a publish sends no dispatch. |
-| `NEXT_PUBLIC_SERVER_URL` | yes | Public URL of the CMS, with no trailing slash. Next.js writes it into the build, so deploy again after you change it. |
-
-Render sets `PORT`. The Dockerfile sets `NODE_ENV=production`, `HOSTNAME=0.0.0.0`, `PORT=3000`, `NO_COLOR=1` and `NEXT_TELEMETRY_DISABLED=1`.
+The web build runs `apps/web/scripts/pull-content.ts` before `vite build`. The script reads `<CMS_URL>/api/content/export?locale=en` and writes terms, privacy, refunds and contact to `apps/web/content/legal.en.json`. `CMS_URL` is a repository variable, with no trailing slash. When `CMS_URL` is empty, or the CMS fails or sends a bad export, the build prints one warning and uses the committed snapshot. The build does not stop. `deploy-web.yml` also runs on the `cms-published` dispatch, so a publish deploys the web again. The policy page removes all HTML that the allowlist in `apps/web/src/common/utils/sanitize-html.ts` does not name. The date "Last change" comes from `updatedAt` in the export. The version and the consent records come from `policyVersion` in `packages/shared`, and a CMS edit does not change it. For a material change to the privacy policy or the terms, also increase `policyVersion` in a code change. The app then asks each user for the health data consent again. To update the committed snapshot, run `CMS_URL=<CMS URL> node apps/web/scripts/pull-content.ts` and commit the file.
 
 ### Export
 
@@ -440,89 +439,53 @@ Render sets `PORT`. The Dockerfile sets `NODE_ENV=production`, `HOSTNAME=0.0.0.0
 - `faq`: the published FAQ items in `order`, each with `key`, `question` and `html`.
 - When a Hindi field is empty, the export uses the English text.
 - The privacy HTML has `<span id="washington"></span>` in the "United States" heading. The web app links to `#washington`.
-- FAQ HTML keeps these tokens. The landing build replaces them with the values from the code: `{maxFiles}`, `{fileMb}`, `{totalMb}`, `{markers}`, `{maxProfiles}`, `{disclaimer}`.
+- FAQ HTML preserves `{maxFiles}`, `{fileMb}`, `{totalMb}`, `{markers}`, `{maxProfiles}`, `{disclaimer}`.
 - `title`, `description` and `question` are plain text and the export does not escape them. Escape them before they go into HTML. Only the `html` fields are HTML.
 
 ### Publish hook
 
-The CMS sends one `repository_dispatch` with event type `cms-published` to `theyashgupta/mediwise`. It sends it after a publish, an unpublish, or the delete of a published page or FAQ item. A draft save sends nothing. The CMS waits 5 s after the last change, so a burst of saves sends one dispatch. The server log shows `Sent the cms-published dispatch` or `The cms-published dispatch failed (HTTP <status>)`. The workflows that listen to the event come in MEDI-193 (landing) and MEDI-194 (web).
+The CMS sends a `repository_dispatch` event of type `cms-published` to both `theyashgupta/mediwise` and `theyashgupta/mediwise-site`. The `GITHUB_DISPATCH_TOKEN` token needs access to both repositories.
 
-### First deploy (orchestrator)
+The CMS triggers the hook when you publish, unpublish or delete a published page or FAQ item. A draft save sends nothing. The CMS waits 5 s after the last change, then sends one dispatch per repository. If the CMS stops during the wait, publish again.
 
-1. Run this query in the SQL editor of `mediwise-prod` as the role of `DATABASE_URI`: `select has_database_privilege(current_user, current_database(), 'CREATE');`
-2. If the result is `false`, run this as `postgres`: `create schema if not exists cms authorization <role>;`
-3. Make the GitHub token (fine-grained, repository `theyashgupta/mediwise` only, Contents read and write).
-4. From a local checkout of `main`, apply the migrations: `(set -a; . apps/cms/.env.prod; set +a; pnpm --filter @mediwise/cms payload migrate)`.
-5. Seed from the same checkout before the first deploy: `(set -a; . apps/cms/.env.prod; set +a; pnpm --filter @mediwise/cms seed)`. The seed creates the admin user, the five pages and the seven FAQ items when they are missing. It never changes a document that exists. Seed first, because the admin lets anyone make the first user while no user exists.
-6. Create the service from the Blueprint, or sync `render.yaml`. Fill each value in the table above, then start a manual deploy.
-7. Sign in at `<CMS URL>/admin`. Open `<CMS URL>/api/content/export?locale=hi` and check that it has 5 pages and 7 FAQ items.
-8. Set `autoDeploy` to true on the service.
+The server logs the result for each repository.
 
-### Change the CMS schema
-
-1. Change a collection in `apps/cms/src/collections`.
-2. Run `pnpm --filter @mediwise/cms payload migrate:create <name>`.
-3. In the new migration file, import `MigrateUpArgs` and `MigrateDownArgs` with `type`, and keep only `{ db }` in each function. The generated file fails the typecheck without this change.
-4. Run `pnpm --filter @mediwise/cms payload migrate` on `mediwise-dev`, then `pnpm --filter @mediwise/cms generate`.
-5. Production applies the migration at the next boot.
-
-### Limits
-
-- Payload stays on 3.91. Version 3.92 and later need Node 24.22.1, and the repository runs Node 24.18.1.
-- The CMS has no email adapter, so "Forgot password" sends no email. To set a new password, change `CMS_ADMIN_PASSWORD` in `apps/cms/.env.prod`. Then run `delete from cms.users where email = '<CMS_ADMIN_EMAIL>';` in the SQL editor and run the seed again. The seed makes the admin user again. Pages and FAQ items stay.
-- After 5 failed sign-ins, the admin account locks for 10 minutes.
-- `GITHUB_DISPATCH_TOKEN` has Contents write access, so it can also push. Keep branch protection on `main`.
-- Use a custom URL for each link in the editor. The export writes an internal link as `#`.
-- Render free stops the service after 15 minutes with no request. The first request after that can take up to a minute.
-- The 5 s wait is in memory. If the service stops inside it, no dispatch goes. Publish again.
-- `next build` peaks at about 1.2 GB of memory. It needs no database and no secret. The server uses about 100 MB after a sign-in and an export. If the Render build stops with exit code 137, the build ran out of memory.
-
-### Web legal pages (MEDI-194)
-
-The web build runs `apps/web/scripts/pull-content.ts` before `vite build`. The script reads `<CMS_URL>/api/content/export?locale=en` and writes terms, privacy, refunds and contact to `apps/web/content/legal.en.json`. `CMS_URL` is a repository variable, with no trailing slash. When `CMS_URL` is empty, or the CMS fails or sends a bad export, the build prints one warning and uses the committed snapshot. The build does not stop. `deploy-web.yml` also runs on the `cms-published` dispatch, so a publish deploys the web again. The policy page removes all HTML that the allowlist in `apps/web/src/common/utils/sanitize-html.ts` does not name. The date "Last change" comes from `updatedAt` in the export. The version and the consent records come from `policyVersion` in `packages/shared`, and a CMS edit does not change it. For a material change to the privacy policy or the terms, also increase `policyVersion` in a code change. The app then asks each user for the health data consent again. To update the committed snapshot, run `CMS_URL=<CMS URL> node apps/web/scripts/pull-content.ts` and commit the file.
+- `Sent the cms-published dispatch to <repository> (HTTP <status>).`
+- `The cms-published dispatch to <repository> failed (HTTP <status>).`
+- `The cms-published dispatch to <repository> failed.`
 
 ## Custom domains
 
-The landing page is at `https://mediwise.theyashgupta.me`. The app is at `https://app.mediwise.theyashgupta.me`. The pages.dev addresses stay live as aliases. A sign-in on an alias returns to that alias, because the web sends `window.location.origin` as the redirect.
+The app runs at `https://app.mediwise.theyashgupta.me`. The alias `https://mediwise.pages.dev` stays live. Sign-in returns to the same origin because the web app sends `window.location.origin` as the redirect.
 
 ### Steps (orchestrator)
 
 The orchestrator did steps 1 to 4 on 2026-10-13. Do them again only for a new domain.
 
-1. DNS at GoDaddy, domain `theyashgupta.me`. Add two CNAME records:
-   - `mediwise` to `mediwise-landing.pages.dev`
-   - `app.mediwise` to `mediwise.pages.dev`
-2. Cloudflare Pages. Add one custom domain to each project:
-   - Project `mediwise-landing`: `mediwise.theyashgupta.me`
-   - Project `mediwise`: `app.mediwise.theyashgupta.me`
-   Wait until each domain shows Active.
+1. At GoDaddy, add a CNAME for `app.mediwise` under `theyashgupta.me` that points to `mediwise.pages.dev`.
+2. In Cloudflare Pages, add `app.mediwise.theyashgupta.me` to the `mediwise` project. Wait until the domain shows Active.
 3. Supabase, Authentication, URL Configuration, on both projects:
    - `mediwise-prod`: Site URL `https://app.mediwise.theyashgupta.me`. Redirect URLs `https://app.mediwise.theyashgupta.me/**` and `https://mediwise.pages.dev/**`.
    - `mediwise-dev`: keep Site URL `http://localhost:5173` and Redirect URL `http://localhost:5173/**`.
 4. Google Cloud, Credentials, `mediwise-web`, Authorised JavaScript origins: add `https://app.mediwise.theyashgupta.me`. Keep `https://mediwise.pages.dev` and `http://localhost:5173`. The redirect URIs do not change, because Google returns to Supabase.
-5. Render, `mediwise-api`, Environment: set `CORS_ORIGINS` to `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev`. Do this after the merge of MEDI-50. Until then the API reads `WEB_ORIGIN`.
+5. Render, `mediwise-api`, Environment: set `CORS_ORIGINS` to `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost`. Do this after the merge of MEDI-50. Until then the API reads `WEB_ORIGIN`.
 6. Run the smoke test with `WEB_URL=https://app.mediwise.theyashgupta.me`. Every line must say `PASS`.
 
 ### Values for each deploy
 
 | App | Variable | Value |
 |---|---|---|
-| API (Render) | `CORS_ORIGINS` | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev` |
+| API (Render) | `CORS_ORIGINS` | `https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost` |
 | Web (`deploy-web.yml`) | `VITE_APP_ORIGIN` | `https://app.mediwise.theyashgupta.me` |
 | Web (`deploy-web.yml`) | `VITE_LANDING_URL` | `https://mediwise.theyashgupta.me` |
-| Landing (`deploy-landing.yml`) | `NEXT_PUBLIC_SITE_URL` | `https://mediwise.theyashgupta.me` |
-| Landing (`deploy-landing.yml`) | `NEXT_PUBLIC_APP_URL` | `https://app.mediwise.theyashgupta.me` |
 
 - `VITE_APP_ORIGIN` goes into the OG and Twitter tags, `site.webmanifest` (`start_url`, `scope`), `robots.txt` and `sitemap.xml` of the app. Default `http://localhost:5173`.
 - `VITE_LANDING_URL` is the "About MediWise" link in the app footer, also on the sign-in page. Default `http://localhost:3000`.
-- `NEXT_PUBLIC_SITE_URL` goes into the canonical link, the OG tags, `sitemap.xml` and `robots.txt` of the landing page. Default `http://localhost:3000`.
-- `NEXT_PUBLIC_APP_URL` is the target of every sign-in, sign-up and policy link on the landing page. Default `http://localhost:5173`.
 
 ### Check
 
-1. Open `https://mediwise.theyashgupta.me/robots.txt` and `/sitemap.xml`. Each URL starts with `https://mediwise.theyashgupta.me`.
-2. Open `https://app.mediwise.theyashgupta.me/site.webmanifest`. `start_url` and `scope` are `https://app.mediwise.theyashgupta.me/`.
-3. Check CORS:
+1. Open `https://app.mediwise.theyashgupta.me/site.webmanifest`. `start_url` and `scope` are `https://app.mediwise.theyashgupta.me/`.
+2. Check CORS:
 
    ```sh
    curl -sI -H "Origin: https://app.mediwise.theyashgupta.me" https://mediwise-api-ij2v.onrender.com/health | grep -i access-control-allow-origin
@@ -606,10 +569,13 @@ To rotate the master key:
 2. Run `(set -a; . ./.env.prod; set +a; pnpm db:rewrap-keys)`. It wraps each user key again with `DATA_KEY_V2` and logs the number of keys. It changes no encrypted row. It refuses to run without `DATA_KEY_V2`. Run it again until it logs 0.
 3. Remove `DATA_KEY_V1` only after step 2 logs 0. The API starts with `DATA_KEY_V2` alone. A user key wrapped by a master key that the API does not have cannot be read. The API then answers 500 for that user and shows no data.
 
+### Storage deletions
+
+Apply migration `0033` before deploying the API so file deletions enter the retry queue. The first hourly sweep also deletes drafts older than 1 hour. It deletes failed reports only if they are older than 30 days and have no markers or studies. A job update for that report within the last 30 days restarts the waiting period.
+
 ## Roll back
 
 - Web: Cloudflare Pages, the project, Deployments. Open the last good production deploy, click the menu, Rollback to this deployment. This does not rebuild.
-- Landing page: the same steps in the project `mediwise-landing`.
 - API: Render, `mediwise-api`, Events. Open the last good deploy, click Rollback.
 - Database: Drizzle has no down migrations. Write a new migration that reverses the change, then apply it. Before a risky migration, take a manual backup (see Backups).
 - A rollback of the API does not undo a migration. Keep migrations additive, so the previous API version still runs on the new schema.
@@ -688,7 +654,7 @@ Run these from `apps/api` with the target environment loaded.
 - Worker lines start with `worker job=<id>` or `process_report report=<id>`.
 - A share token never appears in a log line. The logger writes `/share/***` in its place.
 - An unknown error is logged as its name and the first 500 characters of its message. Production logs have no stack trace. Run the API with `NODE_ENV=development` to see the stack.
-- Web and landing page: the build and deploy logs are in GitHub, Actions, `deploy-web` or `deploy-landing`. Cloudflare has no build or runtime logs, because the pages are static. `npx wrangler pages deployment list --project-name mediwise` lists the deploys.
+- Web: the build and deploy logs are in GitHub, Actions, `deploy-web`. Cloudflare has no build or runtime logs, because the pages are static. `npx wrangler pages deployment list --project-name mediwise` lists the deploys.
 
 ## Production limits in the API
 
@@ -697,38 +663,35 @@ Run these from `apps/api` with the target environment loaded.
 - `POST /reports`: 10 per hour per user. The 11th answers 429 with `Retry-After`.
 - `GET /share/:token`: 60 per hour per IP. The IP is the first address in `X-Forwarded-For`. A client can set that header, so this limit slows scraping only. The 256-bit token keeps a link secret.
 - `DELETE /me` and `GET /me/export`: 5 per hour per user, each.
-- Each rate limit counts in the memory of one API process. A restart resets the counts. With more than one instance, each instance counts on its own, so the real limit is the number of instances times the limit. Move the counts to Postgres before you add a second instance.
+- Each rate limit counts in the memory of one API process. Each limit keeps at most 10,000 keys and drops the longest idle key first. A restart resets the counts. With more than one instance, each instance counts on its own, so the real limit is the number of instances times the limit. Move the counts to Postgres before you add a second instance.
 - CORS allows the origins in `CORS_ORIGINS` only.
 
 ## Security headers
 
-The web and the landing page get their headers from `_headers` on Cloudflare Pages. The API sets its own.
+Cloudflare Pages reads the web headers from `_headers`. The API sets its own.
 
-| Header | Web (`apps/web/public/_headers`) | Landing (`apps/landing/public/_headers`) | API (`apps/api/src/app.ts`) |
-|---|---|---|---|
-| `Content-Security-Policy` | `default-src 'self'`, plus the API, Supabase and Cashfree origins | `default-src 'self'`, plus the inline script hashes | `default-src 'none'; frame-ancestors 'none'` |
-| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | same | same |
-| `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`, `DENY`, `strict-origin-when-cross-origin`, camera, microphone and geolocation off | same | `hono/secure-headers` defaults |
+| Header | Web (`apps/web/public/_headers`) | API (`apps/api/src/app.ts`) |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'`, plus the API, Supabase and Cashfree origins | `default-src 'none'; frame-ancestors 'none'` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | same |
+| `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`, `DENY`, `strict-origin-when-cross-origin`, camera, microphone and geolocation off | `hono/secure-headers` defaults |
 
 Rules for a change:
 
 - The web CSP names the production API (`https://mediwise-api-ij2v.onrender.com`) and Supabase (`https://adnvhcharmqykmlyrepq.supabase.co`) origins. If either origin changes, change `apps/web/public/_headers` in the same deploy, or the browser blocks every API call.
 - Cashfree needs `https://sdk.cashfree.com` in `script-src`, `api.cashfree.com` and `sandbox.cashfree.com` in `connect-src`, and five Cashfree hosts in `frame-src` for the checkout modal (Cashfree's CSP list).
 - The inline theme script in `apps/web/index.html` is allowed by its SHA-256. After you change that script, put the new hash in `_headers`. `apps/web/src/config/headers.test.ts` fails until you do.
-- The landing page has inline scripts from Next that change on each build. `apps/landing/scripts/csp-hashes.mjs` runs after `next build` and writes their hashes into `out/_headers` in place of `INLINE_SCRIPT_HASHES`. The build fails when a header line passes the 2,000 character limit of Cloudflare Pages.
 - Camera off does not stop photo upload on a phone. The file input opens the system camera, which needs no permission from the page.
 
 Check a local build. Wrangler serves the build with its `_headers`, as Cloudflare Pages does:
 
 ```sh
-pnpm turbo run build --filter @mediwise/web --filter @mediwise/landing
+pnpm turbo run build --filter @mediwise/web
 npx wrangler pages dev apps/web/dist --port 8888
 curl -sI http://localhost:8888/ | grep -iE 'content-security|strict-transport|x-content-type|x-frame|referrer-policy|permissions-policy'
-npx wrangler pages dev apps/landing/out --port 8889
-curl -sI http://localhost:8889/ | grep -iE 'content-security|strict-transport|x-content-type|x-frame|referrer-policy|permissions-policy'
 ```
 
-Each `curl` prints six headers. Run each `wrangler` line in its own terminal. Open both pages in a browser. The console must show no `Content-Security-Policy` error.
+Run `curl` in a second terminal. It prints six headers. Open the page in a browser. The console must show no `Content-Security-Policy` error.
 
 Check the API, local or production:
 
@@ -741,10 +704,9 @@ Check a deploy:
 
 ```sh
 curl -sI https://app.mediwise.theyashgupta.me/ | grep -iE 'content-security|strict-transport|x-frame'
-curl -sI https://mediwise.theyashgupta.me/ | grep -iE 'content-security|strict-transport|x-frame'
 ```
 
-Then enter both URLs at securityheaders.com. The grade must be A or better.
+Then enter the app URL at securityheaders.com. The grade must be A or better.
 
 ## Report credits
 
@@ -774,13 +736,41 @@ Content:
 - Failed reads show the date, the start of the report id and an error class. They show no title, lab, profile name or error text.
 - "Re-read" calls `POST /admin/reports/:id/retry`. The report goes to the queue again and uses one credit of its owner, the same as the owner's own retry.
 
-Alerts: the worker checks two alerts every 15 minutes: spend at 80% of the monthly cap or more, and a job that waits more than 30 minutes. It writes `alert kind=spend ...` or `alert kind=queue ...` as a warning in the log. The page does not show them. No email is sent.
+The worker checks every 15 minutes. It logs `alert kind=spend` at 80% of the monthly cap or more. It logs `alert kind=queue` when a job waits more than 30 minutes. Only the worker log shows these warnings. The worker sends no email.
+
+The scheduled Keep-alive workflow checks `GET /health/reads` twice a day. GitHub emails the maintainer if the run fails. An abandoned read or a database error gives a 503 response. Each API process caches successful database answers for five minutes. If the query fails, the API logs the error name and retries the query on the next request. The response contains no report IDs or counts. Render still checks `/health`.
+
+### Return a held credit
+
+If the API reads check fails, check the worker log. If you see no abandoned reads, check the database connection. Allow 15 minutes for the next worker check.
+
+Look in the worker log for `alert kind=abandoned reports=<count> ids=...`. The newest read job failed, but the report is still queued, processing or paused. The report may still hold a credit. The log shows only the first 10 report IDs.
+
+1. Sign in to the web app with the `ADMIN_USER_ID` account.
+2. Open the Network tab in the browser developer tools.
+3. Reload `/admin`.
+4. Select the `GET /admin/failed-reports` request.
+5. Set `API_URL` to the request URL without `/admin/failed-reports`.
+6. Copy the Supabase access token after `Bearer ` in the `Authorization` request header.
+7. Set `ADMIN_TOKEN` to that token in your shell.
+8. Set `REPORT_ID` to one ID from the log.
+9. Run this command.
+
+```sh
+curl -i -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$API_URL/admin/reports/$REPORT_ID/release"
+```
+
+A 204 response means the API marked the report as failed. The API returns the credit only if the report still holds it. A second release or a newer retry gives a 404 response.
+
+Repeat steps 8 and 9 for each remaining ID in the log. The next worker check shows up to 10 more IDs. Wait five minutes after the last release. Check `GET /health/reads` again for a 200 response.
 
 ## Payments (Cashfree)
 
-Users buy report credits through Cashfree Payment Gateway. The packs and prices are in `apps/api/src/modules/payments/payments.config.ts`. The amount comes from that file, never from the web.
+Users buy report credits through Cashfree Payment Gateway. The packs and prices are in `paymentPacks` in `packages/shared/src/index.ts`. The API reads them through `apps/api/src/modules/payments/payments.config.ts`, and the web app reads the same list. The API takes the amount from that list, never from the web.
 
-The policy pages `/terms`, `/privacy`, `/refunds` and `/contact` are public. Cashfree checks them before it approves the account. The legal details are in the `contact` object in `apps/web/src/modules/payments/config/policies.ts`: brand, company (Codegenix), proprietor, email and phone. Cashfree needs only the email, the phone and the registered business name, so the pages show no postal address and no GSTIN. Each of the four pages shows all of these values in its Contact section. The footers of the app, the policy pages and the landing page, and the auth emails in `supabase/templates`, show the line "MediWise is a brand of Codegenix." To change a value, edit the `contact` object and set `policyUpdated` to the date of the change.
+The policy pages `/terms`, `/privacy`, `/refunds` and `/contact` are public. Cashfree checks them before it approves the account. The text of the four pages comes from the CMS (see Web legal pages (MEDI-194)). The web build writes it to `apps/web/content/legal.en.json`. To change the text, edit the page in the CMS and publish it. The `contact` object in `packages/shared/src/index.ts` holds brand, company (Codegenix), proprietor, email and phone for the app footer. It does not change the policy pages. When you change a value, change it in the CMS and in the `contact` object. Deploy the API and the web app. In `theyashgupta/mediwise-site`, run `pnpm sync <path to a built checkout of this repository>`. Commit and push the changes there so the website shows the same values. Each of the four pages shows the business name, the proprietor, the email and the phone. No page shows a postal address or a GSTIN. The footers of the app and the policy pages, and the auth emails in `supabase/templates`, show the line "MediWise is a brand of Codegenix."
+
+The web CSP in `apps/web/public/_headers` names the Cashfree hosts. `form-action` must name `https://sandbox.cashfree.com` and `https://api.cashfree.com`, because the checkout sends a form to one of them. Without them the checkout opens empty.
 
 ### Before you merge MEDI-33
 
@@ -788,11 +778,11 @@ Apply migrations `0013_payment_orders` and `0014_one_purchase_per_order` to `med
 
 ### Payments go-live checklist
 
-Do the steps in this order. Do not set a flag to `true` before step 5 is complete.
+Do the steps in this order. Do not set a flag to `true` before step 6 is complete.
 
-1. Policy pages. Open `/terms`, `/privacy`, `/refunds` and `/contact`. Make sure that each page shows the legal name of the proprietor, the email, the phone in the +91 form and the postal address. Make sure that no square brackets show.
-2. Prices. Set the real packs in `apps/api/src/modules/payments/payments.config.ts`. The amount is in paise. The current packs are placeholders: 1 credit 4900, 5 credits 19900, 20 credits 59900.
-3. Production keys. In the Cashfree production dashboard, go to Developers, API Keys. On the Render service, set these variables:
+1. Policy pages. Open `/terms`, `/privacy`, `/refunds` and `/contact` on `https://app.mediwise.theyashgupta.me`. Make sure that the contact page shows the legal name of the proprietor, the email and the phone in the +91 form. Make sure that no square brackets show. No page shows a postal address. If Cashfree asks for one, add it to the contact page in the CMS and publish it.
+2. Prices. The packs are 1 credit for 4900 paise, 5 credits for 19900 and 20 credits for 59900. The credits page shows ₹49, ₹199 and ₹599 from the same list. To change a price, edit `paymentPacks` in `packages/shared/src/index.ts` and deploy the API and the web app. In `theyashgupta/mediwise-site`, run `pnpm sync <path to a built checkout of this repository>`. Commit and push the changes there so the website shows the same values.
+3. Production keys. In the Cashfree production dashboard, go to Developers, API Keys. On `mediwise-api` in Render, set these variables:
    - `CASHFREE_APP_ID`: the production app id.
    - `CASHFREE_SECRET_KEY`: the production secret key.
    - `CASHFREE_ENV`: `production`.
@@ -804,10 +794,11 @@ Do the steps in this order. Do not set a flag to `true` before step 5 is complet
    4. Save.
 
    Without this step, a refund does not remove credits. `PAYMENTS_WEBHOOK_URL` sends payment events only.
-5. Database. Make sure that `0013` and `0014` are on `mediwise-prod` (see Before you merge MEDI-33).
-6. API flag. On the Render service, set `PAYMENTS_ENABLED=true`. Restart the service.
-7. Web flag. In GitHub, Settings, Secrets and variables, Actions, Variables, set `VITE_PAYMENTS_ENABLED` to `true` and `VITE_CASHFREE_MODE` to `production`. Run the deploy again: Actions, `deploy-web`, Run workflow.
-8. Check. Sign in on `https://app.mediwise.theyashgupta.me/credits`. Buy the 1-credit pack with a real payment. Make sure that the balance increases by 1. Refund the payment in the Cashfree dashboard. Make sure that the balance decreases by 1. Call `GET /admin/spend` and make sure that `purchases` is 1.
+5. Checkout name. In the Cashfree production dashboard, set the business name and the logo that the checkout shows. The sandbox checkout shows "Business Name" and the letter B. The checkout also shows the phone +91 9999999999, because MediWise sends one placeholder phone with each order.
+6. Database. Make sure that `0013` and `0014` are on `mediwise-prod` (see Before you merge MEDI-33).
+7. API flag. On `mediwise-api` in Render, set `PAYMENTS_ENABLED=true`. Restart the service.
+8. Web flag. In GitHub, Settings, Secrets and variables, Actions, Variables, set `VITE_PAYMENTS_ENABLED` to `true` and `VITE_CASHFREE_MODE` to `production`. Run the deploy again: Actions, `deploy-web`, Run workflow.
+9. Check. Sign in on `https://app.mediwise.theyashgupta.me/credits`. Buy the 1-credit pack with a real payment. Make sure that the browser console shows no Content Security Policy error. Make sure that the balance increases by 1. Refund the payment in the Cashfree dashboard. Make sure that the balance decreases by 1. Call `GET /admin/spend` and make sure that `purchases` is 1.
 
 To turn off payments, set both flags to `false`. A payment that arrives while the API flag is `false` gets a 404. Cashfree retries it 3 times in about 45 minutes and then stops. Give those credits with `credits:grant`.
 

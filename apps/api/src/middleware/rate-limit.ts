@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { TextLocale } from "@mediwise/engine";
 import type { Context, Next } from "hono";
 import { requestLocale } from "../common/locale.js";
@@ -5,6 +6,7 @@ import { problem } from "../common/problem.js";
 import type { AuthEnv } from "./auth.js";
 
 const hourMs = 60 * 60 * 1000;
+const maxKeys = 10_000;
 
 type HourlyLimit<C extends Context> = {
   perHour: number;
@@ -13,46 +15,42 @@ type HourlyLimit<C extends Context> = {
   detail: Record<TextLocale, string>;
 };
 
-/**
- * Builds a middleware that lets each key make `perHour` requests per rolling hour and answers 429 after that.
- *
- * @remarks
- * ponytail: counts live in this process, move them to Postgres if the API runs more than one instance.
- */
-function hourlyLimit<C extends Context>({ perHour, method, key, detail }: HourlyLimit<C>) {
+/** ponytail: Counts live in this process, so move them to Postgres before running multiple API instances. */
+export function hourlyLimit<C extends Context>({ perHour, method, key, detail }: HourlyLimit<C>) {
   const seenAt = new Map<string, number[]>();
-  return async (c: C, next: Next) => {
+  const limit = async (c: C, next: Next) => {
     if (c.req.method !== method) return next();
     const now = Date.now();
-    const id = key(c);
-    const recent = (seenAt.get(id) ?? []).filter((at) => at > now - hourMs);
+    const cutoff = now - hourMs;
+    for (const [storedId, timestamps] of seenAt) {
+      const newest = timestamps.at(-1);
+      if (newest !== undefined && newest > cutoff) break;
+      seenAt.delete(storedId);
+    }
+    const id = createHash("sha256").update(key(c)).digest("hex");
+    const recent = (seenAt.get(id) ?? []).filter((at) => at > cutoff);
     const oldest = recent[0];
     if (oldest !== undefined && recent.length >= perHour) {
       c.header("Retry-After", String(Math.ceil((oldest + hourMs - now) / 1000)));
       return problem(c, 429, "Too Many Requests", detail[requestLocale(c)]);
     }
+    seenAt.delete(id);
     seenAt.set(id, [...recent, now]);
+    if (seenAt.size > maxKeys) {
+      const first = seenAt.keys().next();
+      if (!first.done) seenAt.delete(first.value);
+    }
     await next();
   };
+  return Object.assign(limit, { keys: () => [...seenAt.keys()] });
 }
 
-/**
- * Reads the client IP that Render puts first in `X-Forwarded-For`.
- *
- * @remarks
- * Render appends to a header the client sends, so a client can fake this value and skip the share limit. The share
- * token has 256 bits, so the limit slows scraping and is not what keeps a link secret.
- */
+/** Render appends to spoofable forwarded headers, so throttling only slows scraping and secrecy relies on 256-bit tokens. */
 function clientIp(c: Context) {
   return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
 
-/**
- * Lets each user create 10 reports per rolling hour.
- *
- * @remarks
- * Every create costs a Claude call, so this caps spend per account.
- */
+/** Each report costs a Claude call, so limit spend per account. */
 export const reportCreateLimit = hourlyLimit<Context<AuthEnv>>({
   perHour: 10,
   method: "POST",
@@ -63,7 +61,6 @@ export const reportCreateLimit = hourlyLimit<Context<AuthEnv>>({
   },
 });
 
-/** Lets each IP open 60 share links per rolling hour. */
 export const shareViewLimit = hourlyLimit({
   perHour: 60,
   method: "GET",
@@ -79,7 +76,6 @@ const accountDetail = {
   hi: "आप यह एक घंटे में 5 बार कर सकते हैं। बाद में फिर से कोशिश करें।",
 };
 
-/** Lets each user delete the account 5 times per rolling hour. */
 export const accountDeleteLimit = hourlyLimit<Context<AuthEnv>>({
   perHour: 5,
   method: "DELETE",
@@ -87,7 +83,6 @@ export const accountDeleteLimit = hourlyLimit<Context<AuthEnv>>({
   detail: accountDetail,
 });
 
-/** Lets each user export the account 5 times per rolling hour. */
 export const accountExportLimit = hourlyLimit<Context<AuthEnv>>({
   perHour: 5,
   method: "GET",

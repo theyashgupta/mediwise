@@ -71,8 +71,8 @@ export function ProfilesContainer() {
         <ErrorState message={text.loadError} onRetry={() => profiles.refetch()} />
       )}
       {profiles.data && (
-        <div className="space-y-6">
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="space-y-6 wrap-anywhere">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {profiles.data.map((profile) => (
               <li key={profile.id}>
                 <ProfileCard

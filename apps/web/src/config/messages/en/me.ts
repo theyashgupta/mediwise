@@ -17,12 +17,11 @@ export const me = {
     termsLink: "Terms",
     termsAfter: "",
     healthBefore:
-      "I agree MediWise stores my health reports and uses an AI service to read them, as the ",
+      "I agree MediWise stores my health reports and sends them to Anthropic's AI to read, as the ",
     healthLink: "Privacy policy",
     healthAfter: " describes.",
     required: "Tick this box to continue.",
     gateTitle: "Give your consent before you upload a report",
-    gateDescription: "MediWise needs your consent before it reads a report.",
     gateChanged: "The privacy policy changed. Give your consent again before you upload a report.",
     agree: "Continue",
     agreeing: "Saving",

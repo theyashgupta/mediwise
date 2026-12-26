@@ -1,0 +1,9 @@
+appId: me.theyashgupta.mediwise.test
+---
+- startRecording: open-report
+- tapOn: "Reports"
+- assertVisible: "Ready"
+- tapOn: 'sample-2025\.pdf'
+- assertVisible: ".*Sunrise Diagnostics.*"
+- takeScreenshot: open-report
+- stopRecording

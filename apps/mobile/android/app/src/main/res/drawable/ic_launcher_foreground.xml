@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="20" android:viewportHeight="20">
+    <group android:pivotX="10" android:pivotY="10"
+        android:scaleX="0.55" android:scaleY="0.55">
+        <path android:fillColor="@color/launcher_mark" android:fillType="evenOdd"
+            android:pathData="M10 0s-7 7.6-7 13a7 7 0 0 0 14 0c0-5.4-7-13-7-13ZM6.25 11.25h7.5a1.25 1.25 0 0 1 0 2.5h-7.5a1.25 1.25 0 0 1 0-2.5Z" />
+    </group>
+</vector>

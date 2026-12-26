@@ -72,7 +72,7 @@ const episode: EpisodeDetail = {
   summary: ["This episode has 5 reports over 42 days.", "1 marker has more than one value."],
 };
 
-test("the page shows the summary, every report in date order, the repeated marker and its first-to-last change", () => {
+test("the page shows the summary, every report in date order, and one row per repeated marker with its values and direction", () => {
   const html = renderToStaticMarkup(<EpisodeView episode={episode} />);
   expect(html).toContain("This episode has 5 reports over 42 days.");
   expect(html.indexOf("3 Feb 2025")).toBeLessThan(html.indexOf("17 Mar 2025"));
@@ -81,7 +81,8 @@ test("the page shows the summary, every report in date order, the repeated marke
   expect(html).toContain(">10 Feb 2025 · ultrasound</a>");
   expect(html).not.toContain("Made-up Diagnostics");
   expect(html).toContain("4.6 → 3.9 → 2.4 µIU/mL");
-  expect(html).toContain("Since the episode started");
+  expect(html).not.toContain("Since the episode started");
+  expect(html.match(/Thyroid stimulating hormone/g)).toHaveLength(1);
   expect(html).toContain("Improving");
   expect(html).toContain("A 34 mm simple cyst in the left ovary.");
 });
@@ -93,7 +94,19 @@ test("a marker with one value and watch status is listed as measured once", () =
   expect(html).toContain("5.6 %");
 });
 
-test("an episode with no reports says how to add one, and shows no since-start list", () => {
+test("the repeated markers show the first 3 rows and a Show all button for the rest", () => {
+  const many = Array.from({ length: 8 }, (_, index) => ({
+    ...episode.repeated[0]!,
+    markerKey: `m${index}`,
+    name: `Made-up marker ${index}`,
+  }));
+  const html = renderToStaticMarkup(<EpisodeView episode={{ ...episode, repeated: many }} />);
+  expect(html).toContain("Made-up marker 2");
+  expect(html).not.toContain("Made-up marker 3");
+  expect(html).toContain("Show all 8");
+});
+
+test("an episode with no reports says how to add one", () => {
   const html = renderToStaticMarkup(
     <EpisodeView
       episode={{
@@ -108,5 +121,41 @@ test("an episode with no reports says how to add one, and shows no since-start l
     />,
   );
   expect(html).toContain("This episode has no reports.");
-  expect(html).not.toContain("Since the episode started");
+  expect(html).toContain("No marker has two values in this episode.");
+});
+
+test("each repeated marker row shows its starting status as text before the latest status badge", () => {
+  const html = renderToStaticMarkup(<EpisodeView episode={episode} />);
+  const row = html.slice(html.indexOf("4.6 → 3.9"));
+  expect(row).toContain("Risk to");
+  expect(row.indexOf("Risk to")).toBeLessThan(row.indexOf("Optimal"));
+});
+
+test("a repeated marker whose status did not change shows the status once", () => {
+  const steady = {
+    ...episode.repeated[0]!,
+    points: tsh.map((point, index) => ({
+      reportId: `r${index}`,
+      date: dates[index]!,
+      value: point.value,
+      status: "optimal" as const,
+    })),
+  };
+  const html = renderToStaticMarkup(<EpisodeView episode={{ ...episode, repeated: [steady] }} />);
+  expect(html).not.toContain("Optimal to");
+  expect(html.slice(html.indexOf("4.6 → 3.9")).match(/Optimal/g)).toHaveLength(1);
+});
+
+test("measured once shows the first 3 results and a Show all button for the rest", () => {
+  const markers = Array.from({ length: 5 }, (_, index) => ({
+    ...episode.outstanding.markers[0]!,
+    markerKey: `once${index}`,
+    name: `Made-up result ${index}`,
+  }));
+  const html = renderToStaticMarkup(
+    <EpisodeView episode={{ ...episode, outstanding: { markers, studies: [] } }} />,
+  );
+  expect(html).toContain("Made-up result 2");
+  expect(html).not.toContain("Made-up result 3");
+  expect(html).toContain("Show all 5");
 });

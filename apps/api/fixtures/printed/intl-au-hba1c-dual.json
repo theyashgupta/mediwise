@@ -1,0 +1,90 @@
+{
+  "collectedAt": "2025-03-14",
+  "reportedAt": "2025-03-15",
+  "markers": [
+    {
+      "name": "HbA1c",
+      "value": "6.6",
+      "unit": "%",
+      "range": "< 6.0"
+    },
+    {
+      "name": "HbA1c",
+      "value": "49",
+      "unit": "mmol/mol",
+      "range": "< 42"
+    },
+    {
+      "name": "Glucose (fasting)",
+      "value": "6.4",
+      "unit": "mmol/L",
+      "range": "3.0 - 6.0"
+    },
+    {
+      "name": "Urea",
+      "value": "6.2",
+      "unit": "mmol/L",
+      "range": "2.5 - 8.0"
+    },
+    {
+      "name": "Creatinine",
+      "value": "81",
+      "unit": "umol/L",
+      "range": "60 - 110"
+    },
+    {
+      "name": "eGFR (CKD-EPI 2021)",
+      "value": ">90",
+      "unit": "mL/min/1.73m2",
+      "range": "> 60"
+    },
+    {
+      "name": "Uric acid",
+      "value": "0.38",
+      "unit": "mmol/L",
+      "range": "0.20 - 0.42"
+    },
+    {
+      "name": "Calcium",
+      "value": "2.38",
+      "unit": "mmol/L",
+      "range": "2.10 - 2.60"
+    },
+    {
+      "name": "Cholesterol",
+      "value": "5.1",
+      "unit": "mmol/L",
+      "range": "< 5.5"
+    },
+    {
+      "name": "HDL cholesterol",
+      "value": "1.1",
+      "unit": "mmol/L",
+      "range": "> 1.0"
+    },
+    {
+      "name": "LDL cholesterol",
+      "value": "3.2",
+      "unit": "mmol/L",
+      "range": "< 3.5"
+    },
+    {
+      "name": "Triglycerides",
+      "value": "1.9",
+      "unit": "mmol/L",
+      "range": "< 1.5"
+    },
+    {
+      "name": "Haemoglobin",
+      "value": "152",
+      "unit": "g/L",
+      "range": "130 - 180"
+    },
+    {
+      "name": "Ferritin",
+      "value": "210",
+      "unit": "ug/L",
+      "range": "30 - 500"
+    }
+  ]
+}

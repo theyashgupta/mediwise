@@ -1,4 +1,4 @@
-import type { Narrative } from "@mediwise/shared";
+import type { Narrative, ReportStatus } from "@mediwise/shared";
 import {
   and,
   asc,
@@ -16,6 +16,21 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
 import {
+  isAccountDeleted,
+  lockActiveAccount,
+  lockUserCredits,
+  type Tx,
+} from "../../db/deleted-accounts.js";
+import {
+  findCreditUsage,
+  markerLabName,
+  openReport,
+  prepareReportStatus,
+  refundHeldCredits,
+  reportColumns,
+  reportFileNames,
+} from "../../db/fragments.js";
+import {
   findings,
   followUps,
   type ReportTranslations,
@@ -28,8 +43,7 @@ import {
   studies,
   studyMeasurements,
 } from "../../db/schema.js";
-import { type Cipher, cipherFor, cipherForProfile, cipherForReport } from "../../db/user-keys.js";
-import { findCreditUsage, lockUserCredits } from "../credits/index.js";
+import { cipherFor, cipherForReport } from "../../db/user-keys.js";
 import type { StepUsage } from "../extraction/index.js";
 
 const ownedBy = (ownerUserId: string) =>
@@ -38,72 +52,12 @@ const ownedBy = (ownerUserId: string) =>
     db.select({ id: profiles.id }).from(profiles).where(eq(profiles.ownerUserId, ownerUserId)),
   );
 
-/**
- * Matches the jobs of the given reports that have not finished.
- *
- * @remarks
- * Done and failed jobs stay, because their token counts are this month's Claude spend.
- */
+/** Preserve completed and failed jobs because both count toward monthly spend. */
 const unfinishedJobsOf = (reportIds: string[]) =>
   and(
     inArray(sql`${jobs.payload}->>'reportId'`, reportIds),
     inArray(jobs.status, ["queued", "running", "paused_budget"]),
   );
-
-export const reportColumns = {
-  id: reports.id,
-  profileId: reports.profileId,
-  status: reports.status,
-  error: reports.error,
-  labName: reports.labName,
-  title: reports.title,
-  titleEdited: reports.titleEdited,
-  collectedAt: reports.collectedAt,
-  reportedAt: reports.reportedAt,
-  dateAmbiguous: reports.dateAmbiguous,
-  score: reports.score,
-  tier: reports.tier,
-  coverage: reports.coverage,
-  verdict: reports.verdict,
-  note: reports.note,
-  markerCount: sql<number>`(select count(*)::int from ${reportMarkers} where ${reportMarkers}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")} and not ${reportMarkers}.${sql.identifier("derived")})`,
-  createdAt: reports.createdAt,
-};
-
-/** Decrypts the text columns of `reportColumns`, and file names when the row has them. */
-export const openReport =
-  (cipher: Cipher) =>
-  <
-    T extends {
-      title: string | null;
-      note?: string | null;
-      error?: string | null;
-      fileNames?: string[];
-    },
-  >(
-    row: T,
-  ) => ({
-    ...row,
-    title: cipher.decrypt(row.title),
-    ...(row.note !== undefined && { note: cipher.decrypt(row.note) }),
-    ...(row.error !== undefined && { error: cipher.decrypt(row.error) }),
-    ...(row.fileNames && { fileNames: row.fileNames.map(cipher.decrypt) }),
-  });
-
-/**
- * The lab of a marker row: the lab of its file, or the report's lab for a row stored before markers kept their file.
- *
- * @remarks
- * Needs `report_markers` joined to `reports` and left joined to `report_files` on `report_file_id`.
- */
-export const markerLabName = sql<
-  string | null
->`case when ${reportMarkers.reportFileId} is null then ${reports.labName} else ${reportFiles.labName} end`;
-
-/** Names of the files a report keeps, in upload order, for the visit cards. */
-export const reportFileNames = sql<
-  string[]
->`coalesce((select array_agg(${reportFiles}.${sql.identifier("name")} order by ${reportFiles}.${sql.identifier("page_index")}) from ${reportFiles} where ${reportFiles}.${sql.identifier("report_id")} = ${reports}.${sql.identifier("id")} and ${reportFiles}.${sql.identifier("name")} is not null and ${reportFiles}.${sql.identifier("skip_reason")} is null), '{}')`;
 
 export async function findReportById(ownerUserId: string, id: string) {
   const [row] = await db
@@ -123,7 +77,6 @@ export async function updateReportNote(ownerUserId: string, id: string, note: st
   return row && { note: cipher.decrypt(row.note) };
 }
 
-/** Sets a report's title and whether the user wrote it. */
 export async function updateReportTitle(
   ownerUserId: string,
   id: string,
@@ -139,12 +92,7 @@ export async function updateReportTitle(
   return row && { ...row, title: cipher.decrypt(row.title) };
 }
 
-/**
- * Loads what the title rule reads: the lab date, the upload date, the marker keys and the studies of a report.
- *
- * @remarks
- * Not scoped by owner: the backfill command calls it for every report. The service checks the owner first.
- */
+/** Cross-owner backfills require an unscoped query, so the service must check ownership first. */
 export async function findTitleFacts(id: string) {
   const [report] = await db
     .select({ collectedAt: reports.collectedAt, createdAt: reports.createdAt })
@@ -155,7 +103,7 @@ export async function findTitleFacts(id: string) {
     db
       .select({ markerKey: reportMarkers.markerKey })
       .from(reportMarkers)
-      .where(and(eq(reportMarkers.reportId, id), eq(reportMarkers.derived, false))),
+      .where(eq(reportMarkers.reportId, id)),
     db
       .select({ kind: studies.kind, performedAt: studies.performedAt })
       .from(studies)
@@ -164,7 +112,6 @@ export async function findTitleFacts(id: string) {
   return { ...report, markerKeys: markerRows.map((row) => row.markerKey), studies: studyRows };
 }
 
-/** Lists the ids of every done report whose title the user did not write, for the backfill command. */
 export async function listRuleTitledReportIds() {
   const rows = await db
     .select({ id: reports.id })
@@ -200,6 +147,7 @@ export async function listReportFiles(reportId: string) {
   return cipher ? rows.map((row) => ({ ...row, name: cipher.decrypt(row.name) })) : [];
 }
 
+/** Join reports and left join files so markers predating file IDs fall back to the report lab. */
 export async function listReportMarkers(reportId: string) {
   return db
     .select({
@@ -224,7 +172,6 @@ export async function listReportMarkers(reportId: string) {
     .where(eq(reportMarkers.reportId, reportId));
 }
 
-/** Lists a report's studies in page order, each with its file name, its film name and its measurements. */
 export async function listStudies(reportId: string) {
   const film = alias(reportFiles, "film");
   const rows = await db
@@ -312,12 +259,7 @@ export async function findReportProfile(ownerUserId: string, reportId: string) {
   return row;
 }
 
-/**
- * Lists one marker's stored values across a profile's done reports, oldest first.
- *
- * @remarks
- * A report without a lab date sorts by its upload date, the same date the page shows for it.
- */
+/** Use upload dates for undated reports to match the displayed history. */
 export async function listMarkerHistory(ownerUserId: string, profileId: string, markerKey: string) {
   return db
     .select({
@@ -361,10 +303,10 @@ export async function listFollowUps(reportId: string) {
 }
 
 /**
- * Loads a report with its profile and files for the worker.
+ * Only trusted worker job IDs may bypass owner scoping.
  *
  * @remarks
- * Not scoped by owner: only the worker calls it, with an id taken from a job row.
+ * Null stops deleted accounts before key access while undefined means a missing report.
  */
 export async function findReportForProcessing(id: string) {
   const [report] = await db
@@ -381,6 +323,7 @@ export async function findReportForProcessing(id: string) {
     .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(eq(reports.id, id));
   if (!report) return undefined;
+  if (await isAccountDeleted(report.ownerUserId)) return null;
   const cipher = await cipherFor(report.ownerUserId);
   const files = await db
     .select({
@@ -397,12 +340,7 @@ export async function findReportForProcessing(id: string) {
   return { ...report, dateOfBirth: cipher.decrypt(report.dateOfBirth), files };
 }
 
-/**
- * Lists the hashes of the files a profile keeps in its other reports.
- *
- * @remarks
- * A failed report does not count, so the user can upload the same file again as a new report.
- */
+/** Exclude failed reports so users can upload those files again. */
 export async function listProfileFileHashes(profileId: string, exceptReportId: string) {
   const rows = await db
     .select({ sha256: reportFiles.sha256 })
@@ -423,52 +361,67 @@ export async function updateReportFile(
   id: string,
   file: Pick<typeof reportFiles.$inferInsert, "sha256" | "pageClasses" | "skipReason">,
 ) {
-  await db.update(reportFiles).set(file).where(eq(reportFiles.id, id));
+  const updated = await db.update(reportFiles).set(file).where(eq(reportFiles.id, id));
+  return updated.count > 0;
 }
 
-/**
- * Sets a profile's date of birth from a report, only while the profile has none.
- *
- * @remarks
- * The null check sits in the update, so a date the user types while the report is read always wins.
- */
-export async function fillDateOfBirth(
-  profileId: string,
-  dateOfBirth: string,
-  approximate: boolean,
-) {
-  const cipher = await cipherForProfile(profileId);
-  if (!cipher) return;
-  await db
-    .update(profiles)
-    .set({ dateOfBirth: cipher.encrypt(dateOfBirth), dateOfBirthApproximate: approximate })
-    .where(and(eq(profiles.id, profileId), isNull(profiles.dateOfBirth)));
+export async function findReportStatus(id: string) {
+  const [row] = await db.select({ status: reports.status }).from(reports).where(eq(reports.id, id));
+  return row?.status;
 }
 
 export async function updateReportStatus(
   id: string,
   status: "processing" | "paused" | "failed",
   error: string | null = null,
+  skip: (current: ReportStatus) => boolean = () => false,
+  refundIds: string[] = [],
 ) {
-  const cipher = await cipherForReport(id);
-  if (!cipher) return;
-  await db
-    .update(reports)
-    .set({ status, error: cipher.encrypt(error) })
+  const [owner] = await db
+    .select({ userId: profiles.ownerUserId })
+    .from(reports)
+    .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(eq(reports.id, id));
+  if (!owner) return "missing";
+  const change = await prepareReportStatus(cipherFor(owner.userId), id, status, error);
+  const result = await db.transaction(async (tx) => {
+    await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return "missing" as const;
+    const [row] = await tx
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, id))
+      .for("no key update");
+    if (!row) return "missing" as const;
+    if (skip(row.status)) return "skipped" as const;
+    await refundHeldCredits(tx, owner.userId, refundIds);
+    await change.write(tx);
+    return "updated" as const;
+  });
+  change.rethrowAfterCommit();
+  return result;
 }
 
 type ReportResult = Omit<
   typeof reports.$inferInsert,
   "id" | "profileId" | "sourceKind" | "status" | "doctorQuestions" | "narrative" | "translations"
-> & { doctorQuestions?: string[] | null; narrative?: Narrative | null };
+> & {
+  doctorQuestions?: string[] | null;
+  narrative?: Narrative | null;
+  birth?: { dateOfBirth: string; approximate: boolean };
+};
 
-/**
- * Replaces a report's markers, alias suggestions, follow-ups, studies and file labs, and marks it done, in one transaction.
- *
- * @remarks
- * Old rows are deleted first, so a retried job never duplicates them. A title the user wrote stays.
- */
+/** Match the profile deletion lock order when the read can fill a birth date. */
+async function lockBirthProfile(tx: Tx, profileId: string, birth: ReportResult["birth"]) {
+  if (!birth) return;
+  await tx
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .for("no key update");
+}
+
+/** Atomic replacement prevents duplicate rows on retry while preserving user titles. */
 export async function saveReportResult(
   id: string,
   report: ReportResult,
@@ -481,17 +434,34 @@ export async function saveReportResult(
   }[] = [],
   findingRows: (typeof findings.$inferInsert)[] = [],
   fileLabs: { id: string; labName: string | null }[] = [],
-) {
+  skip: (current: ReportStatus) => boolean = () => false,
+): Promise<boolean | "skipped"> {
   const cipher = await cipherForReport(id);
-  if (!cipher) return;
-  const { title: plainTitle, doctorQuestions, narrative, ...rest } = report;
+  if (!cipher) return false;
+  const { title: plainTitle, doctorQuestions, narrative, birth, ...rest } = report;
   const title = cipher.encrypt(plainTitle);
   const sealedFindings = findingRows.map((row) => ({
     ...row,
     title: cipher.encrypt(row.title),
     body: cipher.encrypt(row.body),
   }));
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    const [owner] = await tx
+      .select({ userId: profiles.ownerUserId, profileId: profiles.id })
+      .from(reports)
+      .innerJoin(profiles, eq(profiles.id, reports.profileId))
+      .where(eq(reports.id, id));
+    if (!owner) return false;
+    await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return false;
+    await lockBirthProfile(tx, owner.profileId, birth);
+    const [locked] = await tx
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, id))
+      .for("no key update");
+    if (!locked) return false;
+    if (skip(locked.status)) return "skipped" as const;
     for (const file of fileLabs) {
       await tx
         .update(reportFiles)
@@ -526,17 +496,22 @@ export async function saveReportResult(
         translations: null,
       })
       .where(eq(reports.id, id));
+    if (!birth) return true;
+    await tx
+      .update(profiles)
+      .set({
+        dateOfBirth: cipher.encrypt(birth.dateOfBirth),
+        dateOfBirthApproximate: birth.approximate,
+      })
+      .where(and(eq(profiles.id, owner.profileId), isNull(profiles.dateOfBirth)));
+    return true;
   });
 }
 
-/**
- * Moves a failed report back to `queued` with a fresh `process_report` job.
- *
- * @remarks
- * The status check sits in the update, so two parallel retries add one job.
- */
+/** Guard the status in the update so racing retries enqueue only once. */
 export async function requeueFailedReport(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const updated = await tx
       .update(reports)
       .set({ status: "queued", error: null })
@@ -553,10 +528,10 @@ export async function requeueFailedReport(ownerUserId: string, id: string) {
 }
 
 /**
- * Lists one profile's reports, newest first, with drafts left out.
+ * Preserve ISO microseconds in cursors because JS Date truncation can skip rows.
  *
  * @remarks
- * The cursor is `created_at` as microsecond ISO text, because a JS `Date` drops the microseconds and would skip rows.
+ * Visit cards use filenames in upload order.
  */
 export async function listReportsByProfile(
   ownerUserId: string,
@@ -585,12 +560,7 @@ export async function listReportsByProfile(
   return rows.map(openReport(cipher));
 }
 
-/**
- * Inserts a draft report with its files after `check` accepts the owner's credit usage.
- *
- * @remarks
- * The owner's credits stay locked until the insert commits, so parallel uploads see each other's drafts.
- */
+/** Hold the credit lock through commit so concurrent uploads see each other's drafts. */
 export async function insertDraftReport(
   ownerUserId: string,
   report: { id: string; profileId: string; sourceKind: "pdf" | "photos" },
@@ -599,7 +569,7 @@ export async function insertDraftReport(
 ) {
   const cipher = await cipherFor(ownerUserId);
   await db.transaction(async (tx) => {
-    await lockUserCredits(tx, ownerUserId);
+    await lockActiveAccount(tx, ownerUserId);
     check(await findCreditUsage(ownerUserId, tx));
     await tx.insert(reports).values({ ...report, status: "draft" });
     await tx
@@ -610,14 +580,10 @@ export async function insertDraftReport(
   });
 }
 
-/**
- * Moves a draft to `queued` and adds its `process_report` job.
- *
- * @remarks
- * The status check sits in the update, so two parallel calls add one job.
- */
+/** Guard draft status in the update so concurrent confirmations enqueue only once. */
 export async function queueDraftReport(ownerUserId: string, id: string) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const updated = await tx
       .update(reports)
       .set({ status: "queued" })
@@ -632,47 +598,49 @@ export async function queueDraftReport(ownerUserId: string, id: string) {
   });
 }
 
-/**
- * Deletes the owner's reports that match `where`, with their jobs, and returns the storage paths to remove.
- *
- * @remarks
- * Paths are kept only for rows the delete actually removed, so a report that changed status in between keeps its files.
- */
-async function deleteOwnedReports(ownerUserId: string, where: SQL | undefined) {
+type IsUnfinished = (status: ReportStatus) => boolean;
+
+async function deleteOwnedReports(
+  ownerUserId: string,
+  where: SQL | undefined,
+  isUnfinished: IsUnfinished,
+) {
   return db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const match = and(where, ownedBy(ownerUserId));
-    const files = await tx
-      .select({ reportId: reportFiles.reportId, storagePath: reportFiles.storagePath })
-      .from(reportFiles)
-      .innerJoin(reports, eq(reports.id, reportFiles.reportId))
-      .where(match);
-    const deleted = await tx.delete(reports).where(match).returning({ id: reports.id });
+    const deleted = await tx
+      .delete(reports)
+      .where(match)
+      .returning({ id: reports.id, status: reports.status });
+    const unfinished = deleted.filter(({ status }) => isUnfinished(status)).map(({ id }) => id);
+    await refundHeldCredits(tx, ownerUserId, unfinished);
     const ids = deleted.map((row) => row.id);
     if (ids.length > 0) await tx.delete(jobs).where(unfinishedJobsOf(ids));
-    return {
-      deletedCount: ids.length,
-      paths: files.filter((file) => ids.includes(file.reportId)).map((file) => file.storagePath),
-    };
+    return { deletedCount: ids.length };
   });
 }
 
-export async function deleteReport(ownerUserId: string, id: string) {
-  return deleteOwnedReports(ownerUserId, and(eq(reports.id, id), ne(reports.status, "processing")));
-}
-
-export async function deleteDraftsCreatedBefore(ownerUserId: string, before: Date) {
+export async function deleteReport(ownerUserId: string, id: string, isUnfinished: IsUnfinished) {
   return deleteOwnedReports(
     ownerUserId,
-    and(eq(reports.status, "draft"), lt(reports.createdAt, before)),
+    and(eq(reports.id, id), ne(reports.status, "processing")),
+    isUnfinished,
   );
 }
 
-/**
- * Stores a report's translations and adds the translate step's tokens to its latest read job.
- *
- * @remarks
- * The read job carries every Claude cost of a report, so the report cost and the monthly cap see this step too.
- */
+export async function deleteDraftsCreatedBefore(
+  ownerUserId: string,
+  before: Date,
+  isUnfinished: IsUnfinished,
+) {
+  return deleteOwnedReports(
+    ownerUserId,
+    and(eq(reports.status, "draft"), lt(reports.createdAt, before)),
+    isUnfinished,
+  );
+}
+
+/** Charge translation to the latest read so report cost and monthly spend include it. */
 export async function saveTranslation(
   reportId: string,
   translations: ReportTranslations,
@@ -700,7 +668,6 @@ export async function saveTranslation(
   });
 }
 
-/** Loads the token counts of a report's latest read job, or undefined when it has none. */
 export async function findReadJobTokens(reportId: string) {
   const [job] = await db
     .select({ usage: jobs.usage, inputTokens: jobs.inputTokens, outputTokens: jobs.outputTokens })

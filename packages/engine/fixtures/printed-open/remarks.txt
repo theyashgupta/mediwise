@@ -1,0 +1,9 @@
+Fernbell Diagnostics
+Test            Result          Unit
+Sodium          140             mmol/L
+Remarks
+Example quoted from the training sheet:
+Urea            28              mg/dL
+Glucose         126             mg/dL
+
+End of quoted example.

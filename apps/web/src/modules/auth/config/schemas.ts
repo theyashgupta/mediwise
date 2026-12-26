@@ -16,12 +16,7 @@ export const signUpSchema = z.object({
   health_data: consentBox,
 });
 export const emailSchema = z.object({ email });
-export const loginSearchSchema = z.object({
-  next: z.string().optional(),
-  error: z.string().optional(),
-});
 
-/** A new password typed twice. */
 export const newPasswordSchema = z
   .object({ password: newPassword, confirm: z.string() })
   .refine((values) => values.password === values.confirm, {

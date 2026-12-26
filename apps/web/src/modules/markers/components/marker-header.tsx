@@ -13,25 +13,27 @@ export function MarkerHeader({ marker }: MarkerHeaderProps) {
   const unit = marker.unit && marker.unit !== "ratio" ? marker.unit : undefined;
   const t = useT();
   return (
-    <header className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="space-y-1.5">
+    <header className="space-y-4">
+      <div className="space-y-1">
         <h1 className="font-display text-display text-balance">{marker.name}</h1>
-        <p className="max-w-measure text-muted-foreground">{marker.description}</p>
+        {marker.description && (
+          <p className="max-w-measure text-sm text-muted-foreground lg:text-base">
+            {marker.description}
+          </p>
+        )}
       </div>
-      <div className="space-y-1.5 sm:text-right">
-        <div className="flex items-center gap-3 sm:justify-end">
-          <MarkerValue
-            value={marker.value}
-            valueText={marker.valueText}
-            unit={marker.unit}
-            precision={marker.precision}
-            printed={marker.printed}
-            equation={marker.equation}
-            className="text-3xl"
-          />
-          <StatusBadge status={marker.status} />
-        </div>
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <MarkerValue
+          value={marker.value}
+          valueText={marker.valueText}
+          unit={marker.unit}
+          precision={marker.precision}
+          printed={marker.printed}
+          equation={marker.equation}
+          className="text-3xl tracking-tight"
+        />
+        <StatusBadge status={marker.status} />
+        <p className="w-full text-sm text-muted-foreground lg:ml-2 lg:w-auto">
           {lab
             ? t.markers.header.labRange(
                 formatRange({ low: lab.low ?? undefined, high: lab.high ?? undefined }, unit),

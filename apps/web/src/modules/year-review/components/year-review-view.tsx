@@ -8,7 +8,7 @@ import { Button } from "@/common/components/controls/button";
 import { cn } from "@/lib/utils";
 import { MarkerValue } from "@/modules/reports";
 import { formatReviewDate } from "../config/year-review";
-import type { Reading, YearReview } from "../types";
+import type { MarkerInfo, Reading, YearReview } from "../types";
 
 type YearReviewViewProps = {
   review: YearReview;
@@ -17,19 +17,18 @@ type YearReviewViewProps = {
   onWriteIntro: () => void;
 };
 
-type MarkerInfo = {
-  markerKey: string;
-  name: string;
-  unit: string | null;
-  precision: number;
-};
-
 const directionStyles = {
   improved: "bg-optimal-soft text-optimal",
   worsened: "bg-risk-soft text-risk",
 };
 
-function ReadingCell({ marker, reading }: { marker: MarkerInfo; reading: Reading }) {
+type ReadingCellProps = {
+  marker: MarkerInfo;
+  reading: Reading;
+  status?: boolean;
+};
+
+function ReadingCell({ marker, reading, status = true }: ReadingCellProps) {
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <MarkerValue
@@ -37,14 +36,16 @@ function ReadingCell({ marker, reading }: { marker: MarkerInfo; reading: Reading
         valueText={null}
         unit={marker.unit}
         precision={marker.precision}
-        className="text-sm"
+        className="text-sm whitespace-nowrap"
       />
-      <StatusBadge status={reading.status} />
+      {status && <StatusBadge status={reading.status} />}
     </span>
   );
 }
 
-function MarkerName({ marker }: { marker: MarkerInfo }) {
+type MarkerNameProps = { marker: MarkerInfo };
+
+function MarkerName({ marker }: MarkerNameProps) {
   return (
     <Link
       to="/trends/$markerKey"
@@ -56,11 +57,12 @@ function MarkerName({ marker }: { marker: MarkerInfo }) {
   );
 }
 
-function ChangeList({
-  items,
-}: {
-  items: (MarkerInfo & { from: Reading; to: Reading; direction?: "improved" | "worsened" })[];
-}) {
+type ChangeListProps = {
+  items: YearReview["moved" | "stillAtRisk"];
+  status?: boolean;
+};
+
+function ChangeList({ items, status = true }: ChangeListProps) {
   const t = useT();
   return (
     <ul className="divide-y rounded-xl border bg-card">
@@ -71,11 +73,11 @@ function ChangeList({
         >
           <MarkerName marker={item} />
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <ReadingCell marker={item} reading={item.from} />
+            <ReadingCell marker={item} reading={item.from} status={status} />
             <ArrowRight className="size-4 text-muted-foreground" aria-label={t.yearReview.to} />
-            <ReadingCell marker={item} reading={item.to} />
+            <ReadingCell marker={item} reading={item.to} status={status} />
           </span>
-          {item.direction && (
+          {"direction" in item && item.direction && (
             <span
               className={cn(
                 "justify-self-start rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
@@ -99,6 +101,8 @@ export function YearReviewView({
 }: YearReviewViewProps) {
   const t = useT();
   const { score, moved, stillAtRisk, measuredOnce } = review;
+  const onceDates = new Set(measuredOnce.map(({ date }) => date));
+  const onceDate = onceDates.size === 1 ? measuredOnce[0]?.date : undefined;
   const scoreText = (
     <span className="text-xl whitespace-nowrap sm:text-2xl">
       {score.from !== null && score.to !== null
@@ -123,7 +127,7 @@ export function YearReviewView({
             )}
           </div>
         )}
-        <dl className="grid grid-cols-3 gap-2 sm:max-w-xl">
+        <dl className="grid grid-cols-2 gap-2 sm:max-w-2xl sm:grid-cols-4">
           <StatTile label={t.yearReview.stats.score} value={scoreText} className="px-3 py-2" />
           <StatTile
             label={t.yearReview.stats.reports}
@@ -135,28 +139,27 @@ export function YearReviewView({
             value={review.labCount.toLocaleString(getIntlTag())}
             className="px-3 py-2"
           />
+          <StatTile
+            label={t.yearReview.stats.moved}
+            value={moved.length.toLocaleString(getIntlTag())}
+            className="px-3 py-2"
+          />
         </dl>
       </div>
 
-      <Section
-        id="review-moved"
-        title={t.yearReview.moved.title}
-        description={t.yearReview.moved.description}
-      >
-        {moved.length > 0 ? (
+      {moved.length > 0 && (
+        <Section id="review-moved" title={t.yearReview.moved.title} count={moved.length}>
           <ChangeList items={moved} />
-        ) : (
-          <p className="text-muted-foreground">{t.yearReview.moved.empty}</p>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section
         id="review-risk"
         title={t.yearReview.risk.title}
-        description={t.yearReview.risk.description}
+        count={stillAtRisk.length || undefined}
       >
         {stillAtRisk.length > 0 ? (
-          <ChangeList items={stillAtRisk} />
+          <ChangeList items={stillAtRisk} status={false} />
         ) : (
           <p className="text-muted-foreground">{t.yearReview.risk.empty}</p>
         )}
@@ -165,8 +168,12 @@ export function YearReviewView({
       {measuredOnce.length > 0 && (
         <Section
           id="review-once"
-          title={t.yearReview.once.title}
-          description={t.yearReview.once.description}
+          title={
+            onceDate
+              ? t.yearReview.once.titleOn(formatReviewDate(onceDate))
+              : t.yearReview.once.title
+          }
+          count={measuredOnce.length}
         >
           <ul className="divide-y rounded-xl border bg-card">
             {measuredOnce.map((item) => (
@@ -176,7 +183,11 @@ export function YearReviewView({
               >
                 <MarkerName marker={item} />
                 <ReadingCell marker={item} reading={item} />
-                <span className="text-sm text-muted-foreground">{formatReviewDate(item.date)}</span>
+                {!onceDate && (
+                  <span className="text-sm text-muted-foreground">
+                    {formatReviewDate(item.date)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

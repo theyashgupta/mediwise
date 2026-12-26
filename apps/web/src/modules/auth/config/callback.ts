@@ -6,8 +6,13 @@
  */
 export function safeNext(next: string | null | undefined, origin: string) {
   if (!next) return "/";
-  const url = new URL(next, origin);
-  return url.origin === origin ? `${url.pathname}${url.search}${url.hash}` : "/";
+  try {
+    const url = new URL(next, origin);
+    if (url.origin !== origin || !/^\/(?!\/)/.test(url.pathname)) return "/";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
 }
 
 /**

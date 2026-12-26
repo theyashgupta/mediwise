@@ -1,6 +1,7 @@
 import { eq, not, like } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "./client.js";
+import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import { episodes, profiles, reports, userKeys } from "./schema.js";
 import {
   type DataKey,
@@ -34,12 +35,7 @@ const cacheLimit = 1000;
 const cache = new Map<string, DataKey>();
 const forgotten = new Map<string, number>();
 
-/**
- * Wraps one data key in the helpers the repos call.
- *
- * @remarks
- * Null and undefined pass through, so an optional field of a patch stays unset.
- */
+/** Preserve null and undefined so omitted patch fields stay unset. */
 function cipherOf(key: DataKey): Cipher {
   const encrypt = <T extends string | null | undefined>(value: T) =>
     (value == null ? value : encryptField(key, value)) as T;
@@ -58,36 +54,39 @@ function cipherOf(key: DataKey): Cipher {
 }
 
 /**
- * Loads the data key of a user, and makes and stores one on first use.
+ * Load the cipher before locking the account.
  *
  * @remarks
- * The insert does nothing on conflict and the row is read again, so two first calls at once agree on one key. Unwrapped
- * keys stay in memory for up to 1,000 users, the oldest dropped first. A key read while the account delete ran is not
- * cached, so a deleted key never serves a later write.
+ * First use creates a key under the same account lock on a separate connection and would deadlock.
  */
 async function dataKeyOf(userId: string) {
   const cached = cache.get(userId);
   if (cached) return cached;
   const deletes = forgotten.get(userId);
-  const select = () =>
-    db
+  const select = (executor: Tx | typeof db = db) =>
+    executor
       .select()
       .from(userKeys)
       .where(eq(userKeys.userId, userId))
       .then(([row]) => row);
   let row = await select();
   if (!row) {
-    const fresh = newDataKey();
-    const master = masterKeys.byId.get(masterKeys.newest)!;
-    await db
-      .insert(userKeys)
-      .values({
-        userId,
-        keyId: fresh.id,
-        wrappedKey: wrapKey(fresh.key, masterKeys.newest, master),
-      })
-      .onConflictDoNothing();
-    row = (await select())!;
+    row = await db.transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
+      const existing = await select(tx);
+      if (existing) return existing;
+      const fresh = newDataKey();
+      const master = masterKeys.byId.get(masterKeys.newest)!;
+      const [created] = await tx
+        .insert(userKeys)
+        .values({
+          userId,
+          keyId: fresh.id,
+          wrappedKey: wrapKey(fresh.key, masterKeys.newest, master),
+        })
+        .returning();
+      return created!;
+    });
   }
   const key = { id: row.keyId, key: unwrapKey(row.wrappedKey, masterKeys.byId) };
   if (forgotten.get(userId) !== deletes) return key;
@@ -111,13 +110,11 @@ async function ownerCipher(rows: Promise<{ owner: string }[]>) {
   return row ? cipherFor(row.owner) : undefined;
 }
 
-/** Returns the cipher of the owner of a profile, or undefined when the profile is gone. */
 export const cipherForProfile = (profileId: string) =>
   ownerCipher(
     db.select({ owner: profiles.ownerUserId }).from(profiles).where(eq(profiles.id, profileId)),
   );
 
-/** Returns the cipher of the owner of a report, or undefined when the report is gone. */
 export const cipherForReport = (reportId: string) =>
   ownerCipher(
     db
@@ -127,7 +124,6 @@ export const cipherForReport = (reportId: string) =>
       .where(eq(reports.id, reportId)),
   );
 
-/** Returns the cipher of the owner of an episode, or undefined when the episode is gone. */
 export const cipherForEpisode = (episodeId: string) =>
   ownerCipher(
     db
@@ -137,12 +133,7 @@ export const cipherForEpisode = (episodeId: string) =>
       .where(eq(episodes.id, episodeId)),
   );
 
-/**
- * Wraps every user key again with the newest master key, and returns how many rows changed.
- *
- * @remarks
- * The data keys stay the same, so no encrypted row changes. Each row is its own update, so a stopped run resumes.
- */
+/** Independent updates let interrupted rotation resume without changing data keys or encrypted rows. */
 export async function rewrapUserKeys(keys: MasterKeys = masterKeys) {
   const rows = await db
     .select()
@@ -157,7 +148,6 @@ export async function rewrapUserKeys(keys: MasterKeys = masterKeys) {
   return rows.length;
 }
 
-/** Wraps every user key again under DATA_KEY_V2, and refuses while DATA_KEY_V2 is not set. */
 export async function rewrapToV2(keys: MasterKeys = masterKeys) {
   if (keys.newest !== "v2") throw new Error("Set DATA_KEY_V2 before a rewrap.");
   return rewrapUserKeys(keys);

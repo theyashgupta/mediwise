@@ -28,7 +28,7 @@ The recording tickets use these slugs. **Both** means desktop 1920 x 1080 and ph
 | 4 | `sign-in-and-reset` | Sign in and reset a password | Onboarding | demo, throwaway | Desktop |
 | 5 | `upload-first-report` | First upload, with the date of birth taken from the report | Onboarding | throwaway | Both |
 | 6 | `complete-profile` | Complete the profile, with the date of birth from the report | Onboarding | throwaway | Desktop |
-| 7 | `app-navigation` | Sidebar, profile switcher and keyboard shortcuts | Onboarding | demo | Desktop |
+| 7 | `app-navigation` | Top bar, profile menu and keyboard shortcuts | Onboarding | demo | Desktop |
 | 8 | `install-app` | Install MediWise on the home screen | Onboarding | demo | Both |
 | 9 | `offline-and-update` | Offline screen and app update | Onboarding | demo | Desktop |
 | 10 | `upload-report` | Upload many files, with photo checks | Report pipeline | throwaway | Both |
@@ -63,7 +63,7 @@ The recording tickets use these slugs. **Both** means desktop 1920 x 1080 and ph
 | 39 | `ask-about-reports` | Ask about your reports | Assistant | demo | Desktop |
 | 40 | `ask-chat-controls` | Questions left, wrong answers and clear chat | Assistant | demo | Desktop |
 
-Three routes get no video. `/design` and `/dev/kitchen-sink` are developer pages. `/auth/callback` has no screen of its own: it finishes the Google sign-in (feature 3) and the links in auth emails.
+Two routes get no video. `/dev/kitchen-sink` is a developer page. `/auth/callback` has no screen of its own: it finishes the Google sign-in (feature 3) and the links in auth emails.
 
 ## Demo data on mediwise-dev
 
@@ -113,7 +113,7 @@ Missing data. Each feature below says what it needs. In short:
    pnpm --filter @mediwise/web dev
    ```
 
-5. For the landing page (feature 1), start it on port 3000. Its sign-in links go to `http://localhost:5173`.
+5. For feature 1, start the website on port 3000 from a checkout of the private repository `theyashgupta/mediwise-site`. Run this command at the root of that checkout. Its sign-in links go to `http://localhost:5173`.
 
    ```bash
    pnpm --filter @mediwise/landing dev
@@ -126,7 +126,7 @@ Missing data. Each feature below says what it needs. In short:
    pnpm --filter @mediwise/web preview --port 5173 --strictPort
    ```
 
-With 8 GB of RAM, do not run `pnpm check` while the servers run. Uploads call Claude with the key in `apps/api/.env`: at most about 6 cents for one report, less for a photo. Never run `supabase stop`.
+With 8 GB of RAM, do not run the tests while the servers run. Uploads call Claude with the key in `apps/api/.env`: at most about 6 cents for one report, less for a photo. Never run `supabase stop`.
 
 ### Sign in off camera
 
@@ -375,20 +375,20 @@ Note. Home also has a prompt to check an approximate date of birth. It shows onl
 
 **Slug:** `app-navigation`
 
-**What it is.** The frame around every page. A sidebar holds Home, Reports, Trends, Profiles and Settings. The profile switcher at the bottom picks whose reports you see. The sidebar folds down to icons. "Keyboard shortcuts" lists the keys, for example G then R for Reports. On a phone the same places sit in a tab bar. It matters because a family member must find any page without help.
+**What it is.** The frame around every page. One top bar holds Home, Reports, Trends and Profiles in the centre, and "Upload a report" and the profile menu on the right. The profile menu picks whose reports you see and holds Settings, Report credits, the theme and Sign out. "Keyboard shortcuts" lists the keys, for example G then R for Reports. On a phone the same places sit in a tab bar. It matters because a family member must find any page without help.
 
 **Entry point.** `/`.
 
-**Demo data.** The demo account. Switch between Arjun Mehta and Meera Mehta. Press `?` for the shortcuts dialog and `[` to fold the sidebar.
+**Demo data.** The demo account. Switch between Arjun Mehta and Meera Mehta. Press `?` for the shortcuts dialog.
 
 **Viewport.** Desktop 1920 x 1080.
 
 **Narration script.**
 
-1. Anyone signed in can move around MediWise from one sidebar, or with the keyboard.
-2. The sidebar holds five places: Home, Reports, Trends, Profiles and Settings.
-3. The profile switcher at the bottom picks whose reports you see.
-4. The sidebar folds down to icons to give the page more room.
+1. Anyone signed in can move around MediWise from one top bar, or with the keyboard.
+2. The top bar holds four places: Home, Reports, Trends and Profiles.
+3. The profile menu on the right picks whose reports you see.
+4. The same menu holds Settings, Report credits, the theme and Sign out.
 5. The question mark key shows every keyboard shortcut.
 6. Every page is one click or two keys away.
 

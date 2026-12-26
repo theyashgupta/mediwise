@@ -50,7 +50,7 @@ A change of state moves the parts to the new pose in 300 ms.
 
 ## Usage rules
 
-1. Use the mascot only on the Ask feature and in the design-system gallery (`/design`, development builds only).
+1. Use the mascot only on the Ask feature and in the kitchen sink (`/dev/kitchen-sink`, development builds only).
 2. Use 48 px on a phone and 96 px on a desktop. Do not use it smaller than 32 px, because the face is then not clear.
 3. Show one mascot on a screen at a time.
 4. Set the state from what the assistant does. Do not use a state for decoration.

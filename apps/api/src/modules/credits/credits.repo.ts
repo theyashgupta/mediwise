@@ -1,20 +1,20 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { assistantQuestions, creditsLedger, profiles, reports } from "../../db/schema.js";
+import {
+  isAccountDeleted,
+  lockActiveAccount,
+  lockUserCredits,
+  type Tx,
+} from "../../db/deleted-accounts.js";
+import {
+  balance,
+  type CreditUsage,
+  findCreditUsage as readCreditUsage,
+  findQuestionCounts as readQuestionCounts,
+} from "../../db/fragments.js";
+import { creditsLedger, profiles, reports } from "../../db/schema.js";
 
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-const balance = sql<number>`coalesce(sum(${creditsLedger.delta}), 0)::int`;
-
-/**
- * Holds a lock on one user's credits until the transaction ends.
- *
- * @remarks
- * Two parallel uploads would otherwise both read a balance of 1 and both pass.
- */
-export async function lockUserCredits(tx: Tx, userId: string) {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
-}
+export { lockUserCredits, type Tx };
 
 export async function findBalance(userId: string) {
   const [row] = await db
@@ -24,49 +24,36 @@ export async function findBalance(userId: string) {
   return row?.balance ?? 0;
 }
 
-/**
- * Returns the balance, the debits of the last 24 hours, and the reports that wait for their debit.
- *
- * @remarks
- * A report is debited only when its job starts, so drafts, queued and paused reports still hold a claim on the balance.
- */
-export async function findCreditUsage(userId: string, tx: Tx | typeof db = db) {
-  const [ledger] = await tx
-    .select({
-      balance,
-      readsToday: sql<number>`(count(*) filter (where ${creditsLedger.reason} = 'upload' and ${creditsLedger.createdAt} > now() - interval '1 day'))::int`,
-    })
-    .from(creditsLedger)
-    .where(eq(creditsLedger.userId, userId));
-  const [waiting] = await tx
-    .select({ count: sql<number>`count(*)::int` })
-    .from(reports)
-    .innerJoin(profiles, eq(profiles.id, reports.profileId))
-    .where(
-      and(eq(profiles.ownerUserId, userId), inArray(reports.status, ["draft", "queued", "paused"])),
-    );
-  return {
-    balance: ledger?.balance ?? 0,
-    readsToday: ledger?.readsToday ?? 0,
-    waiting: waiting?.count ?? 0,
-  };
+export function findCreditUsage(userId: string) {
+  return readCreditUsage(userId, db);
 }
 
-/**
- * Debits one credit for a report, and returns false when the owner has none.
- *
- * @remarks
- * A report that already holds a debit is not debited again, so a retried or resumed job costs one credit.
- */
-export async function debitReportCredit(reportId: string) {
+export function findQuestionCounts(userId: string) {
+  return readQuestionCounts(userId, db);
+}
+
+/** Stop deleted accounts without retry and reuse existing debits on retries or resumes. */
+export async function debitReportCredit(
+  reportId: string,
+  isHeld: (held: number) => boolean,
+  insufficientBalance: (balance: number) => boolean,
+  skip: (status: string) => boolean,
+) {
   return db.transaction(async (tx) => {
     const [owner] = await tx
       .select({ userId: profiles.ownerUserId })
       .from(reports)
       .innerJoin(profiles, eq(profiles.id, reports.profileId))
       .where(eq(reports.id, reportId));
-    if (!owner) return false;
+    if (!owner) return "deleted" as const;
     await lockUserCredits(tx, owner.userId);
+    if (await isAccountDeleted(owner.userId, tx)) return "deleted" as const;
+    const [report] = await tx
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, reportId));
+    if (!report) return "deleted" as const;
+    if (skip(report.status)) return "skipped" as const;
     const [row] = await tx
       .select({
         balance,
@@ -74,8 +61,8 @@ export async function debitReportCredit(reportId: string) {
       })
       .from(creditsLedger)
       .where(eq(creditsLedger.userId, owner.userId));
-    if ((row?.held ?? 0) < 0) return true;
-    if ((row?.balance ?? 0) < 1) return false;
+    if (isHeld(row?.held ?? 0)) return true;
+    if (insufficientBalance(row?.balance ?? 0)) return false;
     await tx
       .insert(creditsLedger)
       .values({ userId: owner.userId, delta: -1, reason: "upload", reportId });
@@ -83,13 +70,8 @@ export async function debitReportCredit(reportId: string) {
   });
 }
 
-/**
- * Gives back the credit a report holds, if it holds one.
- *
- * @remarks
- * The owner comes from the debit row, so this works after the report row is gone.
- */
-export async function refundReportCredit(reportId: string) {
+/** The debit identifies the owner even after report deletion. */
+export async function refundReportCredit(reportId: string, skipRefund: (held: number) => boolean) {
   await db.transaction(async (tx) => {
     const [debit] = await tx
       .select({ userId: creditsLedger.userId })
@@ -98,55 +80,26 @@ export async function refundReportCredit(reportId: string) {
       .limit(1);
     if (!debit) return;
     await lockUserCredits(tx, debit.userId);
+    if (await isAccountDeleted(debit.userId, tx)) return;
     const [row] = await tx
       .select({ held: balance })
       .from(creditsLedger)
       .where(eq(creditsLedger.reportId, reportId));
-    if ((row?.held ?? 0) >= 0) return;
+    if (skipRefund(row?.held ?? 0)) return;
     await tx
       .insert(creditsLedger)
       .values({ userId: debit.userId, delta: 1, reason: "refund", reportId });
   });
 }
 
-/**
- * Counts what questions left is made of: reads not refunded, question packs, and charged questions.
- *
- * @remarks
- * Reads come from the ledger, not from `reports`, so a deleted report keeps its free questions. A purchase refund has
- * no report id, so it never takes back free questions.
- */
-export async function findQuestionCounts(userId: string, executor: Tx | typeof db = db) {
-  const [ledger] = await executor
-    .select({
-      reads: sql<number>`(count(*) filter (where ${creditsLedger.reason} = 'upload') - count(*) filter (where ${creditsLedger.reason} = 'refund' and ${creditsLedger.reportId} is not null))::int`,
-      packs: sql<number>`(count(*) filter (where ${creditsLedger.reason} = 'questions'))::int`,
-    })
-    .from(creditsLedger)
-    .where(eq(creditsLedger.userId, userId));
-  const [questions] = await executor
-    .select({ charged: sql<number>`count(*)::int` })
-    .from(assistantQuestions)
-    .where(and(eq(assistantQuestions.userId, userId), eq(assistantQuestions.charged, true)));
-  return {
-    reads: ledger?.reads ?? 0,
-    packs: ledger?.packs ?? 0,
-    charged: questions?.charged ?? 0,
-  };
-}
-
-export type CreditUsage = Awaited<ReturnType<typeof findCreditUsage>>;
-export type QuestionCounts = Awaited<ReturnType<typeof findQuestionCounts>>;
-
-/** Debits 1 credit for a pack of questions under the credit lock, and returns the new balance, or undefined when `canDebit` refuses. */
 export async function debitQuestionPack(
   userId: string,
   note: string,
   canDebit: (usage: CreditUsage) => boolean,
 ) {
   return db.transaction(async (tx) => {
-    await lockUserCredits(tx, userId);
-    const usage = await findCreditUsage(userId, tx);
+    await lockActiveAccount(tx, userId);
+    const usage = await readCreditUsage(userId, tx);
     if (!canDebit(usage)) return undefined;
     await tx.insert(creditsLedger).values({ userId, delta: -1, reason: "questions", note });
     return usage.balance - 1;
@@ -154,5 +107,11 @@ export async function debitQuestionPack(
 }
 
 export async function insertGrant(userId: string, delta: number, note: string) {
-  await db.insert(creditsLedger).values({ userId, delta, reason: "grant", note });
+  await db.transaction(async (tx) => {
+    await lockUserCredits(tx, userId);
+    if (await isAccountDeleted(userId, tx)) {
+      throw new Error("This account is deleted. No credits were added.");
+    }
+    await tx.insert(creditsLedger).values({ userId, delta, reason: "grant", note });
+  });
 }

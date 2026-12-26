@@ -47,7 +47,6 @@ export const episodes: Messages["episodes"] = {
     stats: { reports: "रिपोर्ट", days: "दिन", repeated: "दोहराए गए" },
     timeline: {
       title: "टाइमलाइन",
-      description: "एपिसोड की हर रिपोर्ट, सबसे पुरानी पहले।",
       empty: "इस एपिसोड में कोई रिपोर्ट नहीं है। रिपोर्ट के पेज से कोई रिपोर्ट जोड़ें।",
       markers: (n: number, flagged: number) =>
         review(
@@ -57,14 +56,8 @@ export const episodes: Messages["episodes"] = {
     },
     repeated: {
       title: "दोहराए गए मार्कर",
-      description: "इस एपिसोड में जिन मार्कर के दो या ज़्यादा मान हैं।",
       empty: "इस एपिसोड में किसी मार्कर के दो मान नहीं हैं।",
-      values: (n: number) => `${formatCount("hi", n)} मान`,
-    },
-    since: {
-      title: "एपिसोड शुरू होने के बाद से",
-      description: "हर दोहराए गए मार्कर का पहला और आखिरी मान।",
-      to: "से",
+      from: (status: string) => review(`${status} से`),
     },
     studies: {
       title: "स्टडी",
@@ -74,7 +67,7 @@ export const episodes: Messages["episodes"] = {
     outstanding: {
       title: "एक बार मापे गए",
       description: review(
-        "इन नतीजों की स्थिति वॉच या जोखिम है और इस एपिसोड में इनका एक ही मान है। इनके बारे में अपने डॉक्टर से बात करें।",
+        "इन नतीजों की स्थिति वॉच या जोखिम है और इस एपिसोड में इनका एक ही मान है।",
       ),
       empty: review("वॉच या जोखिम की स्थिति वाले किसी नतीजे का सिर्फ़ एक मान नहीं है।"),
     },
@@ -107,7 +100,7 @@ export const episodes: Messages["episodes"] = {
       "इस रिपोर्ट को किसी एपिसोड में जोड़ें, ताकि यह उन्हीं जाँचों की दूसरी रिपोर्ट के साथ दिखे।",
     partOf: "यह रिपोर्ट इस एपिसोड का हिस्सा है:",
     remove: "एपिसोड से हटाएँ",
-    episode: "एपिसोड",
+    episode: "एपिसोड चुनें",
     newEpisode: "नया एपिसोड",
     add: "एपिसोड में जोड़ें",
     adding: "जोड़ रहे हैं",

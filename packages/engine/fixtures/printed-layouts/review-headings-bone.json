@@ -1,0 +1,36 @@
+{
+  "note": "HEADINGS. The section applies to both rows and is not part of either name.",
+  "pages": [
+    [
+      "Bone Health",
+      "Calcium                   9.6                       mg/dL",
+      "Phosphorus                3.4                       mg/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": "Bone Health",
+      "row": ["Calcium", 9.6, "mg/dL", null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": "Bone Health",
+      "row": ["Phosphorus", 3.4, "mg/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "headings",
+      "panel": "Bone Health",
+      "row": ["Bone Health Calcium", 9.6, "mg/dL", null, 1],
+      "why": "Section attached to first test",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

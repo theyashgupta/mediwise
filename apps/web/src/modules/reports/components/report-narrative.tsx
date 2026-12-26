@@ -39,14 +39,14 @@ export function ReportNarrative({ reportId, narrative, detail }: ReportNarrative
   }
 
   return (
-    <div className="space-y-6 rounded-xl border bg-card p-6 sm:p-8">
+    <div className="space-y-6">
       {narrative.sections
         .filter((section) => section.sentences.length > 0)
         .map((section) => (
           <div key={section.heading} className="max-w-measure space-y-1.5">
-            <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+            <h4 className="text-sm font-medium text-muted-foreground">
               {t.report.narrative.headings[section.heading]}
-            </h3>
+            </h4>
             <p className="leading-7">
               {section.sentences.map((sentence, index) => (
                 <span key={index}>

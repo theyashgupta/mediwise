@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { hindiCopyProblems } from "@mediwise/engine";
+import { devanagariWordCount, hindiCopyProblems, hindiSentences } from "@mediwise/engine";
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
 
@@ -43,16 +43,14 @@ Example, as write_hindi input for the items "1. LDL cholesterol is 162 mg/dL, wh
 const maxFixRounds = 2;
 const diagnosisEn = /\bdiagnos|\bdisease\b/i;
 const diagnosisHi = /निदान|बीमारी/;
+const markerCounts =
+  /(?<![.,\d])\b(\d+)\s+(?:[\p{L}\p{M}\u200D]+\s+){0,2}में\s+से\s+(\d+)\b(?![.,]\d)/gu;
+const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 
-export type HindiProblem = { message: string; index?: number };
+type HindiProblem = { message: string; index?: number };
 export type HindiUsage = StepUsage & { rejections?: string[] };
 
-/**
- * Lists every reason the Hindi items break the Hindi copy rules or do not match the English items one for one.
- *
- * @remarks
- * A problem with an `index` belongs to one item, so a retry can send back that item alone.
- */
+/** Indexed errors allow retrying just the affected translations. */
 export function validateHindi(english: string[], items: HindiItem[], printedNames: string[]) {
   const problems: HindiProblem[] = [];
   english.forEach((source, index) => {
@@ -65,6 +63,21 @@ export function validateHindi(english: string[], items: HindiItem[], printedName
     for (const problem of hindiCopyProblems(text, source, printedNames)) {
       problems.push({ index, message: `It ${problem}.` });
     }
+    for (const [, total, count] of text.matchAll(markerCounts)) {
+      if (Number(count) > Number(total)) {
+        problems.push({ index, message: "It gives a count greater than the total." });
+        break;
+      }
+    }
+    const sentenceLimit = Math.max(
+      hindiSentences(source).length,
+      Math.ceil(devanagariWordCount(text) / 20),
+    );
+    if (hindiSentences(text).length > sentenceLimit) {
+      problems.push({ index, message: "It has more sentences than the English text." });
+    }
+    const key = text.match(rawKey)?.[0];
+    if (key) problems.push({ index, message: `It shows the raw key "${key}".` });
     if (!diagnosisEn.test(source) && diagnosisHi.test(text)) {
       problems.push({ index, message: "It uses a diagnosis word." });
     }
@@ -78,25 +91,20 @@ function numbered(texts: string[], numbers: number[]) {
   return texts.map((text, i) => `${numbers[i]}. ${text}`).join("\n");
 }
 
-/**
- * Puts the English report text into Hindi and returns each English string with its Hindi text once every item passes.
- *
- * @remarks
- * Rejected items go back alone, for up to two fix calls. A rejection after that returns null, and the report stays
- * in English, so a reader never sees a mix of checked and unchecked Hindi.
- */
+/** Retry rejected items alone up to twice, then keep the whole report in English to avoid unchecked Hindi. */
 export async function writeHindi(
   english: string[],
   printedNames: string[],
   usage: HindiUsage,
+  call = callTool,
 ): Promise<Map<string, string> | null> {
   if (english.length === 0) return new Map();
   const names: Anthropic.TextBlockParam = {
     type: "text",
     text: `Printed names. Keep each one in Latin script as written: ${printedNames.join(", ") || "none"}.`,
   };
-  const call = async (text: string) => {
-    const input = await callTool(hindiTool, system, [names, { type: "text", text }], usage);
+  const draft = async (text: string) => {
+    const input = await call(hindiTool, system, [names, { type: "text", text }], usage);
     const parsed = hindiSchema.safeParse(input);
     return parsed.success ? parsed.data.items : [];
   };
@@ -109,7 +117,12 @@ export async function writeHindi(
     ];
   };
 
-  let items = await call(`English items:\n${numbered(english, english.map((_, i) => i + 1))}`);
+  let items = await draft(
+    `English items:\n${numbered(
+      english,
+      english.map((_, i) => i + 1),
+    )}`,
+  );
   for (let round = 0; ; round++) {
     const problems = validateHindi(english, items, printedNames);
     reject(problems);
@@ -118,10 +131,12 @@ export async function writeHindi(
     const failed = [...new Set(problems.map(({ index }) => index!))];
     const reasons = failed.map((index) => {
       const found = items.find(({ n }) => n === index + 1);
-      const why = problems.filter((problem) => problem.index === index).map(({ message }) => message);
+      const why = problems
+        .filter((problem) => problem.index === index)
+        .map(({ message }) => message);
       return `${index + 1}. English: ${english[index]}\n   Your Hindi: ${found?.text ?? "none"}\n   ${why.join(" ")}`;
     });
-    const fixes = await call(
+    const fixes = await draft(
       `We rejected these items. Write a new Hindi text for each one that passes every rule.\n${reasons.join("\n")}\nCall write_hindi with exactly these numbers: ${failed.map((index) => index + 1).join(", ")}.`,
     );
     items = [

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { tryStorage } from "@/common/utils/try-storage";
 
 const storageKey = "reportSections";
 
@@ -21,10 +22,7 @@ function readStored(): Record<string, boolean> {
 export function useOpenSections() {
   const [stored, setStored] = useState(readStored);
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(stored));
-      // eslint-disable-next-line no-empty
-    } catch {}
+    tryStorage(() => localStorage.setItem(storageKey, JSON.stringify(stored)), undefined);
   }, [stored]);
   return {
     isOpen: (id: string, fallback: boolean) => stored[id] ?? fallback,

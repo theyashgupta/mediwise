@@ -24,9 +24,6 @@ export function formatCount(locale: Locale, count: number) {
   return new Intl.NumberFormat(intlTag(locale)).format(count);
 }
 
-/**
- * Narrows an unknown stored value to a supported locale.
- */
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (locales as readonly string[]).includes(value);
 }

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEDI-209 desktop top bar: review</title>
+<link rel="stylesheet" href="../taste-pass/mockups/mockup.css">
+<style>
+  body { background: var(--background); color: var(--foreground); }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 32px 96px; display: grid; gap: 40px; }
+  h1 { font: 400 36px/40px var(--font-display); }
+  h2 { font: 500 20px/28px var(--font-sans); margin-bottom: 12px; }
+  p, li { max-width: 72ch; }
+  a { color: var(--primary); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; padding: 10px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted-foreground); }
+  ul, ol { padding-left: 20px; display: grid; gap: 4px; }
+</style>
+</head>
+<body class="app" data-theme="light">
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>MEDI-209 desktop top bar</h1>
+    <p class="muted">Phase 2 is built. The phone layout under 768 px did not change.</p>
+  </header>
+
+
+  <section>
+    <h2>Decision (Yash, 2026-12-02) and screenshots</h2>
+    <ul>
+      <li>N1 A, N3 A, N4 B, N5 A, N6 A, N7 A.</li>
+      <li>N2 changed: a larger icon with the label under it, as in the phone tab bar, at every desktop width. Each item is at least 64 by 48 px.</li>
+      <li>The bar is sticky, on <code>bg-card</code>, and has no blur. The skip link target has a 64 px scroll margin.</li>
+      <li>Change 2: the frame uses the bar surface and the content is a panel with 24 px top corners. At the top of a page the curve is the edge. After a scroll the bar shows its bottom border (IntersectionObserver, no scroll listener). Shots: <code>after-*-top-*</code> and <code>after-*-scrolled-*</code>.</li>
+      <li>Change 3: the panel corners are 32 px (an approved exception to the 12/16/24 scale, this frame only). In light the panel uses the new <code>panel</code> token, a warm tint below <code>card</code>, so the curve shows and the cards stand out. Dark keeps its colours.</li>
+      <li>Upload a report is a small outline button, so the active place is the strongest teal in the bar.</li>
+    </ul>
+    <p class="sm muted" style="margin:8px 0 12px">Web dev server on <code>mediwise-dev</code>, the demo account, captured by <code>pnpm --filter @mediwise/e2e sweep</code> with <code>SWEEP_MENU</code> and <code>SWEEP_SCROLLED</code>. The before menu is the profile switcher at the bottom left.</p>
+    <table>
+      <tr><th>Page</th><th>Width</th><th>Light</th><th>Dark</th></tr>
+      <tr><td>Home</td><td>1280 px</td><td><a href="pages/before-home-light-1280.jpg">before</a>, <a href="pages/after-home-light-1280.jpg">after</a></td><td><a href="pages/before-home-dark-1280.jpg">before</a>, <a href="pages/after-home-dark-1280.jpg">after</a></td></tr><tr><td>Home</td><td>1440 px</td><td><a href="pages/before-home-light-1440.jpg">before</a>, <a href="pages/after-home-light-1440.jpg">after</a></td><td><a href="pages/before-home-dark-1440.jpg">before</a>, <a href="pages/after-home-dark-1440.jpg">after</a></td></tr><tr><td>Report page</td><td>1280 px</td><td><a href="pages/before-report-light-1280.jpg">before</a>, <a href="pages/after-report-light-1280.jpg">after</a></td><td><a href="pages/before-report-dark-1280.jpg">before</a>, <a href="pages/after-report-dark-1280.jpg">after</a></td></tr><tr><td>Report page</td><td>1440 px</td><td><a href="pages/before-report-light-1440.jpg">before</a>, <a href="pages/after-report-light-1440.jpg">after</a></td><td><a href="pages/before-report-dark-1440.jpg">before</a>, <a href="pages/after-report-dark-1440.jpg">after</a></td></tr><tr><td>Profile menu open</td><td>1280 px</td><td><a href="pages/before-home-menu-light-1280.jpg">before</a>, <a href="pages/after-home-menu-light-1280.jpg">after</a></td><td><a href="pages/before-home-menu-dark-1280.jpg">before</a>, <a href="pages/after-home-menu-dark-1280.jpg">after</a></td></tr><tr><td>Profile menu open</td><td>1440 px</td><td><a href="pages/before-home-menu-light-1440.jpg">before</a>, <a href="pages/after-home-menu-light-1440.jpg">after</a></td><td><a href="pages/before-home-menu-dark-1440.jpg">before</a>, <a href="pages/after-home-menu-dark-1440.jpg">after</a></td></tr><tr><td>Report scrolled, sticky bar</td><td>1280 px</td><td><a href="pages/before-report-scrolled-light-1280.jpg">before</a>, <a href="pages/after-report-scrolled-light-1280.jpg">after</a></td><td><a href="pages/before-report-scrolled-dark-1280.jpg">before</a>, <a href="pages/after-report-scrolled-dark-1280.jpg">after</a></td></tr><tr><td>Report scrolled, sticky bar</td><td>1440 px</td><td><a href="pages/before-report-scrolled-light-1440.jpg">before</a>, <a href="pages/after-report-scrolled-light-1440.jpg">after</a></td><td><a href="pages/before-report-scrolled-dark-1440.jpg">before</a>, <a href="pages/after-report-scrolled-dark-1440.jpg">after</a></td></tr><tr><td>Home scrolled, sticky bar</td><td>1280 px</td><td><a href="pages/before-home-scrolled-light-1280.jpg">before</a>, <a href="pages/after-home-scrolled-light-1280.jpg">after</a></td><td><a href="pages/before-home-scrolled-dark-1280.jpg">before</a>, <a href="pages/after-home-scrolled-dark-1280.jpg">after</a></td></tr><tr><td>Home scrolled, sticky bar</td><td>1440 px</td><td><a href="pages/before-home-scrolled-light-1440.jpg">before</a>, <a href="pages/after-home-scrolled-light-1440.jpg">after</a></td><td><a href="pages/before-home-scrolled-dark-1440.jpg">before</a>, <a href="pages/after-home-scrolled-dark-1440.jpg">after</a></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>The proposal</h2>
+    <ol>
+      <li><b>Left:</b> the MediWise logo, a link to Home.</li>
+      <li><b>Centre:</b> Home, Reports, Trends and Profiles, icon and label. The active place has the teal tint, as in the sidebar today.</li>
+      <li><b>Right:</b> Upload a report, then one profile menu.</li>
+      <li><b>Profile menu:</b> the profiles (MEDI-199 switch rules unchanged), Manage profiles, Settings, Report credits, the theme, the account and Sign out.</li>
+      <li><b>Gone:</b> the sidebar, its collapse button and the <kbd>[</kbd> shortcut, the separate theme toggle, the separate account menu. Each of their controls has a place above. <kbd>G</kbd> then <kbd>S</kbd> still opens Settings.</li>
+      <li><b>Bar:</b> 56 px, neutral, a border only after the page scrolls, as the header today. It uses the content container, so its edges line up with the page.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Before and after, 1280 and 1440 px, light and dark</h2>
+    <ul>
+      <li><a href="mockups/home.html">Home</a></li>
+      <li><a href="mockups/report.html">Report page</a></li>
+      <li><a href="mockups/menu.html">Profile menu open</a></li>
+    </ul>
+    <p class="sm muted" style="margin-top:8px">The frames are static HTML on <code>packages/design-tokens/build/tokens.css</code> and the app fonts. Before is drawn from the current shell code, not from a screenshot. Phase 2 adds real screenshots in <code>pages/</code>. Data is the demo account (made-up profile Arjun Mehta).</p>
+  </section>
+
+  <section>
+    <h2>Choices for Yash</h2>
+    <p class="sm muted" style="margin-bottom:12px">Each choice has frames in <a href="mockups/options.html">options.html</a> (<a href="mockups/options.html?theme=dark">dark</a>).</p>
+    <table>
+      <tr><th>Id</th><th>Choice</th><th>Options</th><th>Recommended</th></tr>
+      <tr><td><a href="mockups/options.html#n1">N1</a></td><td>The width where the top bar replaces the phone layout</td><td>A: 768 px, icons only to 1023 px. B: 1024 px, tablets get the tab bar.</td><td>A. The phone layout and every <code>md</code> rule stay as they are.</td></tr>
+      <tr><td><a href="mockups/options.html#n2">N2</a></td><td>The centre items</td><td>A: icon and label. B: icon only, with a tooltip.</td><td>A from 1024 px. NN/g: a label must show next to an icon.</td></tr>
+      <tr><td><a href="mockups/options.html#n3">N3</a></td><td>How the menu shows the active profile and the others</td><td>A: the trigger names the active profile, every profile is a radio row in the menu. B: an avatar trigger, the profiles in a submenu.</td><td>A. MEDI-199 rule A: the switcher names the profile of the page. 8 rows fit with no scroll.</td></tr>
+      <tr><td><a href="mockups/options.html#n4">N4</a></td><td>The theme in the menu</td><td>A: three radio rows, as today. B: one row with the current choice, a submenu with the three.</td><td>B. With 8 profiles, A makes the menu about 620 px tall.</td></tr>
+      <tr><td><a href="mockups/options.html#n5">N5</a></td><td>The page title and the breadcrumb</td><td>A: in the content, the parents above the page title. B: a second 40 px bar.</td><td>A. Same as the phone today, one less band of chrome.</td></tr>
+      <tr><td><a href="mockups/options.html#n6">N6</a></td><td>The max width of the content</td><td>A: fluid to 1600 px, 32 px gutters. B: a 1280 px cap.</td><td>A. The MEDI-39 decision stays. A and B look the same at 1440 px and below.</td></tr>
+      <tr><td><a href="mockups/options.html#n7">N7</a></td><td>Where Upload a report shows</td><td>A: every page except the upload page. B: Home and Reports only, as today.</td><td>A. One fixed place for the main action, as on the phone.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Fit at each width</h2>
+    <table>
+      <tr><th>Width</th><th>Centre items</th><th>Profile trigger</th></tr>
+      <tr><td>Under 768 px</td><td colspan="2">Phone layout, no change.</td></tr>
+      <tr><td>768 to 1023 px</td><td>Icon only, tooltip and accessible name</td><td>Initial, the name in the tooltip and the accessible name</td></tr>
+      <tr><td>1024 to 1279 px</td><td>Icon and label</td><td>Initial, as above</td></tr>
+      <tr><td>1280 px and up</td><td>Icon and label</td><td>Initial and name, truncated at 160 px</td></tr>
+    </table>
+    <p class="sm muted" style="margin-top:8px">The steps keep the centre group in the true centre: the right group is 214 px wide with the initial and 338 px with the name, and each side has 274 px at 768 px and 410 px at 1280 px. Hindi labels are shorter than English, so they fit too.</p>
+  </section>
+
+  <section>
+    <h2>Accessibility in phase 2</h2>
+    <ul>
+      <li>One <code>nav</code> landmark labelled "Main navigation", <code>aria-current="page"</code> on the active place. The breadcrumb stays a second <code>nav</code> with its own label.</li>
+      <li>The menu is the shadcn (Radix) dropdown: Enter, Space and the arrow keys open it, the arrow keys move, Esc closes it and returns focus to the trigger. The profiles are one radio group.</li>
+      <li>The focus ring of the control layer on every item. The skip link still jumps to <code>#content</code>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Research</h2>
+    <p><a href="../../research/desktop-top-bar.md">docs/research/desktop-top-bar.md</a>: the patterns (LinkedIn, Facebook, Google, Netflix, Vercel, Atlassian), NN/g on icon labels, Material width classes, the APG menu button, and the decision for MediWise.</p>
+  </section>
+</main>
+</body>
+</html>

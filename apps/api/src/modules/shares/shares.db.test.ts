@@ -11,7 +11,6 @@ import { createShare, endShare } from "./shares.service.js";
 const appWithoutSession = new Hono().route("/share", sharedExportRoutes);
 appWithoutSession.onError(handleError);
 
-/** Writes a done report with one unmapped marker for a new profile of the user, its text encrypted as the API stores it. */
 async function doneReport(userId: string, name: string, markerName: string) {
   const cipher = await cipherFor(userId);
   const [profile] = await db

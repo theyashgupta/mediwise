@@ -92,7 +92,6 @@ Test change: modules/markers/config/marker.test.ts now also asserts the risk sen
 - modules/profiles/config/labels.ts, components/profile-card.tsx, profile-switcher.tsx, remove-profile-dialog.tsx
 - modules/settings/components/data-actions.tsx, delete-account-dialog.tsx, name-form.tsx, theme-select.tsx
 - modules/me/components/user-menu.tsx
-- modules/health/components/health-status.tsx (dev status page)
 
 ## apps/api, packages/shared and engine sentences
 

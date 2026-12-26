@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getTrend } from "../api/get-trend";
-import { getTrends } from "../api/get-trends";
+import { getTrend, getTrends } from "../api";
 
 export function useTrends(profileId: string | undefined) {
   return useQuery({

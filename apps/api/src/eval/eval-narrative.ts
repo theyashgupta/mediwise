@@ -28,13 +28,10 @@ const samples: Sample[] = [
 ];
 
 /**
- * Reads each sample once, then writes its narrative several times and prints the first-try pass rate, the rejection
- * reasons and the narrative cost.
+ * Every run calls Claude, so keep it out of CI. It stops when the spend passes $1.
  *
  * @remarks
- * Every run calls Claude, so it never runs in CI. It stops when the spend passes $1. Pass the number of runs per sample
- * (default 3) and optionally one sample file name. Real reports stay out of the repo, listed in
- * `~/Work/mediwise-samples/narrative.json`.
+ * List real reports in `~/Work/mediwise-samples/narrative.json`, never in the repo.
  */
 async function evalNarrative() {
   const runs = Number(process.argv[2] ?? 3);

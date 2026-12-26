@@ -1,0 +1,40 @@
+{
+  "note": "3. A second table uses different roles. The earlier result position cannot identify a current observation.",
+  "pages": [
+    [
+      "Test                Result              Previous            Unit                Reference",
+      "Urea                28                  24                  mg/dL               17 - 43",
+      "Sodium              138                 136                 mmol/L              135 - 145",
+      "",
+      "Biochemistry        Admission           Discharge",
+      "",
+      "Glucose             180                 98                  mg/dL               70-110"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", "17 - 43", 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", "135 - 145", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Glucose", 180, "mg/dL", "70-110", 1],
+      "why": "Stale header under Biochemistry",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

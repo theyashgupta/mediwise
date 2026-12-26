@@ -19,6 +19,7 @@ The kitchen sink (`/dev/kitchen-sink`, dev builds only) shows every primitive an
 | background | `#FBFAF7` | `#181715` | Page |
 | card / popover | `#FFFEFD` | `#1E1D1B` / `#232120` | Raised surfaces |
 | sidebar | `#F7F5F1` | `#141211` | Side and bottom navigation |
+| panel | `#F6F3EF` | `#181715` | Desktop content panel under the top bar (MEDI-209) |
 | muted / secondary | `#F2F0EC` | `#262523` | Quiet fills, skeletons |
 | accent | `#EFECE8` | `#2D2B29` | Hover fill |
 | border | `#E0DDDA` | `#32302E` | Cards, dividers, outline buttons |
@@ -74,8 +75,8 @@ Why these choices:
 - Content width `max-w-content` (1600 px), padding 16 px on mobile and 32 px from `md`. See [Layout widths](#layout-widths).
 - Prose blocks use `max-w-measure` (72ch). Do not use `max-w-prose`, Tailwind fixes it at 65ch.
 - Auth column width `max-w-auth` (420 px). On a phone the column is full width with 16 px gutters.
-- The side navigation is 240 px, or 56 px when collapsed, from `md`. Below `md`, a bottom tab bar replaces it. See [Navigation](#navigation).
-- Radius scale (MEDI-191, see [component-layer.md](research/component-layer.md)): `rounded-lg` (12 px) for buttons, inputs, selects and menu items, `rounded-xl` (16 px) for cards, panels, popovers and empty states, `rounded-2xl` (24 px) for dialogs and sheets. `sm` is 8 and `md` is 10. Badges and avatars keep `rounded-full`. Use the step names: `cn` merges only Tailwind's own names, so a named alias would not replace a caller's class.
+- From `md` one 64 px top bar holds the navigation (MEDI-209). Below `md`, a bottom tab bar replaces it. See [Navigation](#navigation).
+- Radius scale (MEDI-191, see [component-layer.md](research/component-layer.md)): `rounded-lg` (12 px) for buttons, inputs, selects and menu items, `rounded-xl` (16 px) for cards, panels, popovers and empty states, `rounded-2xl` (24 px) for dialogs and sheets. One approved exception (Yash, MEDI-209): the desktop content panel under the top bar uses 32 px top corners, for this one frame only. `sm` is 8 and `md` is 10. Badges and avatars keep `rounded-full`. Use the step names: `cn` merges only Tailwind's own names, so a named alias would not replace a caller's class.
 - Control heights: `h-8` (32 px), `h-10` (40 px, the default), `h-12` (48 px, one main action), `size-11` (44 px, the smallest target under `md`).
 - Focus: a solid 2 px outline in `--ring` with a 2 px offset on every control. The ring passes 3:1 on every surface in both themes.
 
@@ -84,7 +85,7 @@ Why these choices:
 - Surfaces separate with a 1 px border or ring, never a shadow. `shadow-xs` and `shadow-sm` render nothing.
 - Only overlays (menus, select lists, toasts, sheets) use `shadow-md` and up, which map to one soft overlay shadow.
 - A card is one step lighter than the page in both themes. In dark, a popover is one more step lighter.
-- Glass panels (`GlassCard`, the glass `PageHeader`, `GlassDialogContent`) use `shadow-(--shadow-glass)`: a lit top edge and one soft shadow. Glass bars (top bar, sidebar) have no shadow. The phone tab bar floats over the page, so it also uses `shadow-(--shadow-glass)`.
+- Glass panels (`GlassCard`, the glass `PageHeader`, `GlassDialogContent`) use `shadow-(--shadow-glass)`: a lit top edge and one soft shadow. Glass bars (the phone header) have no shadow. The desktop top bar is solid `bg-card` (MEDI-209). The phone tab bar floats over the page, so it also uses `shadow-(--shadow-glass)`.
 
 ## Do and do not
 
@@ -164,7 +165,7 @@ Every page uses the controls in `apps/web/src/common/components/controls`. They 
 - **Lint.** `pnpm lint` fails when a file imports `@/components/ui/button`, `input`, `select` or `textarea`. Only the layer and `components/ui` may import them.
 - **Forms.** A react-hook-form field keeps `FormItem`, `FormLabel` and `FormMessage`. The layer control goes inside `FormControl`. A label and a control without react-hook-form use Field.
 - **Overlays.** `globals.css` sets the radius of shadcn dialog content (24 px), menus (16 px) and menu items (12 px). The CLI files stay as generated.
-- **Screenshots.** Every page is in `design/pages` at 390 and 1280 px, in both themes. The names start with `before-medi-191-` and `after-medi-191-`. [medi-191-pair-review.md](design/medi-191-pair-review.md) has the review of each pair. To take them again, run `SWEEP_LABEL=<label> pnpm --filter @mediwise/e2e sweep` against the dev server.
+- **Screenshots.** Every page is in `design/pages` at 390 and 1280 px, in both themes. The names start with `before-medi-191-` and `after-medi-191-`. [medi-191-pair-review.md](design/medi-191-pair-review.md) has the review of each pair. To take them again, run `SWEEP_LABEL=<label> pnpm --filter @mediwise/e2e sweep` against the dev server. `SWEEP_OUT=<folder>` writes them to another folder under the repo root, and `SWEEP_PAGES=<name,name>` takes only those pages. The sweep paints rows that use `content-visibility: auto` before each full-page shot.
 
 ## Primitives and libraries
 
@@ -214,7 +215,7 @@ Every screen uses the foundation above. The patterns below repeat across pages, 
 - **Doctor export.** The export page sets `data-theme="light"`, so it stays black on white in both themes and in print.
 - **Score ring (MEDI-78).** `ScoreRing` takes a `size`: `sm` (48 px), `md` (112 px, 144 px from the `sm` breakpoint) or `lg` (144 px, 160 px from the `sm` breakpoint). `sm` shows the score only and puts the tier under the ring in `text-xs`. `md` and `lg` show the tier inside. "Platinum" is the widest tier name in English and Hindi. It measures 48.8 px at 12 px, wider than the 48 px ring. The e2e spec `score-ring.spec.ts` measures the tier box against the inner circle at each size, in both languages, at 1280 px and 390 px.
 - **Previous values on the export (MEDI-53).** The Move first and Markers tables get a Previous column between Value and Unit. It shows the value from the profile's previous done report, with ↑ or ↓ when the printed values differ. The mark has a screen reader label ("Higher now", "Lower now"). One line under the profile block names the previous report. A first report shows no column and no line. The page fits A4 portrait with the column.
-- **Year in review (MEDI-60).** `/year-review` opens from a profile card (two reports or more) and from a card on Home under the latest report. The page shows the intro, three tiles (score, reports, labs), then Markers that moved, Markers still at risk and Markers measured once. The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still counts. A profile with fewer than two visits in the window gets a 404 from the API and shows no card. Print hides the app sidebar, header and tab bar, so every app page prints black on white with its content only.
+- **Year in review (MEDI-60).** `/year-review` opens from a profile card (two reports or more) and from a card on Home under the latest report. The page shows the intro, three tiles (score, reports, labs), then Markers that moved, Markers still at risk and Markers measured once. The window ends at the latest report and starts 13 months before it, so a yearly test that comes a few weeks late still counts. A profile with fewer than two visits in the window gets a 404 from the API and shows no card. Print hides the app top bar, header and tab bar, so every app page prints black on white with its content only.
 - **Year in review cost (MEDI-60).** The intro is one claude-haiku-5-5 call with the narrative validator, cached on the profile under a hash of the model, prompt and facts. Measured on the demo profile on 2026-10-13, 4 runs: 578 input tokens, 1,131 cached prompt tokens and 287 to 328 output tokens, 0.021 to 0.023 cents a call. Every run passed the validator on the first try. With no prompt cache and one retry, the worst case is about 0.07 cents, under the 0.2 cent limit. A second open costs nothing.
 
 Decisions:
@@ -264,16 +265,16 @@ Lighthouse accessibility on 2026-10-12 (desktop, dev server, Lighthouse 12.8.2):
 
 ## Navigation
 
-The app shell lives in `src/layouts`. The five destinations are Home, Reports, Trends, Profiles and Settings. `layouts/nav.ts` holds them, their shortcut keys and the page titles for the breadcrumb.
+The app shell lives in `src/layouts`. The four places are Home, Reports, Trends and Profiles, and Settings is in the profile menu. `layouts/nav.ts` holds them, their shortcut keys and the page titles for the breadcrumb.
 
-- **Sidebar.** 240 px wide, 56 px collapsed to icons. A collapsed row shows its label in a tooltip. Rows are 32 px tall with a 16 px icon. The active row has `bg-primary/10` and `text-primary`. A "Menu" label sits above the list. The logo is at the top. Collapsed, the sidebar shows the mark only.
-- **Collapse.** The button in the sidebar footer or the `[` key. The browser keeps the choice in `localStorage` under `sidebar`.
-- **Profile switcher.** In the sidebar footer: the initial, the name and the relation. The menu lists every profile and links to Manage profiles. Below `md`, the switcher is in the header.
-- **Header.** 48 px. It shows the page title, and the breadcrumb on inner pages. The current page is `text-base font-semibold` on phones and `text-lg` from `md`, on one line with a `title` for the full text. Parent crumbs stay `text-sm` muted. A page name from `nav.ts` never shrinks. A parent name that a page sets, such as a report title, gets only the space left over and truncates first. The current page keeps its whole name and truncates only when it is wider than the row without that parent name. A border shows only after the page scrolls. On the right: the upload button (Home and Reports only), the theme toggle and the user menu.
-- **User menu.** The avatar opens it on every width: the account line, Settings, the theme choice and sign out (MEDI-173). On a phone it is the way to Settings, two taps from any page.
+- **Top bar, from 768 px (MEDI-209).** `AppTopBar`, 64 px, sticky, `bg-card` and no blur. The page frame is `bg-card` too, and the content is a `bg-panel` panel with 32 px top corners (`rounded-t-[2rem]`), so at the top of a page the curve is the edge and the bar has no border. `panel` is a warm tint below `card` in light (oklch 0.965 0.006 78), so the bar and the cards stand out from it, and it equals `background` in dark. Once the page scrolls the bar shows its bottom border; a sentinel and an IntersectionObserver set the state, with no scroll listener. It uses the content container (`max-w-content`, 32 px gutters). Left: the logo. Centre: Home, Reports, Trends and Profiles, a 20 px icon over a 12 px label, each item at least 64 by 48 px. The active place has `bg-primary/10`, `text-primary`, the 15% icon fill and `aria-current="page"`, and it is the strongest teal in the bar. Right: Upload a report as a small outline button ("Upload" under `lg`), hidden on the upload page, then the profile menu. There is no side navigation. Screenshots: [docs/design/desktop-top-bar/pages](design/desktop-top-bar/pages).
+- **Profile menu, from 768 px.** The trigger shows the initial of the active profile, and the name from `xl` (1280 px). Below `xl` the name is in a tooltip and in the accessible name. The menu lists every profile as one radio group (the MEDI-199 switch rules apply), then Manage profiles, Settings, Report credits with the count left, Theme (a submenu with Light, Dark and Same as system, the row shows the current choice), the account line and Sign out.
+- **Page title and breadcrumb.** The page title is in the content. An inner page shows its parent crumbs above the title; from `md` the current page is left out of the crumb because the title follows it. A top place shows no crumb.
+- **Phone header, under 768 px.** 48 px: the mark, the profile switcher, the theme toggle and the user menu. A border shows only after the page scrolls.
+- **User menu, phone only.** The avatar opens it: the account line, Settings, the theme choice and sign out (MEDI-173). It is the way to Settings, two taps from any page.
 - **Breadcrumb names.** A page names its own crumb with `useCrumbLabel(path, label)`, for example the lab name of a report. Without a label, the crumb uses the title in `nav.ts`.
 - **Phone, under 768 px.** A floating tab bar with Home, Reports, Trends and Profiles, and the upload action in the middle (MEDI-173). Settings is in the user menu. The breadcrumb of an inner page moves above the page title. See [Phone tab bar](#phone-tab-bar-medi-152).
-- **Keyboard.** `G` then `H`, `R`, `T`, `P` or `S` goes to a destination. `[` collapses or expands the sidebar. `?` opens the shortcuts dialog. Shortcuts do not fire while focus is in a text field. Focus rings use `ring-ring/50` at 3 px.
+- **Keyboard.** `G` then `H`, `R`, `T`, `P` or `S` goes to a destination. `?` opens the shortcuts dialog. The `[` key left with the sidebar (MEDI-209). Shortcuts do not fire while focus is in a text field. Focus rings use `ring-ring/50` at 3 px.
 - **Overlays.** Dialogs, menus and toasts follow the page theme, as before.
 
 Screenshots on 2026-10-13, web dev server, the demo account (made-up profile "Arjun Mehta", the two sample reports in `apps/api/fixtures/golden`). Desktop is 1440 x 900.
@@ -298,7 +299,7 @@ Lighthouse accessibility on 2026-10-13 (desktop, dev server, Lighthouse 12.8.2):
 - **Hide on scroll.** The bar slides down when the page scrolls down and comes back when it scrolls up or reaches the top (`useScrollingDown`, steps under 8 px do not count). A step that comes with a new page height does not count either, because the browser makes it when rows above the view render (MEDI-178). It stays in view while focus is in it.
 - **Dialogs and sheets.** The bar slides down while a dialog, a sheet or a menu locks the page scroll (`data-scroll-locked` on `body`).
 - **Room under the bar.** The page content has 164 px of bottom padding plus the safe-area inset on every page, so the last row scrolls clear of the bar and the launcher (MEDI-169, MEDI-176, was `7rem`). The Ask composer sits 88 px from the bottom, above the bar.
-- **Long lists on a phone.** Trends rows skip rendering off screen (`content-visibility: auto`) with a size estimate per row on a phone: 10rem with a suggestion line, 6rem without (MEDI-178). The measured averages at 390 px are 157 px and 93 px. The old 5rem estimate fits only from `sm` (79 px) and moved the page end by 1600 px after a scroll to the bottom.
+- **Long lists on a phone.** Trends rows skip rendering off screen (`content-visibility: auto`) with a size estimate per row: 4.5rem on a phone and 3rem from `md`. Rows have no suggestion line since MEDI-203 (MEDI-178). The measured averages at 390 px are 157 px and 93 px. The old 5rem estimate fits only from `sm` (79 px) and moved the page end by 1600 px after a scroll to the bottom.
 
 Screenshots on 2026-10-15, web dev server on the local e2e stack, the made-up dense history fixture (`db:seed-history`), 390 x 844.
 
@@ -378,7 +379,7 @@ Every page fits the window from 390 px to 1920 px, with no sideways scroll.
 - **Tables and charts** take the full content width.
 - **Prose** stays at 72ch (`max-w-measure`).
 - **Forms.** Settings stops at 1024 px (`max-w-5xl`), so a text field is not 1200 px wide.
-- **768 to 1023 px.** The sidebar takes 240 px, so the content is about 460 px wide. Page headers put their actions under the title until `lg`. The compare table keeps the phone columns until `lg`. Settings puts each title above its card until `lg`.
+- **768 to 1023 px.** With no sidebar (MEDI-209) the content is 704 to 959 px wide. Page headers put their actions under the title until `lg`. The compare table keeps the phone columns until `lg`. Settings puts each title above its card until `lg`.
 
 Checked on 2026-10-13 at 390, 768, 1024, 1440 and 1920 px: Home, Reports, report, marker, Trends, trend, Compare, Upload, Profiles, Settings and Credits.
 
@@ -387,102 +388,7 @@ Checked on 2026-10-13 at 390, 768, 1024, 1440 and 1920 px: Home, Reports, report
 | Dashboard | [after](design/pages/after-width-dashboard-light-phone.jpg) | [after](design/pages/after-width-dashboard-light.jpg) | [after](design/pages/after-width-dashboard-light-1920.jpg) |
 | Report | [after](design/pages/after-width-report-light-phone.jpg) | [after](design/pages/after-width-report-light.jpg) | [after](design/pages/after-width-report-light-1920.jpg) |
 
-## Landing page (MEDI-41)
-
-`apps/landing` is the public page at `https://mediwise.theyashgupta.me`. It imports its tokens from `@mediwise/design-tokens` and uses the same fonts and logo as the app. The research behind it is in [landing-research.md](design/landing-research.md).
-
-Sections, in order: navigation, hero, marker marquee, how it works, the report story, every report in one history (MEDI-87), the comparison card, features, numbers, trust, pricing, FAQ, the last call to action and the footer.
-
-Rules:
-
-- **Real screens, made-up data.** Every phone on the page shows a screen from the app, captured at 390 px on the demo account. The people, labs and values are made up (MEDI-87). Never capture a real profile.
-- **Numbers come from code.** Prices come from `payments.config.ts`. Counts (137 markers, 15 patterns, 80 sources, 20 files, 8 profiles) come from the engine and `@mediwise/shared` when the page builds. `src/lib/facts.test.ts` fails when a number on the page and its source differ.
-- **Words.** "Built to follow the DPDP Act 2023", never "compliant". No free first read, because a new account has 0 credits. No user counts and no testimonials until real ones exist.
-- **One serif.** Instrument Serif is used for the hero headline only. Section titles use Inter.
-- **Navigation bar.** 56 px tall from `md`, 52 px on a phone. Every item is 14 px text. The logo mark is 24 px. "Read my report" is 32 px tall with 12 px side padding. "Sign in" is a text link 16 px to its left. The bar is sticky. Its glass background and bottom border show only after the page scrolls, as in the app header.
-- **Section spacing.** A section has 48 px padding at the top and bottom on a phone, and 80 px from `md`. The marquee and trust bands have 48 px and 64 px. A section is only as tall as its content. Each report story step has 48 px padding from `lg`, not a viewport height. A full-page capture at 1200 px has no blank stretch taller than 120 px.
-- **The rupee sign.** A local font face covers only U+20B9. Without it, the sign alone downloads about 100 kB of latin-ext font files.
-
-Motion:
-
-- Every animation moves `transform` or `opacity` only. JavaScript sets data attributes, and CSS does the motion.
-- The hero phone rises once on load. It does not fade, because a fade on the LCP image delayed LCP by about 1.5 s on a throttled phone.
-- Scroll progress, the navigation backdrop, section fades and the four report scenes use CSS scroll-driven animations (`animation-timeline`) behind `@supports`. Where a browser does not support them, the backdrop stays on, the progress bar is hidden and IntersectionObserver switches the scenes.
-- **Content shows before motion.** A section fade fills forwards only, so an element below the screen keeps full opacity until its range starts. No JavaScript hides content. A full-page capture and a browser without JavaScript show every section.
-- The counters show the true number until they come into view. Then they count up once.
-- **Pause motion** (in the hero and at the marquee) sets `data-motion="paused"` on the root and keeps the choice in `localStorage`. It stops every animation. The OS reduced-motion setting does the same, and the marquee then shows its names as a still list.
-
-Libraries:
-
-- Magic UI and Launch UI are MIT (licences checked on GitHub on 2026-10-13). We used their patterns (marquee, number ticker, device frame, stats, FAQ) but copied no code. Their versions need `motion`, hard-coded greys or `tailwind-merge`, and the page could not afford them.
-- The FAQ uses the Radix accordion from `radix-ui`, as the app does.
-- No Aceternity, no GSAP, no Lenis, no video.
-
-Performance on 2026-10-13 (production build served with compression by `npx serve`, Lighthouse 12.8.2, mobile, devtools throttling: slow 4G and 4x CPU, 3 runs per theme):
-
-| | Light | Dark |
-| - | - | - |
-| Performance (median, range) | 90 (81 to 99) | 91 (70 to 99) |
-| Accessibility, best practices, SEO | 100, 100, 100 in every run | 100, 100, 100 in every run |
-| LCP (median, range) | 2.1 s (2.1 to 2.2 s) | 2.1 s (2.0 to 2.8 s) |
-| CLS | 0.001 | 0.001 |
-
-The low runs had 700 ms to 2.2 s of blocking time while other sessions loaded the machine (load average 5). The quiet runs scored 99. First-load JavaScript is 145 kB gzipped, of which Next.js and React are 134 kB. The CSS is inlined in the HTML (`experimental.inlineCss`), which took the light LCP from 2.6 to 2.9 s down to 2.1 s.
-
-Screenshots, full page with motion paused (MEDI-41):
-
-| Width | Light | Dark |
-| - | - | - |
-| 1440 px | [light](design/pages/landing-light.jpg) | [dark](design/pages/landing-dark.jpg) |
-| 390 px | [light](design/pages/landing-light-phone.jpg) | [dark](design/pages/landing-dark-phone.jpg) |
-
-Screenshots before and after MEDI-56, full page with motion on, production build. The before shots show the blank sections and the 64 px bar with 40 px buttons.
-
-| Width | Light | Dark |
-| - | - | - |
-| 390 px | [before](design/pages/landing-light-390-before.jpg), [after](design/pages/landing-light-390-after.jpg) | [before](design/pages/landing-dark-390-before.jpg), [after](design/pages/landing-dark-390-after.jpg) |
-| 768 px | [before](design/pages/landing-light-768-before.jpg), [after](design/pages/landing-light-768-after.jpg) | [before](design/pages/landing-dark-768-before.jpg), [after](design/pages/landing-dark-768-after.jpg) |
-| 1280 px | [before](design/pages/landing-light-1280-before.jpg), [after](design/pages/landing-light-1280-after.jpg) | [before](design/pages/landing-dark-1280-before.jpg), [after](design/pages/landing-dark-1280-after.jpg) |
-| 1920 px | [before](design/pages/landing-light-1920-before.jpg), [after](design/pages/landing-light-1920-after.jpg) | [before](design/pages/landing-dark-1920-before.jpg), [after](design/pages/landing-dark-1920-after.jpg) |
-
-Lighthouse after MEDI-56 (Lighthouse 12.8.2, mobile, 3 runs per theme, before and after builds on the same server):
-
-| | Before | After |
-| - | - | - |
-| Performance (median, light and dark) | 73, 73 | 73, 73 |
-| Accessibility | 100 in every run | 100 in every run |
-| CLS | 0.001 or less | 0.001 or less |
-
-That server sends files without compression, so LCP is 6.2 s in both builds. Compare these runs with each other, not with the MEDI-41 table. First-load JavaScript is 145 kB gzipped before and after, without the `nomodule` polyfill.
-
-### Screens refresh (MEDI-87)
-
-Every phone screen was captured again after design v2, the new navigation, report titles, episodes, the Settled block and Hindi. The landing code kept every file name and added three screens: `settled`, `episode` and `hindi`.
-
-- **Data.** The demo account `arjun.demo@example.com` on `mediwise-dev`. Arjun Mehta has the two sample reports in `apps/api/fixtures/golden`. A made-up partner profile, Meera Mehta, has the five reports in `apps/api/fixtures/episode`, read through the normal upload. They model a workup: a 34 mm ovarian cyst on 10 Feb 2025, a 6 mm thyroid nodule on 24 Feb 2025, and a repeat pelvis ultrasound on 17 Mar 2025 that settles the cyst. The five reports form the episode "Hormone tests".
-- **Sign-in.** A script makes a magic-link token with the service role key and trades it for a session. It writes the session to a local file and prints no key and no token.
-- **Capture.** Playwright, 390 x 844 at 2x, one viewport scrolled to the section, resized to 600 x 1299 WebP at quality 80. The hero screen uses quality 74, so it is smaller than the old one (34.6 kB and 33.7 kB against 36.7 kB and 35.2 kB). Hindi screens set the account language in the session.
-- **Demo GIF.** A Chrome DevTools screencast saves a PNG only when the screen changes. The read wait is cut, the rest plays at 1.25x, 10 frames a second, 960 px wide, 96 colours, no dither. The result is 20 seconds and 842 kB. The VP8 video that Playwright records made a 2.7 to 4.6 MB GIF.
-- **OCR.** Tesseract on all 200 GIF frames, the 22 landing screens and the four page captures finds only made-up names: Arjun Mehta, Meera Mehta, Dr. A. Sample and the Made-up labs. No email shows.
-
-Lighthouse before and after (production build served with compression by `serve`, Lighthouse 12.8.2, mobile, simulated throttling). Another session loaded the machine, so the two builds ran in turns in each round. The after build has the final hero image.
-
-| | Light, before | Light, after | Dark, before | Dark, after |
-| - | - | - | - | - |
-| Runs | 7 | 7 | 3 | 3 |
-| Performance (median, range) | 92 (92 to 96) | 92 (84 to 96) | 92 (76 to 96) | 96 (92 to 96) |
-| LCP (median) | 3.26 s | 3.27 s | 3.22 s | 2.69 s |
-| Accessibility, best practices, SEO | 100, 100, 100 in every run | 100, 100, 100 in every run | 100, 100, 100 in every run | 100, 100, 100 in every run |
-| CLS | 0.001 | 0.001 | 0.001 | 0.001 |
-
-LCP is the hero image in both builds. It takes one of two values, about 2.7 s or 3.3 s, in both builds. First-load JavaScript is 145,233 bytes gzipped before and after, without the `nomodule` polyfill. The new section is server-rendered and adds no JavaScript.
-
-Screenshots, full page with reduced motion (MEDI-87):
-
-| Width | Light | Dark |
-| - | - | - |
-| 1440 px | [after](design/pages/landing-light-1440-medi87.jpg) | [after](design/pages/landing-dark-1440-medi87.jpg) |
-| 390 px | [after](design/pages/landing-light-390-medi87.jpg) | [after](design/pages/landing-dark-390-medi87.jpg) |
+For landing page design, see the private repository `theyashgupta/mediwise-site`.
 
 ## Auth pages (MEDI-46)
 
@@ -522,14 +428,13 @@ Verdict: MediWise uses **frosted glass on the frame, solid surfaces on the resul
 - **Names did not change.** Every variable shadcn and `globals.css` used before (`--background`, `--primary`, `--radius`, `--shadow-overlay`, `--text-*`, `--font-*`) has the same name and value, so every component works as before.
 - **Status colours did not change.** A test fails when a status colour or its soft fill gets an alpha.
 - **Style Dictionary 5.5.5** is a dev dependency of the token package only. It reads the JSON and resolves references. Two small formats in `src/formats.ts` write the CSS and the TypeScript. `apps/web` has no new runtime dependency.
-- The landing page (`apps/landing`) still keeps its own copy of the type scale. Moving it to the package is a follow-up.
 
 New tokens:
 
 | Token | Light | Dark | Use |
 | - | - | - | - |
 | `glass-tint-surface` | `card` at 92% | `card` at 88% | `GlassCard`, glass `PageHeader` |
-| `glass-tint-bar` | `background` at 92% | `background` at 88% | Top bar, sidebar (no blur), phone tab bar |
+| `glass-tint-bar` | `background` at 92% | `background` at 88% | Phone header, phone tab bar |
 | `glass-tint-overlay` | `popover` at 92% | `popover` at 90% | `GlassDialogContent` |
 | `ambient-1`, `ambient-2` | soft teal, warm stone | dark teal, dark stone | The wash behind the shell and the auth pages |
 | `blur-glass-bar`, `blur-glass-surface` | 12 px, 16 px | same | With `saturate(140%)` |
@@ -542,9 +447,9 @@ New tokens:
 - **Solid by default.** `--glass-surface`, `--glass-bar` and `--glass-overlay` resolve to the solid card, background and popover. They turn translucent, with blur, only inside `@supports (backdrop-filter: blur(1px))`.
 - **Fallbacks.** Solid when the browser has no `backdrop-filter` (Safari 17 and older), when `prefers-reduced-transparency: reduce` is on, when `index.html` marks the device slow (`navigator.deviceMemory` under 4 GB sets `data-glass="off"` on the root), and in print.
 - **Contrast rule.** Text on glass must pass 4.5:1 with the tint composited over pure black (light theme) or pure white (dark theme), whatever is behind it. `src/color.test.ts` checks foreground, muted-foreground and primary on every tint.
-- **Colour wash.** `<div className="ambient" aria-hidden />` in `AppShell` and `AuthLayout` draws two fixed radial washes at the top. Text on the washes passes 4.5:1, and the test checks it.
+- **No colour wash (MEDI-203).** The page background is plain paper. The two radial washes behind the shell and the auth pages are gone. The `ambient-1` and `ambient-2` tokens stay, because the mascot uses `ambient-1`.
 - **No glass on glass.** A control on glass uses `GlassButton` (a transparent outline button with a hover fill), not a second glass layer. Dialogs have no blur of their own, because the shadcn scrim already blurs the page.
-- **At most two blurred layers in one view:** the top bar after scroll and one panel. The sidebar has the tint only.
+- **At most two blurred layers in one view:** the phone header after scroll and one panel. The desktop top bar has no blur.
 - **Motion.** The glass never animates. The header fill fades in 150 ms when the page scrolls. `motion-reduce` turns transitions off.
 
 ### Components
@@ -554,7 +459,7 @@ They live in `apps/web/src/common/components/surface/`, not in a `packages/ui` p
 | Component | Built on | Use |
 | - | - | - |
 | `GlassSurface` | a `div`, or any element with `asChild` | `layer="bar"`, `"surface"` or `"overlay"`. The phone tab bar uses `layer="bar"`. |
-| Sidebar skin | `AppSidebar` | `bg-glass-bar` without a blur. Nothing scrolls under the sidebar, so a blur would cost a filter and change nothing. |
+| Desktop top bar | `AppTopBar` | `bg-card` and a bottom border, no blur (MEDI-209, MEDI-204). The sidebar is gone. |
 | `GlassCard` | shadcn `Card` | A frame with no result in it: the sign-in card. |
 | Glass top bar | `AppHeader` | Clear over the wash at the top. It takes the bar glass and its border after the page scrolls. |
 | `GlassDialogContent` | shadcn `DialogContent` | The keyboard shortcuts dialog. |
@@ -563,7 +468,7 @@ They live in `apps/web/src/common/components/surface/`, not in a `packages/ui` p
 | `StatTile` | `dt` and `dd` in a `dl` | One number with a label, an optional unit and an optional status mark. Always solid. The dashboard shows the marker counts by status with it. |
 | `PageHeader glass` | `GlassSurface` | The report page header. |
 
-`/design` (dev builds only) shows every component in both themes, over a backdrop with content under the glass. "Show the solid fallback" turns glass off for the page, the same way a slow device does.
+`/dev/kitchen-sink` (dev builds only) shows every component in both themes, over a backdrop with content under the glass. "Show the solid fallback" turns glass off for the page, the same way a slow device does.
 
 | Do | Do not |
 | - | - |
@@ -581,7 +486,7 @@ Screenshots use the demo account (made-up profile "Arjun Mehta", the two sample 
 | Dashboard | [after](design/pages/after-v2-dashboard-light-phone.jpg) | [after](design/pages/after-v2-dashboard-light.jpg) | [after](design/pages/after-v2-dashboard-dark-phone.jpg) | [after](design/pages/after-v2-dashboard-dark.jpg) |
 | Report header | [after](design/pages/after-v2-report-light-phone.jpg) | [after](design/pages/after-v2-report-light.jpg) | [after](design/pages/after-v2-report-dark-phone.jpg) | [after](design/pages/after-v2-report-dark.jpg) |
 | Sign in | [before](design/pages/before-v2-login-light-phone.jpg), [after](design/pages/after-v2-login-light-phone.jpg) | [before](design/pages/before-v2-login-light.jpg), [after](design/pages/after-v2-login-light.jpg) | [before](design/pages/before-v2-login-dark-phone.jpg), [after](design/pages/after-v2-login-dark-phone.jpg) | [before](design/pages/before-v2-login-dark.jpg), [after](design/pages/after-v2-login-dark.jpg) |
-| `/design` | | [after](design/pages/after-v2-design-light.jpg) | | [after](design/pages/after-v2-design-dark.jpg) |
+| Former component gallery | | [after](design/pages/after-v2-design-light.jpg) | | [after](design/pages/after-v2-design-dark.jpg) |
 
 At 390 px and 1440 px no page scrolls sideways.
 
@@ -604,37 +509,35 @@ Two changes came from the measurement:
 
 CI runs Lighthouse and an INP check on every push, in the `perf` job. How to read a failure and how to change a budget is in [testing.md](testing.md#performance-budgets). The bundle size check is in [testing.md](testing.md#bundle-size).
 
-The ticket targets were performance 85, accessibility 100, best practices 95 and SEO 95 on the app, and performance 95 on the landing. Today's numbers are lower on every page.
+The ticket targets were performance 85, accessibility 100, best practices 95 and SEO 95 on the app. Today's numbers are lower on every page.
 
 - **Performance budget:** 10 points under the lowest CI median of two runs. Lighthouse performance on the GitHub runners moves by about 7 points between runs of the same build, so 5 under one median failed the second run (trends 65 against 67).
-- **Accessibility, best practices, SEO:** these did not move between runs. Accessibility stays at 100, best practices is the target of 95, and SEO is 5 under 63 on the app and the target of 95 on the landing.
+- **Accessibility, best practices, SEO:** these did not move between runs. Accessibility stays at 100, best practices is the target of 95, and SEO is 5 under 63 on the app.
 
 | Page | Performance | Accessibility | Best practices | SEO |
 | - | - | - | - | - |
 | Home | 76 | 100 | 95 | 58 |
 | Report | 78 | 100 | 95 | 58 |
 | Trends | 77 | 100 | 95 | 58 |
-| Landing | 75 | 100 | 95 | 95 |
 
 MEDI-92 raised the app performance budgets from 58, 51 and 55. The numbers are in [Report page performance](#report-page-performance-medi-92).
 
-The two CI runs of 2026-10-13, GitHub `ubuntu-latest`. Each cell is the median of 3 Lighthouse runs, with the runs in brackets. Accessibility, best practices and SEO were the same in both runs: 100, 100, 63 on the app and 100, 100, 100 on the landing.
+The two CI runs of 2026-10-13, GitHub `ubuntu-latest`. Each cell is the median of 3 Lighthouse runs, with the runs in brackets. Accessibility, best practices and SEO were the same in both runs: 100, 100, 63 on the app.
 
 | Page | Run 1, `b002947` (index 2378, 4.76x) | Run 2, `ee61446` (index 2636, 5.27x) | Lowest median |
 | - | - | - | - |
 | Home | 68 (70, 68, 68) | 68 (73, 68, 68) | 68 |
 | Report | 61 (61, 60, 63) | 62 (63, 62, 60) | 61 |
 | Trends | 72 (72, 73, 67) | 65 (65, 65, 67) | 65 |
-| Landing | 85 (85, 85, 85) | 85 (88, 85, 85) | 85 |
 | INP on `/trends`, 4x throttle | 192 ms (208, 192, 192) | 176 ms (184, 176, 168) | |
 
 INP: the ticket limit is 200 ms. The test fails at 250 ms, because run 1 had one page load at 208 ms, so 200 ms would fail on noise.
 
-The bundle sizes in both runs matched `scripts/bundle-size.json` within 0.1%: web first load 473.0 kB, landing first load 145.2 kB.
+The bundle sizes in both runs matched `scripts/bundle-size.json` within 0.1%: web first load 473.0 kB.
 
 Job times in run 1: `perf` 5 min 34 s, `e2e` 4 min 4 s, `check` 2 min 35 s. Run 2: `perf` 5 min 32 s, `e2e` 3 min 53 s, `check` 3 min 13 s.
 
-The same build on this 8 GB Mac on 2026-10-13, with another session loading it (load average 5 to 29): Home 56 to 67, report 44 to 61, trends 61 to 70, landing 92 in each pass. These numbers did not set the budgets.
+The same build on this 8 GB Mac on 2026-10-13, with another session loading it (load average 5 to 29): Home 56 to 67, report 44 to 61, trends 61 to 70. These numbers did not set the budgets.
 
 The `perf` job took 5 min 34 s, the `e2e` job 4 min 4 s and the `check` job 2 min 35 s.
 
@@ -691,8 +594,22 @@ The two CI runs after the changes. Each cell is the median of 3 runs, with the r
 | Home | 78 (75, 78, 88) | 86 (86, 87, 85) | 89 (80, 90, 89) | 86 | 76 |
 | Report | 74 (79, 73, 74) | 90 (90, 89, 92) | 88 (90, 88, 87) | 88 | 78 |
 | Trends | 79 (82, 79, 79) | 87 (87, 91, 87) | 92 (91, 92, 92) | 87 | 77 |
-| Landing | 88 (88, 89, 85) | 85 (89, 84, 85) | 85 (85, 85, 85) | 85 | 75 |
 
 Report page metrics, before and after (run 3): LCP 2.1 s to 1.4 s, TBT 784 to 873 ms to 418 to 495 ms, CLS 0.154 to 0.001. INP on `/trends` stays at 192 ms. Accessibility stays at 100 on each page.
 
 The MEDI-88 runs of 2026-10-13 scored the report 60 to 63 on an earlier build, and the "before" run above scored 74. The CI runners differ from day to day, so compare runs of one day only.
+
+## Taste pass (MEDI-203)
+
+Yash approved the direction on 2026-12-01. The audit, the direction, the six mockups and the choices are in [design/taste-pass](design/taste-pass/index.html).
+
+- **One job per screen.** Home answers "what needs me now", the report "how did this report go", the marker "where does this value sit and where is it going".
+- **Lists start short.** `CappedList` in `common/components/capped-list.tsx` shows the first rows and a "Show all <count>" button that reveals the rest in place and moves focus to the first new row. Home attention: 3 rows, 5 from `lg`. Trends: 3 watch rows and 10 trend rows. Report findings: 2.
+- **One status signal per row.** The `StatusBadge` or a status dot. Direction is quiet text ("Worsening, +27 since 9 Mar 2024"). No coloured side bars, no second pill.
+- **The disclaimer shows once**, in the footer. Page bodies do not repeat it. Legal pages keep their text word for word.
+- **Titles name the place.** Home is "Home". No greeting.
+- **Home.** The latest report summary with the ring and one line of counts leads. See a doctor, Patterns across reports, Habits, Questions for your doctor and Due for retest share one Next steps card with tabs. Family, Recent reports and More sit in one row from `lg`.
+- **Report.** The verdict leads with a small ring on the right. The sections are one list of collapsed rows with counts. Rename is in the more menu.
+- **Trends filters.** On a phone one Filter button opens a bottom sheet. From `md` the body systems are one chip row and "Sort and filter" opens the rest. The button shows the active filter count.
+- **Signature.** A 2 px teal tick marks where a value sits: on the marker range bar, under the current point of the value chart, and on the last point of a sparkline. Nowhere else.
+- **Motion.** The idle mascot is still. Listening, thinking and talking keep their motion.

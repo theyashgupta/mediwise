@@ -21,7 +21,7 @@ export function ReportList({ reports }: ReportListProps) {
         if (group.length === 0) return null;
         return (
           <section key={status} aria-labelledby={`reports-${status}`} className="space-y-3">
-            <h2 id={`reports-${status}`} className="px-1 text-sm font-semibold">
+            <h2 id={`reports-${status}`} className="text-sm font-medium text-muted-foreground">
               {t.report.status[status]}
             </h2>
             <ul className="divide-y overflow-hidden rounded-xl border bg-card">
@@ -32,7 +32,7 @@ export function ReportList({ reports }: ReportListProps) {
                       key={report.id}
                       to="/reports/$reportId"
                       params={{ reportId: report.id }}
-                      className="flex items-center gap-4 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+                      className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
                     >
                       {report.score !== null && report.tier ? (
                         <ScoreRing
@@ -52,7 +52,7 @@ export function ReportList({ reports }: ReportListProps) {
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">
+                        <span className="block font-medium text-pretty">
                           {report.title ?? t.reports.list.report}
                         </span>
                         {(!report.title || report.titleEdited) && (
@@ -68,7 +68,7 @@ export function ReportList({ reports }: ReportListProps) {
                           </span>
                         )}
                       </span>
-                      <ReportStatusBadge status={report.status} />
+                      {status !== "done" && <ReportStatusBadge status={report.status} />}
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
                   ))}

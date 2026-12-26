@@ -11,12 +11,7 @@ const placeholderPhone = "9999999999";
 
 let client: Cashfree | undefined;
 
-/**
- * Returns the Cashfree client, created on first use.
- *
- * @remarks
- * Error analytics is off. The SDK default starts Sentry in this process and sends SDK errors to Cashfree.
- */
+/** Disable SDK analytics because the default starts Sentry and sends errors to Cashfree. */
 function cashfree() {
   if (!env.CASHFREE_APP_ID || !env.CASHFREE_SECRET_KEY)
     throw new Error("Cashfree keys are not set");
@@ -37,12 +32,10 @@ const toPaise = (rupees: number) => Math.round(rupees * 100);
 
 export const cashfreeProvider: PaymentProvider = {
   /**
-   * Creates a Cashfree order whose `order_id` is our order id, and returns its payment session id.
+   * Cashfree requires a phone and an alphanumeric customer ID, so use a placeholder and strip UUID dashes.
    *
    * @remarks
-   * Cashfree requires `customer_phone` and MediWise does not ask for one, so every order sends one placeholder number.
-   * `customer_id` allows letters and digits only, so the user id loses its dashes.
-   * ponytail: ask for a phone in the buy flow if Cashfree needs a real one for UPI or receipts.
+   * ponytail: Ask for a phone at checkout if Cashfree requires a real number for UPI or receipts.
    */
   async createOrder(order) {
     const { data } = await cashfree().PGCreateOrder({
@@ -77,12 +70,7 @@ export const cashfreeProvider: PaymentProvider = {
     }
   },
 
-  /**
-   * Reads a webhook into a payment event.
-   *
-   * @remarks
-   * Some webhook versions send `cf_payment_id` and `cf_refund_id` as JSON numbers above 2^53, so they are read from the raw text.
-   */
+  /** Read raw payment and refund IDs because some Cashfree versions emit JSON numbers above 2^53. */
   parseEvent(rawBody) {
     const body: unknown = JSON.parse(rawBody, (key, value, context?: { source?: string }) =>
       (key === "cf_payment_id" || key === "cf_refund_id") && typeof value === "number"

@@ -2,7 +2,7 @@ import { getT } from "@/common/hooks/use-locale";
 import { formatPlainDate } from "@/common/utils/date";
 import type { Cite, FactTarget } from "../types";
 
-export type ChipTarget =
+type ChipTarget =
   | ({ kind: "fact" } & FactTarget)
   | { kind: "report"; reportId: string; hash?: string }
   | { kind: "episode"; episodeId: string }

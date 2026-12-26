@@ -4,8 +4,8 @@ import { formatCount } from "../locales";
 export const credits = {
   left: (n: number) =>
     plural("en", n, {
-      one: `${formatCount("en", n)} report left`,
-      other: `${formatCount("en", n)} reports left`,
+      one: `${formatCount("en", n)} report credit left`,
+      other: `${formatCount("en", n)} report credits left`,
     }),
   title: "Report credits",
   description: "How MediWise counts the reports it reads.",

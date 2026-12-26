@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { apiEnv } from "../local-env";
+import { runCommand } from "../run-command";
 
 const fixture = (path: string) => new URL(`../../api/fixtures/${path}`, import.meta.url).pathname;
 const firstScan = fixture("studies/usg-pelvis-2025-03-18.pdf");
@@ -48,10 +48,10 @@ test("a new user with three credits adds a family member profile", async () => {
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
+  runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", email, "3", "e2e"], {
     env: { ...process.env, ...apiEnv },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 
   await page.goto("/profiles");
@@ -123,7 +123,7 @@ test("a share link opens the doctor export with no session", async ({ browser })
   await expect(shared.getByTestId("report-export")).toContainText("Sunrise Diagnostics");
   await expect(shared.getByTestId("export-download-pdf")).toBeVisible();
   await expect(shared).toHaveTitle(/-mediwise$/);
-  await expect(shared.getByTestId("user-menu")).toHaveCount(0);
+  await expect(shared.getByTestId("profile-menu")).toHaveCount(0);
   await guest.close();
 });
 

@@ -1,0 +1,34 @@
+{
+  "note": "T-b. This field describes the sample or one measurement. Later results still require coverage.",
+  "pages": [
+    [
+      "Glucose                   158                       mg/dL",
+      "Interpretation: Above the usual interval",
+      "TSH                       9.31",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Glucose", 158, "mg/dL", null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["TSH", 9.31, null, null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

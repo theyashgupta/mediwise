@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const shareReportParamsSchema = z.object({ id: z.uuid() });
+export const shareTokenParamsSchema = z.object({ token: z.string() });
 
 export const shareParamsSchema = z.object({ id: z.uuid(), shareId: z.uuid() });
 

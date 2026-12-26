@@ -61,7 +61,7 @@ export function EpisodeContainer() {
   return (
     <>
       <PageHeader title={data.name} description={period} actions={<BackLink />} />
-      <div className="space-y-12">
+      <div className="space-y-8 lg:space-y-10">
         <EpisodeView episode={data} />
         <EpisodeSettings
           key={`${data.name}:${data.note}`}

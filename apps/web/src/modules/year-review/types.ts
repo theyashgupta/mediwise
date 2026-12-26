@@ -7,3 +7,4 @@ export type YearReview = InferResponseType<
 >;
 
 export type Reading = YearReview["moved"][number]["from"];
+export type MarkerInfo = YearReview["moved" | "stillAtRisk" | "measuredOnce"][number];

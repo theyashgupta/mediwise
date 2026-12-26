@@ -4,6 +4,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { Providers } from "@/app/providers";
 import { router } from "@/app/router";
+import { initializeLocale } from "@/common/hooks/use-locale";
 import { messages } from "@/config/messages";
 import { resetApp } from "@/test/render-app";
 
@@ -15,6 +16,7 @@ vi.hoisted(() => window.history.replaceState(null, "", "/login?lang=hi&next=%2Fr
 afterEach(resetApp);
 
 test("a landing link with ?lang=hi opens the sign-in page in Hindi and drops the parameter", async () => {
+  await initializeLocale();
   render(
     <Providers>
       <RouterProvider router={router} />

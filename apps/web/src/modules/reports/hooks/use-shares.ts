@@ -1,9 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ProblemError } from "@/common/utils/problem-error";
-import { createShare } from "../api/create-share";
-import { endShare } from "../api/end-share";
-import { getSharedReport } from "../api/get-shared-report";
-import { getShares } from "../api/get-shares";
+import { createShare, endShare, getSharedReport, getShares } from "../api";
 
 export function useShares(reportId: string) {
   return useQuery({

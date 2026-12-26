@@ -1,10 +1,15 @@
 import type { Messages } from "..";
+import { formatCount } from "../locales";
 import { review } from "../review";
 
 export const common: Messages["common"] = {
+  close: "बंद करें",
+  requestFailed: review("हम आपका अनुरोध पूरा नहीं कर सके। कुछ मिनट बाद फिर से कोशिश करें।"),
+  httpError: (status: number) => review(`कुछ गड़बड़ हुई (HTTP ${status})`),
   retry: "फिर से कोशिश करें",
   newVersion: review("MediWise का नया संस्करण आ गया है।"),
   loading: "लोड हो रहा है",
+  showAll: (n: number) => review(`सभी ${formatCount("hi", n)} दिखाएँ`),
   disclaimer: review("MediWise जानकारी के लिए है, निदान के लिए नहीं। यह डॉक्टर की जगह नहीं लेता।"),
   status: {
     optimal: review("सबसे अच्छा"),

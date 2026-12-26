@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useProfiles } from "./use-profiles";
+import { tryStorage } from "@/common/utils/try-storage";
 
 const storageKey = "activeProfileId";
 const listeners = new Set<() => void>();
@@ -21,10 +22,7 @@ function readStoredId() {
 
 export function setActiveProfileId(id: string) {
   unsaved = id;
-  try {
-    localStorage.setItem(storageKey, id);
-    // eslint-disable-next-line no-empty
-  } catch {}
+  tryStorage(() => localStorage.setItem(storageKey, id), undefined);
   listeners.forEach((listener) => listener());
 }
 

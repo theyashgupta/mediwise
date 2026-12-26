@@ -21,7 +21,7 @@ Skipped merges:
 | MEDI-100 | Coverage thresholds | Web and landing thresholds sit at measured minus 10. Config-only, graded by `pnpm check`. |
 | MEDI-148 | Button family and placements | Buttons read as one family, one primary per view, Link reports on the baseline of the Report and Kind selects, no "Claude" in any rendered string. |
 | MEDI-149 | Operator page, credits only | `/admin` shows credit history in rupees only (no dollar sign, no Claude spend), failed reads at the bottom; a non-admin gets the not-found page and an API 404. |
-| MEDI-150 | Mascot component | An SVG droplet mascot with idle, listening, thinking and talking states, no motion under reduced motion, shown in the design gallery. |
+| MEDI-150 | Mascot component | An SVG droplet mascot with idle, listening, thinking and talking states, no motion under reduced motion, now shown in the kitchen sink. |
 | MEDI-151 | Ask floating widget | The mascot launcher shows on every signed-in page when the assistant is on, opens a 400 x 600 panel on desktop and a full-height sheet on phones, Escape closes it, focus stays in it. |
 | MEDI-152 | Floating glass tab bar | On phones the bottom bar floats with a glass surface, hides on scroll down, shows on scroll up, never covers content or a dialog. |
 | MEDI-153 | Legal details | `/contact` and the policy pages show the business name, proprietor, email, phone in +91 form and address; every footer reads "MediWise is a brand of CodeGenics"; Settings has an About block. |

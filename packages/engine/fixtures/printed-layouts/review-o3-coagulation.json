@@ -1,0 +1,37 @@
+{
+  "note": "O3. The unfilled patient column is followed by a control measurement.",
+  "pages": [
+    [
+      "Coagulation Factor  Result              Control             Unit",
+      "INR                 1.1",
+      "PT                                      12                  seconds",
+      "APTT                32                  30                  seconds"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["INR", 1.1, null, null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["APTT", 32, "seconds", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["PT", 12, "seconds", null, 1],
+      "why": "Control time as patient PT",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

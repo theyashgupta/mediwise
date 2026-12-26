@@ -8,15 +8,17 @@ import type { RecentReport } from "../types";
 
 type RecentReportsProps = {
   reports: RecentReport[];
+  className?: string;
 };
 
-export function RecentReports({ reports }: RecentReportsProps) {
+export function RecentReports({ reports, className }: RecentReportsProps) {
   const t = useT();
   const text = t.dashboard.recent;
   return (
     <Section
       id="recent-reports"
       title={text.title}
+      className={className}
       action={
         <Link
           to="/reports"

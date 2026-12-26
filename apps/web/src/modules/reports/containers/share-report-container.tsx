@@ -17,7 +17,10 @@ export function ShareReportContainer({ reportId }: ShareReportContainerProps) {
   const [copied, setCopied] = useState(false);
   const share = create.data;
   const link = share && {
-    url: shareUrl(window.location.origin, share.token),
+    url: shareUrl(
+      import.meta.env.MODE === "native" ? import.meta.env.VITE_APP_ORIGIN : window.location.origin,
+      share.token,
+    ),
     endsOn: shareDate(share.expiresAt),
   };
 

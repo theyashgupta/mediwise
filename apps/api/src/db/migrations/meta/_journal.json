@@ -225,6 +225,20 @@
       "when": 1792110281297,
       "tag": "0032_encrypt_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798045353790,
+      "tag": "0033_storage_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798054160667,
+      "tag": "0034_deletion_log_user_id_hash",
+      "breakpoints": true
     }
   ]
 }

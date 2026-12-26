@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getDashboard } from "../api/get-dashboard";
+import { getDashboard } from "../api";
 
 /**
  * Loads the dashboard for one profile.

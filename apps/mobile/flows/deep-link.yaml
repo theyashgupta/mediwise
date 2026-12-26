@@ -1,0 +1,13 @@
+appId: me.theyashgupta.mediwise.test
+---
+- startRecording: deep-link
+- tapOn: "Home"
+- assertNotVisible: "Export for doctor"
+- openLink: "me.theyashgupta.mediwise.test://reports/${REPORT_ID}"
+- tapOn:
+    text: "Open"
+    optional: true
+- assertVisible: ".*Sunrise Diagnostics.*"
+- assertVisible: "Export for doctor"
+- takeScreenshot: deep-link
+- stopRecording

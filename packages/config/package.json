@@ -4,6 +4,7 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
+    "./eslint-local/comments-jsdoc-only": "./eslint-local/comments-jsdoc-only.js",
     "./eslint": "./eslint.js",
     "./prettier": "./prettier.json",
     "./tsconfig.base.json": "./tsconfig.base.json"

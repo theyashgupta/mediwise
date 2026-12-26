@@ -2,12 +2,13 @@ import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
-import { findings, profiles, reportFiles, reports } from "../../db/schema.js";
+import { findings, profiles, reportFiles, reportMarkers, reports } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
 import { listFindings } from "../findings/index.js";
 import {
   findReportById,
   findReportInsights,
+  findTitleFacts,
   insertDraftReport,
   listReportFiles,
   listReportsByProfile,
@@ -87,13 +88,20 @@ test("a note and a title the user writes are stored encrypted and read back type
 });
 
 test("a worker result stores title, narrative, doctor questions and findings encrypted and keeps a user title", async () => {
-  const { userId, id } = await draft();
+  const { userId, id, profileId } = await draft();
   await updateReportTitle(userId, id, "My own title", true);
 
-  await saveReportResult(
+  const birth = { dateOfBirth: "1999-04-22", approximate: true };
+  const skipped = await saveReportResult(id, { birth }, [], [], [], [], [], [], () => true);
+  expect(skipped).toBe("skipped");
+  const [before] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+  expect(before?.dateOfBirth).toBeNull();
+
+  const saved = await saveReportResult(
     id,
     {
       title: "Blood panel, 1 March 2025",
+      birth,
       doctorQuestions: ["Should I retest my HbA1c?"],
       narrative: { summary: "Most values sit in range." } as never,
       narrativeStatus: "done",
@@ -115,7 +123,12 @@ test("a worker result stores title, narrative, doctor questions and findings enc
       },
     ],
   );
+  expect(saved).toBe(true);
 
+  const [profile] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+  expect(profile?.dateOfBirth).toMatch(v1);
+  expect((await cipherFor(userId)).decrypt(profile?.dateOfBirth)).toBe("1999-04-22");
+  expect(profile?.dateOfBirthApproximate).toBe(true);
   const raw = await rawReport(id);
   for (const column of [raw.title, raw.narrative, raw.doctorQuestions]) expect(column).toMatch(v1);
   const [finding] = await db.select().from(findings).where(eq(findings.reportId, id));
@@ -146,4 +159,28 @@ test("a failed status error and a translation are stored encrypted", async () =>
   expect((await findReportInsights(id))?.translations).toEqual({
     hi: { status: "done", text: { a: "नमस्ते" } },
   });
+});
+
+test("the marker count lists a repeat print once and counts calculated rows and unread names", async () => {
+  const { userId, id } = await draft();
+  const row = (markerKey: string | null, derived = false) => ({
+    reportId: id,
+    markerKey,
+    rawName: markerKey ?? "Unread test",
+    value: 1,
+    derived,
+  });
+  await db
+    .insert(reportMarkers)
+    .values([
+      row("hba1c"),
+      row("hba1c"),
+      row("hba1c"),
+      row("ldl"),
+      row(null),
+      row("ldl_hdl_ratio", true),
+    ]);
+
+  expect((await findReportById(userId, id))?.markerCount).toBe(4);
+  expect((await findTitleFacts(id))?.markerKeys).toHaveLength(6);
 });

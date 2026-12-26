@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings, before and after (MEDI-203)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="frames.css">
+<style>
+  .lead { display: grid; gap: 4px; margin-bottom: 24px; }
+  .grp { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .grp + .grp { margin-top: 32px; }
+  .grp-head { display: grid; gap: 2px; }
+  .grp-head h2 { font: 500 15px/24px var(--font-sans); }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; color: inherit; text-decoration: none; }
+  .srow .txt { flex: 1; min-width: 0; display: grid; }
+  .srow .meta { font-size: 13px; line-height: 20px; color: var(--muted-foreground); }
+  .srow .v { color: var(--muted-foreground); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .srow .v.link { color: var(--primary); }
+  .srow .go { color: var(--muted-foreground); flex: none; }
+  .srow.stack { display: grid; gap: 8px; }
+  .srow.danger .txt > span:first-child { color: var(--destructive); }
+  .seg { display: flex; gap: 4px; padding: 4px; background: var(--muted); border-radius: 12px; }
+  .seg span { flex: 1; height: 32px; padding: 0 12px; display: grid; place-items: center; border-radius: 9px; font-size: 14px; color: var(--muted-foreground); white-space: nowrap; }
+  .seg span.t-light, .app[data-theme="dark"] .seg span.t-dark { background: var(--card); color: var(--foreground); font-weight: 500; box-shadow: 0 0 0 1px var(--border); }
+  .app[data-theme="dark"] .seg span.t-light { background: none; color: var(--muted-foreground); font-weight: 400; box-shadow: none; }
+  .desk { max-width: 1024px; }
+  .desk .grp { grid-template-columns: 200px minmax(0, 1fr); gap: 40px; align-items: start; }
+  .desk .grp + .grp { margin-top: 40px; }
+  .desk .grp-head { padding-top: 12px; }
+  .desk .grp-head p { max-width: 200px; }
+  .desk .srow { min-height: 48px; padding: 8px 16px; }
+  .desk .srow .lbl { width: 200px; flex: none; }
+  .desk .srow .v { flex: 1; text-align: left; }
+</style>
+</head>
+<body>
+<div class="page" data-screen="settings" data-path="/settings" data-nav="settings" data-title="Settings">
+<header>
+  <h1>Settings</h1>
+  <p>Before: 3,444 px on a phone, eight sections with a description each, three filled Save buttons, two download buttons in two sizes, and the policy links twice. After: change one thing quickly. Each setting is one row with its current value, and a tap opens it. Data is the demo account (made-up profile Arjun Mehta).</p>
+</header>
+
+<template id="phone">
+  <div class="lead">
+    <h1 class="display">Settings</h1>
+  </div>
+
+  <section class="grp">
+    <div class="grp-head"><h2>Identity</h2></div>
+    <div class="card rows">
+      <a class="srow"><span class="txt">Name</span><span class="v">Arjun Mehta</span><span class="go">{{right}}</span></a>
+      <div class="srow"><span class="txt">Email</span><span class="v">arjun.demo@example.com</span></div>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="grp-head"><h2>Your profile</h2><p class="sm muted">Age, sex and ancestry decide which ranges MediWise uses to score your markers.</p></div>
+    <div class="card rows">
+      <a class="srow"><span class="txt">Date of birth</span><span class="v">15 Jun 1994</span><span class="go">{{right}}</span></a>
+      <a class="srow"><span class="txt">Sex</span><span class="v">Male</span><span class="go">{{right}}</span></a>
+      <a class="srow"><span class="txt">Ancestry</span><span class="v">South Asian</span><span class="go">{{right}}</span></a>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="grp-head"><h2>Report credits</h2></div>
+    <div class="card rows">
+      <div class="srow"><span class="txt"><span style="font-weight:500">25 reports left</span><span class="meta">Each report that MediWise reads uses one report credit.</span></span></div>
+      <a class="srow"><span class="txt">How to get more credits</span><span class="go">{{right}}</span></a>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="grp-head"><h2>Security</h2></div>
+    <div class="card rows">
+      <a class="srow"><span class="txt">Change password</span><span class="go">{{right}}</span></a>
+      <div class="srow"><span class="txt">Google</span><span class="v">Not linked</span></div>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="grp-head"><h2>Theme and language</h2></div>
+    <div class="card rows">
+      <div class="srow stack"><span class="txt"><span>Theme</span><span class="meta">Saved on this device</span></span><div class="seg"><span class="t-light">Light</span><span class="t-dark">Dark</span><span>Match system</span></div></div>
+      <a class="srow"><span class="txt"><span>Language</span><span class="meta">Saved on this device and in your account</span></span><span class="v">English</span><span class="go">{{right}}</span></a>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="grp-head"><h2>Your data</h2></div>
+    <div class="card rows">
+      <a class="srow"><span class="txt"><span>Download my data</span><span class="meta">Profiles, reports, markers and uploaded files</span></span><span class="go">{{export}}</span></a>
+      <a class="srow"><span class="txt"><span>Download all values (CSV)</span><span class="meta">230 rows for Arjun Mehta</span></span><span class="go">{{export}}</span></a>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="grp-head"><h2>About</h2></div>
+    <div class="card rows">
+      <div class="srow"><span class="txt">Brand</span><span class="v">MediWise</span></div>
+      <div class="srow"><span class="txt">Company</span><span class="v">Codegenix</span></div>
+      <a class="srow"><span class="txt">Email</span><span class="v link" style="font-weight:400;font-size:15px">yashguptaab66@gmail.com</span></a>
+    </div>
+  </section>
+
+  <section class="grp">
+    <div class="card">
+      <a class="srow danger"><span class="txt"><span>Delete account</span><span class="meta">This deletes every profile, report and uploaded file.</span></span><span class="go">{{right}}</span></a>
+    </div>
+  </section>
+</template>
+
+<template id="desk">
+  <div class="desk">
+    <div class="lead" style="margin-bottom:32px">
+      <h1 class="display">Settings</h1>
+    </div>
+
+    <section class="grp">
+      <div class="grp-head"><h2>Identity</h2></div>
+      <div class="card rows">
+        <a class="srow"><span class="lbl">Name</span><span class="v" style="color:var(--foreground)">Arjun Mehta</span><span class="go">{{right}}</span></a>
+        <div class="srow"><span class="lbl">Email</span><span class="v">arjun.demo@example.com</span></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="grp-head"><h2>Your profile</h2><p class="sm muted">Age, sex and ancestry decide which ranges MediWise uses to score your markers.</p></div>
+      <div class="card rows">
+        <a class="srow"><span class="lbl">Date of birth</span><span class="v" style="color:var(--foreground)">15 Jun 1994</span><span class="go">{{right}}</span></a>
+        <a class="srow"><span class="lbl">Sex</span><span class="v" style="color:var(--foreground)">Male</span><span class="go">{{right}}</span></a>
+        <a class="srow"><span class="lbl">Ancestry</span><span class="v" style="color:var(--foreground)">South Asian</span><span class="go">{{right}}</span></a>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="grp-head"><h2>Report credits</h2></div>
+      <div class="card rows">
+        <div class="srow"><span class="txt"><span style="font-weight:500">25 reports left</span><span class="meta">Each report that MediWise reads uses one report credit.</span></span><a class="link">How to get more credits</a></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="grp-head"><h2>Security</h2></div>
+      <div class="card rows">
+        <a class="srow"><span class="lbl">Change password</span><span class="v"></span><span class="go">{{right}}</span></a>
+        <div class="srow"><span class="lbl">Google</span><span class="v">Not linked</span></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="grp-head"><h2>Theme and language</h2></div>
+      <div class="card rows">
+        <div class="srow"><span class="txt"><span>Theme</span><span class="meta">Saved on this device</span></span><div class="seg" style="width:320px"><span class="t-light">Light</span><span class="t-dark">Dark</span><span>Match system</span></div></div>
+        <a class="srow"><span class="txt"><span>Language</span><span class="meta">Saved on this device and in your account</span></span><span class="btn outline sm" style="width:320px;justify-content:space-between;font-weight:400">English<span class="muted">{{down}}</span></span></a>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="grp-head"><h2>Your data</h2></div>
+      <div class="card rows">
+        <div class="srow"><span class="txt"><span>Download my data</span><span class="meta">Profiles, reports, markers and uploaded files</span></span><span class="btn outline sm">{{export}}Download</span></div>
+        <div class="srow"><span class="txt"><span>Download all values (CSV)</span><span class="meta">230 rows for Arjun Mehta</span></span><span class="btn outline sm">{{export}}Download</span></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="grp-head"><h2>About</h2></div>
+      <div class="card rows">
+        <div class="srow"><span class="lbl">Brand</span><span class="v" style="color:var(--foreground)">MediWise</span></div>
+        <div class="srow"><span class="lbl">Company</span><span class="v" style="color:var(--foreground)">Codegenix</span></div>
+        <div class="srow"><span class="lbl">Email</span><a class="v link" style="font-weight:400;font-size:15px">yashguptaab66@gmail.com</a></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div></div>
+      <div class="card">
+        <div class="srow"><span class="txt">This deletes every profile, report and uploaded file.</span><span class="btn ghost sm" style="color:var(--destructive)">Delete account</span></div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<section id="notes" class="pair">
+  <h2>What changed and why</h2>
+  <ul class="note" style="display:grid;gap:6px;padding-left:20px">
+    <li><b>Title.</b> "Settings" stays. The description "Your account and your own profile." goes, because the group titles say the same.</li>
+    <li><b>Remove a repeat.</b> Group descriptions that repeat the title go: Identity, Security and Your data. Your profile keeps its line, because it says why age, sex and ancestry matter. The two field hints under Sex and Ancestry go, because that line says it once.</li>
+    <li><b>Move behind a tap.</b> Each setting is one row with its current value. A tap opens the field in a sheet on a phone, or in place on desktop. Save name, Save profile and Save password move into those sheets, so the page has no filled button.</li>
+    <li><b>Merge.</b> Appearance and Language become one group, Theme and language. Theme is a segmented control, so a change takes one tap. Each row keeps where MediWise saves the choice, as one short line.</li>
+    <li><b>Merge.</b> "Download my data" and "Download all values (CSV)" are two rows of one group, at one button size.</li>
+    <li><b>Remove a repeat.</b> The About group loses Terms, Privacy, Refund and Contact, because the footer under it has the same links. It also loses "MediWise is a brand of Codegenix.", because the Brand and Company rows say it.</li>
+    <li><b>Move.</b> Delete account leaves Your data and gets its own quiet group at the end, in the destructive colour, with no fill. The confirm dialog does not change.</li>
+    <li><b>Kept, no change.</b> Identity, Your profile, Report credits with "How to get more credits", Security with the Google link state, the export file links after a download, and the delete dialog.</li>
+  </ul>
+</section>
+</div>
+<script src="shell.js"></script>
+</body>
+</html>

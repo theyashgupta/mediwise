@@ -14,6 +14,7 @@ function offerInstall(outcome: "accepted" | "dismissed") {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   localStorage.clear();
   sessionStorage.clear();
   vi.useRealTimers();
@@ -92,3 +93,11 @@ test("an iPhone and an iPad with a Mac user agent count as iOS, a Mac and Androi
   expect(isIos("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0)).toBe(false);
   expect(isIos("Mozilla/5.0 (Linux; Android 15; Pixel 9)", 5)).toBe(false);
 });
+
+test.each([android, iphone])(
+  "native mode suppresses the install offer on visit two for %o",
+  (state) => {
+    vi.stubEnv("MODE", "native");
+    expect(installOffer(state)).toBeUndefined();
+  },
+);

@@ -1,10 +1,10 @@
 import type { ReportLinkKind } from "@mediwise/shared";
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
+import { visitDate } from "../../db/fragments.js";
 import { profiles, reportLinks, reports } from "../../db/schema.js";
 import { cipherForReport } from "../../db/user-keys.js";
-
-const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
 
 const linkColumns = {
   id: reportLinks.id,
@@ -15,7 +15,6 @@ const linkColumns = {
   state: reportLinks.state,
 };
 
-/** Loads an owned report with its visit date, so two reports can be put in date order. */
 export async function findOwnedReport(ownerUserId: string, id: string) {
   const [row] = await db
     .select({
@@ -31,7 +30,6 @@ export async function findOwnedReport(ownerUserId: string, id: string) {
   return row;
 }
 
-/** Lists the profile's other done reports whose visit date is within `days` of a date, either side. */
 export async function listNearReports(
   profileId: string,
   reportId: string,
@@ -51,7 +49,6 @@ export async function listNearReports(
     );
 }
 
-/** Lists the profile's other done reports from the day of a date to `days` after it. */
 export async function listReportsAfter(
   profileId: string,
   reportId: string,
@@ -71,7 +68,6 @@ export async function listReportsAfter(
     );
 }
 
-/** Lists the visit dates of the profile's done reports. */
 export async function listVisitDates(profileId: string) {
   const rows = await db
     .selectDistinct({ date: visitDate })
@@ -82,33 +78,47 @@ export async function listVisitDates(profileId: string) {
 
 /** Writes the links the detector found as confirmed, so the user only acts to undo one. */
 export async function insertDetectedLinks(
+  ownerUserId: string,
   rows: { earlierReportId: string; laterReportId: string; kind: ReportLinkKind }[],
 ) {
   if (rows.length === 0) return;
-  await db
-    .insert(reportLinks)
-    .values(
-      rows.map((row) => ({ ...row, createdBy: "detector" as const, state: "confirmed" as const })),
-    )
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
+    await tx
+      .insert(reportLinks)
+      .values(
+        rows.map((row) => ({
+          ...row,
+          createdBy: "detector" as const,
+          state: "confirmed" as const,
+        })),
+      )
+      .onConflictDoNothing();
+  });
 }
 
 /** Writes a link the user made, and turns a proposed or dismissed row of the same pair into a confirmed one. */
-export async function upsertUserLink(row: {
-  earlierReportId: string;
-  laterReportId: string;
-  kind: ReportLinkKind;
-}) {
-  const [link] = await db
-    .insert(reportLinks)
-    .values({ ...row, createdBy: "user", state: "confirmed" })
-    .onConflictDoUpdate({
-      target: [reportLinks.earlierReportId, reportLinks.laterReportId],
-      set: { kind: row.kind, createdBy: "user", state: "confirmed" },
-    })
-    .returning(linkColumns);
-  if (!link) throw new Error("upsert into report_links returned no row");
-  return link;
+export async function upsertUserLink(
+  ownerUserId: string,
+  row: {
+    earlierReportId: string;
+    laterReportId: string;
+    kind: ReportLinkKind;
+  },
+) {
+  return db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
+    const [link] = await tx
+      .insert(reportLinks)
+      .values({ ...row, createdBy: "user", state: "confirmed" })
+      .onConflictDoUpdate({
+        target: [reportLinks.earlierReportId, reportLinks.laterReportId],
+        set: { kind: row.kind, createdBy: "user", state: "confirmed" },
+      })
+      .returning(linkColumns);
+    if (!link) throw new Error("upsert into report_links returned no row");
+    return link;
+  });
 }
 
 export async function updateLinkState(
@@ -129,7 +139,6 @@ export async function updateLinkState(
   return link;
 }
 
-/** Lists the links of a report that are not dismissed, with the date, lab and title of the other report. */
 export async function listLinks(reportId: string) {
   const links = await db
     .select(linkColumns)
@@ -164,7 +173,6 @@ export async function listLinks(reportId: string) {
   });
 }
 
-/** Lists every link of a profile that is not dismissed, as report id pairs. */
 export async function listProfileLinks(profileId: string) {
   return db
     .select({

@@ -1,0 +1,33 @@
+{
+  "name": "@mediwise/mobile",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "bundle": "vite build && cp -R ../web/dist-native/. www",
+    "sync": "cap sync",
+    "android:debug": "cd android && ./gradlew assembleDebug",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/keyboard": "9.0.0",
+    "@capacitor/splash-screen": "9.0.3",
+    "@capacitor/status-bar": "9.0.3",
+    "@capgo/capacitor-share-target": "9.0.0",
+    "@mediwise/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "@mediwise/config": "workspace:*",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  }
+}

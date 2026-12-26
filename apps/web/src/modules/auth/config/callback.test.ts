@@ -3,14 +3,32 @@ import { readCallback, safeNext } from "./callback";
 
 const origin = "https://mediwise.pages.dev";
 
-test("a target on this site keeps its path, search and hash", () => {
-  expect(safeNext("/reports/r1?tab=all#ldl", origin)).toBe("/reports/r1?tab=all#ldl");
-});
-
-test("a missing target or a target on another site falls back to the dashboard", () => {
-  expect(safeNext(undefined, origin)).toBe("/");
-  expect(safeNext("https://evil.example.com/x", origin)).toBe("/");
-  expect(safeNext("//evil.example.com/x", origin)).toBe("/");
+test.each([
+  ["//host", "/"],
+  ["/\\host", "/"],
+  ["/.//host", "/"],
+  ["/..//host", "/"],
+  ["/%2e//host", "/"],
+  ["/a/..//host", "/"],
+  ["/./\\host", "/"],
+  ["/%2F%2Fhost", "/%2F%2Fhost"],
+  ["%2F%2Fhost", "/%2F%2Fhost"],
+  ["/%5Chost", "/%5Chost"],
+  ["https://evil.example.com/x", "/"],
+  ["//evil.example.com/x", "/"],
+  [origin + "/reports", "/reports"],
+  ["http://[", "/"],
+  ["", "/"],
+  [null, "/"],
+  [undefined, "/"],
+  ["/reports/r1?tab=all#ldl", "/reports/r1?tab=all#ldl"],
+  ["/a//b", "/a//b"],
+  ["/x?u=//host", "/x?u=//host"],
+])("safeNext keeps %j on this site as %s", (input, expected) => {
+  const output = safeNext(input, origin);
+  expect(output).toMatch(/^\/(?!\/)/);
+  expect(new URL(output, origin).origin).toBe(origin);
+  expect(output).toBe(expected);
 });
 
 test("a callback with a code and a target returns the target and no error", () => {

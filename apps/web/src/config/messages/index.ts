@@ -1,18 +1,19 @@
 import { en } from "./en";
-import { hi } from "./hi";
 import type { Locale } from "./locales";
 
 export type Messages = typeof en;
 
-export const messages: Record<Locale, Messages> = { en, hi };
+let hindi: Messages | undefined;
 
-export {
-  defaultLocale,
-  formatCount,
-  intlTag,
-  isLocale,
-  localeNames,
-  locales,
-  type Locale,
-} from "./locales";
-export { plural } from "./plural";
+export const messages: Record<Locale, Messages> = {
+  en,
+  get hi() {
+    return hindi ?? en;
+  },
+};
+
+export async function loadHindi() {
+  hindi ??= (await import("./hi")).hi;
+}
+
+export { defaultLocale, intlTag, isLocale, localeNames, locales, type Locale } from "./locales";

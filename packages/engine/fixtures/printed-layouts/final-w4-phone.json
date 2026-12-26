@@ -1,0 +1,46 @@
+{
+  "note": "W4. Neither day nor month order is established.",
+  "pages": [
+    [
+      "Example Lab",
+      "PH 24567",
+      "",
+      "Collected : 05/04/2025",
+      "",
+      "Test                      Result                    Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": true,
+  "labName": "Example Lab",
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Spurious month-first clue",
+      "collectedAt": "2025-05-04"
+    },
+    {
+      "class": "dates",
+      "target": "collectedAt",
+      "why": "Unproven day-first order",
+      "collectedAt": "2025-04-05"
+    }
+  ]
+}

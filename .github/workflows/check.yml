@@ -1,16 +1,31 @@
 name: check
 
 on:
+  # A branch gets its run from pull_request, so a push starts a run only on main.
+  # The web deploy workflow calls this workflow for a main push that touches these paths.
   push:
+    branches: [main]
+    paths-ignore:
+      - apps/web/**
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-web.yml
   pull_request:
   # The deploy workflows call this one, so a deploy runs only after the unit and e2e jobs pass.
   workflow_call:
+
+# A new commit on a pull request cancels the run of the commit before it. Each main commit keeps its run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7.1.0
         with:
@@ -19,17 +34,18 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install --yes poppler-utils
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      # Builds web and landing, and fails when a chunk grows over 10% against scripts/bundle-size.json.
+      # Builds web only, and fails when a chunk grows over 10% against scripts/bundle-size.json.
       - run: pnpm size
 
   e2e:
-    needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       SUPABASE_CLI_VERSION: 2.120.0
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7.1.0
         with:
@@ -48,7 +64,18 @@ jobs:
       - run: echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       # The suite never calls Claude: the API runs with CLAUDE_STUB=true and no ANTHROPIC_API_KEY.
-      - run: supabase start --workdir apps/e2e
+      - name: Start Supabase
+        run: |
+          for attempt in 1 2 3 4; do
+            if supabase start --workdir apps/e2e; then
+              break
+            fi
+            if [[ "$attempt" == 4 ]]; then
+              exit 1
+            fi
+            supabase stop --workdir apps/e2e --no-backup || true
+            sleep 30
+          done
       # Prints the coverage summary of every package and fails when one drops below its threshold.
       # The api coverage runs the unit and db tests together, the db tests in their own database on this Supabase.
       - run: pnpm coverage
@@ -63,11 +90,31 @@ jobs:
             apps/e2e/test-results
           retention-days: 14
 
-  # Lighthouse budgets and INP on production builds. A job of its own, so the e2e job stays under 10 minutes.
-  perf:
-    needs: check
+  # The perf job runs on a pull request only when the change can move a Lighthouse number.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -z "$BASE" ]] || ! git diff --quiet "$BASE"...HEAD -- apps/web apps/api apps/e2e packages pnpm-lock.yaml .github/workflows/check.yml; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Lighthouse budgets and INP on production builds. A separate job lets these checks run alongside e2e.
+  perf:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       SUPABASE_CLI_VERSION: 2.120.0
     steps:
@@ -89,7 +136,18 @@ jobs:
       - run: echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       # The API runs with CLAUDE_STUB=true and no ANTHROPIC_API_KEY, as in the e2e job.
-      - run: supabase start --workdir apps/e2e
+      - name: Start Supabase
+        run: |
+          for attempt in 1 2 3 4; do
+            if supabase start --workdir apps/e2e; then
+              break
+            fi
+            if [[ "$attempt" == 4 ]]; then
+              exit 1
+            fi
+            supabase stop --workdir apps/e2e --no-backup || true
+            sleep 30
+          done
       - run: pnpm --filter @mediwise/e2e exec playwright install --with-deps chromium
       - run: pnpm perf
       # Always, so a passing run still carries the Lighthouse reports for the next tuning pass.

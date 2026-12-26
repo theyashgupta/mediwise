@@ -1,12 +1,13 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LanguageSelect } from "@/common/components/language-select";
 import { useT } from "@/common/hooks/use-locale";
+import { isIosApp } from "@/common/platform/native";
 import { AuthCard } from "../components/auth-card";
 import { CredentialsForm } from "../components/credentials-form";
 import { GoogleButton } from "../components/google-button";
 import { safeNext } from "../config/callback";
 import { authErrorMessage } from "../config/messages";
-import { useGoogleSignIn, useSignIn } from "../hooks/use-auth";
+import { useForgotPasswordLink, useGoogleSignIn, useSignIn } from "../hooks/use-auth";
 
 export function LoginContainer() {
   const t = useT();
@@ -14,13 +15,13 @@ export function LoginContainer() {
   const next = safeNext(search.next, window.location.origin);
   const signIn = useSignIn();
   const google = useGoogleSignIn(next);
+  const onForgotPassword = useForgotPasswordLink();
   const navigate = useNavigate();
 
   return (
     <>
       <AuthCard
         title={t.auth.login.title}
-        description={t.auth.login.description}
         footer={
           <p>
             {t.auth.login.noAccount}{" "}
@@ -33,15 +34,18 @@ export function LoginContainer() {
           </p>
         }
       >
-        <GoogleButton
-          pending={google.isPending}
-          error={
-            google.error?.message ?? (search.error && authErrorMessage({ code: search.error }))
-          }
-          onClick={() => google.mutate()}
-        />
+        {!isIosApp() && (
+          <GoogleButton
+            pending={google.isPending}
+            error={
+              google.error?.message ?? (search.error && authErrorMessage({ code: search.error }))
+            }
+            onClick={() => google.mutate()}
+          />
+        )}
         <CredentialsForm
           mode="sign-in"
+          onForgotPassword={onForgotPassword}
           error={signIn.error?.message}
           onSubmit={(values) => signIn.mutateAsync(values).then(() => navigate({ href: next }))}
         />

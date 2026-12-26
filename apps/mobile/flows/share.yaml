@@ -1,0 +1,7 @@
+appId: me.theyashgupta.mediwise.test
+---
+- startRecording: share
+- assertVisible: 'sample-2025\.pdf'
+- assertVisible: ".*from another app.*"
+- takeScreenshot: share
+- stopRecording

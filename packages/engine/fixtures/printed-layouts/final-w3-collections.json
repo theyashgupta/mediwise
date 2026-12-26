@@ -1,0 +1,44 @@
+{
+  "note": "W3. Only the February 2025 collection is current.",
+  "pages": [
+    [
+      "Test                Collected           Result              Unit                Reference Range",
+      "Haemoglobin         01/02/2024 09:00    10.1                g/dL                12 - 15",
+      "Haemoglobin         03/02/2025 09:10    12.4                g/dL                12 - 15",
+      "MCV                 03/02/2025 09:10    92                  fL                  80 - 100"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Haemoglobin", 12.4, "g/dL", "12 - 15", 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["MCV", 92, "fL", "80 - 100", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Haemoglobin", 10.1, "g/dL", "12 - 15", 1],
+      "why": "Appended historical haemoglobin",
+      "replaces": null
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Haemoglobin", 10.1, "g/dL", "12 - 15", 1],
+      "why": "Replaced current haemoglobin",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

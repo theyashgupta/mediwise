@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { InferResponseType } from "hono/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { formatPlainDate } from "@/common/utils/date";
 import { messages } from "@/config/messages";
 import type { api } from "@/lib/api";
 import { fakeNetwork, never, problem, renderApp, resetApp, selfProfile } from "@/test/render-app";
@@ -54,6 +55,9 @@ const review: YearReview = {
     },
   ],
 };
+
+const riskReading = { value: 9.1, status: "risk" as const, date: "2026-09-20" };
+const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
 
 const reviewPath = (id: string) => `GET /profiles/${id}/year-review`;
 const introPath = (id: string) => `POST /profiles/${id}/year-review/intro`;
@@ -110,8 +114,50 @@ describe.each(["en", "hi"] as const)("year in review in %s", (locale) => {
     const risk = screen.getByRole("region", { name: t.yearReview.risk.title });
     expect(within(risk).getByText(t.yearReview.risk.empty)).toBeTruthy();
 
-    const once = screen.getByRole("region", { name: t.yearReview.once.title });
+    const once = screen.getByRole("region", {
+      name: t.yearReview.once.titleOn(formatPlainDate("2026-09-20", dateOptions)),
+    });
     expect(within(once).getByRole("link", { name: "TSH" })).toBeTruthy();
+  });
+
+  test("with no marker that moved the stats count 0 and no empty section shows, and risk rows carry no badge", async () => {
+    fakeNetwork({
+      "GET /profiles": () => [selfProfile],
+      [reviewPath(selfProfile.id)]: () => ({
+        ...review,
+        moved: [],
+        stillAtRisk: [
+          { ...review.moved[0], from: riskReading, to: riskReading, direction: undefined },
+        ],
+      }),
+    });
+    await renderApp("/year-review", { locale });
+
+    await screen.findByText(introText);
+    expect(screen.queryByRole("region", { name: t.yearReview.moved.title })).toBeNull();
+    expect(screen.getByText(t.yearReview.stats.moved).nextElementSibling?.textContent).toBe("0");
+    const risk = screen.getByRole("region", { name: t.yearReview.risk.title });
+    expect(within(risk).getByRole("link", { name: "Vitamin D" })).toBeTruthy();
+    expect(within(risk).queryByText(t.common.status.risk)).toBeNull();
+  });
+
+  test("measured once rows on different dates keep their own date and the plain title", async () => {
+    const tsh = review.measuredOnce[0]!;
+    fakeNetwork({
+      "GET /profiles": () => [selfProfile],
+      [reviewPath(selfProfile.id)]: () => ({
+        ...review,
+        measuredOnce: [
+          tsh,
+          { ...tsh, markerKey: "ferritin", name: "Ferritin", date: "2025-11-02" },
+        ],
+      }),
+    });
+    await renderApp("/year-review", { locale });
+
+    const once = await screen.findByRole("region", { name: t.yearReview.once.title });
+    expect(within(once).getByText(formatPlainDate("2025-11-02", dateOptions))).toBeTruthy();
+    expect(within(once).getByText(formatPlainDate("2026-09-20", dateOptions))).toBeTruthy();
   });
 
   test("a review with no intro shows the numbers, and Write the intro asks for it once", async () => {

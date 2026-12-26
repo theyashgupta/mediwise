@@ -4,7 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { log } from "../middleware/logger.js";
 import { AppError } from "./errors.js";
 
-/** Sends an RFC 9457 problem details response. Every error response in the API goes through here. */
+/** All API errors share the RFC 9457 problem format. */
 export function problem<S extends ContentfulStatusCode>(
   c: Context,
   status: S,
@@ -21,12 +21,7 @@ export function problem<S extends ContentfulStatusCode>(
   );
 }
 
-/**
- * Maps a thrown error to a problem response.
- *
- * @remarks
- * Unknown errors are logged and answered with a bare 500 so internals never reach the client.
- */
+/** Log unknown errors internally and return a bare 500 to avoid leaking details. */
 export const handleError: ErrorHandler = (err, c) => {
   if (err instanceof AppError)
     return problem(c, err.status, err.message, undefined, err.extensions);

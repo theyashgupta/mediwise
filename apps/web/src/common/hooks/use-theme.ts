@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { tryStorage } from "@/common/utils/try-storage";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -42,21 +43,15 @@ function applyThemeColor(theme: Theme) {
  * "system" removes `data-theme` so the `prefers-color-scheme` tokens in globals.css take over.
  * `index.html` applies the stored value before first paint with the same storage key.
  */
-export function setTheme(theme: Theme) {
+function setTheme(theme: Theme) {
   current = theme;
-  try {
-    localStorage.setItem(storageKey, theme);
-    // eslint-disable-next-line no-empty
-  } catch {}
+  tryStorage(() => localStorage.setItem(storageKey, theme), undefined);
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
   applyThemeColor(theme);
   listeners.forEach((listener) => listener());
 }
 
-/**
- * Returns the active theme choice and a setter shared by every caller.
- */
 export function useTheme() {
   const theme = useSyncExternalStore(
     (listener) => {

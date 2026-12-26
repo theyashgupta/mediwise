@@ -1,21 +1,15 @@
 import type { TextLocale } from "@mediwise/engine";
 import { createHash, randomBytes } from "node:crypto";
 import { AppError } from "../../common/errors.js";
+import { dayMs } from "../../config/constants.js";
 import { getOwnedProfile } from "../profiles/index.js";
 import { ageOn, getReport, getReportDetail } from "../reports/index.js";
 import { listEarlierValues } from "../trends/index.js";
 import * as repo from "./shares.repo.js";
 
-const dayMs = 24 * 60 * 60 * 1000;
-
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/**
- * Makes a link to a done report's export and returns its token, which is never stored or shown again.
- *
- * @remarks
- * The token is 32 random bytes in base64url, so it fits a URL with no escaping and cannot be guessed.
- */
+/** Show 32 random bytes as base64url once to keep links unguessable and URL-safe without storing credentials. */
 export async function createShare(userId: string, reportId: string, days: number) {
   const report = await getReport(userId, reportId);
   if (report.status !== "done") {
@@ -42,12 +36,7 @@ export async function endShare(userId: string, reportId: string, shareId: string
   }
 }
 
-/**
- * Loads the export behind an open link and records the open.
- *
- * @remarks
- * The person is only a first name and an age, and file names are replaced, because a name in either could identify the patient.
- */
+/** Limit identity to first name and age and replace filenames that could identify patients. */
 export async function getSharedExport(token: string, locale: TextLocale = "en") {
   const share = await repo.findOpenShare(hashToken(token));
   if (!share) throw new AppError(404, "This link has ended");
@@ -72,6 +61,7 @@ export async function getSharedExport(token: string, locale: TextLocale = "en") 
         labName: header.labName,
         collectedAt: header.collectedAt,
         reportedAt: header.reportedAt,
+        markerCount: header.markerCount,
       },
       labs: report.labs,
       note: report.note,

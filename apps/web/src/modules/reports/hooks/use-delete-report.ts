@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deleteReport } from "../api/delete-report";
+import { deleteReport } from "../api";
 
 /**
- * Deletes a report and refreshes every report query except the deleted one.
+ * Deletes a report and refreshes the credit balance and remaining report queries.
  *
  * @remarks
  * Refetching the deleted report would flash a 404 before the page navigates away.
@@ -13,10 +13,13 @@ export function useDeleteReport() {
     mutationFn: deleteReport,
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: ["reports", id], exact: true });
-      return queryClient.invalidateQueries({
-        queryKey: ["reports"],
-        predicate: (query) => query.queryKey[1] !== id,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["reports"],
+          predicate: (query) => query.queryKey[1] !== id,
+        }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]);
     },
   });
 }

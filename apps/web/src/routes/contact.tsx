@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PolicyContainer } from "@/modules/payments";
+import { ContactContainer } from "@/modules/payments";
 
 export const Route = createFileRoute("/contact")({
-  component: () => <PolicyContainer page="contact" />,
+  component: ContactContainer,
 });

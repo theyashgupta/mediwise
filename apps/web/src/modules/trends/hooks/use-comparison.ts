@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { getComparison } from "../api/get-comparison";
-import { getEarlierValues } from "../api/get-earlier-values";
+import { getComparison, getEarlierValues } from "../api";
+import type { ComparisonQuery } from "../types";
 
-export function useComparison(query: { a?: string; b?: string; profileId?: string }) {
+export function useComparison(query: ComparisonQuery) {
   return useQuery({
     queryKey: ["trends", "compare", query],
     queryFn: () => getComparison(query),

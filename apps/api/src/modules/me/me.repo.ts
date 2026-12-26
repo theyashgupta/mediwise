@@ -1,6 +1,8 @@
 import type { AssistantAnswer, Narrative } from "@mediwise/shared";
 import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockUserCredits } from "../../db/deleted-accounts.js";
+import { isSelfOf } from "../../db/fragments.js";
 import {
   assistantQuestions,
   type CachedSentences,
@@ -26,9 +28,6 @@ const ownedReportIds = (ownerUserId: string) =>
     .from(reports)
     .where(inArray(reports.profileId, ownedProfileIds(ownerUserId)));
 
-const isSelfOf = (ownerUserId: string) =>
-  and(eq(profiles.ownerUserId, ownerUserId), eq(profiles.isSelf, true));
-
 export async function findSelfName(ownerUserId: string) {
   const [row] = await db
     .select({ name: profiles.name })
@@ -45,14 +44,6 @@ export async function updateSelfName(ownerUserId: string, name: string) {
     .where(isSelfOf(ownerUserId))
     .returning({ name: profiles.name });
   return row && cipher.decrypt(row.name);
-}
-
-export async function listStoragePathsByOwner(ownerUserId: string) {
-  const rows = await db
-    .select({ storagePath: reportFiles.storagePath })
-    .from(reportFiles)
-    .where(inArray(reportFiles.reportId, ownedReportIds(ownerUserId)));
-  return rows.map((row) => row.storagePath);
 }
 
 export async function listFilesByOwner(ownerUserId: string) {
@@ -72,26 +63,25 @@ export async function listFilesByOwner(ownerUserId: string) {
 }
 
 /**
- * Deletes the owner's jobs and profiles, and writes one deletion log row with the counts.
+ * Count files before cascading profile deletion.
  *
  * @remarks
- * Reports, files, markers and follow-ups go with their profile through `on delete cascade`; jobs have no foreign key.
- * Jobs also match by report id, because an API older than migration 0031 queues a job with no user id.
- * Assistant questions stay with their text wiped, because their token counts are this month's Claude spend.
+ * Match pre-0031 jobs by report because they lack user IDs. Preserve question usage for monthly spend while
+ * wiping text.
  */
-export async function deleteAllByOwner(
-  ownerUserId: string,
-  log: { userIdHash: string; files: number },
-) {
+export async function deleteAllByOwner(ownerUserId: string, log: { userIdHash: string }) {
   await db.transaction(async (tx) => {
-    const [profileCount] = await tx
-      .select({ total: count() })
+    await lockUserCredits(tx, ownerUserId);
+    const ownedProfiles = await tx
+      .select({ id: profiles.id })
       .from(profiles)
-      .where(eq(profiles.ownerUserId, ownerUserId));
+      .where(eq(profiles.ownerUserId, ownerUserId))
+      .for("update");
     const owned = await tx
       .select({ id: reports.id })
       .from(reports)
-      .where(inArray(reports.profileId, ownedProfileIds(ownerUserId)));
+      .where(inArray(reports.profileId, ownedProfileIds(ownerUserId)))
+      .for("update");
     const ids = owned.map((row) => row.id);
     const [questionCount] = await tx
       .select({ total: count() })
@@ -109,6 +99,9 @@ export async function deleteAllByOwner(
           ids.length > 0 ? inArray(sql`${jobs.payload}->>'reportId'`, ids) : undefined,
         ),
       );
+    const files = await tx
+      .delete(reportFiles)
+      .where(inArray(reportFiles.reportId, ownedReportIds(ownerUserId)));
     await tx.delete(profiles).where(eq(profiles.ownerUserId, ownerUserId));
     await tx.delete(consentRecords).where(eq(consentRecords.userId, ownerUserId));
     await tx
@@ -120,9 +113,9 @@ export async function deleteAllByOwner(
       userIdHash: log.userIdHash,
       scope: "account",
       counts: {
-        profiles: profileCount?.total ?? 0,
+        profiles: ownedProfiles.length,
         reports: ids.length,
-        files: log.files,
+        files: files.count,
         questions: questionCount?.total ?? 0,
         consents: consentCount?.total ?? 0,
       },

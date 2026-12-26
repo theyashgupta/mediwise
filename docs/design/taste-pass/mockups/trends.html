@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trends, before and after (MEDI-203)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="frames.css">
+<style>
+  .sec { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .sec-head { display: flex; align-items: baseline; gap: 8px; }
+  .sec-head h2 { font: 500 20px/28px var(--font-sans); }
+  .sec-head .link { margin-left: auto; }
+  .lead { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+  .lead > span { display: grid; gap: 4px; flex: 1; min-width: 0; }
+  .mrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; color: inherit; text-decoration: none; }
+  .mrow .name { font-weight: 500; }
+  .mrow .meta { font-size: 13px; line-height: 20px; color: var(--muted-foreground); }
+  .mrow .txt { flex: 1; min-width: 0; }
+  .mrow.link { color: var(--primary); }
+  .spark + .val { min-width: 104px; }
+  .val { margin-left: auto; text-align: right; display: grid; justify-items: end; gap: 2px; }
+  .val b { font: 500 15px/20px var(--font-mono); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .val b small, .num small { font-size: 12px; color: var(--muted-foreground); font-weight: 400; }
+  .spark { flex: none; overflow: visible; }
+  .spark polyline { fill: none; stroke: var(--muted-foreground); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.7; }
+  .spark line { stroke: var(--primary); stroke-width: 2; stroke-linecap: round; }
+  .drow { display: grid; grid-template-columns: 220px 1fr auto auto 16px; align-items: center; gap: 16px; padding: 0 16px; min-height: 48px; color: inherit; text-decoration: none; }
+  .drow .name { font-weight: 500; }
+  .drow .meta { font-size: 13px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 150px 200px 16px; align-items: center; gap: 16px; padding: 0 16px; min-height: 48px; color: inherit; text-decoration: none; }
+  .trow .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trow .num { font: 500 14px/20px var(--font-mono); text-align: right; white-space: nowrap; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .trow .chg { font: 400 13px/20px var(--font-mono); color: var(--muted-foreground); text-align: right; white-space: nowrap; }
+  .trow.head { min-height: 36px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+  .trow.head span:nth-child(n+4) { text-align: right; }
+  .chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  .chip { flex: none; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: var(--r-control); font-size: 14px; color: var(--muted-foreground); white-space: nowrap; }
+  .chip.on { background: var(--secondary); color: var(--foreground); font-weight: 500; }
+  .sheet-demo { width: 390px; padding: 24px 0 0; border-radius: 16px; overflow: hidden; }
+  .sheet { background: var(--card); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 8px 16px 24px; display: grid; gap: 20px; }
+  .sheet .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto; }
+  .sheet h3 { font: 500 17px/26px var(--font-sans); }
+  .sheet .grp { display: grid; gap: 8px; }
+  .sheet .grp > span:first-child { font-size: 14px; font-weight: 500; }
+  .sheet .wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+  .sheet .chip { border: 1px solid var(--border); }
+  .sheet .chip.on { border-color: transparent; }
+  .seg { display: flex; gap: 4px; padding: 4px; background: var(--muted); border-radius: 12px; }
+  .seg span { flex: 1; height: 32px; display: grid; place-items: center; border-radius: 9px; font-size: 14px; color: var(--muted-foreground); }
+  .seg span.on { background: var(--card); color: var(--foreground); font-weight: 500; box-shadow: 0 0 0 1px var(--border); }
+</style>
+</head>
+<body>
+<div class="page" data-screen="trends" data-path="/trends" data-nav="trends" data-title="Trends">
+<header>
+  <h1>Trends</h1>
+  <p>Before: 16,285 px on a phone, 84 trend rows open at once, 21 filter chips in four rows, and "Ask your doctor before you act on this." on every row. After: which values are moving, and which way. Keep an eye on shows 3 rows, the full list shows 10, and every filter and sort is behind one button. Data is the demo account (made-up profile Arjun Mehta).</p>
+</header>
+
+<template id="phone">
+  <div class="lead">
+    <span>
+      <h1 class="display">Trends</h1>
+      <span class="sm muted">84 markers, 2 reports</span>
+    </span>
+    <a class="btn outline sm">{{compare}}Compare reports</a>
+  </div>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Keep an eye on</h2><span class="mono sm muted">14</span></div>
+    <div class="card rows">
+      <a class="mrow"><span class="txt"><span class="name">Urine albumin</span><br><span class="meta">Worsening, up 27 since 9 Mar 2024</span></span><span class="val"><b>273 <small>mg/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Homocysteine</span><br><span class="meta">Worsening, up 0.7 since 9 Mar 2024</span></span><span class="val"><b>24.9 <small>µmol/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Potassium</span><br><span class="meta">Down 0.1 since 9 Mar 2024</span></span><span class="val"><b>5.8 <small>mmol/L</small></b><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span></span></a>
+      <a class="mrow link" style="min-height:48px">Show all 14<span style="margin-left:auto">{{right}}</span></a>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:32px">
+    <div class="sec-head"><h2>All markers</h2><span class="mono sm muted">84</span></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <a class="btn outline sm">{{filter}}Filter</a>
+      <span class="sm muted">Biggest change first</span>
+    </div>
+    <div class="card rows">
+      <a class="mrow"><span class="txt"><span class="name">Albumin</span><br><span class="meta">Stable, down 20%</span></span><svg class="spark" width="56" height="24"><polyline points="2,7 50,19"/><line x1="50" y1="14" x2="50" y2="24"/></svg><span class="val"><b><i class="dot optimal"></i>4 <small>g/dL</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Urine pH</span><br><span class="meta">Stable, down 16.7%</span></span><svg class="spark" width="56" height="24"><polyline points="2,7 50,19"/><line x1="50" y1="14" x2="50" y2="24"/></svg><span class="val"><b><i class="dot optimal"></i>5 <small>pH</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Absolute eosinophil count</span><br><span class="meta">Stable, up 14.3%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot optimal"></i>0.16 <small>10^3/µL</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Blood urea nitrogen</span><br><span class="meta">Stable, up 14.3%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot optimal"></i>8 <small>mg/dL</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Albumin to globulin ratio</span><br><span class="meta">Stable, up 11.8%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot optimal"></i>1.9</b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Eosinophils</span><br><span class="meta">Stable, down 11.5%</span></span><svg class="spark" width="56" height="24"><polyline points="2,7 50,19"/><line x1="50" y1="14" x2="50" y2="24"/></svg><span class="val"><b><i class="dot optimal"></i>2.3 <small>%</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Urine albumin</span><br><span class="meta">Worsening, up 11%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot risk"></i>273 <small>mg/L</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Gamma-glutamyl transferase</span><br><span class="meta">Stable, up 10.5%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot optimal"></i>21 <small>U/L</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">Total iron binding capacity</span><br><span class="meta">Stable, up 10.4%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot optimal"></i>405 <small>µg/dL</small></b></span></a>
+      <a class="mrow"><span class="txt"><span class="name">High-sensitivity CRP</span><br><span class="meta">Worsening, up 10.3%</span></span><svg class="spark" width="56" height="24"><polyline points="2,19 50,7"/><line x1="50" y1="2" x2="50" y2="12"/></svg><span class="val"><b><i class="dot watch"></i>1.28 <small>mg/L</small></b></span></a>
+      <a class="mrow link" style="min-height:48px">Show all 84<span style="margin-left:auto">{{right}}</span></a>
+    </div>
+  </section>
+</template>
+
+<template id="desk">
+  <div class="lead" style="margin-bottom:32px">
+    <span>
+      <h1 class="display">Trends</h1>
+      <span class="muted">84 markers, 9 Mar 2024 to 29 Mar 2025</span>
+    </span>
+    <a class="btn outline">{{compare}}Compare reports</a>
+  </div>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Keep an eye on</h2><span class="mono sm muted">14</span><a class="link">Show all 14</a></div>
+    <div class="card rows">
+      <a class="drow"><span class="name">Urine albumin</span><span class="meta">Worsening, up 27 since 9 Mar 2024</span><span class="val"><b>273 <small>mg/L</small></b></span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="muted">{{right}}</span></a>
+      <a class="drow"><span class="name">Homocysteine</span><span class="meta">Worsening, up 0.7 since 9 Mar 2024</span><span class="val"><b>24.9 <small>µmol/L</small></b></span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="muted">{{right}}</span></a>
+      <a class="drow"><span class="name">Potassium</span><span class="meta">Down 0.1 since 9 Mar 2024</span><span class="val"><b>5.8 <small>mmol/L</small></b></span><span class="badge risk"><i class="dot risk" style="width:6px;height:6px"></i>Risk</span><span class="muted">{{right}}</span></a>
+    </div>
+  </section>
+
+  <section class="sec" style="margin-top:40px">
+    <div class="sec-head"><h2>All markers</h2><span class="mono sm muted">84</span><span class="sm muted" style="margin-left:auto">Biggest change first</span></div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <div class="chips" style="flex:1;min-width:0">
+        <span class="chip on">All</span><span class="chip">Blood sugar</span><span class="chip">Cholesterol and lipids</span><span class="chip">Heart</span><span class="chip">Inflammation</span><span class="chip">Liver</span><span class="chip">Kidney</span><span class="chip">Thyroid</span><span class="chip">Vitamins</span><span class="chip">Iron</span><span class="chip">Blood count</span><span class="chip">Electrolytes</span><span class="chip">Bone and minerals</span><span class="chip">Uric acid</span><span class="chip">Hormones</span><span class="chip">Urine</span><span class="chip">Other</span>
+      </div>
+      <a class="btn outline sm">{{filter}}Sort and filter</a>
+    </div>
+    <div class="card rows">
+      <div class="trow head"><span>Marker</span><span>Direction</span><span>Trend</span><span>Latest</span><span>Last change</span><span></span></div>
+      <a class="trow"><span class="name">Albumin</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,8 90,22"/><line x1="90" y1="17" x2="90" y2="27"/></svg><span class="num"><i class="dot optimal"></i>4 <small>g/dL</small></span><span class="chg">-1 g/dL (-20%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Urine pH</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,8 90,22"/><line x1="90" y1="17" x2="90" y2="27"/></svg><span class="num"><i class="dot optimal"></i>5 <small>pH</small></span><span class="chg">-1 pH (-16.7%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Absolute eosinophil count</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot optimal"></i>0.16 <small>10^3/µL</small></span><span class="chg">+0.02 10^3/µL (+14.3%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Blood urea nitrogen</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot optimal"></i>8 <small>mg/dL</small></span><span class="chg">+1 mg/dL (+14.3%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Albumin to globulin ratio</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot optimal"></i>1.9</span><span class="chg">+0.2 (+11.8%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Eosinophils</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,8 90,22"/><line x1="90" y1="17" x2="90" y2="27"/></svg><span class="num"><i class="dot optimal"></i>2.3 <small>%</small></span><span class="chg">-0.3 % (-11.5%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Urine albumin</span><span class="sm muted">Worsening</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot risk"></i>273 <small>mg/L</small></span><span class="chg">+27 mg/L (+11%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Gamma-glutamyl transferase</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot optimal"></i>21 <small>U/L</small></span><span class="chg">+2 U/L (+10.5%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">Total iron binding capacity</span><span class="sm muted">Stable</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot optimal"></i>405 <small>µg/dL</small></span><span class="chg">+38.2 µg/dL (+10.4%)</span><span class="muted">{{right}}</span></a>
+      <a class="trow"><span class="name">High-sensitivity CRP</span><span class="sm muted">Worsening</span><svg class="spark" width="96" height="28"><polyline points="2,22 90,8"/><line x1="90" y1="3" x2="90" y2="13"/></svg><span class="num"><i class="dot watch"></i>1.28 <small>mg/L</small></span><span class="chg">+0.12 mg/L (+10.3%)</span><span class="muted">{{right}}</span></a>
+      <a class="mrow link" style="min-height:48px">Show all 84<span style="margin-left:auto">{{right}}</span></a>
+    </div>
+  </section>
+</template>
+
+<section id="notes" class="pair">
+  <h2>What changed and why</h2>
+  <ul class="note" style="display:grid;gap:6px;padding-left:20px">
+    <li><b>Title.</b> The description "How each marker changes from one report to the next." becomes one fact line: 84 markers and 2 reports on a phone, 84 markers and the dates 9 Mar 2024 to 29 Mar 2025 on desktop. Compare reports stays next to the title.</li>
+    <li><b>Move behind a tap.</b> Keep an eye on shows 3 rows, then "Show all 14". Its description moves to the full list. The count stays in the title.</li>
+    <li><b>Remove a repeat.</b> Each Keep an eye on row showed status three times (a side bar, a Worsening pill, a Risk badge). Now the badge only, and "Worsening" is quiet text with the change, as on Home.</li>
+    <li><b>Move behind a tap.</b> On a phone the 17 category chips, the 2 sorts, the 3 directions and the 3 statuses go into one Filter sheet (choice C6 A, shown below). On desktop the categories are one scrolling row, and sort, direction and status open from "Sort and filter" (choice C6 B). The active sort shows as quiet text.</li>
+    <li><b>Move behind a tap.</b> The list shows the first 10 of 84 rows, then "Show all 84". The order is the same, biggest change first.</li>
+    <li><b>Remove a repeat.</b> Every row had a suggestion line that ended with "Ask your doctor before you act on this.", 84 times. The suggestion moves to the trend page, one tap away, where it already shows. The footer keeps the disclaimer once.</li>
+    <li><b>One status signal per row.</b> A row showed a direction pill, a status dot on the sparkline and the change in red or green. Now the status dot sits by the value, and the direction is quiet text. The sparkline uses one neutral stroke and a short teal tick on the last point, the signature.</li>
+    <li><b>Kept, no change.</b> The empty states (no trends yet, no shared markers, no trend matches these filters with Clear filters) and the link from every row to its trend page.</li>
+  </ul>
+  <div style="display:grid;gap:8px;margin-top:8px">
+    <span class="sm" style="color:#68625e">Phone filter sheet, opened from Filter</span>
+    <div class="app sheet-demo" data-app>
+      <div class="sheet">
+        <span class="grab"></span>
+        <h3>Filter</h3>
+        <div class="grp"><span>Sort by</span><div class="seg"><span class="on">Biggest change</span><span>Name</span></div></div>
+        <div class="grp"><span>Category</span><div class="wrap">
+          <span class="chip on">All</span><span class="chip">Blood sugar</span><span class="chip">Cholesterol and lipids</span><span class="chip">Heart</span><span class="chip">Inflammation</span><span class="chip">Liver</span><span class="chip">Kidney</span><span class="chip">Thyroid</span><span class="chip">Vitamins</span><span class="chip">Iron</span><span class="chip">Blood count</span><span class="chip">Electrolytes</span><span class="chip">Bone and minerals</span><span class="chip">Uric acid</span><span class="chip">Hormones</span><span class="chip">Urine</span><span class="chip">Other</span>
+        </div></div>
+        <div class="grp"><span>Direction</span><div class="wrap"><span class="chip">Worsening</span><span class="chip">Improving</span><span class="chip">Stable</span></div></div>
+        <div class="grp"><span>Status</span><div class="wrap"><span class="chip">Risk</span><span class="chip">Watch</span><span class="chip">Optimal</span></div></div>
+        <div style="display:flex;gap:8px"><a class="btn ghost">Clear filters</a><a class="btn primary" style="flex:1;justify-content:center">Show 84 markers</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+<script src="shell.js"></script>
+</body>
+</html>

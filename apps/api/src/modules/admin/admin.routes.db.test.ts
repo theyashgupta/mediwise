@@ -1,10 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
 import { env } from "../../config/env.js";
 import { db } from "../../db/client.js";
+import { lockUserCredits, type Tx } from "../../db/deleted-accounts.js";
 import {
   assistantQuestions,
   creditsLedger,
@@ -12,8 +13,9 @@ import {
   paymentOrders,
   profiles,
   reports,
+  userKeys,
 } from "../../db/schema.js";
-import { cipherFor } from "../../db/user-keys.js";
+import { cipherFor, forgetUserKey } from "../../db/user-keys.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { giveConsents } from "../consents/index.js";
 import { adminRoutes } from "./admin.routes.js";
@@ -36,12 +38,7 @@ let duplicateId = "";
 
 type History = Awaited<ReturnType<typeof getCreditHistory>>;
 
-/**
- * Empties the tables the admin page reads over every user.
- *
- * @remarks
- * The history counts every user, so rows of other db test files would change its numbers. Files run one at a time.
- */
+/** Serial test files share global history counts, so clear other files' rows first. */
 async function emptyTables() {
   await db.execute(
     sql`truncate ${jobs}, ${assistantQuestions}, ${creditsLedger}, ${paymentOrders}, ${profiles} cascade`,
@@ -232,4 +229,111 @@ test("the admin retry reads a failed report of another user again", async () => 
     .from(jobs)
     .where(sql`${jobs.payload}->>'reportId' = ${duplicateId}`);
   expect(queued.map((job) => job.status)).toEqual(["queued"]);
+});
+
+async function abandonedRead() {
+  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerUserId, userB));
+  const reportId = randomUUID();
+  await db.insert(reports).values({
+    id: reportId,
+    profileId: profile!.id,
+    sourceKind: "pdf",
+    status: "processing",
+  });
+  const job = { kind: "process_report", userId: userB, payload: { reportId } };
+  await db.insert(jobs).values({ ...job, status: "failed", createdAt: new Date("2026-01-01") });
+  await db.insert(creditsLedger).values({ userId: userB, reportId, delta: -1, reason: "upload" });
+  const release = (user = admin) =>
+    app.request(`/admin/reports/${reportId}/release`, { method: "POST", ...user });
+  const state = async () => {
+    const [report] = await db.select().from(reports).where(eq(reports.id, reportId));
+    const ledger = await db
+      .select()
+      .from(creditsLedger)
+      .where(eq(creditsLedger.reportId, reportId));
+    return { status: report?.status, deltas: ledger.map((row) => row.delta).sort() };
+  };
+  return { reportId, job, release, state };
+}
+
+test("only the admin can release a held credit and a second release returns 404", async () => {
+  const { release, state } = await abandonedRead();
+  expect((await release({ headers: { "x-user": userB } })).status).toBe(404);
+  expect(await state()).toEqual({ status: "processing", deltas: [-1] });
+  expect((await release()).status).toBe(204);
+  expect((await release()).status).toBe(404);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});
+
+test("release marks a refunded read failed without another credit", async () => {
+  const { reportId, release, state } = await abandonedRead();
+  await db.insert(creditsLedger).values({ userId: userB, reportId, delta: 1, reason: "refund" });
+  expect((await release()).status).toBe(204);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});
+
+test("release returns the credit even when the report key is unavailable", async () => {
+  const { release, state } = await abandonedRead();
+  const [key] = await db.select().from(userKeys).where(eq(userKeys.userId, userB));
+  if (!key) throw new Error("Missing test key");
+  forgetUserKey(userB);
+  try {
+    await db
+      .update(userKeys)
+      .set({ wrappedKey: "unavailable.test" })
+      .where(eq(userKeys.id, key.id));
+    expect((await release()).status).toBe(500);
+    expect(await state()).toEqual({ status: "processing", deltas: [-1, 1] });
+  } finally {
+    await db.update(userKeys).set({ wrappedKey: key.wrappedKey }).where(eq(userKeys.id, key.id));
+  }
+  expect((await release()).status).toBe(204);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});
+
+test.each(["queued", "running"] as const)("a newer %s job prevents release", async (status) => {
+  const { job, release, state } = await abandonedRead();
+  await db.insert(jobs).values({ ...job, status });
+  expect((await release()).status).toBe(404);
+  expect(await state()).toEqual({ status: "processing", deltas: [-1] });
+});
+
+function waitForReleases(tx: Tx, count: number) {
+  return vi.waitFor(async () => {
+    const waiting = await tx.execute(sql`
+      select pid from pg_locks where not granted and locktype = 'advisory'
+      and pg_backend_pid() = any(pg_blocking_pids(pid))
+    `);
+    expect(waiting).toHaveLength(count);
+  });
+}
+
+test("two simultaneous releases return the held credit once", async () => {
+  const { release, state } = await abandonedRead();
+  let responses: Promise<Response[]> | undefined;
+  await db.transaction(async (tx) => {
+    await lockUserCredits(tx, userB);
+    responses = Promise.all([release(), release()]);
+    await waitForReleases(tx, 2);
+  });
+  expect((await responses)?.map((r) => r.status).sort()).toEqual([204, 404]);
+  expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
+});
+
+test("a release waiting behind a refund and retry leaves the new debit and job alone", async () => {
+  const { reportId, job, release, state } = await abandonedRead();
+  let response: Promise<Response> | undefined;
+  await db.transaction(async (tx) => {
+    await lockUserCredits(tx, userB);
+    response = Promise.resolve(release());
+    await waitForReleases(tx, 1);
+    await tx.insert(creditsLedger).values([
+      { userId: userB, reportId, delta: 1, reason: "refund" },
+      { userId: userB, reportId, delta: -1, reason: "upload" },
+    ]);
+    await tx.update(reports).set({ status: "queued" }).where(eq(reports.id, reportId));
+    await tx.insert(jobs).values(job);
+  });
+  expect((await response)?.status).toBe(404);
+  expect(await state()).toEqual({ status: "queued", deltas: [-1, -1, 1] });
 });

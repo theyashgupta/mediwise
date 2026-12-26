@@ -1,0 +1,28 @@
+{
+  "note": "T-a. The value column contains patient measurements.",
+  "pages": [
+    [
+      "Parameter                 Your Value                Units                     Usual Limits",
+      "Calcium                   9.2                       mg/dL                     8.5 - 10.5",
+      "Albumin                   4.2                       g/dL                      3.5 - 5.2"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", "8.5 - 10.5", 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", "3.5 - 5.2", 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

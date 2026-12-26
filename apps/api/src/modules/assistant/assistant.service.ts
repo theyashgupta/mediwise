@@ -11,7 +11,8 @@ import { getOwnedProfile } from "../profiles/index.js";
 import { ageOn } from "../reports/index.js";
 import { isOverBudget, stepCostCents } from "../spend/index.js";
 import { type AssistantContext, buildContext, nameOf, type Snapshot } from "./assistant.context.js";
-import { assertQuestionLeft, type QuestionCounts, questionsLeftOf } from "../credits/index.js";
+import type { QuestionCounts } from "../../db/fragments.js";
+import { assertQuestionLeft, questionsLeftOf } from "../credits/index.js";
 import {
   dailyCapCopy,
   minuteLimitCopy,
@@ -40,7 +41,6 @@ const askedAt = new Map<string, number[]>();
 
 type StoredQuestion = Awaited<ReturnType<typeof repo.insertQuestion>>;
 
-/** Turns a stored question into the item the chat shows, with the fixed copy of its refusal kind. */
 function toItem({ answer, refusalKind, flaggedAt, ...row }: StoredQuestion) {
   return {
     ...row,
@@ -58,12 +58,10 @@ function byId<Row extends { id: string }>(rows: Row[]) {
 }
 
 /**
- * Gives every cite of the items the name, lab and date its chip shows.
+ * Hide labels for deleted or foreign citations to prevent disclosure.
  *
  * @remarks
- * A cite whose report or episode the owner no longer has comes back `deleted` with no labels, so a deleted report or
- * another account's report never shows a name. A cited row that a later read replaced falls back to its report title.
- * A pattern its report does not hold loses its target, so the chip never links to a fold the page does not show.
+ * Fall back to report titles for replaced rows and drop missing pattern targets to avoid broken links.
  */
 async function withChips(userId: string, items: ReturnType<typeof toItem>[]) {
   const cites = items.flatMap(({ sentences }) => sentences.flatMap(({ cites }) => cites));
@@ -167,12 +165,7 @@ export function askText(
   ].join("\n");
 }
 
-/**
- * Turns the stored date of birth into an age in whole years on `today`, and drops the date.
- *
- * @remarks
- * The date of birth is encrypted at rest, so age can no longer come out of SQL. Only the age reaches the prompt.
- */
+/** Only age reaches the prompt because the encrypted birth date must stay private. */
 export function withAge({ person, ...rest }: repo.StoredSnapshot, today: string): Snapshot {
   const { dateOfBirth, ...known } = person;
   return {
@@ -181,12 +174,7 @@ export function withAge({ person, ...rest }: repo.StoredSnapshot, today: string)
   };
 }
 
-/**
- * Asks Claude for a cited answer and checks it, with one retry that lists the problems.
- *
- * @remarks
- * The profile block carries a cache breakpoint, so a follow-up question within 5 minutes reads it from the cache.
- */
+/** Cache the profile for five-minute follow-ups and retry validation once with feedback. */
 export async function writeAnswer(
   context: AssistantContext,
   ask: string,
@@ -225,13 +213,7 @@ function toAnswer(input: AnswerInput, context: AssistantContext): AssistantAnswe
   };
 }
 
-/**
- * Stores one question, and logs only the database error code when the insert fails.
- *
- * @remarks
- * A Drizzle error message carries the query parameters, which are the question and the answer, so it never reaches the
- * shared error handler.
- */
+/** Log only the database code because Drizzle includes private questions and answers in errors. */
 async function store(
   row: Parameters<typeof repo.insertQuestion>[0],
   canCharge?: Parameters<typeof repo.insertQuestion>[1],
@@ -239,13 +221,15 @@ async function store(
   try {
     return await repo.insertQuestion(row, canCharge);
   } catch (error) {
+    const deleted = error instanceof AppError && error.status === 401;
     const code = (error as { cause?: { code?: string } }).cause?.code ?? "unknown";
-    if (code === "23503" && row.focusReportId) {
+    if (!deleted && code === "23503" && row.focusReportId) {
       return store({ ...row, focusReportId: null }, canCharge);
     }
-    log.error(`assistant insert failed code=${code}`);
-    if (code === "23503") {
+    if (!deleted) log.error(`assistant insert failed code=${code}`);
+    if (deleted || code === "23503") {
       await repo.insertClearedQuestion(row).catch(() => log.error("assistant usage insert failed"));
+      if (deleted) throw error;
       throw new AppError(404, "We could not find this profile");
     }
     throw new AppError(500, "We could not save this question. Try again.");
@@ -264,13 +248,7 @@ function logQuestion(
   );
 }
 
-/**
- * Returns the user's questions of the last minute.
- *
- * @remarks
- * ponytail: counts live in this process like `reportCreateLimit`, move them to Postgres if the API runs more than one
- * instance.
- */
+/** ponytail: Counts live in this process, so move them to Postgres before running multiple API instances. */
 function recentAsks(userId: string) {
   return (askedAt.get(userId) ?? []).filter((at) => at > Date.now() - minuteMs);
 }
@@ -287,13 +265,7 @@ function releaseAsk(userId: string, at: number) {
   if (index >= 0) asks.splice(index, 1);
 }
 
-/**
- * Refuses a question that is over a cap or has no quota left, before any Claude call.
- *
- * @remarks
- * The minute slot is taken before the awaited checks, so a parallel burst cannot pass the limit. A refused question
- * gives the slot back, so a 402 retried 7 times never turns into a 429.
- */
+/** Reserve before awaiting to block concurrent bursts and release refusals so repeated 402s never become 429s. */
 async function assertCanAsk(userId: string) {
   if (recentAsks(userId).length >= questionsPerMinute) throw new AppError(429, minuteLimitCopy);
   const at = recordAsk(userId);
@@ -309,11 +281,7 @@ async function assertCanAsk(userId: string) {
   }
 }
 
-/**
- * Charges a stored answer only when it cites a fact and the account still has a question left.
- *
- * @returns undefined for a free answer, so the row is stored without the credit lock.
- */
+/** Free answers skip the locked quota recount by returning undefined. */
 function chargeRule(answer: AssistantAnswer, refusalKind: AssistantRefusalKind | null) {
   const cited = answer.sentences.some(({ cites }) => cites.length > 0);
   if (!cited || refusalKind === "fallback") return undefined;
@@ -321,11 +289,10 @@ function chargeRule(answer: AssistantAnswer, refusalKind: AssistantRefusalKind |
 }
 
 /**
- * Answers one question about one profile and stores it in the chat.
+ * Gate before the focus check, caps and quota, so an emergency always gets its copy.
  *
  * @remarks
- * The gate runs before the focus report check, the caps and the quota, so an emergency always gets its copy. A gated
- * question still counts toward the per-minute limit and the daily cap.
+ * A gated question still counts toward the per-minute limit and daily cap.
  */
 export async function askQuestion(userId: string, profileId: string, body: AskQuestionInput) {
   const started = Date.now();
@@ -423,7 +390,7 @@ export async function clearQuestions(userId: string, profileId: string) {
   await repo.clearQuestions(userId, profileId);
 }
 
-/** Marks one answer as wrong. Only the time is kept, never a reason. */
+/** Keep only the flag time to avoid collecting reasons. */
 export async function flagQuestion(userId: string, id: string) {
   const row = await repo.flagQuestion(userId, id);
   if (!row) throw new AppError(404, "We could not find this question");
@@ -434,13 +401,7 @@ export function isReviewRequired() {
   return env.ASSISTANT_ENABLED && env.ASSISTANT_REVIEW;
 }
 
-/**
- * Loads the sampled questions of one UTC day with their chips and the stored values their value cites name.
- *
- * @remarks
- * Each item is resolved as its own owner, so a cite never shows a row of another account. The owner id stays here and
- * never reaches the item.
- */
+/** Resolve citations as each owner to isolate accounts and omit owner IDs from review items. */
 export async function loadReviewDay(
   day: string,
   sampled: (row: { id: string; refusalKind: string | null; flagged: boolean }) => boolean,

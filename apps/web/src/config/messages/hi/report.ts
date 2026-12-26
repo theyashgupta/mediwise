@@ -19,7 +19,6 @@ export const report: Messages["report"] = {
   readAgain: "फिर से पढ़ें",
   sections: {
     nav: review("रिपोर्ट के हिस्से"),
-    goTo: review("यहाँ जाएँ"),
     markers: "मार्कर",
     followUps: "अगले कदम",
     unmeasured: review("नहीं मापे गए"),
@@ -39,6 +38,9 @@ export const report: Messages["report"] = {
       review(
         `${panel}, ${formatCount("hi", core)} में से ${formatCount("hi", measured)} मुख्य मार्कर`,
       ),
+    verdictHint: review(
+      "यह वाक्य सिर्फ़ आपके स्कोर के वे मार्कर गिनता है जिनकी कैलिब्रेटेड रेंज है। रिपोर्ट का नाम सभी मार्कर गिनता है।",
+    ),
     capped: (measured: number, core: number) =>
       review(
         `हमने स्कोर की ऊपरी सीमा तय की। इस रिपोर्ट में ${formatCount("hi", core)} में से ${formatCount("hi", measured)} मुख्य मार्कर हैं।`,
@@ -134,7 +136,6 @@ export const report: Messages["report"] = {
   },
   moveFirst: {
     title: review("पहले इन पर काम करें"),
-    description: review("इन मार्कर पर पहले काम करें, इसी क्रम में।"),
     more: (count: number) => review(`${formatCount("hi", count)} और`),
   },
   narrative: {

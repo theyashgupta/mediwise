@@ -1,5 +1,6 @@
 import type { Source } from "../catalog/index.js";
 import { sources } from "../catalog/sources.js";
+import { negation } from "./negation.js";
 
 const {
   andreotti2020,
@@ -49,7 +50,6 @@ export const studyAlertRules: AlertRule[] = [
   },
 ];
 
-const negation = /\b(no|not|without|negative for|absence of|free of|nil)\b/i;
 const clauseBreak = /\b(?:but|however|although|though)\b|[;:]/i;
 const size = /(\d+(?:\.\d+)?(?:\s*[x×*]\s*\d+(?:\.\d+)?)*)\s*(mm|cm)\b/gi;
 

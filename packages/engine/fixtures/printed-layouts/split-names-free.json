@@ -1,0 +1,258 @@
+{
+  "note": "Keep the measured fraction or specimen. Omit the assay method. W10. The explanatory line supports both the printed name and the name with the equation.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "52, Example Enclave, Delhi, India",
+      "",
+      " Sample ID : SD25-841            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 43 Y / F",
+      " Collected: 27.02.2025 07:45     Reported: 27.02.2025 16:20",
+      "",
+      "Vitamin Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Vitamin B12               414            200 - 900                  pg/mL",
+      " Folate                    12             4 - 20                     ng/mL",
+      " 25 Hydroxy Vitamin D      39             30 - 100                   ng/mL",
+      "",
+      "Lipid Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Total Cholesterol         173            < 200                      mg/dL",
+      " HDL Cholesterol           51             > 40                       mg/dL",
+      " LDL Cholesterol           102            < 130                      mg/dL",
+      " Triglycerides             112            < 150                      mg/dL",
+      " Apo A1                    133            100 - 180                  mg/dL",
+      " Apo B                     85             60 - 120                   mg/dL",
+      "",
+      "Liver Function Test",
+      " Test                      Result         Reference Range            Unit",
+      " AST                       24             0 - 40                     U/L",
+      " ALT                       29             0 - 40                     U/L",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                              Continued on next page",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 2"
+    ],
+    [
+      "Sunrise Diagnostics",
+      "52, Example Enclave, Delhi, India",
+      "",
+      " Sample ID : SD25-841            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 43 Y / F",
+      " Collected: 27.02.2025 07:45     Reported: 27.02.2025 16:20",
+      "",
+      "Liver Function Test",
+      " Test                    Result       Units            Reference Range",
+      " GGT                     23           U/L              8 - 61",
+      " Alkaline Phosphatase    83           U/L              40 - 129",
+      " Total Protein           7.2          g/dL             6.4 - 8.3",
+      "",
+      "Kidney Function Test",
+      " Test                    Result       Units            Reference Range",
+      " Sodium                  137          mmol/L           135 - 145",
+      " Chloride                101          mmol/L           98 - 107",
+      "",
+      "Special Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      " Free",
+      "",
+      " T4                              1.4              ng/dL",
+      "",
+      " Total",
+      " Testosterone                    420              ng/dL",
+      "",
+      " 1,25 Dihydroxy",
+      " Vitamin D                       39               pg/mL",
+      "",
+      "Hormones",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      " Free",
+      " T3                              3.4              pg/mL",
+      "",
+      " Total",
+      " T4                              8.2              µg/dL",
+      "",
+      " Bioavailable",
+      " Testosterone                    162              ng/dL",
+      "",
+      "Iron Studies",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " Iron                             94             µg/dL             50 - 170          Ferrozine",
+      " TIBC                             320            µg/dL             250 - 450         Ferrozine",
+      " Transferrin                      256            mg/dL             200 - 360         Turbidimetry",
+      " Ferritin                         70             ng/mL             15 - 150          CLIA",
+      "",
+      "",
+      "Renal Function",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " eGFR                            92               mL/min/1.73m2      > 60",
+      "",
+      "eGFR is calculated with the CKD-EPI 2021 equation.",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 2 of 2"
+    ]
+  ],
+  "collectedAt": "2025-02-27",
+  "reportedAt": "2025-02-27",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    {
+      "row": ["Vitamin B12", 414, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 12, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 39, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 173, "mg/dL", "< 200", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 51, "mg/dL", "> 40", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 102, "mg/dL", "< 130", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 112, "mg/dL", "< 150", 1],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    { "row": ["Apo A1", 133, "mg/dL", "100 - 180", 1], "panel": "Lipid Profile", "class": "plain" },
+    { "row": ["Apo B", 85, "mg/dL", "60 - 120", 1], "panel": "Lipid Profile", "class": "plain" },
+    { "row": ["AST", 24, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 29, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 23, "U/L", "8 - 61", 2], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 83, "U/L", "40 - 129", 2],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Protein", 7.2, "g/dL", "6.4 - 8.3", 2],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Sodium", 137, "mmol/L", "135 - 145", 2],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Chloride", 101, "mmol/L", "98 - 107", 2],
+      "panel": "Kidney Function Test",
+      "class": "plain"
+    },
+    {
+      "row": ["Free T4", 1.4, "ng/dL", null, 2],
+      "panel": "Special Chemistry",
+      "class": "split-names"
+    },
+    {
+      "row": ["Total Testosterone", 420, "ng/dL", null, 2],
+      "panel": "Special Chemistry",
+      "class": "split-names"
+    },
+    {
+      "row": ["1,25 Dihydroxy Vitamin D", 39, "pg/mL", null, 2],
+      "panel": "Special Chemistry",
+      "class": "split-names"
+    },
+    { "row": ["Free T3", 3.4, "pg/mL", null, 2], "panel": "Hormones", "class": "split-names" },
+    { "row": ["Total T4", 8.2, "µg/dL", null, 2], "panel": "Hormones", "class": "split-names" },
+    {
+      "row": ["Bioavailable Testosterone", 162, "ng/dL", null, 2],
+      "panel": "Hormones",
+      "class": "split-names"
+    },
+    { "row": ["Iron", 94, "µg/dL", "50 - 170", 2], "panel": "Iron Studies", "class": "plain" },
+    { "row": ["TIBC", 320, "µg/dL", "250 - 450", 2], "panel": "Iron Studies", "class": "plain" },
+    {
+      "row": ["Transferrin", 256, "mg/dL", "200 - 360", 2],
+      "panel": "Iron Studies",
+      "class": "plain"
+    },
+    { "row": ["Ferritin", 70, "ng/mL", "15 - 150", 2], "panel": "Iron Studies", "class": "plain" },
+    {
+      "class": "split-names",
+      "panel": "Renal Function",
+      "row": ["eGFR", 92, "mL/min/1.73m2", "> 60", 2]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["T4", 1.4, "ng/dL", null, 2],
+      "why": "Qualifier lost from Free T4",
+      "replaces": 16
+    },
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["Testosterone", 420, "ng/dL", null, 2],
+      "why": "Qualifier lost from Total Testosterone",
+      "replaces": 17
+    },
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["Vitamin D", 39, "pg/mL", null, 2],
+      "why": "Qualifier lost from 1,25 Dihydroxy Vitamin D",
+      "replaces": 18
+    },
+    {
+      "row": ["T3", 3.4, "pg/mL", null, 2],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Free omitted from T3",
+      "replaces": 19
+    },
+    {
+      "row": ["T4", 8.2, "µg/dL", null, 2],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Total omitted from T4",
+      "replaces": 20
+    },
+    {
+      "row": ["Testosterone", 162, "ng/dL", null, 2],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Bioavailable omitted from Testosterone",
+      "replaces": 21
+    },
+    {
+      "class": "split-names",
+      "panel": "Renal Function",
+      "row": ["eGFR (MDRD)", 92, "mL/min/1.73m2", "> 60", 2],
+      "why": "Wrong filtration equation",
+      "replaces": 26
+    }
+  ],
+  "wrongReads": []
+}

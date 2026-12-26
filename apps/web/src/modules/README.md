@@ -1,3 +1,7 @@
-# modules
+# Web modules
 
-One folder per feature with `components/`, `containers/`, `hooks/`, `api/`, `config/`, `types.ts` and `index.ts`. Other code imports a module only through its `index.ts`; copy `health/` to start a new one.
+Use one folder per feature.
+Copy the pattern from [year-review](year-review/).
+
+See the [web module rules](../../../../.claude/rules/web-modules.md) for each layer and its gates.
+Use the [frontend skill](../../../../.claude/skills/frontend-standard/SKILL.md) to add a module.

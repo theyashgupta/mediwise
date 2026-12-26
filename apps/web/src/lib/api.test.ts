@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { api } from "./api";
+import { api, request, send } from "./api";
 
 const auth = vi.hoisted(() => ({
   session: null as { access_token: string } | null,
@@ -15,13 +15,13 @@ vi.mock("@/lib/supabase", () => ({
   },
 }));
 
-function stubFetch(status: number) {
+function stubFetch(status: number, body = "{}") {
   const calls: Headers[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       calls.push(new Headers(init?.headers));
-      return new Response("{}", { status, headers: { "Content-Type": "application/json" } });
+      return new Response(body, { status, headers: { "Content-Type": "application/json" } });
     }),
   );
   return calls;
@@ -59,3 +59,23 @@ test("a 200 answer keeps the user signed in", async () => {
   await api.me.$get();
   expect(auth.signOut).not.toHaveBeenCalled();
 });
+
+test("request returns the JSON body", async () => {
+  stubFetch(200, JSON.stringify({ id: "user-1" }));
+  await expect(request(api.me.$get())).resolves.toEqual({ id: "user-1" });
+});
+
+test("send succeeds without reading the body", async () => {
+  stubFetch(200, "");
+  await expect(send(await api.me.$get())).resolves.toBeUndefined();
+});
+
+for (const read of [request, send]) {
+  test(`${read.name} throws the problem title and detail`, async () => {
+    stubFetch(403, JSON.stringify({ title: "Access denied", detail: "Sign in again" }));
+    await expect(read(api.me.$get())).rejects.toMatchObject({
+      message: "Access denied. Sign in again",
+      status: 403,
+    });
+  });
+}

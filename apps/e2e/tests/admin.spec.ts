@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
 import { adminUserId, apiEnv, apiPort, webEnv } from "../local-env";
+import { runCommand } from "../run-command";
 
 const sample = new URL("../../api/fixtures/golden/sample-2025.pdf", import.meta.url);
 const adminEmail = "arjun.demo@example.com";
@@ -39,7 +39,7 @@ test.describe.configure({ mode: "serial" });
 function sql(query: string) {
   const script =
     'import postgres from "postgres"; const db = postgres(process.env.DATABASE_URL); await db.unsafe(process.argv[1]); await db.end();';
-  execFileSync(
+  runCommand(
     "pnpm",
     ["--filter", "@mediwise/api", "exec", "node", "--input-type=module", "-e", script, query],
     { env: { ...process.env, ...apiEnv }, stdio: ["ignore", "ignore", "pipe"] },
@@ -79,7 +79,7 @@ async function signIn(page: Page, email: string) {
   await page.getByTestId("auth-email").fill(email);
   await page.getByTestId("auth-password").fill(password);
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 }
 
 /**
@@ -122,7 +122,7 @@ test("a user who is not the admin gets not found with a link home on /admin, no 
   await ownerPage.getByTestId("auth-consent-terms").check();
   await ownerPage.getByTestId("auth-consent-health_data").check();
   await ownerPage.getByTestId("auth-submit").click();
-  await expect(ownerPage.getByTestId("user-menu")).toBeVisible();
+  await expect(ownerPage.getByTestId("profile-menu")).toBeVisible();
   ownerToken = await accessToken(ownerEmail);
   ownerId = (JSON.parse(atob(ownerToken.split(".")[1] ?? "")) as { sub: string }).sub;
 
@@ -142,13 +142,13 @@ test("a user who is not the admin gets not found with a link home on /admin, no 
 test("the owner gets the dense history and one failed read with its credit returned", async () => {
   test.setTimeout(150_000);
   const env = { ...process.env, ...apiEnv };
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", ownerEmail], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", ownerEmail], {
     env,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
-  execFileSync("pnpm", ["--filter", "@mediwise/api", "credits:grant", ownerEmail, "1", "e2e"], {
+  runCommand("pnpm", ["--filter", "@mediwise/api", "credits:grant", ownerEmail, "1", "e2e"], {
     env,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
   });
 
   await ownerPage.goto("/reports/upload");
@@ -208,6 +208,10 @@ test("a click on a user id shows only that user's events", async () => {
   const kinds = history.reportCredits.events.map((event) => event.kind);
   expect(kinds).toEqual(expect.arrayContaining(["grant", "upload", "refund"]));
   expect(history.reportCredits.events.every((event) => event.userId === ownerId)).toBe(true);
+  const more = adminPage
+    .getByRole("region", { name: "Report credits" })
+    .getByRole("button", { name: /^Show all/ });
+  if (history.reportCredits.events.length > 10) await more.click();
   await expect(
     adminPage.getByTestId("admin-report-credits-events").locator("tbody tr"),
   ).toHaveCount(history.reportCredits.events.length);

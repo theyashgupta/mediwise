@@ -12,15 +12,15 @@ export const navItems = [
   { to: "/settings", name: "settings", icon: Settings, key: "s" },
 ] as const;
 
-export type NavPath = (typeof navItems)[number]["to"];
+type NavPath = (typeof navItems)[number]["to"];
 
 type AppRouteId = Extract<keyof FileRoutesById, `/_app/${string}`>;
 
-type Page = { name: keyof Messages["shell"]["pages"]; parent?: AppRouteId; upload?: true };
+type Page = { name: keyof Messages["shell"]["pages"]; parent?: AppRouteId };
 
-export const pages: Record<AppRouteId, Page> = {
-  "/_app/": { name: "home", upload: true },
-  "/_app/reports/": { name: "reports", upload: true },
+const pages: Record<AppRouteId, Page> = {
+  "/_app/": { name: "home" },
+  "/_app/reports/": { name: "reports" },
   "/_app/reports/upload": { name: "upload", parent: "/_app/reports/" },
   "/_app/reports/$reportId": { name: "report", parent: "/_app/reports/" },
   "/_app/reports/$reportId_/markers/$markerKey": {
@@ -31,19 +31,15 @@ export const pages: Record<AppRouteId, Page> = {
   "/_app/trends/$markerKey": { name: "trend", parent: "/_app/trends/" },
   "/_app/compare": { name: "compare", parent: "/_app/trends/" },
   "/_app/profiles": { name: "profiles" },
-  "/_app/year-review": { name: "yearReview", parent: "/_app/profiles" },
+  "/_app/year-review": { name: "yearReview", parent: "/_app/" },
   "/_app/episodes/$episodeId": { name: "episode", parent: "/_app/profiles" },
   "/_app/ask": { name: "ask", parent: "/_app/" },
   "/_app/settings": { name: "settings" },
   "/_app/credits": { name: "credits", parent: "/_app/settings" },
   "/_app/dev/kitchen-sink": { name: "kitchenSink" },
-  "/_app/design": { name: "design" },
   "/_app/admin": { name: "admin" },
 };
 
-/**
- * Lists the pages from the top section down to the given page.
- */
 export function pageTrail(routeId: string) {
   const trail: { id: AppRouteId; page: Page }[] = [];
   let id = routeId in pages ? (routeId as AppRouteId) : undefined;
@@ -54,18 +50,12 @@ export function pageTrail(routeId: string) {
   return trail;
 }
 
-/**
- * Fills the `$param` parts of a route path, such as `/reports/$reportId`.
- */
 export function fillPath(path: string, params: Record<string, string | undefined>) {
   return path.replace(/\$(\w+)/g, (_, name: string) => params[name] ?? "");
 }
 
-export type Shortcut =
-  | { action: "go"; to: NavPath }
-  | { action: "wait-for-destination" }
-  | { action: "toggle-sidebar" }
-  | { action: "show-shortcuts" };
+type Shortcut =
+  { action: "go"; to: NavPath } | { action: "wait-for-destination" } | { action: "show-shortcuts" };
 
 /**
  * Maps one key press to a shell shortcut.
@@ -79,14 +69,10 @@ export function resolveShortcut(key: string, afterG: boolean): Shortcut | undefi
     return item && { action: "go", to: item.to };
   }
   if (key === "g" || key === "G") return { action: "wait-for-destination" };
-  if (key === "[") return { action: "toggle-sidebar" };
   if (key === "?") return { action: "show-shortcuts" };
   return undefined;
 }
 
-/**
- * Returns true when a key press belongs to a text field, not to the shell.
- */
 export function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);

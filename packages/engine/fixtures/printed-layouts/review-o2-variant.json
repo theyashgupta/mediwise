@@ -1,0 +1,37 @@
+{
+  "note": "O2. The current cell is blank. The comparison starts two spaces before its label.",
+  "pages": [
+    [
+      "Analyte                   Reading                   Earlier                   Units",
+      "Calcium                   9.2                                                 mg/dL",
+      "Potassium                                         5.2                         mmol/L",
+      "Albumin                   4.2                                                 g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Calcium", 9.2, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Potassium", 5.2, "mmol/L", null, 1],
+      "why": "Earlier as current result",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

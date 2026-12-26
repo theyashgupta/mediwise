@@ -6,7 +6,6 @@ import { contact, policies as loaded, washingtonSectionId } from "./policies";
 
 type Section = { id?: string; heading: string; body: string[] };
 
-/** Splits the policy HTML into one section per h2, with the text of each block below it. */
 function sections(html: string) {
   const blocks = new DOMParser().parseFromString(html, "text/html").body.children;
   const result: Section[] = [];
@@ -151,4 +150,26 @@ test("every policy page shows the company, proprietor, email and phone, and no a
     expect(text, policy.title).not.toMatch(/\[[a-z ]+\]/);
     expect(text, policy.title).not.toMatch(/Address:|GSTIN/);
   }
+});
+
+test("the privacy sections hold the four regional notices under Where you live, word for word", () => {
+  const { html, sections } = loaded.privacy;
+  const where = sections.find((section) => section.title === "Where you live");
+  expect(where?.regions.map((region) => region.title)).toEqual([
+    "India",
+    "EU, EEA and UK",
+    "United States",
+    "All other countries",
+  ]);
+  expect(sections.map((section) => section.title)).not.toContain("India");
+  const join = (list: typeof sections): string =>
+    list.map((s) => `<h2>${s.heading}</h2>${s.body}${join(s.regions)}`).join("");
+  expect(join(sections)).toBe(html);
+});
+
+test("the terms keep every section at the top level", () => {
+  expect(loaded.terms.sections.every((section) => section.regions.length === 0)).toBe(true);
+  expect(loaded.terms.sections.map((section) => section.title)).toEqual(
+    policies.terms.sections.map((section) => section.heading),
+  );
 });

@@ -16,4 +16,4 @@ Acceptance:
 
 - The export of the second full panel in the dense fixture shows earlier values from the first full panel, not blanks.
 - A test covers a marker whose last value is two reports back.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.

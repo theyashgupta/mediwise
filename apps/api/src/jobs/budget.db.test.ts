@@ -7,12 +7,7 @@ import { assistantQuestions, jobs, profiles, reports } from "../db/schema.js";
 import { getSpendSummary, isOverBudget } from "../modules/spend/spend.service.js";
 import { parkIfOverBudget } from "./budget.js";
 
-/**
- * Inserts a finished job whose Claude output costs the given US cents at Sonnet 5.5 prices.
- *
- * @remarks
- * A job with token totals and no usage is priced at Sonnet 5.5, where 1,000 output tokens cost 1 cent.
- */
+/** Jobs without detailed usage default to Sonnet 5.5 at one cent per 1,000 output tokens. */
 async function insertSpend(cents: number) {
   await db.insert(jobs).values({
     kind: "process_report",

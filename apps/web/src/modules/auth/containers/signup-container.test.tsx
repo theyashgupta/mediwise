@@ -2,14 +2,18 @@
 import { policyVersion } from "@mediwise/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { messages } from "@/config/messages";
 import { fakeNetwork, never, renderApp, resetApp } from "@/test/render-app";
 
 const t = messages.en;
 
 beforeEach(resetApp);
-afterEach(resetApp);
+afterEach(() => {
+  delete window.mediwiseNative;
+  vi.unstubAllEnvs();
+  resetApp();
+});
 
 async function fillCredentials() {
   await userEvent.type(await screen.findByTestId("auth-email"), "new@example.com");
@@ -34,7 +38,7 @@ test("both consent boxes start clear, and submit with them clear shows two error
   );
   expect(
     screen.getByLabelText(
-      "I agree MediWise stores my health reports and uses an AI service to read them, as the Privacy policy describes.",
+      "I agree MediWise stores my health reports and sends them to Anthropic's AI to read, as the Privacy policy describes.",
     ),
   ).toBe(health);
 
@@ -138,3 +142,20 @@ test("a sign-up that starts a session stores both consents before it opens Home"
     requests.filter(({ method, path }) => method === "POST" && path === "/me/consents"),
   ).toEqual([{ method: "POST", path: "/me/consents", body: { kinds: ["terms", "health_data"] } }]);
 });
+
+test.each([
+  ["native", "ios", false],
+  ["native", "android", true],
+  ["production", "ios", true],
+] as const)(
+  "signup in %s mode with an %s bridge shows Google = %s",
+  async (mode, platform, visible) => {
+    vi.stubEnv("MODE", mode);
+    window.mediwiseNative = { platform, getAppId: vi.fn(), openBrowser: vi.fn() };
+    fakeNetwork({});
+    await renderApp("/signup", { signedIn: false });
+    await screen.findByTestId("auth-password");
+    const button = screen.queryByRole("button", { name: messages.en.auth.google.continue });
+    expect(Boolean(button)).toBe(visible);
+  },
+);

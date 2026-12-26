@@ -1,0 +1,120 @@
+name: Android debug APK
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/android.yml"
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android.yml"
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check mobile build settings
+        env:
+          VITE_API_URL: ${{ secrets.DEV_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.DEV_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.DEV_VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing DEV_${name}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run sync --filter @mediwise/mobile
+        env:
+          VITE_API_URL: ${{ secrets.DEV_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.DEV_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.DEV_VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_ORIGIN: http://localhost:5173
+          VITE_PAYMENTS_ENABLED: "false"
+          VITE_LANDING_URL: https://mediwise.theyashgupta.me
+          CMS_URL: ${{ vars.CMS_URL }}
+      - name: Build the debug APK
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/android-build.log"
+          if pnpm --filter @mediwise/mobile android:debug 2>&1 | tee "$log"; then
+            exit 0
+          else
+            status=$?
+          fi
+          grep -Eq 'Could not (GET|HEAD)\b' "$log" || exit "$status"
+          sleep 60
+          pnpm --filter @mediwise/mobile android:debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-debug
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  smoke:
+    needs: apk
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-debug
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - id: emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: node apps/mobile/scripts/smoke.mjs app-debug.apk
+      - name: Fail on app crash or process loss
+        if: steps.emulator.outputs.app_failed == 'true'
+        run: exit 1
+      - if: steps.emulator.outcome == 'failure' && steps.emulator.outputs.app_failed != 'true'
+        run: echo "::warning::Retrying Android smoke on a fresh emulator"
+      - if: steps.emulator.outcome == 'failure' && steps.emulator.outputs.app_failed != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: node apps/mobile/scripts/smoke.mjs app-debug.apk

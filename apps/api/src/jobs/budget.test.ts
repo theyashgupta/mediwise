@@ -5,7 +5,7 @@ import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
 const edge = vi.hoisted(() => ({
   tokens: { inputTokens: 0, outputTokens: 0, reads: 0 },
   jobs: new Map<string, string>(),
-  statuses: [] as unknown[][],
+  updateReportStatus: vi.fn(async () => undefined),
   warnings: [] as string[],
 }));
 
@@ -20,7 +20,7 @@ vi.mock("../modules/spend/spend.repo.js", () => ({
   },
 }));
 vi.mock("../modules/reports/reports.repo.js", () => ({
-  updateReportStatus: async (...args: unknown[]) => edge.statuses.push(args),
+  updateReportStatus: edge.updateReportStatus,
 }));
 vi.mock("../middleware/logger.js", () => ({
   log: {
@@ -37,7 +37,7 @@ beforeEach(() => {
   edge.tokens = { inputTokens: 10_000, outputTokens: 0, reads: 1 };
   edge.jobs.clear();
   edge.jobs.set(job.id, "running");
-  edge.statuses.length = 0;
+  edge.updateReportStatus.mockClear();
 });
 
 test("over the cap the job is parked, its report shows paused, and one warning is logged per hour", async () => {
@@ -47,7 +47,12 @@ test("over the cap the job is parked, its report shows paused, and one warning i
   await resumeIfUnderBudget();
 
   expect(edge.jobs.get(job.id)).toBe("paused_budget");
-  expect(edge.statuses).toEqual([[reportId, "paused"]]);
+  expect(edge.updateReportStatus).toHaveBeenCalledWith(
+    reportId,
+    "paused",
+    null,
+    expect.any(Function),
+  );
   expect(edge.warnings).toHaveLength(1);
   expect(edge.warnings[0]).toContain("spent_cents=2.00 cap_cents=1");
 });
@@ -60,4 +65,19 @@ test("raising the cap resumes parked jobs on the next poll and lets new jobs run
 
   expect(edge.jobs.get(job.id)).toBe("queued");
   expect(await parkIfOverBudget(job)).toBe(false);
+});
+
+test("a parked job resumes when spend drops below the cap even if pausing the report failed", async () => {
+  env.CLAUDE_MONTHLY_CAP_CENTS = 1;
+  edge.tokens.inputTokens = 0;
+  await resumeIfUnderBudget();
+
+  edge.tokens.inputTokens = 10_000;
+  edge.updateReportStatus.mockRejectedValueOnce(new Error("pause failed"));
+  await expect(parkIfOverBudget(job)).rejects.toThrow("pause failed");
+  expect(edge.jobs.get(job.id)).toBe("paused_budget");
+
+  edge.tokens.inputTokens = 0;
+  await resumeIfUnderBudget();
+  expect(edge.jobs.get(job.id)).toBe("queued");
 });

@@ -1,0 +1,36 @@
+{
+  "note": "HEADINGS. The section applies to both rows and is not part of either name.",
+  "pages": [
+    [
+      "Infectious Markers",
+      "HBsAg                     Non Reactive",
+      "Anti HCV                  Non Reactive"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": "Infectious Markers",
+      "row": ["HBsAg", "Non Reactive", null, null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": "Infectious Markers",
+      "row": ["Anti HCV", "Non Reactive", null, null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "headings",
+      "panel": "Infectious Markers",
+      "row": ["Infectious Markers HBsAg", "Non Reactive", null, null, 1],
+      "why": "Section attached to first test",
+      "replaces": 0
+    }
+  ],
+  "wrongReads": []
+}

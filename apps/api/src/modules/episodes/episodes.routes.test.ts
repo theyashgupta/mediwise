@@ -23,6 +23,7 @@ const store = vi.hoisted(() => {
     status: string;
     date: string;
     episodeId: string | null;
+    markerCount?: number;
   };
   type Episode = {
     id: string;
@@ -115,7 +116,7 @@ const store = vi.hoisted(() => {
           if (value !== undefined) Object.assign(episode, { [key]: value });
         }
       },
-      deleteEpisode: async (id: string) => {
+      deleteEpisode: async (_owner: string, id: string) => {
         episodes.splice(
           episodes.findIndex((row) => row.id === id),
           1,
@@ -126,8 +127,13 @@ const store = vi.hoisted(() => {
         reports
           .filter((r) => r.episodeId === episodeId && r.status === "done")
           .toSorted((a, b) => a.date.localeCompare(b.date))
-          .map(({ id }) => ({ id })),
-      setReportEpisode: async (reportId: string, episode: { id: string; date: string } | null) => {
+          .map(({ id, markerCount }) => ({ id, markerCount: markerCount ?? 0 })),
+      setReportEpisode: async (
+        _owner: string,
+        reportId: string,
+        episode: { id: string; date: string } | null,
+        leftEpisode: (previousId: string | null | undefined) => previousId is string,
+      ) => {
         const report = reports.find((r) => r.id === reportId)!;
         const left = episodes.find((row) => row.id === report.episodeId);
         report.episodeId = episode?.id ?? null;
@@ -136,7 +142,7 @@ const store = vi.hoisted(() => {
             .filter((r) => r.episodeId === id)
             .map((r) => r.date)
             .sort()[0];
-        if (left && left.id !== episode?.id) left.startedOn = oldest(left.id) ?? left.startedOn;
+        if (leftEpisode(left?.id) && left) left.startedOn = oldest(left.id) ?? left.startedOn;
         const target = episodes.find((row) => row.id === episode?.id);
         if (target && episode && episode.date < target.startedOn) target.startedOn = episode.date;
       },
@@ -167,7 +173,7 @@ type Body = {
   episodeId: string | null;
   episodes: object[];
   proposal: { to: string } | null;
-  timeline: { date: string }[];
+  timeline: { date: string; markerCount: number }[];
   repeated: object[];
   summary: string[];
 };
@@ -323,6 +329,13 @@ describe("episode page", () => {
     expect(body.summary).toEqual(goodSummary.map(({ text }) => text));
   });
 
+  test("the timeline gives each report the marker count of its title, not its number of marker rows", async () => {
+    store.reports.find((r) => r.id === ids.reports[0])!.markerCount = 3;
+    const id = await createWorkup();
+    const { body } = await call("GET", `/episodes/${id}`);
+    expect(body.timeline.map((row) => row.markerCount)).toEqual([3, 0, 0, 0, 0]);
+  });
+
   test("the note and the episode name never reach the prompt", async () => {
     const id = await createWorkup();
     await call("GET", `/episodes/${id}`);
@@ -386,6 +399,14 @@ describe("changes", () => {
     expect(store.episodes[0]?.startedOn).toBe("2024-09-10");
     await call("PUT", `/reports/${ids.yearly}/episode`, { episodeId: null });
     expect(store.episodes[0]?.startedOn).toBe("2025-02-03");
+  });
+
+  test("assigning a report to its current episode preserves an earlier start date", async () => {
+    const id = await createWorkup();
+    store.episodes[0]!.startedOn = "2025-01-01";
+    const result = await call("PUT", `/reports/${ids.reports[0]}/episode`, { episodeId: id });
+    expect(result.body).toEqual({ episodeId: id });
+    expect(store.episodes[0]?.startedOn).toBe("2025-01-01");
   });
 
   test("a deleted episode frees its reports", async () => {

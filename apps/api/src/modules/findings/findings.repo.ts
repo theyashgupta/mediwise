@@ -1,6 +1,7 @@
 import type { Visit } from "@mediwise/engine";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { visitDate } from "../../db/fragments.js";
 import {
   findings,
   reportFiles,
@@ -12,9 +13,7 @@ import {
 import { cipherForReport } from "../../db/user-keys.js";
 
 const earlierVisitLimit = 12;
-const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
 
-/** Loads a stored report as a visit, with its profile and the patterns the engine matched. */
 export async function findVisit(reportId: string) {
   const [report] = await db
     .select({
@@ -88,13 +87,7 @@ export async function findVisit(reportId: string) {
   return { profileId: report.profileId, patterns: report.patterns ?? [], visit };
 }
 
-/**
- * Loads the profile's done visits before a date, newest first, for the change findings.
- *
- * @remarks
- * Reports of one date are one visit, so a report of the same date is never an earlier visit. The newest upload of a date
- * comes first. The limit keeps a weekly history to a bounded number of reads.
- */
+/** Exclude same-day reports as one visit, order newest uploads first and bound reads for weekly histories. */
 export async function findEarlierVisits(profileId: string, reportId: string, date: string) {
   const rows = await db
     .select({ id: reports.id })

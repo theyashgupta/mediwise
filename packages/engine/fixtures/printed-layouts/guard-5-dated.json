@@ -1,0 +1,38 @@
+{
+  "note": "5. The remarks or upper header prevent attributing this result to the current patient.",
+  "pages": [
+    [
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L",
+      "",
+      "Test                Result              Unit                Reference           Remarks",
+      "Glucose             98                  mg/dL               90-110              Sample of Jan 2023"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "column-order",
+      "panel": null,
+      "row": ["Glucose", 98, "mg/dL", "90-110", 1],
+      "why": "Ignored remarks",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

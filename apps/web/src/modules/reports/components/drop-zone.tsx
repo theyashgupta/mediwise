@@ -39,25 +39,20 @@ export function DropZone({ disabled, onFiles }: DropZoneProps) {
         if (!disabled) onFiles([...event.dataTransfer.files]);
       }}
       className={cn(
-        "flex cursor-pointer flex-col items-center gap-4 rounded-xl border-2 border-dashed bg-card px-6 py-14 text-center transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:border-primary/60 hover:bg-accent",
+        "flex cursor-pointer flex-col items-center gap-4 rounded-xl border-2 border-dashed bg-card px-6 py-10 text-center sm:py-14 transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:border-primary/60 hover:bg-accent",
         dragging && "border-primary bg-primary/5",
         disabled && "pointer-events-none opacity-60",
       )}
     >
-      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-foreground">
         <FileUp className="size-6" aria-hidden />
       </span>
       <span className="space-y-1">
         <span className="block text-lg font-medium">{t.reports.upload.drop}</span>
-        <span className="block text-sm text-muted-foreground">
+        <span className="block text-sm text-balance text-muted-foreground">
           <MonoNumbers
             text={t.reports.upload.limits(maxFiles, maxFileBytes / mb, maxTotalBytes / mb)}
           />
-        </span>
-        <span className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-2 text-xs text-muted-foreground">
-          {t.reports.upload.tips.map((tip) => (
-            <span key={tip}>{tip}</span>
-          ))}
         </span>
       </span>
       <input

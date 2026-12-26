@@ -6,13 +6,15 @@ import { EmptyState } from "@/common/components/empty-state";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
 import { Section } from "@/common/components/section";
-import { SourceList } from "@/common/components/source-list";
 import { Button } from "@/common/components/controls/button";
 import { useEntityProfile } from "@/modules/profiles";
-import { FollowUpList, formatReportDate } from "@/modules/reports";
+import { cn } from "@/lib/utils";
+import { formatReportDate } from "@/modules/reports";
 import { MarkerHeader } from "../components/marker-header";
+import { MarkerFollowUps } from "../components/marker-follow-ups";
 import { MarkerKnowledge } from "../components/marker-knowledge";
 import { MarkerNav } from "../components/marker-nav";
+import { MarkerSources } from "../components/marker-sources";
 import { Trajectory } from "../components/trajectory";
 import { WhereYouSit } from "../components/where-you-sit";
 import { statusSentence } from "../config/marker";
@@ -63,25 +65,27 @@ export function MarkerContainer() {
     .filter(Boolean)
     .join(" ");
 
+  const quiet = "lg:border-t lg:pt-6 lg:[&_h2]:text-lg";
+
   return (
     <>
-      <MarkerHeader marker={marker} />
-      <div className="space-y-12">
-        {marker.value !== null && (
-          <Section id="where-you-sit" title={t.markers.page.whereYouSit}>
-            <WhereYouSit
-              value={marker.value}
-              unit={unit}
-              precision={marker.precision}
-              status={marker.status}
-              optimal={marker.calibratedRange}
-              watch={query.data.watchRange}
-              lab={marker.labRange}
-              source={query.data.calibratedSource}
-            />
-          </Section>
-        )}
-        <Section id="trajectory" title={t.markers.page.trajectory}>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-10">
+        <div className="grid gap-8">
+          <MarkerHeader marker={marker} />
+          {marker.value !== null && (
+            <Section id="where-you-sit" title={t.markers.page.whereYouSit}>
+              <WhereYouSit
+                value={marker.value}
+                unit={unit}
+                precision={marker.precision}
+                status={marker.status}
+                optimal={marker.calibratedRange}
+                watch={query.data.watchRange}
+                lab={marker.labRange}
+                calibrated={query.data.calibratedSource !== null}
+              />
+            </Section>
+          )}
           <Trajectory
             points={history.map((point) => ({
               key: point.reportId,
@@ -96,31 +100,48 @@ export function MarkerContainer() {
             precision={marker.precision}
             today={new Date()}
           />
-        </Section>
-        <Section id="meaning" title={t.markers.page.meaning}>
-          <p className="max-w-measure text-lg text-balance">
-            {statusSentence(
-              marker.name,
-              marker.status,
-              marker.deviation,
-              query.data.watchRange !== null,
-            )}
-          </p>
-          {query.data.followUps.length > 0 && <FollowUpList items={query.data.followUps} />}
-        </Section>
-        <Section id="knowledge" title={t.markers.page.knowledge}>
-          <MarkerKnowledge knowledge={query.data.knowledge} />
-        </Section>
-        {showNote && (
-          <Section id="calibration" title={t.markers.page.calibratedFor(calibratedFor)}>
-            <p className="max-w-measure rounded-xl border bg-card p-5 leading-7">
-              {query.data.southAsianNote}
+        </div>
+        <div className="grid gap-8 lg:pt-2">
+          <Section id="meaning" title={t.markers.page.meaning}>
+            <p className="max-w-measure text-balance">
+              {statusSentence(
+                marker.name,
+                marker.status,
+                marker.deviation,
+                query.data.watchRange !== null,
+              )}
             </p>
+            {query.data.followUps.length > 0 && (
+              <MarkerFollowUps items={query.data.followUps} knowledge={query.data.knowledge} />
+            )}
           </Section>
-        )}
-        <Section id="sources" title={t.markers.page.sources}>
-          <SourceList sources={query.data.sources} />
-        </Section>
+          <Section id="knowledge" title={t.markers.page.knowledge} className={quiet}>
+            <MarkerKnowledge knowledge={query.data.knowledge} />
+          </Section>
+          {showNote && (
+            <Section
+              id="calibration"
+              title={t.markers.page.calibratedFor(calibratedFor)}
+              className={quiet}
+            >
+              <p className="max-w-measure text-sm leading-6 text-muted-foreground">
+                {query.data.southAsianNote}
+              </p>
+            </Section>
+          )}
+          <Section
+            id="sources"
+            title={t.markers.page.sources}
+            className={cn(quiet, "[&_h2]:text-lg")}
+          >
+            <MarkerSources
+              sources={query.data.sources}
+              calibratedId={query.data.calibratedSource?.id}
+            />
+          </Section>
+        </div>
+      </div>
+      <div className="mt-8 lg:mt-10">
         <MarkerNav reportId={reportId} previous={query.data.previous} next={query.data.next} />
       </div>
     </>

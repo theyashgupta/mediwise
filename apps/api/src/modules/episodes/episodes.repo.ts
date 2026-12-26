@@ -1,5 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
+import { reportColumns, visitDate } from "../../db/fragments.js";
 import { type CachedSentences, episodes, profiles, reports } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForEpisode, cipherForProfile } from "../../db/user-keys.js";
 
@@ -11,8 +13,6 @@ const openEpisode =
     note: cipher.decrypt(row.note),
   });
 
-const visitDate = sql<string>`coalesce(${reports.collectedAt}, ${reports.createdAt}::date)::text`;
-
 const episodeColumns = {
   id: episodes.id,
   profileId: episodes.profileId,
@@ -22,7 +22,6 @@ const episodeColumns = {
   note: episodes.note,
 };
 
-/** Lists the episodes of a profile, newest first, each with the ids of its reports. */
 export async function listEpisodes(profileId: string) {
   const query = db
     .select({
@@ -44,7 +43,6 @@ export async function listEpisodes(profileId: string) {
   return cipher ? rows.map(openEpisode(cipher)) : [];
 }
 
-/** Lists the done reports of a profile that belong to no episode, with their visit dates. */
 export async function listFreeReports(profileId: string) {
   return db
     .select({ id: reports.id, date: visitDate })
@@ -69,7 +67,6 @@ export async function saveDismissedOn(profileId: string, date: string) {
     .where(eq(profiles.id, profileId));
 }
 
-/** Loads the owned reports among `ids`, with their profile, status and visit date. */
 export async function listOwnedReports(ownerUserId: string, ids: string[]) {
   return db
     .select({
@@ -83,15 +80,19 @@ export async function listOwnedReports(ownerUserId: string, ids: string[]) {
     .where(and(inArray(reports.id, ids), eq(profiles.ownerUserId, ownerUserId)));
 }
 
-/** Writes an episode and points its reports at it in one transaction. */
 export async function insertEpisode(
   row: { profileId: string; name: string; note: string | null; startedOn: string },
   reportIds: string[],
 ) {
-  const cipher = await cipherForProfile(row.profileId);
-  if (!cipher) throw new Error("insert into episodes found no profile");
+  const [profile] = await db
+    .select({ owner: profiles.ownerUserId })
+    .from(profiles)
+    .where(eq(profiles.id, row.profileId));
+  if (!profile) throw new Error("insert into episodes found no profile");
+  const cipher = await cipherFor(profile.owner);
   const values = { ...row, name: cipher.encrypt(row.name), note: cipher.encrypt(row.note) };
   return db.transaction(async (tx) => {
+    await lockActiveAccount(tx, profile.owner);
     const [episode] = await tx.insert(episodes).values(values).returning({ id: episodes.id });
     if (!episode) throw new Error("insert into episodes returned no row");
     await tx.update(reports).set({ episodeId: episode.id }).where(inArray(reports.id, reportIds));
@@ -125,15 +126,18 @@ export async function updateEpisode(
     .where(eq(episodes.id, id));
 }
 
-export async function deleteEpisode(id: string) {
-  await db.delete(episodes).where(eq(episodes.id, id));
+export async function deleteEpisode(ownerUserId: string, id: string) {
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
+    await tx.delete(episodes).where(eq(episodes.id, id));
+  });
 }
 
 /** Lists the ids of an episode's done reports in visit order, reports of one date in upload order. */
 export async function listEpisodeReports(episodeId: string) {
   const [rows, cipher] = await Promise.all([
     db
-      .select({ id: reports.id, title: reports.title })
+      .select({ id: reports.id, title: reports.title, markerCount: reportColumns.markerCount })
       .from(reports)
       .where(and(eq(reports.episodeId, episodeId), eq(reports.status, "done")))
       .orderBy(visitDate, reports.createdAt),
@@ -142,18 +146,15 @@ export async function listEpisodeReports(episodeId: string) {
   return cipher ? rows.map((row) => ({ ...row, title: cipher.decrypt(row.title) })) : [];
 }
 
-/**
- * Points a report at an episode, or at none, and keeps the start of each episode it touches on its oldest report.
- *
- * @remarks
- * The episode a report leaves starts again on its oldest remaining report, never after its end date, so a stray
- * old report attached by mistake does not stretch the episode for good.
- */
+/** Recompute episode starts after a move to undo stray early dates without moving a start past its end. */
 export async function setReportEpisode(
+  ownerUserId: string,
   reportId: string,
   episode: { id: string; date: string } | null,
+  leftEpisode: (previousId: string | null | undefined) => previousId is string,
 ) {
   await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, ownerUserId);
     const [before] = await tx
       .select({ episodeId: reports.episodeId })
       .from(reports)
@@ -163,7 +164,7 @@ export async function setReportEpisode(
       .set({ episodeId: episode?.id ?? null })
       .where(eq(reports.id, reportId));
     const left = before?.episodeId;
-    if (left && left !== episode?.id) {
+    if (leftEpisode(left)) {
       const oldest = sql`coalesce((select min(${visitDate}::date) from ${reports} where ${reports.episodeId} = ${left}), ${episodes.startedOn})`;
       await tx
         .update(episodes)

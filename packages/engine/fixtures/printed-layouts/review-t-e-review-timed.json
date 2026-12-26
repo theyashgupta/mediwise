@@ -1,0 +1,45 @@
+{
+  "note": "T-e. The heading establishes the urine specimen across the blank line.",
+  "pages": [
+    [
+      "24 Hours Urinary Protein",
+      "",
+      "Test                      Result                    Unit",
+      "Protein                   124                       mg/24hr",
+      "Creatinine                1100                      mg/24hr"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "same-marker",
+      "panel": "24 Hours Urinary Protein",
+      "row": ["Protein", 124, "mg/24hr", null, 1]
+    },
+    {
+      "class": "same-marker",
+      "panel": "24 Hours Urinary Protein",
+      "row": ["Creatinine", 1100, "mg/24hr", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Protein", 124, "mg/24hr", null, 1],
+      "why": "Lost specimen for Protein",
+      "replaces": 0
+    },
+    {
+      "class": "same-marker",
+      "panel": null,
+      "row": ["Creatinine", 1100, "mg/24hr", null, 1],
+      "why": "Lost specimen for Creatinine",
+      "replaces": 1
+    }
+  ],
+  "wrongReads": []
+}

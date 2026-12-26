@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+export type { NativeBridge } from "./native-bridge.js";
 export type {
   CalibratedRange,
   Coverage,

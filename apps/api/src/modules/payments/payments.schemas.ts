@@ -5,18 +5,11 @@ const packIds = paymentPacks.map((pack) => pack.id) as [string, ...string[]];
 
 export const createOrderSchema = z.object({ packId: z.enum(packIds) });
 
-export const orderParamsSchema = z.object({ id: z.uuid() });
-
 const cashfreeId = z.union([z.string(), z.number()]).transform(String);
 
 export const cashfreeWebhookTypeSchema = z.object({ type: z.string() });
 
-/**
- * The parts of a Cashfree payment success webhook that MediWise reads.
- *
- * @remarks
- * Ids arrive as numbers in some webhook versions and as strings in others, so both are read as strings.
- */
+/** Cashfree versions alternate between numeric and string IDs. */
 export const cashfreePaymentSuccessSchema = z.object({
   data: z.object({
     order: z.object({ order_id: z.string() }),

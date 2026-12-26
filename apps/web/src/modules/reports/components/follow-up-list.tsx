@@ -22,7 +22,7 @@ export function FollowUpList({ items }: FollowUpListProps) {
                 <Icon className="size-4" aria-hidden />
                 {t.report.followUps.kinds[item.kind]}
               </p>
-              <h3 className="font-semibold">{item.title}</h3>
+              <h4 className="font-semibold">{item.title}</h4>
               <p className="text-sm">{item.why}</p>
               <p className="mt-auto rounded-lg bg-muted px-3 py-2 text-sm">
                 <span className="font-medium">{t.report.followUps.next}</span>

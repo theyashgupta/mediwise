@@ -1,6 +1,7 @@
 import type { ConsentKind } from "@mediwise/shared";
 import { asc, eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount } from "../../db/deleted-accounts.js";
 import { consentRecords } from "../../db/schema.js";
 
 export function listConsentsByUser(userId: string) {
@@ -23,8 +24,11 @@ export async function insertConsents(
   policyVersion: string,
   userAgentHash: string | null,
 ) {
-  await db
-    .insert(consentRecords)
-    .values(kinds.map((kind) => ({ userId, kind, policyVersion, userAgentHash })))
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, userId);
+    await tx
+      .insert(consentRecords)
+      .values(kinds.map((kind) => ({ userId, kind, policyVersion, userAgentHash })))
+      .onConflictDoNothing();
+  });
 }

@@ -113,7 +113,6 @@ async function insertReport(profile: string, value: number, extra: { episodeId?:
   return report!.id;
 }
 
-/** Gives an account question packs in the ledger, with a grant that keeps the balance at `freeCredits`. */
 async function givePacks(owner: string, packs: number, freeCredits = 0) {
   await db.insert(schema.creditsLedger).values([
     { userId: owner, delta: packs + freeCredits, reason: "grant" as const },
@@ -126,7 +125,6 @@ async function givePacks(owner: string, packs: number, freeCredits = 0) {
   ]);
 }
 
-/** Makes an account with one profile and one done report, and the given packs and free credits. */
 async function newAsker(packs: number, freeCredits = 0) {
   const owner = randomUUID();
   const profile = await insertProfile(owner, "Asker");
@@ -135,7 +133,6 @@ async function newAsker(packs: number, freeCredits = 0) {
   return { owner, profile, report };
 }
 
-/** Spends questions with stored charged rows, so a test can start with few left. */
 async function spendQuestions(owner: string, profile: string, count: number, charged = true) {
   await db.insert(schema.assistantQuestions).values(
     Array.from({ length: count }, () => ({

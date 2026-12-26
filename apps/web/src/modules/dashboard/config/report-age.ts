@@ -23,7 +23,6 @@ export function staleAfterDays(typicalGapDays: number | null) {
   return typicalGapDays !== null && typicalGapDays <= frequentGapDays ? 90 : 365;
 }
 
-/** Tells whether a report date is more than the stale limit before today. */
 export function isStale(date: string, typicalGapDays: number | null, today: Date) {
   return daysSince(date, today) > staleAfterDays(typicalGapDays);
 }

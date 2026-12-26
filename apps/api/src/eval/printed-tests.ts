@@ -1,4 +1,4 @@
-export type PrintedTest = { name: string; result: string; panel?: string; page: number };
+type PrintedTest = { name: string; result: string; panel?: string; page: number };
 
 const number = String.raw`(?:[<>]=?\s*)?\d[\d,]*(?:\.\d+)?`;
 const result = new RegExp(
@@ -13,13 +13,7 @@ const methodLine =
 const subHeading = /examination|macroscopy|microscopy|differential|absolute/i;
 const footer = /scan to validate|end of report|correlate|authenticity/i;
 
-/**
- * Finds the printed test rows in pdftotext layout pages: a name, a gap, then a number or a word result.
- *
- * @remarks
- * Offline evaluation only, so it is a heuristic. A heading is a text-only line indented two spaces or less, and it sets the
- * panel. One following line that ends in ")" or starts in lower case is the rest of a wrapped name.
- */
+/** Offline heuristics treat shallow text headings as panels and lowercase or closing-parenthesis continuations as wrapped names. */
 export function printedTests(pages: string[]): PrintedTest[] {
   const tests: PrintedTest[] = [];
   let panel: string | undefined;

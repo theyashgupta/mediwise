@@ -128,11 +128,10 @@ function monthIndex(name: string) {
 }
 
 /**
- * Finds every date a sentence states, in any common form, and takes it out of the text.
+ * A bare month needs a capital and is never "May". A bare year needs a word such as "in" before it.
  *
  * @remarks
- * A bare month counts only when capitalised, and never "May", which is also a hedge word. A bare year counts after a
- * word such as "in" or "since", so a value such as 2000 pg/mL stays a number.
+ * "May" is also a hedge word, and 2000 pg/mL must stay a number.
  */
 function takeDates(text: string) {
   const parts: DatePart[] = [];
@@ -178,13 +177,7 @@ function describeDate({ year, month: monthNumber, day }: DatePart) {
     .join(" ");
 }
 
-/**
- * Splits one text into sentences, with each quoted part held as one token.
- *
- * @remarks
- * A printed study line can hold full stops and many words. The copy rules govern MediWise's own words, so a quote
- * counts as one word and never ends a sentence.
- */
+/** Treat printed quotes as one word so their punctuation and length cannot trigger copy rules. */
 function splitSentences(text: string) {
   const quotes: string[] = [];
   const held = text.replace(quotePattern, (match) => {
@@ -200,18 +193,16 @@ function splitSentences(text: string) {
     }));
 }
 
-/** Lists the sentences a user sees: every sentence of an answer, the facts of a worry or treatment refusal, else none. */
 export function shownSentences(input: AnswerInput) {
   if (input.kind === "answer") return input.sentences;
   return input.refuseKind && refusalsWithFacts.has(input.refuseKind) ? input.sentences : [];
 }
 
 /**
- * Checks one sentence against the facts it cites.
+ * Only a quote of whole printed sentences from a cited study skips the word lists.
  *
  * @remarks
- * Word lists run on the text outside valid quotes. A quote is valid only when it holds whole printed sentences of a
- * cited study, so a cut such as "malignancy" from "No evidence of malignancy" stays under every word list.
+ * A fragment such as "malignancy" from "No evidence of malignancy" reverses the meaning.
  */
 function checkSentence(
   text: string,
@@ -362,12 +353,7 @@ function checkSentence(
   return problems;
 }
 
-/**
- * Lists every reason an answer breaks the copy rules or states something the cited facts do not hold.
- *
- * @remarks
- * A settled study alert counts as current unless the sentence says "settles" or cites the L reference that settles it.
- */
+/** Settled alerts need explicit settlement wording or a resolving L citation to avoid appearing current. */
 export function validateAnswer(
   raw: unknown,
   context: Pick<AssistantContext, "refs" | "settled">,

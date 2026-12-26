@@ -38,7 +38,9 @@ export const trends: Messages["trends"] = {
   },
   list: {
     title: "ट्रेंड",
-    description: "हर मार्कर एक रिपोर्ट से अगली रिपोर्ट तक कैसे बदलता है।",
+    facts: (markers: number, reports: number) =>
+      review(`${formatCount("hi", markers)} मार्कर, ${formatCount("hi", reports)} रिपोर्ट`),
+    all: review("सभी मार्कर"),
     compare: "रिपोर्ट की तुलना करें",
     loadError: "हम आपके ट्रेंड लोड नहीं कर सके।",
     noTrendsTitle: "अभी कोई ट्रेंड नहीं",
@@ -56,18 +58,23 @@ export const trends: Messages["trends"] = {
       "ताज़ा मान में जोखिम या ध्यान दें वाले मार्कर, या पिछले मान से बिगड़े मार्कर।",
     ),
     none: review("कोई मार्कर जोखिम में, ध्यान दें में या पहले से बिगड़ा हुआ नहीं है।"),
-    more: (n: number) => review(`${formatCount("hi", n)} और दिखाएँ`),
     change: (delta: string, date: string) => `${date} से ${delta}`,
+    worsening: (change: string) => review(`बिगड़ रहा है, ${change}`),
   },
   suggestion: review("सुझाव"),
   controls: {
     all: "सभी",
     filter: "कैटेगरी से छाँटें",
+    category: "कैटेगरी",
     direction: review("दिशा"),
     status: "स्थिति",
-    sort: "क्रम",
     sortBy: "इस क्रम में:",
     sorts: { change: "सबसे बड़ा बदलाव", name: "नाम" },
+    sorted: { change: review("सबसे बड़ा बदलाव पहले"), name: review("नाम के क्रम में") },
+    open: review("फ़िल्टर"),
+    openWide: review("क्रम और फ़िल्टर"),
+    active: (n: number) => review(`${formatCount("hi", n)} चालू`),
+    show: (n: number) => review(`${formatCount("hi", n)} मार्कर दिखाएँ`),
   },
   detail: {
     back: "सभी ट्रेंड",
@@ -75,7 +82,7 @@ export const trends: Messages["trends"] = {
     emptyTitle: "इस मार्कर का कोई मान नहीं",
     emptyBody: "इस प्रोफ़ाइल की किसी रिपोर्ट में यह मार्कर नहीं है।",
     values: (n: number, name: string) => `${name} के ${formatCount("hi", n)} मान`,
-    sinceBefore: "पिछली रिपोर्ट के बाद से।",
+    sinceBefore: "पिछली रिपोर्ट के बाद से",
     band: review("आपकी प्रोफ़ाइल के लिए सबसे अच्छी रेंज"),
     labNote: (n: number) =>
       review(

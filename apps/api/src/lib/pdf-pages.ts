@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-/** Builds a new PDF that holds only the given zero-based pages, in order, with poppler's pdfseparate and pdfunite. */
 export async function keepPdfPages(data: Buffer, pageIndexes: number[]) {
   const dir = await mkdtemp(join(tmpdir(), "mediwise-pages-"));
   try {

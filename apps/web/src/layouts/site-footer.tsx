@@ -25,7 +25,7 @@ export function SiteFooter({ centered, className }: SiteFooterProps) {
         <ul
           className={cn(
             "text-sm text-balance text-muted-foreground md:whitespace-nowrap",
-            centered ? "text-center sm:text-xs" : "-mx-1",
+            centered ? "text-center" : "-mx-1",
           )}
         >
           <li className="inline">

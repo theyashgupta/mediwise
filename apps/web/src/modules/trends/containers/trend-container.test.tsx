@@ -38,7 +38,10 @@ function network(self: () => object | Response, member: () => object | Response)
   });
 }
 
-afterEach(resetApp);
+afterEach(() => {
+  resetApp();
+  vi.restoreAllMocks();
+});
 
 test("switching to a profile that has the marker keeps the trend page", async () => {
   network(
@@ -83,4 +86,44 @@ test("after a direct visit with no values, switching away and back to the empty 
   await switchProfile(/Asha Rao/);
 
   await waitFor(() => expect(window.location.pathname).toBe("/trends"));
+});
+
+/** Builds one stored TSH value on `date`. */
+function point(reportId: string, date: string, value: number) {
+  return {
+    reportId,
+    labName: "Made-up Labs",
+    labChange: false,
+    labRange: { low: 0.4, high: 4.5 },
+    calibratedRange: { low: 0.5, high: 2.5 },
+    collectedAt: date,
+    createdAt: `${date}T08:00:00Z`,
+    value,
+    status: value > 2.5 ? "watch" : "optimal",
+    sameDay: [],
+    linked: false,
+    episode: null,
+  };
+}
+
+test("a trend with a change names its direction in visible text and marks only the last point with the tick", async () => {
+  const worsening = {
+    ...trend,
+    calibratedRange: { low: 0.5, high: 2.5 },
+    change: { absolute: 1.6, percent: 76.2 },
+    direction: "worsening",
+    points: [point("r1", "2026-02-03", 2.1), point("r2", "2026-08-04", 3.7)],
+  };
+  network(
+    () => worsening,
+    () => worsening,
+  );
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ width: 600, height: 240 }),
+  );
+  await renderApp("/trends/tsh");
+
+  const word = await screen.findByText(messages.en.trends.direction.worsening);
+  expect(word.className).not.toContain("sr-only");
+  await waitFor(() => expect(screen.getAllByTestId("chart-tick")).toHaveLength(1));
 });

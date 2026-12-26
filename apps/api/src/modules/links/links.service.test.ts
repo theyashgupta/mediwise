@@ -18,7 +18,10 @@ const store = vi.hoisted(() => {
     visits,
     links,
     near: [] as { id: string; date: string; createdAt: Date }[],
-    insertDetectedLinks: async (rows: Omit<Link, "id" | "createdBy" | "state">[]) => {
+    insertDetectedLinks: async (
+      _owner: string,
+      rows: Omit<Link, "id" | "createdBy" | "state">[],
+    ) => {
       for (const row of rows) {
         links.push({
           id: `link-${links.length + 1}`,
@@ -62,7 +65,7 @@ beforeEach(() => {
 const uploaded = { id: laterId, date: later.date, createdAt: new Date("2026-10-13T10:00:00Z") };
 
 test("a TVS pelvis study 10 days after an abdomen and pelvis study links itself as a repeat on both reports", async () => {
-  await proposeLinks("p1", uploaded, later);
+  await proposeLinks("owner", "p1", uploaded, later);
 
   const link = { kind: "repeat", state: "confirmed", createdBy: "detector" };
   expect(await listReportLinks(earlierId)).toEqual([
@@ -82,12 +85,17 @@ test("a TVS pelvis study 10 days after an abdomen and pelvis study links itself 
 });
 
 test("a report with only a breast ultrasound does not link to a pelvis ultrasound", async () => {
-  await proposeLinks("p1", uploaded, { ...later, studies: [later.studies[0]!] });
+  await proposeLinks("owner", "p1", uploaded, { ...later, studies: [later.studies[0]!] });
   expect(store.links).toEqual([]);
 });
 
 test("a pelvis ultrasound 100 days later does not link", async () => {
   const studies = [{ ...later.studies[1]!, performedAt: "2025-05-12" }];
-  await proposeLinks("p1", { ...uploaded, date: "2025-05-12" }, { date: "2025-05-12", studies });
+  await proposeLinks(
+    "owner",
+    "p1",
+    { ...uploaded, date: "2025-05-12" },
+    { date: "2025-05-12", studies },
+  );
   expect(store.links).toEqual([]);
 });

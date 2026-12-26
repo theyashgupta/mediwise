@@ -21,7 +21,7 @@ services:
       - key: DATA_KEY_V1
         sync: false
       - key: CORS_ORIGINS
-        value: "https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev"
+        value: "https://app.mediwise.theyashgupta.me,https://mediwise.pages.dev,https://localhost,capacitor://localhost"
       - key: RUN_WORKER
         value: "true"
       - key: CLAUDE_MONTHLY_CAP_CENTS
@@ -41,23 +41,33 @@ services:
       - key: PAYMENTS_WEBHOOK_URL
         sync: false
   - type: web
-    name: mediwise-cms
+    name: mediwise-api-dev
     runtime: docker
     plan: free
     region: singapore
-    dockerfilePath: ./apps/cms/Dockerfile
+    dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
-    autoDeploy: false
+    healthCheckPath: /health
     envVars:
-      - key: DATABASE_URI
+      - key: DATABASE_URL
         sync: false
-      - key: PAYLOAD_SECRET
+      - key: SUPABASE_URL
         sync: false
-      - key: CMS_ADMIN_EMAIL
+      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: CMS_ADMIN_PASSWORD
+      - key: ANTHROPIC_API_KEY
         sync: false
-      - key: GITHUB_DISPATCH_TOKEN
+      - key: ANTHROPIC_USER_SALT
         sync: false
-      - key: NEXT_PUBLIC_SERVER_URL
+      - key: DATA_KEY_V1
         sync: false
+      - key: CORS_ORIGINS
+        value: "https://localhost,capacitor://localhost,http://localhost:5173"
+      - key: RUN_WORKER
+        value: "true"
+      - key: CLAUDE_MONTHLY_CAP_CENTS
+        value: "500"
+      - key: CLAUDE_HARD_STOP
+        value: "false"
+      - key: PAYMENTS_ENABLED
+        value: "false"

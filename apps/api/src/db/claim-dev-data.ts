@@ -1,20 +1,14 @@
-import { and, count, eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { errorMessage, log } from "../middleware/logger.js";
+import { isSelfOf } from "./fragments.js";
 import { cipherFor } from "./user-keys.js";
 import { db } from "./client.js";
 import { rekeyRows } from "./encrypted-columns.js";
 import { profiles, reports } from "./schema.js";
 
-const isSelfOf = (owner: string) => and(eq(profiles.ownerUserId, owner), eq(profiles.isSelf, true));
-
-/**
- * Moves every profile of `DEV_USER_ID` to the given Supabase user.
- *
- * @remarks
- * The first sign-in creates an empty self profile, and one owner may have only one. That empty profile is deleted so the dev self profile, which holds the reports, takes its place.
- */
+/** Remove the empty self profile created at sign-in to make room for the owner's only self profile. */
 async function claimDevData(userId: string) {
   const devCipher = await cipherFor(env.DEV_USER_ID);
   return db.transaction(async (tx) => {

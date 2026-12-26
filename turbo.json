@@ -7,7 +7,7 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "out/**"]
+      "outputs": ["dist/**"]
     },
     "typecheck": {
       "dependsOn": ["transit"]
@@ -24,6 +24,36 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "@mediwise/api#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/review/hindi-catalog.md",
+        "$TURBO_ROOT$/scripts/comment-ratchet.mjs",
+        "$TURBO_ROOT$/scripts/eval-pattern.mjs",
+        "$TURBO_ROOT$/packages/engine/fixtures/repeat-study-split.json"
+      ]
+    },
+    "@mediwise/api#coverage": {
+      "dependsOn": ["transit"],
+      "cache": false
+    },
+    "@mediwise/web#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/knip.json",
+        "$TURBO_ROOT$/scripts/web-deadcode.mjs",
+        "$TURBO_ROOT$/scripts/sweep-diff.mjs",
+        "$TURBO_ROOT$/apps/e2e/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/package.json"
+      ]
+    },
+    "@mediwise/web#coverage": {
+      "dependsOn": ["transit"],
+      "cache": false
     }
   }
 }

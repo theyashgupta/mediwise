@@ -8,7 +8,6 @@ export function fileKind(name: string, mime = "") {
   return "jpg";
 }
 
-/** Formats a byte count in megabytes with one decimal. */
 export function megabytes(bytes: number) {
   return (bytes / 1024 / 1024).toFixed(1);
 }

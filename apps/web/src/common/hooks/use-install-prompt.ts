@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { tryStorage } from "@/common/utils/try-storage";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -25,13 +26,12 @@ function notify() {
  * Chrome fires `beforeinstallprompt` once, early in the page load, so the app listens at start and not when Home renders.
  */
 export function listenForInstall() {
-  try {
+  tryStorage(() => {
     if (!sessionStorage.getItem(visitCountedKey)) {
       sessionStorage.setItem(visitCountedKey, "1");
       localStorage.setItem(visitsKey, String(getVisits() + 1));
     }
-    // eslint-disable-next-line no-empty
-  } catch {}
+  }, undefined);
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     deferred = event as InstallPromptEvent;
@@ -45,11 +45,7 @@ export function listenForInstall() {
 
 /** Returns how many times this browser opened the app, counted once per tab. */
 function getVisits() {
-  try {
-    return Number(localStorage.getItem(visitsKey)) || 0;
-  } catch {
-    return 0;
-  }
+  return tryStorage(() => Number(localStorage.getItem(visitsKey)) || 0, 0);
 }
 
 /**
@@ -67,7 +63,6 @@ async function promptInstall() {
   return (await event.userChoice).outcome === "accepted";
 }
 
-/** Returns true while the browser offers to install the app. */
 function useCanInstall() {
   return useSyncExternalStore(
     (listener) => {
@@ -78,7 +73,7 @@ function useCanInstall() {
   );
 }
 
-export type InstallOffer = "banner" | "ios-hint" | undefined;
+type InstallOffer = "banner" | "ios-hint" | undefined;
 
 type InstallState = {
   visits: number;
@@ -97,6 +92,7 @@ type InstallState = {
  * Both wait for the second visit, so a new user sees the app before we ask them to install it.
  */
 export function installOffer(state: InstallState): InstallOffer {
+  if (import.meta.env.MODE === "native") return undefined;
   if (state.standalone || state.visits < 2) return undefined;
   if (state.canInstall) {
     const dismissed =
@@ -119,18 +115,11 @@ export function isIos(userAgent: string, maxTouchPoints: number) {
 }
 
 function read(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return tryStorage(() => localStorage.getItem(key), null);
 }
 
 function write(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-    // eslint-disable-next-line no-empty
-  } catch {}
+  tryStorage(() => localStorage.setItem(key, value), undefined);
 }
 
 /** Reads the stored install state and the time once, when Home opens. */

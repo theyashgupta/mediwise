@@ -1,11 +1,18 @@
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
+import {
+  type BrowserContext,
+  chromium,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import lighthouse from "lighthouse";
 import { pageFunctions } from "lighthouse/core/lib/page-functions.js";
-import { apiEnv, landingOrigin, webOrigin } from "../local-env";
+import { apiEnv, webOrigin } from "../local-env";
+import { runCommand } from "../run-command";
 
 type Scores = Record<"performance" | "accessibility" | "best-practices" | "seo", number>;
 
@@ -14,10 +21,11 @@ const password = "e2e-Password-1";
 const debugPort = 9333;
 const runs = 3;
 const referenceBenchmark = 2000;
+const referenceRunner = 3100;
 const maxInpMs = 250;
+const maxRunMs = 400;
 
 const appBudget = { accessibility: 100, "best-practices": 95, seo: 58 };
-const landingBudget = { performance: 75, accessibility: 100, "best-practices": 95, seo: 95 };
 
 let context: BrowserContext;
 let page: Page;
@@ -25,17 +33,28 @@ let reportPath: string;
 let cpuSlowdown: number;
 
 /**
- * Returns the Lighthouse CPU slowdown that makes this machine as slow as the reference phone.
+ * Returns the best of 3 Lighthouse benchmark index samples of this machine.
  *
  * @remarks
- * Lighthouse simulates CPU time as the real CPU time times the slowdown, so a slower CI runner scores lower with a fixed 4x.
- * Scaling 4x by the benchmark index (4x at 2000) gives the same phone on every machine. The best of 3 samples ignores a moment of load.
+ * The best sample ignores a moment of load.
  */
-async function calibratedSlowdown() {
+async function benchmarkIndex() {
   let benchmark = 0;
   for (let sample = 0; sample < 3; sample++) {
     benchmark = Math.max(benchmark, await page.evaluate(pageFunctions.computeBenchmarkIndex));
   }
+  return benchmark;
+}
+
+/**
+ * Returns the Lighthouse CPU slowdown that makes this machine as slow as the reference phone.
+ *
+ * @remarks
+ * Lighthouse simulates CPU time as the real CPU time times the slowdown, so a slower CI runner scores lower with a fixed 4x.
+ * Scaling 4x by the benchmark index (4x at 2000) gives the same phone on every machine.
+ */
+async function calibratedSlowdown() {
+  const benchmark = await benchmarkIndex();
   process.stdout.write(
     `benchmark index ${benchmark}, CPU slowdown ${((4 * benchmark) / referenceBenchmark).toFixed(2)}x\n`,
   );
@@ -63,14 +82,14 @@ test.beforeAll(async () => {
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 
-  const seeded = execFileSync("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
+  const seeded = runCommand("pnpm", ["--filter", "@mediwise/api", "db:seed-history", email], {
     env: { ...process.env, ...apiEnv },
     encoding: "utf8",
   });
   const profileId = /seeded profile=([0-9a-f-]+)/.exec(seeded)?.[1];
-  if (!profileId) throw new Error(`db:seed-history printed no profile id: ${seeded}`);
+  if (!profileId) throw new Error("db:seed-history printed no profile id");
   await page.evaluate((id) => localStorage.setItem("activeProfileId", id), profileId);
 
   await page.addInitScript(() => {
@@ -173,8 +192,6 @@ for (const { name, url, budget } of [
     budget: { ...appBudget, performance: 78 },
   },
   { name: "trends", url: () => `${webOrigin}/trends`, budget: { ...appBudget, performance: 77 } },
-  { name: "landing", url: () => landingOrigin, budget: landingBudget },
-  { name: "landing-hi", url: () => `${landingOrigin}/hi`, budget: landingBudget },
 ]) {
   test(`Lighthouse on ${name} stays within its budget on a phone`, async () => {
     expectWithinBudget(await measure(name, url()), budget);
@@ -184,32 +201,104 @@ for (const { name, url, budget } of [
 type Interaction = { duration: number; event: string; target: string };
 
 /**
- * Loads trends, clicks every category, direction and status chip and both sort buttons twice, and returns the slowest
- * interaction.
+ * Measures an interaction `runs` times at 4x the CPU of the median CI runner and checks the median and the worst run.
  *
  * @remarks
- * With fewer than 50 interactions on a page, INP is the slowest one. Each click waits for the paint of the one before, as a person does.
+ * With a fixed 4x the tab tap followed the runner, from 120 ms at benchmark index 4774 to 296 ms at 2545, and INP times the index stayed within 11%.
+ * Scaling 4x by the index over 3100, the median index of the CI runners, measures the same device on every machine, so a slow runner no longer fails a fast tap.
+ * The worst-run ceiling fails a regression that shows in only one run of three, which the median hides.
  */
-async function slowestInteraction() {
-  await page.goto(`${webOrigin}/trends`);
-  const chips = page.locator('[data-testid^="trend-category-"]');
-  await expect(chips.first()).toBeVisible();
-  const controls = [
-    ...(await chips.all()),
-    ...(await page
-      .locator('[data-testid^="trend-direction-"], [data-testid^="trend-status-"]')
-      .all()),
-    page.getByTestId("trend-sort-name"),
-    page.getByTestId("trend-sort-change"),
-  ];
-  for (const control of [...controls, ...controls, page.getByTestId("trend-category-all")]) {
+async function expectInpWithinBudget(name: string, measureRun: () => Promise<Interaction>) {
+  const rate = (4 * (await benchmarkIndex())) / referenceRunner;
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+  const all: Interaction[] = [];
+  for (let run = 0; run < runs; run++) all.push(await measureRun());
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+
+  const sorted = all.toSorted((a, b) => a.duration - b.duration);
+  const inp = sorted[Math.floor(runs / 2)]!;
+  const worst = sorted.at(-1)!;
+  process.stdout.write(
+    `inp ${name}: ${inp.duration} ms, CPU slowdown ${rate.toFixed(2)}x, runs ${all.map((i) => `${i.duration} (${i.target})`).join(" ")}\n`,
+  );
+  expect
+    .soft(inp.duration, `INP ${inp.duration} ms, ${inp.event} on ${inp.target}`)
+    .toBeLessThan(maxInpMs);
+  expect(
+    worst.duration,
+    `worst run ${worst.duration} ms, ${worst.event} on ${worst.target}`,
+  ).toBeLessThan(maxRunMs);
+}
+
+/** Clicks each control in turn and waits for the paint after each click, as a person does. */
+async function clickInTurn(controls: Locator[]) {
+  for (const control of controls) {
     await control.click();
     await afterNextPaint(page);
   }
-  const slow = await page.evaluate(
-    () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
-  );
-  return slow.reduce((a, b) => (b.duration > a.duration ? b : a), {
+}
+
+/**
+ * Clicks every category, direction and status chip and both sort buttons twice, then closes the sheet.
+ *
+ * @remarks
+ * From the `md` width the category chips sit in a row on the page and the modal Sort and filter sheet holds the rest,
+ * so the row goes first.
+ *
+ * @param full - Clicks each direction and status chip twice in a row, so the full list returns after each chip.
+ */
+async function filterPass(full = false) {
+  const filters = page.getByTestId("trend-filters");
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  const chips = page.locator('[data-testid^="trend-category-"]');
+  const allChip = page.getByTestId("trend-category-all");
+  if (wide) {
+    const row = await chips.all();
+    await clickInTurn([...row, ...row, allChip]);
+  }
+  await filters.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await afterNextPaint(page);
+  const categories = wide ? [] : await chips.all();
+  const toggles = await page
+    .locator('[data-testid^="trend-direction-"], [data-testid^="trend-status-"]')
+    .all();
+  const sorts = [page.getByTestId("trend-sort-name"), page.getByTestId("trend-sort-change")];
+  const once = [...categories, ...toggles, ...sorts];
+  const order = full
+    ? [...categories, ...categories, ...toggles.flatMap((chip) => [chip, chip]), ...sorts, ...sorts]
+    : [...once, ...once];
+  await clickInTurn([...order, ...(wide ? [] : [allChip])]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/**
+ * Returns the slowest Trends interaction over one filter pass on the capped list and one on the full list.
+ *
+ * @remarks
+ * With fewer than 50 interactions on a page, INP is the slowest one.
+ */
+async function slowestInteraction() {
+  const recorded = () =>
+    page.evaluate(
+      () => (window as unknown as { slowInteractions: Interaction[] }).slowInteractions,
+    );
+  await page.goto(`${webOrigin}/trends`);
+  await expect(page.getByTestId("trend-filters")).toBeVisible();
+  await filterPass();
+  const capped = await recorded();
+  await page.goto(`${webOrigin}/trends`);
+  await expect(page.getByTestId("trend-filters")).toBeVisible();
+  const more = page
+    .getByRole("region", { name: "All markers" })
+    .getByRole("button", { name: /^Show all/ });
+  await expect(more).toBeVisible();
+  await clickInTurn([more]);
+  await expect.poll(() => page.getByTestId("trend-row").count()).toBeGreaterThan(10);
+  await filterPass(true);
+  return [...capped, ...(await recorded())].reduce((a, b) => (b.duration > a.duration ? b : a), {
     duration: 0,
     event: "none",
     target: "none",
@@ -222,19 +311,7 @@ for (const viewport of [
 ]) {
   test(`INP on trends at ${viewport.width} px stays under ${maxInpMs} ms with a 4x CPU throttle`, async () => {
     await page.setViewportSize(viewport);
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-    const all: Interaction[] = [];
-    for (let run = 0; run < runs; run++) all.push(await slowestInteraction());
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-
-    const inp = all.toSorted((a, b) => a.duration - b.duration)[Math.floor(runs / 2)]!;
-    process.stdout.write(
-      `inp trends ${viewport.width} px: ${inp.duration} ms, runs ${all.map((i) => `${i.duration} (${i.target})`).join(" ")}\n`,
-    );
-    expect(inp.duration, `INP ${inp.duration} ms, ${inp.event} on ${inp.target}`).toBeLessThan(
-      maxInpMs,
-    );
+    await expectInpWithinBudget(`trends ${viewport.width} px`, slowestInteraction);
   });
 }
 
@@ -250,7 +327,7 @@ async function slowestTabTap() {
   const bar = page.getByTestId("mobile-tab-bar");
   for (const [tab, ready] of [
     ["Reports", page.locator('main li a[href^="/reports/"]').first()],
-    ["Trends", page.locator('[data-testid^="trend-category-"]').first()],
+    ["Trends", page.getByTestId("trend-filters").or(page.getByTestId("trend-row")).first()],
     ["Home", page.getByTestId("latest-report-link")],
   ] as const) {
     await bar.getByRole("link", { name: tab, exact: true }).click();
@@ -269,17 +346,5 @@ async function slowestTabTap() {
 
 test(`a tab tap at 390 px stays under ${maxInpMs} ms with a 4x CPU throttle`, async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  const all: Interaction[] = [];
-  for (let run = 0; run < runs; run++) all.push(await slowestTabTap());
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-
-  const inp = all.toSorted((a, b) => a.duration - b.duration)[Math.floor(runs / 2)]!;
-  process.stdout.write(
-    `inp tab tap 390 px: ${inp.duration} ms, runs ${all.map((i) => `${i.duration} (${i.target})`).join(" ")}\n`,
-  );
-  expect(inp.duration, `INP ${inp.duration} ms, ${inp.event} on ${inp.target}`).toBeLessThan(
-    maxInpMs,
-  );
+  await expectInpWithinBudget("tab tap 390 px", slowestTabTap);
 });

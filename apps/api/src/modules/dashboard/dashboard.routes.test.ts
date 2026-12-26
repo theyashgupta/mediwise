@@ -518,7 +518,6 @@ test("reports still being read are counted", async () => {
   expect(data.latest).toBeNull();
 });
 
-/** Writes an older full panel with high homocysteine and low B12, and a newer report where homocysteine rose. */
 function b12History() {
   store.reports.push(done("old", "2026-03-01", 70), done("new", "2026-09-01", 72));
   store.markers.set("old", [

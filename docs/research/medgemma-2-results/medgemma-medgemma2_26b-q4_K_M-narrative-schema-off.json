@@ -1,0 +1,466 @@
+{
+  "backend": "medgemma",
+  "input": "narrative",
+  "mode": "schema",
+  "thinking": "off",
+  "context": 32768,
+  "model": "medgemma2:26b-q4_K_M",
+  "rows": [
+    {
+      "sample": "full-panel",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 4620,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 266
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 1331,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 189,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 19014.620833,
+      "promptTokens": 5951,
+      "completionTokens": 455,
+      "completionTokensPerWallSecond": 23.928954671046842,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 12774.872666,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 4620,
+          "completionTokens": 266,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"63 of 84 markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"LDL cholesterol is the one to move first.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"The metabolic lipid triad shows risk status.\",\"citedKeys\":[\"metabolic_lipid_triad\"]},{\"section\":\"What stands out\",\"text\":\"LDL cholesterol and triglycerides have risk status.\",\"citedKeys\":[\"ldl_cholesterol\",\"triglycerides\"]},{\"section\":\"What stands out\",\"text\":\"Vitamin D and ferritin are below the calibrated range.\",\"citedKeys\":[\"vitamin_d\",\"ferritin\"]},{\"section\":\"What looks good\",\"text\":\"Your blood count markers are optimal.\",\"citedKeys\":[\"hemoglobin\",\"wbc_count\",\"platelet_count\"]},{\"section\":\"What looks good\",\"text\":\"Liver markers like AST and ALP are optimal.\",\"citedKeys\":[\"ast\",\"alp\"]},{\"section\":\"What to do next\",\"text\":\"Retest LDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about vitamin D and ferritin supplements.\",\"citedKeys\":[\"vitamin_d\",\"ferritin\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 6183.752207999998,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1331,
+          "completionTokens": 189,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"84 मार्करों में से 63 कैलिब्रेटेड रेंज में हैं।\"},{\"n\":2,\"text\":\"LDL cholesterol को पहले बदलना चाहिए।\"},{\"n\":3,\"text\":\"मेटाबॉलिक लिपिड ट्रायड जोखिम वाली स्थिति में है।\"},{\"n\":4,\"text\":\"LDL cholesterol और Triglycerides जोखिम वाली स्थिति में हैं।\"},{\"n\":5,\"text\":\"Vitamin D और Ferritin कैलिब्रेटेड रेंज से कम हैं।\"},{\"n\":6,\"text\":\"आपके ब्लड काउंट मार्कर सबसे अच्छी स्थिति में हैं।\"},{\"n\":7,\"text\":\"AST और ALP जैसे लिवर मार्कर सबसे अच्छी स्थिति में हैं।\"},{\"n\":8,\"text\":\"8 से 12 हफ़्ते में LDL cholesterol का दोबारा टेस्ट करें।\"},{\"n\":9,\"text\":\"अपने डॉक्टर से Vitamin D और Ferritin सप्लीमेंट के बारे में पूछें।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-au-hba1c-dual",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 1985,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 290
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 2380,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 263,
+        "rejections": [
+          "It changes the numbers .",
+          "It changes the numbers .",
+          "It changes the numbers ."
+        ]
+      },
+      "failures": {
+        "Hindi It changes the numbers .": 3
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": false,
+      "wallMs": 18036.034750000003,
+      "promptTokens": 4365,
+      "completionTokens": 553,
+      "completionTokensPerWallSecond": 30.660841347070477,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 9667.636750000001,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1985,
+          "completionTokens": 290,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"Seven of twelve markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"HbA1c is the one to move first.\",\"citedKeys\":[\"hba1c\"]},{\"section\":\"What stands out\",\"text\":\"HbA1c has risk status at 6.6 percent.\",\"citedKeys\":[\"hba1c\"]},{\"section\":\"What stands out\",\"text\":\"Fasting glucose, LDL cholesterol, and triglycerides have watch status.\",\"citedKeys\":[\"glucose_fasting\",\"ldl_cholesterol\",\"triglycerides\"]},{\"section\":\"What stands out\",\"text\":\"The metabolic syndrome lipid triad shows risk.\",\"citedKeys\":[\"metabolic_lipid_triad\"]},{\"section\":\"What looks good\",\"text\":\"Urea, creatinine, and uric acid are optimal.\",\"citedKeys\":[\"blood_urea\",\"creatinine\",\"uric_acid\"]},{\"section\":\"What looks good\",\"text\":\"Total cholesterol and hemoglobin are also optimal.\",\"citedKeys\":[\"total_cholesterol\",\"hemoglobin\"]},{\"section\":\"What to do next\",\"text\":\"Retest HbA1c in 8 to 12 weeks.\",\"citedKeys\":[\"hba1c\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about the lipid profile markers.\",\"citedKeys\":[\"ldl_cholesterol\",\"triglycerides\",\"hdl_cholesterol\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 5667.2016250000015,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 829,
+          "completionTokens": 205,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"12 में से सात मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"},{\"n\":2,\"text\":\"सबसे पहले HbA1c को बदलना ज़रूरी है।\"},{\"n\":3,\"text\":\"HbA1c 6.6 percent पर जोखिम वाली स्थिति में है।\"},{\"n\":4,\"text\":\"Fasting glucose, LDL cholesterol और Triglycerides ध्यान दें वाली स्थिति में हैं।\"},{\"n\":5,\"text\":\"मेटाबोलिक सिंड्रोम लिपिड ट्रायड जोखिम वाली स्थिति में है।\"},{\"n\":6,\"text\":\"Urea, Creatinine और Uric acid सबसे अच्छी स्थिति में हैं।\"},{\"n\":7,\"text\":\"Total cholesterol और Hemoglobin भी सबसे अच्छी स्थिति में हैं।\"},{\"n\":8,\"text\":\"8 से 12 हफ़्ते में HbA1c का दोबारा टेस्ट करें।\"},{\"n\":9,\"text\":\"अपने डॉक्टर से लिपिड प्रोफाइल मार्कर के बारे में पूछें।\"}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1482.4739999999947,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 775,
+          "completionTokens": 31,
+          "source": "content",
+          "raw": "{\"items\": [{\"n\": 1, \"text\": \"12 में से 7 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1175.166750000004,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 776,
+          "completionTokens": 27,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"12 में से 7 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-de-decimal-comma",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 2032,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 272
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 860,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 231,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 15231.606499999994,
+      "promptTokens": 2892,
+      "completionTokens": 503,
+      "completionTokensPerWallSecond": 33.02343715352679,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 9004.476665999995,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 2032,
+          "completionTokens": 272,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"10 of 16 markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"LDL cholesterol is the one to move first.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"LDL cholesterol, total cholesterol, and triglycerides have watch status.\",\"citedKeys\":[\"ldl_cholesterol\",\"total_cholesterol\",\"triglycerides\"]},{\"section\":\"What stands out\",\"text\":\"HDL cholesterol also has a watch status.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"The metabolic syndrome lipid triad pattern has risk status.\",\"citedKeys\":[\"metabolic_lipid_triad\"]},{\"section\":\"What looks good\",\"text\":\"Hemoglobin, creatinine, and sodium are optimal.\",\"citedKeys\":[\"hemoglobin\",\"creatinine\",\"sodium\"]},{\"section\":\"What looks good\",\"text\":\"AST, ALT, and TSH are also optimal.\",\"citedKeys\":[\"ast\",\"alt\",\"tsh\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about the LDL cholesterol value.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Retest glucose fasting in 3 to 6 months.\",\"citedKeys\":[\"glucose_fasting\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 6212.760957999999,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 860,
+          "completionTokens": 231,
+          "source": "content",
+          "raw": "{\"items\": [{\"n\": 1, \"text\": \"16 में से 10 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"}, {\"n\": 2, \"text\": \"सबसे पहले LDL cholesterol को कम करना ज़रूरी है।\"}, {\"n\": 3, \"text\": \"LDL cholesterol, Total cholesterol, और Triglycerides ध्यान दें वाली स्थिति में हैं।\"}, {\"n\": 4, \"text\": \"HDL cholesterol भी ध्यान दें वाली स्थिति में है।\"}, {\"n\": 5, \"text\": \"मेटाबॉलिक सिंड्रोम लिपिड ट्रायड पैटर्न जोखिम वाली स्थिति में है।\"}, {\"n\": 6, \"text\": \"Hemoglobin, Creatinine, और Sodium सबसे अच्छी स्थिति में हैं।\"}, {\"n\": 7, \"text\": \"AST, ALT, और TSH भी सबसे अच्छी स्थिति में हैं।\"}, {\"n\": 8, \"text\": \"अपने डॉक्टर से LDL cholesterol वैल्यू के बारे में पूछें।\"}, {\"n\": 9, \"text\": \"3 से 6 महीने में ग्लूकोज फास्टिंग का दोबारा टेस्ट करें।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-uk-nhs-app-style",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 1995,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 284
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 878,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 244,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 16100.918542,
+      "promptTokens": 2873,
+      "completionTokens": 528,
+      "completionTokensPerWallSecond": 32.793160130752,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 9217.699333999997,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1995,
+          "completionTokens": 284,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"14 of 19 markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"HDL cholesterol is the one to move first.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"HDL cholesterol is 50 mg/dL, which has watch status.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"HbA1c and total cholesterol also have watch status.\",\"citedKeys\":[\"hba1c\",\"total_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"Vitamin D and Estimated GFR are below the optimal range.\",\"citedKeys\":[\"vitamin_d\",\"egfr\"]},{\"section\":\"What looks good\",\"text\":\"Your hemoglobin and White blood cell count are optimal.\",\"citedKeys\":[\"hemoglobin\",\"wbc_count\"]},{\"section\":\"What looks good\",\"text\":\"The ALT and TSH markers are optimal.\",\"citedKeys\":[\"alt\",\"tsh\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about a supplement for low Vitamin D (25-OH).\",\"citedKeys\":[\"vitamin_d\"]},{\"section\":\"What to do next\",\"text\":\"Retest HbA1c and fasting glucose in 3 to 6 months.\",\"citedKeys\":[\"hba1c\",\"glucose_fasting\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 6873.745957999992,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 878,
+          "completionTokens": 244,
+          "source": "content",
+          "raw": "{\"items\": [{\"n\": 1, \"text\": \"19 में से 14 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"}, {\"n\": 2, \"text\": \"सबसे पहले HDL cholesterol को बदलने की ज़रूरत है।\"}, {\"n\": 3, \"text\": \"HDL cholesterol 50 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"}, {\"n\": 4, \"text\": \"HbA1c और Total cholesterol भी ध्यान दें वाली स्थिति में हैं।\"}, {\"n\": 5, \"text\": \"Vitamin D और Estimated GFR सबसे अच्छी स्थिति में नहीं हैं।\"}, {\"n\": 6, \"text\": \"आपका Hemoglobin और White blood cell count सबसे अच्छी स्थिति में हैं।\"}, {\"n\": 7, \"text\": \"ALT और TSH मार्कर सबसे अच्छी स्थिति में हैं।\"}, {\"n\": 8, \"text\": \"कम Vitamin D (25-OH) के लिए अपने डॉक्टर से सप्लीमेंट के बारे में पूछें।\"}, {\"n\": 9, \"text\": \"3 से 6 महीने में HbA1c और Fasting glucose का दोबारा टेस्ट करें।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "intl-us-quest-style",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 2103,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 305
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 884,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 232,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 16246.622375000006,
+      "promptTokens": 2987,
+      "completionTokens": 537,
+      "completionTokensPerWallSecond": 33.05302404432846,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 9902.892124999998,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 2103,
+          "completionTokens": 305,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"7 of 15 markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"HDL cholesterol is the one to move first.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"HDL cholesterol has risk status with a value of 44 mg/dL.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"LDL cholesterol, triglycerides, and vitamin D have watch status.\",\"citedKeys\":[\"ldl_cholesterol\",\"triglycerides\",\"vitamin_d\"]},{\"section\":\"What stands out\",\"text\":\"The metabolic syndrome lipid triad pattern matches risk status.\",\"citedKeys\":[\"metabolic_lipid_triad\"]},{\"section\":\"What looks good\",\"text\":\"BUN, creatinine, and sodium are optimal.\",\"citedKeys\":[\"bun\",\"creatinine\",\"sodium\"]},{\"section\":\"What looks good\",\"text\":\"Your liver markers and thyroid stimulating hormone are optimal.\",\"citedKeys\":[\"alt\",\"ast\",\"tsh\"]},{\"section\":\"What to do next\",\"text\":\"Retest HDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about a supplement for low vitamin D.\",\"citedKeys\":[\"vitamin_d\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about a supplement for low ferritin.\",\"citedKeys\":[\"ferritin\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 6327.300583999997,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 884,
+          "completionTokens": 232,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"15 में से 7 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"},{\"n\":2,\"text\":\"HDL cholesterol को पहले बदलना चाहिए।\"},{\"n\":3,\"text\":\"HDL cholesterol 44 mg/dL है, जो जोखिम वाली स्थिति में है।\"},{\"n\":4,\"text\":\"LDL cholesterol, Triglycerides, और Vitamin D ध्यान दें वाली स्थिति में हैं।\"},{\"n\":5,\"text\":\"मेटाबॉलिक सिंड्रोम लिपिड ट्रायड पैटर्न जोखिम वाली स्थिति में है।\"},{\"n\":6,\"text\":\"BUN, Creatinine, और Sodium सबसे अच्छी स्थिति में हैं।\"},{\"n\":7,\"text\":\"आपके लिवर के मार्कर और Thyroid stimulating hormone सबसे अच्छी स्थिति में हैं।\"},{\"n\":8,\"text\":\"8 से 12 हफ़्ते में HDL cholesterol का दोबारा टेस्ट करें।\"},{\"n\":9,\"text\":\"कम Vitamin D के लिए अपने डॉक्टर से सप्लीमेंट के बारे में पूछें।\"},{\"n\":10,\"text\":\"कम Ferritin के लिए अपने डॉक्टर से सप्लीमेंट के बारे में पूछें।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "lipid-only",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 1600,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 270
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 2254,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 249,
+        "rejections": [
+          "It changes the numbers .",
+          "It changes the numbers .",
+          "It changes the numbers ."
+        ]
+      },
+      "failures": {
+        "Hindi It changes the numbers .": 3
+      },
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": false,
+      "wallMs": 15582.614333999998,
+      "promptTokens": 3854,
+      "completionTokens": 519,
+      "completionTokensPerWallSecond": 33.30634955570864,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 8753.693541999994,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1600,
+          "completionTokens": 270,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"Two of eight markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"LDL cholesterol is the one to move first.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"LDL cholesterol is 138 mg/dL and has risk status.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"HDL cholesterol has a risk status at 48 mg/dL.\",\"citedKeys\":[\"hdl_cholesterol\"]},{\"section\":\"What stands out\",\"text\":\"The Non-HDL cholesterol value is 164 mg/dL and has risk status.\",\"citedKeys\":[\"non_hdl_cholesterol\"]},{\"section\":\"What looks good\",\"text\":\"Triglycerides and VLDL cholesterol are optimal.\",\"citedKeys\":[\"triglycerides\",\"vldl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Retest LDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"ldl_cholesterol\"]},{\"section\":\"What to do next\",\"text\":\"Retest Non-HDL cholesterol and HDL cholesterol in 8 to 12 weeks.\",\"citedKeys\":[\"non_hdl_cholesterol\",\"hdl_cholesterol\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 4840.193750000006,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 792,
+          "completionTokens": 195,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"आपके 8 मार्करों में से 2 कैलिब्रेटेड रेंज में हैं।\"},{\"n\":2,\"text\":\"LDL cholesterol को सबसे पहले कम करना चाहिए।\"},{\"n\":3,\"text\":\"LDL cholesterol 138 mg/dL है, जो जोखिम वाली स्थिति में है।\"},{\"n\":4,\"text\":\"HDL cholesterol 48 mg/dL पर जोखिम वाली स्थिति में है।\"},{\"n\":5,\"text\":\"Non-HDL cholesterol की वैल्यू 164 mg/dL है, जो जोखिम वाली स्थिति में है।\"},{\"n\":6,\"text\":\"Triglycerides और VLDL cholesterol सबसे अच्छी स्थिति में हैं।\"},{\"n\":7,\"text\":\"LDL cholesterol का 8 से 12 हफ़्ते में दोबारा टेस्ट करें।\"},{\"n\":8,\"text\":\"Non-HDL cholesterol और HDL cholesterol का 8 से 12 हफ़्ते में दोबारा टेस्ट करें।\"}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 1436.1068750000122,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 731,
+          "completionTokens": 27,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"आपके 8 मार्करों में से 2 कैलिब्रेटेड रेंज में हैं।\"}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 533.9099160000042,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 731,
+          "completionTokens": 27,
+          "source": "content",
+          "raw": "{\"items\":[{\"n\":1,\"text\":\"आपके 8 मार्करों में से 2 कैलिब्रेटेड रेंज में हैं।\"}]}"
+        }
+      ]
+    },
+    {
+      "sample": "thyroid-only",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 1304,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 228
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 737,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 268,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 14157.938707999987,
+      "promptTokens": 2041,
+      "completionTokens": 496,
+      "completionTokensPerWallSecond": 35.033348443564996,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 7090.390041999999,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1304,
+          "completionTokens": 228,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"3 of 4 markers sit in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"Anti-TPO antibodies is the one to move first.\",\"citedKeys\":[\"anti_tpo\"]},{\"section\":\"What stands out\",\"text\":\"Anti-TPO antibodies is 62 IU/mL, which has risk status.\",\"citedKeys\":[\"anti_tpo\"]},{\"section\":\"What looks good\",\"text\":\"TSH, Free T4, and Free T3 are optimal.\",\"citedKeys\":[\"tsh\",\"free_t4\",\"free_t3\"]},{\"section\":\"What looks good\",\"text\":\"The report shows optimal values for TSH and Free T3.\",\"citedKeys\":[\"tsh\",\"free_t3\"]},{\"section\":\"What to do next\",\"text\":\"Retest Anti-TPO antibodies in 8 to 12 weeks.\",\"citedKeys\":[\"anti_tpo\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about the Anti-TPO antibodies value.\",\"citedKeys\":[\"anti_tpo\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 7057.24704100001,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 737,
+          "completionTokens": 268,
+          "source": "content",
+          "raw": "{\n  \"items\": [\n    {\n      \"n\": 1,\n      \"text\": \"4 में से 3 मार्कर आपकी कैलिब्रेटेड रेंज में हैं।\"\n    },\n    {\n      \"n\": 2,\n      \"text\": \"Anti-TPO antibodies को पहले बदलना होगा।\"\n    },\n    {\n      \"n\": 3,\n      \"text\": \"Anti-TPO antibodies 62 IU/mL है, जो जोखिम वाली स्थिति में है।\"\n    },\n    {\n      \"n\": 4,\n      \"text\": \"TSH, Free T4, और Free T3 सबसे अच्छी स्थिति में हैं।\"\n    },\n    {\n      \"n\": 5,\n      \"text\": \"रिपोर्ट में TSH और Free T3 के लिए सबसे अच्छी स्थिति में वैल्यू हैं।\"\n    },\n    {\n      \"n\": 6,\n      \"text\": \"8 से 12 हफ़्ते में Anti-TPO antibodies का दोबारा टेस्ट करें।\"\n    },\n    {\n      \"n\": 7,\n      \"text\": \"अपने डॉक्टर से Anti-TPO antibodies की वैल्यू के बारे में पूछें।\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "sample": "unknown-units",
+      "english": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 1385,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 247
+      },
+      "hindi": {
+        "model": "medgemma2:26b-q4_K_M",
+        "inputTokens": 771,
+        "cachedInputTokens": 0,
+        "cacheWriteTokens": 0,
+        "outputTokens": 222,
+        "rejections": []
+      },
+      "failures": {},
+      "hindiSource": "model English",
+      "englishPassed": true,
+      "hindiPassed": true,
+      "wallMs": 12585.302416999999,
+      "promptTokens": 2156,
+      "completionTokens": 469,
+      "completionTokensPerWallSecond": 37.26569171404918,
+      "requests": [
+        {
+          "tool": "write_narrative",
+          "wallMs": 6575.688458000004,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 1385,
+          "completionTokens": 247,
+          "source": "content",
+          "raw": "{\"sentences\":[{\"section\":\"The headline\",\"text\":\"1 of 2 markers sits in your calibrated ranges.\",\"citedKeys\":[]},{\"section\":\"The headline\",\"text\":\"Fasting glucose is the one to move first.\",\"citedKeys\":[\"glucose_fasting\"]},{\"section\":\"What stands out\",\"text\":\"Fasting glucose is 110 mg/dL, which has watch status.\",\"citedKeys\":[\"glucose_fasting\"]},{\"section\":\"What stands out\",\"text\":\"The prediabetes pattern suggests your blood sugar is above the optimal range.\",\"citedKeys\":[\"prediabetes\"]},{\"section\":\"What stands out\",\"text\":\"Estimated GFR is 79 mL/min/1.73m², which has watch status.\",\"citedKeys\":[\"egfr\"]},{\"section\":\"What looks good\",\"text\":\"Creatinine is 1.1 mg/dL, which is optimal.\",\"citedKeys\":[\"creatinine\"]},{\"section\":\"What to do next\",\"text\":\"Retest fasting glucose in 3 to 6 months.\",\"citedKeys\":[\"glucose_fasting\"]},{\"section\":\"What to do next\",\"text\":\"Ask your doctor about a plan to lower your blood sugar.\",\"citedKeys\":[\"glucose_fasting\"]}]}"
+        },
+        {
+          "tool": "write_hindi",
+          "wallMs": 5991.030832999997,
+          "parsed": true,
+          "reasoningChars": 0,
+          "finishReason": "stop",
+          "promptTokens": 771,
+          "completionTokens": 222,
+          "source": "content",
+          "raw": "{\"items\": [{\"n\": 1, \"text\": \"2 में से 1 मार्कर आपकी कैलिब्रेटेड रेंज में है।\"}, {\"n\": 2, \"text\": \"Fasting glucose पर सबसे पहले ध्यान दें।\"}, {\"n\": 3, \"text\": \"Fasting glucose 110 mg/dL है, जो ध्यान दें वाली स्थिति में है।\"}, {\"n\": 4, \"text\": \"प्रीडायबिटीज पैटर्न बताता है कि आपकी शुगर सामान्य से ज़्यादा है।\"}, {\"n\": 5, \"text\": \"Estimated GFR 79 mL/min/1.73m² है, जो ध्यान दें वाली स्थिति में है।\"}, {\"n\": 6, \"text\": \"Creatinine 1.1 mg/dL है, जो सबसे अच्छी स्थिति में है।\"}, {\"n\": 7, \"text\": \"3 से 6 महीने में Fasting glucose का दोबारा टेस्ट करें।\"}, {\"n\": 8, \"text\": \"अपनी शुगर कम करने के प्लान के लिए डॉक्टर से बात करें।\"}]}"
+        }
+      ]
+    }
+  ]
+}

@@ -33,6 +33,7 @@ type ProfileFormProps = {
   isSelf: boolean;
   approximateBirth?: boolean;
   hideName?: boolean;
+  hideHints?: boolean;
   submitLabel: string;
   submitting: boolean;
   error?: string;
@@ -110,6 +111,7 @@ export function ProfileForm({
   isSelf,
   approximateBirth = false,
   hideName = false,
+  hideHints = false,
   submitLabel,
   submitting,
   error,
@@ -205,7 +207,7 @@ export function ProfileForm({
                 testId="profile-sex"
                 options={sexes.map((value) => ({ value, label: t.profiles.sex[value] }))}
               />
-              <FormDescription>{text.sexHint}</FormDescription>
+              {!hideHints && <FormDescription>{text.sexHint}</FormDescription>}
               <FormMessage />
             </FormItem>
           )}
@@ -223,7 +225,7 @@ export function ProfileForm({
                 testId="profile-ancestry"
                 options={ancestries.map((value) => ({ value, label: t.profiles.ancestry[value] }))}
               />
-              <FormDescription>{text.ancestryHint}</FormDescription>
+              {!hideHints && <FormDescription>{text.ancestryHint}</FormDescription>}
               <FormMessage />
             </FormItem>
           )}

@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/common/components/controls/button";
 import { Card } from "@/components/ui/card";
-import { DialogContent } from "@/components/ui/dialog";
+import { DialogContent } from "@/common/components/controls/overlay-content";
 import { cn } from "@/lib/utils";
 
 export const glassControl =

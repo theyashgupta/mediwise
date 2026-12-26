@@ -12,7 +12,6 @@ afterEach(() => {
   env.ANTHROPIC_USER_SALT = undefined;
 });
 
-/** Runs `claudeMetadata` inside a request signed in as `user-1`. */
 async function metadataInRequest() {
   const app = new Hono<AuthEnv>()
     .use(contextStorage())

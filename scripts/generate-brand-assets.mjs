@@ -104,3 +104,18 @@ for (const [name, data] of Object.entries(files)) {
   await writeFile(new URL(name, publicDir), data);
   process.stdout.write(`${name} ${data.length} bytes\n`);
 }
+
+const catalog = new URL("../apps/mobile/ios/App/App/Assets.xcassets/", import.meta.url);
+await sharp(await appIcon(1024))
+  .removeAlpha()
+  .toFile(new URL("AppIcon.appiconset/AppIcon-512@2x.png", catalog).pathname);
+
+for (const [theme, tile, fill] of [
+  ["light", colors.background, colors.primary],
+  ["dark", "#181715", "#76C8C7"],
+]) {
+  await writeFile(
+    new URL(`Splash.imageset/splash-${theme}.png`, catalog),
+    await png(markSvg(2732, fill, { tile, scale: 0.18 })),
+  );
+}

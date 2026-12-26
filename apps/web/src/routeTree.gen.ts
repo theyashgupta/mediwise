@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RefundsRouteImport } from './routes/refunds'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -20,7 +21,6 @@ import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppAskRouteImport } from './routes/_app/ask'
 import { Route as AppCompareRouteImport } from './routes/_app/compare'
 import { Route as AppCreditsRouteImport } from './routes/_app/credits'
-import { Route as AppDesignRouteImport } from './routes/_app/design'
 import { Route as AppProfilesRouteImport } from './routes/_app/profiles'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppYearReviewRouteImport } from './routes/_app/year-review'
@@ -51,6 +51,11 @@ const AuthRoute = AuthRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -91,11 +96,6 @@ const AppCompareRoute = AppCompareRouteImport.update({
 const AppCreditsRoute = AppCreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDesignRoute = AppDesignRouteImport.update({
-  id: '/design',
-  path: '/design',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProfilesRoute = AppProfilesRouteImport.update({
@@ -193,6 +193,7 @@ const AppReportsReportIdMarkersMarkerKeyRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/contact': typeof ContactRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/privacy': typeof PrivacyRoute
   '/refunds': typeof RefundsRoute
   '/terms': typeof TermsRoute
@@ -200,7 +201,6 @@ export interface FileRoutesByFullPath {
   '/ask': typeof AppAskRoute
   '/compare': typeof AppCompareRoute
   '/credits': typeof AppCreditsRoute
-  '/design': typeof AppDesignRoute
   '/profiles': typeof AppProfilesRoute
   '/settings': typeof AppSettingsRoute
   '/year-review': typeof AppYearReviewRoute
@@ -223,6 +223,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/contact': typeof ContactRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/privacy': typeof PrivacyRoute
   '/refunds': typeof RefundsRoute
   '/terms': typeof TermsRoute
@@ -230,7 +231,6 @@ export interface FileRoutesByTo {
   '/ask': typeof AppAskRoute
   '/compare': typeof AppCompareRoute
   '/credits': typeof AppCreditsRoute
-  '/design': typeof AppDesignRoute
   '/profiles': typeof AppProfilesRoute
   '/settings': typeof AppSettingsRoute
   '/year-review': typeof AppYearReviewRoute
@@ -255,6 +255,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
   '/contact': typeof ContactRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/privacy': typeof PrivacyRoute
   '/refunds': typeof RefundsRoute
   '/terms': typeof TermsRoute
@@ -262,7 +263,6 @@ export interface FileRoutesById {
   '/_app/ask': typeof AppAskRoute
   '/_app/compare': typeof AppCompareRoute
   '/_app/credits': typeof AppCreditsRoute
-  '/_app/design': typeof AppDesignRoute
   '/_app/profiles': typeof AppProfilesRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/year-review': typeof AppYearReviewRoute
@@ -288,6 +288,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/contact'
+    | '/delete-account'
     | '/privacy'
     | '/refunds'
     | '/terms'
@@ -295,7 +296,6 @@ export interface FileRouteTypes {
     | '/ask'
     | '/compare'
     | '/credits'
-    | '/design'
     | '/profiles'
     | '/settings'
     | '/year-review'
@@ -318,6 +318,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/contact'
+    | '/delete-account'
     | '/privacy'
     | '/refunds'
     | '/terms'
@@ -325,7 +326,6 @@ export interface FileRouteTypes {
     | '/ask'
     | '/compare'
     | '/credits'
-    | '/design'
     | '/profiles'
     | '/settings'
     | '/year-review'
@@ -349,6 +349,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_auth'
     | '/contact'
+    | '/delete-account'
     | '/privacy'
     | '/refunds'
     | '/terms'
@@ -356,7 +357,6 @@ export interface FileRouteTypes {
     | '/_app/ask'
     | '/_app/compare'
     | '/_app/credits'
-    | '/_app/design'
     | '/_app/profiles'
     | '/_app/settings'
     | '/_app/year-review'
@@ -382,6 +382,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
   ContactRoute: typeof ContactRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   PrivacyRoute: typeof PrivacyRoute
   RefundsRoute: typeof RefundsRoute
   TermsRoute: typeof TermsRoute
@@ -411,6 +412,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -467,13 +475,6 @@ declare module '@tanstack/react-router' {
       path: '/credits'
       fullPath: '/credits'
       preLoaderRoute: typeof AppCreditsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/design': {
-      id: '/_app/design'
-      path: '/design'
-      fullPath: '/design'
-      preLoaderRoute: typeof AppDesignRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/profiles': {
@@ -610,7 +611,6 @@ interface AppRouteChildren {
   AppAskRoute: typeof AppAskRoute
   AppCompareRoute: typeof AppCompareRoute
   AppCreditsRoute: typeof AppCreditsRoute
-  AppDesignRoute: typeof AppDesignRoute
   AppProfilesRoute: typeof AppProfilesRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppYearReviewRoute: typeof AppYearReviewRoute
@@ -630,7 +630,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAskRoute: AppAskRoute,
   AppCompareRoute: AppCompareRoute,
   AppCreditsRoute: AppCreditsRoute,
-  AppDesignRoute: AppDesignRoute,
   AppProfilesRoute: AppProfilesRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppYearReviewRoute: AppYearReviewRoute,
@@ -668,6 +667,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
   ContactRoute: ContactRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   PrivacyRoute: PrivacyRoute,
   RefundsRoute: RefundsRoute,
   TermsRoute: TermsRoute,

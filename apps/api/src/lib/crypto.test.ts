@@ -14,7 +14,6 @@ const masterV1 = Buffer.alloc(32, 1);
 const masterV2 = Buffer.alloc(32, 2);
 const base64url = /^[A-Za-z0-9_-]+$/;
 
-/** Changes one character of one part of a field value, keeping it valid base64url. */
 function tamper(value: string, part: number) {
   const parts = value.split(":");
   const text = parts[part]!;

@@ -1,6 +1,7 @@
 import { maxReportTitleLength, type StudyKind } from "@mediwise/shared";
+import { isVital } from "../studies/index.js";
 
-export type TitleFacts = {
+type TitleFacts = {
   markerCount: number;
   markerDate: string | null;
   studies: { kind: StudyKind; performedAt: string | null }[];
@@ -24,7 +25,19 @@ function parts(date: string) {
   return { day: String(Number(day)), month: months[Number(month) - 1], year };
 }
 
-/** Writes "1 Feb 2025" for one day, and "1 to 11 Feb 2025" or "28 Jan to 3 Feb 2025" for a range. */
+/** Vitals alone must never make an examination look like a blood panel. */
+export function countMarkers(rows: { markerKey: string | null }[]) {
+  const keys = new Set<string>();
+  let unread = 0;
+  let lab = false;
+  for (const { markerKey } of rows) {
+    if (!markerKey) unread++;
+    else keys.add(markerKey);
+    if (!markerKey || !isVital(markerKey)) lab = true;
+  }
+  return lab ? keys.size + unread : 0;
+}
+
 export function dateRange(first: string, last: string) {
   const a = parts(first);
   const b = parts(last);
@@ -35,11 +48,10 @@ export function dateRange(first: string, last: string) {
 }
 
 /**
- * Writes the title of a report from the dates and the contents inside it, never from a lab.
+ * Fit 60 characters by dropping marker count before collapsing study types.
  *
  * @remarks
- * The marker count drops first when the title is longer than 60 characters, then the last study types give way to
- * "and n more". A study with no printed date takes the date of the lab panel, then the upload date.
+ * Undated studies inherit the panel date or finally the upload day.
  */
 export function ruleTitle(facts: TitleFacts) {
   const fallback = facts.markerDate ?? facts.uploadDate;

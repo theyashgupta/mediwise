@@ -23,7 +23,7 @@ export function BuyCreditsContainer({ returnedOrderId }: BuyCreditsContainerProp
   }
   return (
     <section className="space-y-6">
-      <h2 className="text-xl font-semibold">{t.payments.buy.title}</h2>
+      <h2 className="text-xl font-medium">{t.payments.buy.title}</h2>
       <PackList
         packs={packs.data}
         buyingPackId={buy.isPending ? buy.variables : undefined}

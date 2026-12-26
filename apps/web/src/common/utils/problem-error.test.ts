@@ -1,3 +1,5 @@
+/** @vitest-environment jsdom */
+import { setLocale } from "@/common/hooks/use-locale";
 import { expect, test } from "vitest";
 import { problemError } from "./problem-error";
 
@@ -19,4 +21,17 @@ test("a 503 problem keeps the message the API wrote, and the error carries the s
   );
   expect(error.message).toBe("We do not accept new reports at the moment. Try again later.");
   expect(error.status).toBe(503);
+});
+
+test("fallback errors use the language active at the time of failure", async () => {
+  expect((await problemError(response(404, {}))).message).toBe("Something went wrong (HTTP 404)");
+  try {
+    await setLocale("hi");
+    expect((await problemError(response(502, {}))).message).toBe(
+      "हम आपका अनुरोध पूरा नहीं कर सके। कुछ मिनट बाद फिर से कोशिश करें।",
+    );
+    expect((await problemError(response(404, {}))).message).toBe("कुछ गड़बड़ हुई (HTTP 404)");
+  } finally {
+    await setLocale("en");
+  }
 });

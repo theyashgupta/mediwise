@@ -1,0 +1,87 @@
+name: iOS simulator
+
+# Not on pull requests: the job takes 18 min and failed in 10 of 19 runs, so it runs on main and by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios.yml"
+      - "apps/mobile/**"
+      - "apps/web/**"
+      - "packages/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Check mobile build settings
+        env:
+          VITE_API_URL: ${{ secrets.DEV_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.DEV_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.DEV_VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in VITE_API_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing DEV_${name}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      # No pnpm cache: the save step took 5.3 min on this runner and the install takes 0.6 min with the cache.
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run sync --filter @mediwise/mobile
+        env:
+          VITE_API_URL: ${{ secrets.DEV_VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.DEV_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.DEV_VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_ORIGIN: http://localhost:5173
+          VITE_PAYMENTS_ENABLED: "false"
+          VITE_LANDING_URL: https://mediwise.theyashgupta.me
+          CMS_URL: ${{ vars.CMS_URL }}
+      - name: Build the simulator app
+        run: |
+          xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Check Java 21 for Maestro
+        run: |
+          "${JAVA_HOME_21_arm64:?Missing JAVA_HOME_21_arm64}/bin/java" -version
+          echo "JAVA_HOME=$JAVA_HOME_21_arm64" >> "$GITHUB_ENV"
+      - run: brew install mobile-dev-inc/tap/maestro
+      - name: Check the sign-in page
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "600000"
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -er '
+            .devices | to_entries
+            | map(select(.key | test("^com[.]apple[.]CoreSimulator[.]SimRuntime[.]iOS-[0-9]+(-[0-9]+)*$")))
+            | sort_by(.key | split("-")[1:] | map(tonumber)) | reverse
+            | [.[].value[] | select(.isAvailable and (.name | startswith("iPhone")))]
+            | (map(select(.name | test("^iPhone [0-9]+$")))[0] // .[0] // error("No iPhone simulator available")).udid
+          ')
+          xcrun simctl bootstatus "$id" -b
+          trap 'test -f ios-smoke.png || xcrun simctl io "$id" screenshot ios-smoke.png' EXIT
+          xcrun simctl install "$id" DerivedData/Build/Products/Debug-iphonesimulator/App.app
+          maestro --device "$id" test --debug-output maestro-debug apps/mobile/flows/ios-smoke.yaml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-smoke
+          path: ios-smoke.png
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-debug
+          path: maestro-debug

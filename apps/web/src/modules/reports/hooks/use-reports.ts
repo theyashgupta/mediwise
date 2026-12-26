@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { getReport } from "../api/get-report";
-import { getReports } from "../api/get-reports";
+import { getReport, getReports } from "../api";
 import { inProgress } from "../config/status";
 
 /**

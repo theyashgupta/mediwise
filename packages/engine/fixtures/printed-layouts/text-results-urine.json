@@ -1,0 +1,136 @@
+{
+  "pages": [
+    [
+      "Example Lab",
+      "59, Example Enclave, Pune, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 26 Y/M",
+      " Sample ID : SD25-906            Ref Doctor : Self",
+      " Collected: 21/05/2025 07:30     Reported: 22/05/2025 10:00",
+      "",
+      "Haematology",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " MCV                             88               fL                 80 - 100",
+      " MCH                             29               pg                 27 - 33",
+      " MCHC                            33               g/dL               31 - 36",
+      " RDW                             13               %                  11 - 16",
+      "",
+      "Urine Routine",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Protein                         Present (++)                        Absent",
+      " Ketones                         1+                                  Negative",
+      " Bacteria                        Few                                 Absent",
+      " Casts                           Not Seen                            Not Seen",
+      " Appearance                      Slightly Turbid                     Clear",
+      " Pus Cells                       4 - 6            /hpf               0 - 5",
+      "",
+      "Electrolytes",
+      " Investigation                   Result           Reference Range    Unit",
+      " Sodium                             140           135 - 145          mmol/L",
+      " Potassium                          4.1           3.5 - 5.1          mmol/L",
+      " Chloride                           102           98 - 107           mmol/L",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "rows": [
+    { "class": "plain", "panel": "Haematology", "row": ["MCV", 88, "fL", "80 - 100", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["MCH", 29, "pg", "27 - 33", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["MCHC", 33, "g/dL", "31 - 36", 1] },
+    { "class": "plain", "panel": "Haematology", "row": ["RDW", 13, "%", "11 - 16", 1] },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Protein", "Present (++)", null, "Absent", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Ketones", "1+", null, "Negative", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Bacteria", "Few", null, "Absent", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Casts", "Not Seen", null, "Not Seen", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Appearance", "Slightly Turbid", null, "Clear", 1]
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Pus Cells", "4 - 6", "/hpf", "0 - 5", 1]
+    },
+    { "class": "plain", "panel": "Electrolytes", "row": ["Sodium", 140, "mmol/L", "135 - 145", 1] },
+    {
+      "class": "plain",
+      "panel": "Electrolytes",
+      "row": ["Potassium", 4.1, "mmol/L", "3.5 - 5.1", 1]
+    },
+    { "class": "plain", "panel": "Electrolytes", "row": ["Chloride", 102, "mmol/L", "98 - 107", 1] }
+  ],
+  "wrongRows": [
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Protein", "Absent", null, "Absent", 1],
+      "why": "Protein misread",
+      "replaces": 4
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Ketones", 1, null, "Negative", 1],
+      "why": "Ketones misread",
+      "replaces": 5
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Bacteria", "Absent", null, "Absent", 1],
+      "why": "Bacteria misread",
+      "replaces": 6
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Casts", "Seen", null, "Not Seen", 1],
+      "why": "Casts misread",
+      "replaces": 7
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Appearance", "Clear", null, "Clear", 1],
+      "why": "Appearance misread",
+      "replaces": 8
+    },
+    {
+      "class": "text-results",
+      "panel": "Urine Routine",
+      "row": ["Pus Cells", 4, "/hpf", "0 - 5", 1],
+      "why": "Pus Cells misread",
+      "replaces": 9
+    }
+  ],
+  "wrongReads": [],
+  "note": "T2. Qualitative grades and microscopy counts are complete values.",
+  "collectedAt": "2025-05-21",
+  "reportedAt": "2025-05-22",
+  "dateAmbiguous": false,
+  "labName": "Example Lab"
+}

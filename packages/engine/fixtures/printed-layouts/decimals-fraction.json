@@ -1,0 +1,211 @@
+{
+  "note": "The printed interval distinguishes grouping from decimals.",
+  "pages": [
+    [
+      "Sunrise Diagnostics",
+      "22, Example Enclave, Indore, India",
+      "",
+      " Sample ID : SD25-811            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 37 Y / F",
+      " Collected: 25.02.2025 07:45     Reported: 25.02.2025 16:20",
+      "",
+      "Red Cell Indices",
+      " Test                      Result         Reference Range            Unit",
+      " MCV                       88             80 - 100                   fL",
+      " MCH                       30             27 - 33                    pg",
+      " MCHC                      34             31 - 36                    g/dL",
+      " RDW                       15             11 - 16                    %",
+      "",
+      "Mineral Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Calcium                   9,1            8,5 - 10,5                 mg/dL",
+      " Phosphorus                3,6            2,5 - 4,5                  mg/dL",
+      " Magnesium                 2,2            1,6 - 2,6                  mg/dL",
+      " Zinc                      89             60 - 120                   µg/dL",
+      "",
+      "Vitamin Profile",
+      " Test                      Result         Reference Range            Unit",
+      " Vitamin B12               414            200 - 900                  pg/mL",
+      " Folate                    12             4 - 20                     ng/mL",
+      " 25 Hydroxy Vitamin D      39             30 - 100                   ng/mL",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                              Continued on next page",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 1 of 2"
+    ],
+    [
+      "Sunrise Diagnostics",
+      "22, Example Enclave, Indore, India",
+      "",
+      " Sample ID : SD25-811            Patient : Meera Mehta",
+      " Ref. By : Self                  Age/Sex : 37 Y / F",
+      " Collected: 25.02.2025 07:45     Reported: 25.02.2025 16:20",
+      "",
+      "Lipid Profile",
+      " Test                    Result       Units            Reference Range",
+      " Total Cholesterol       173          mg/dL            < 200",
+      " HDL Cholesterol         51           mg/dL            > 40",
+      " LDL Cholesterol         102          mg/dL            < 130",
+      " Triglycerides           112          mg/dL            < 150",
+      " Apo A1                  133          mg/dL            100 - 180",
+      "",
+      "Thyroid and Hormones",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " TSH                             1,200            mIU/L              0,4 - 4,0",
+      " Free T4                         1,350            ng/dL              0,8 - 1,8",
+      " Free T3                         3,100            pg/mL              2,0 - 4,4",
+      " Cortisol                        12,5             µg/dL              6,0 - 19,0",
+      " Insulin                         6,8              µIU/mL             2,0 - 25,0",
+      "",
+      "Liver Function Test",
+      " Parameter                        Result         Unit              Reference Range   Method",
+      " AST                              24             U/L               0 - 40            IFCC",
+      " ALT                              29             U/L               0 - 40            IFCC",
+      " GGT                              25             U/L               8 - 61            IFCC",
+      " Alkaline Phosphatase             85             U/L               40 - 129          PNPP",
+      "",
+      "Method: Automated analysis",
+      "Reference intervals vary with the assay method.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "    Authorised signatory",
+      "    Department of Laboratory Medicine",
+      "                                                           Page 2 of 2"
+    ]
+  ],
+  "collectedAt": "2025-02-25",
+  "reportedAt": "2025-02-25",
+  "dateAmbiguous": false,
+  "labName": "Sunrise Diagnostics",
+  "rows": [
+    { "row": ["MCV", 88, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 30, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 34, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 15, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "row": ["Calcium", 9.1, "mg/dL", "8,5 - 10,5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Phosphorus", 3.6, "mg/dL", "2,5 - 4,5", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Magnesium", 2.2, "mg/dL", "1,6 - 2,6", 1],
+      "panel": "Mineral Profile",
+      "class": "plain"
+    },
+    { "row": ["Zinc", 89, "µg/dL", "60 - 120", 1], "panel": "Mineral Profile", "class": "plain" },
+    {
+      "row": ["Vitamin B12", 414, "pg/mL", "200 - 900", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    { "row": ["Folate", 12, "ng/mL", "4 - 20", 1], "panel": "Vitamin Profile", "class": "plain" },
+    {
+      "row": ["25 Hydroxy Vitamin D", 39, "ng/mL", "30 - 100", 1],
+      "panel": "Vitamin Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Total Cholesterol", 173, "mg/dL", "< 200", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["HDL Cholesterol", 51, "mg/dL", "> 40", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["LDL Cholesterol", 102, "mg/dL", "< 130", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    {
+      "row": ["Triglycerides", 112, "mg/dL", "< 150", 2],
+      "panel": "Lipid Profile",
+      "class": "plain"
+    },
+    { "row": ["Apo A1", 133, "mg/dL", "100 - 180", 2], "panel": "Lipid Profile", "class": "plain" },
+    {
+      "row": ["TSH", 1.2, "mIU/L", "0,4 - 4,0", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals"
+    },
+    {
+      "row": ["Free T4", 1.35, "ng/dL", "0,8 - 1,8", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals"
+    },
+    {
+      "row": ["Free T3", 3.1, "pg/mL", "2,0 - 4,4", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals"
+    },
+    {
+      "row": ["Cortisol", 12.5, "µg/dL", "6,0 - 19,0", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals"
+    },
+    {
+      "row": ["Insulin", 6.8, "µIU/mL", "2,0 - 25,0", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals"
+    },
+    { "row": ["AST", 24, "U/L", "0 - 40", 2], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 29, "U/L", "0 - 40", 2], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 25, "U/L", "8 - 61", 2], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Alkaline Phosphatase", 85, "U/L", "40 - 129", 2],
+      "panel": "Liver Function Test",
+      "class": "plain"
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "decimals",
+      "panel": "Thyroid and Hormones",
+      "row": ["TSH", 1200, "mIU/L", "0,4 - 4,0", 2],
+      "why": "Comma misread",
+      "replaces": 16
+    },
+    {
+      "row": ["Free T4", 1350, "ng/dL", "0,8 - 1,8", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals",
+      "why": "Free T4 separator misread",
+      "replaces": 17
+    },
+    {
+      "row": ["Free T3", 3100, "pg/mL", "2,0 - 4,4", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals",
+      "why": "Free T3 separator misread",
+      "replaces": 18
+    },
+    {
+      "row": ["Cortisol", 125, "µg/dL", "6,0 - 19,0", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals",
+      "why": "Cortisol separator misread",
+      "replaces": 19
+    },
+    {
+      "row": ["Insulin", 68, "µIU/mL", "2,0 - 25,0", 2],
+      "panel": "Thyroid and Hormones",
+      "class": "decimals",
+      "why": "Insulin separator misread",
+      "replaces": 20
+    }
+  ],
+  "wrongReads": []
+}

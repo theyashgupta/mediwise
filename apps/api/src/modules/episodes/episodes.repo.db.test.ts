@@ -2,11 +2,12 @@ import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
-import { episodes, profiles } from "../../db/schema.js";
+import { episodes, profiles, reportMarkers, reports } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
 import {
   findOwnedEpisode,
   insertEpisode,
+  listEpisodeReports,
   listEpisodes,
   saveSummary,
   updateEpisode,
@@ -77,4 +78,35 @@ test("another owner gets no episode", async () => {
   );
 
   expect(await findOwnedEpisode(randomUUID(), id)).toBeUndefined();
+});
+
+test("an episode report counts its markers like its title: a repeat print once, calculated rows and unread names", async () => {
+  const { profileId } = await ownedProfile();
+  const { id: episodeId } = await insertEpisode(
+    { profileId, name: "Thyroid tests", note: null, startedOn: "2025-05-01" },
+    [],
+  );
+  const [report] = await db
+    .insert(reports)
+    .values({ profileId, status: "done", sourceKind: "pdf", collectedAt: "2025-05-01", episodeId })
+    .returning({ id: reports.id });
+  const row = (markerKey: string | null, derived = false) => ({
+    reportId: report!.id,
+    markerKey,
+    rawName: markerKey ?? "Unread test",
+    value: 1,
+    derived,
+  });
+  await db
+    .insert(reportMarkers)
+    .values([
+      row("tsh"),
+      row("tsh"),
+      row("tsh"),
+      row("ldl"),
+      row(null),
+      row("ldl_hdl_ratio", true),
+    ]);
+
+  expect(await listEpisodeReports(episodeId)).toMatchObject([{ id: report!.id, markerCount: 4 }]);
 });

@@ -1,0 +1,24 @@
+/* iPhone 16 Pro proportions: 402 x 874 pt screen shown at 390 x 844 CSS px, titanium band, Dynamic Island 126 x 37. */
+.iphone { position: relative; width: 414px; height: 868px; padding: 12px; border-radius: 68px; background: linear-gradient(145deg, #8a8580, #5d5955 40%, #77726d 60%, #4a4744); box-shadow: inset 0 0 0 1.5px #2b2927, inset 0 0 0 4px #a29d97, 0 30px 60px -20px rgb(0 0 0 / 35%); flex: none; }
+.iphone::before, .iphone::after { content: ""; position: absolute; width: 4px; border-radius: 2px; background: #6a6662; }
+.iphone::before { left: -3px; top: 180px; height: 64px; box-shadow: 0 84px 0 #6a6662; }
+.iphone::after { right: -3px; top: 220px; height: 96px; }
+.iphone .screen { clip-path: inset(0 round 56px); position: relative; width: 390px; height: 844px; border-radius: 56px; overflow: hidden; background: var(--background); }
+.iphone .island { position: absolute; z-index: 30; top: 11px; left: 50%; translate: -50% 0; width: 126px; height: 37px; border-radius: 20px; background: #000; }
+.iphone .viewport { position: absolute; inset: 0; overflow: hidden; background: var(--background); }
+.iphone .screen::before { content: ""; position: absolute; inset: 0 0 auto; height: 54px; background: var(--background); }
+.statusbar { position: absolute; z-index: 20; inset: 0 0 auto; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 44px; font: 600 17px/1 -apple-system, "SF Pro Text", var(--font-sans); color: var(--foreground); pointer-events: none; }
+.statusbar .right { display: flex; gap: 6px; align-items: center; }
+.home-ind { position: absolute; z-index: 20; bottom: 8px; left: 50%; translate: -50% 0; width: 139px; height: 5px; border-radius: 3px; background: var(--foreground); opacity: 0.9; }
+
+.window { width: 1280px; border-radius: 12px; overflow: hidden; border: 1px solid rgb(0 0 0 / 18%); box-shadow: 0 24px 60px -24px rgb(0 0 0 / 35%); background: var(--background); flex: none; }
+.window .chrome { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: light-dark(#eceae6, #2a2826); border-bottom: 1px solid light-dark(#d9d6d2, #3a3836); }
+.window .chrome i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.window .chrome i:nth-child(2) { background: #febc2e; } .window .chrome i:nth-child(3) { background: #28c840; }
+.window .chrome .url { margin: 0 auto; width: 420px; height: 26px; border-radius: 8px; background: light-dark(#fff, #1f1d1b); font: 13px/26px var(--font-sans); text-align: center; color: var(--muted-foreground); }
+.window .body { height: 800px; overflow: hidden; position: relative; }
+.scaled-desk { zoom: 0.6; }
+.scaled-phone { zoom: 0.75; }
+
+.viewport, .window .body { scrollbar-width: none; }
+.viewport::-webkit-scrollbar, .window .body::-webkit-scrollbar { display: none; }

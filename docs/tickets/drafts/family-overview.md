@@ -25,6 +25,6 @@ Acceptance:
 - An API route test with three profiles passes: one with two reports, one with no report, one with a report older than 365 days. Each row has the right latest report and risk count.
 - A test of the stale rule passes for 364, 365 and 366 days.
 - Home shows the section in light and dark at 390, 1440 and 1920 px with no sideways scroll. Add the screenshots to `docs/design/pages` and a row to the Pages table in `docs/DESIGN.md`.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Read `docs/tickets/NOTES.md` before you start. It overrides this text and holds the env copy step.

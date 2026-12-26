@@ -1,0 +1,37 @@
+{
+  "note": "N3. The second measurement has no current value.",
+  "pages": [
+    [
+      "Lab Parameter       Result              Previous Result     Unit",
+      "Glucose             98                  104                 mg/dL",
+      "HbA1c                                   8.4                 %",
+      "Sodium              138                                     mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Glucose", 98, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["HbA1c", 8.4, "%", null, 1],
+      "why": "Previous HbA1c under Lab Parameter",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

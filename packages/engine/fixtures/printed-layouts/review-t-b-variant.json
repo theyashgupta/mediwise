@@ -1,0 +1,28 @@
+{
+  "note": "T-b. This field describes the sample or one measurement. Later results still require coverage.",
+  "pages": [
+    [
+      "Accession Status : Complete",
+      "Ferritin                  67                        ng/mL",
+      "Albumin                   4.2                       g/dL"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Ferritin", 67, "ng/mL", null, 1]
+    },
+    {
+      "class": "headings",
+      "panel": null,
+      "row": ["Albumin", 4.2, "g/dL", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": []
+}

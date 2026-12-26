@@ -1,0 +1,37 @@
+{
+  "note": "9. Only the referring facility is named.",
+  "pages": [
+    [
+      "Referral Hospital      Zenith Hospital - Pune",
+      "",
+      "Test                      Result                    Unit",
+      "Urea                      28                        mg/dL",
+      "Sodium                    138                       mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "dates",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [],
+  "wrongReads": [
+    {
+      "class": "dates",
+      "target": "labName",
+      "why": "Referral hospital as performing laboratory",
+      "labName": "Zenith Hospital"
+    }
+  ]
+}

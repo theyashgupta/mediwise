@@ -1,16 +1,15 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { CircleAlert, LoaderCircle } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Camera, CircleAlert } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/common/hooks/use-locale";
 import { PageHeader } from "@/common/components/page-header";
 import { ProblemError } from "@/common/utils/problem-error";
-import { Button } from "@/common/components/controls/button";
-import { creditsLeftLabel } from "@/modules/credits";
 import { useSession } from "@/modules/auth";
 import { ConsentGateContainer, useMe, useRefreshConsents } from "@/modules/me";
 import { ProfileSwitcherContainer, useActiveProfile } from "@/modules/profiles";
 import { DropZone } from "../components/drop-zone";
 import { FilePreviewList } from "../components/file-preview-list";
+import { UploadActions } from "../components/upload-actions";
 import { sharedFilesLine } from "../config/shared-files";
 import { usePhotoFlags } from "../hooks/use-photo-flags";
 import { useSelectedFiles } from "../hooks/use-selected-files";
@@ -53,11 +52,7 @@ export function UploadReportContainer() {
   return (
     <>
       <PageHeader title={t.reports.upload.title} description={t.reports.upload.description} />
-      <div className="max-w-2xl space-y-6">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">{t.reports.upload.reportFor}</span>
-          <ProfileSwitcherContainer placement="inline" />
-        </div>
+      <div className="[&>[data-testid=consent-gate]]:max-w-2xl">
         <ConsentGateContainer
           signUpConsentVersion={
             session === undefined
@@ -70,60 +65,57 @@ export function UploadReportContainer() {
             submit();
           }}
         >
-          <DropZone
-            disabled={uploading}
-            onFiles={(files) => {
-              upload.reset();
-              selected.add(files);
-            }}
-          />
-          {sharedCount > 0 && selected.files.length > 0 && (
-            <p role="status" className="text-sm">
-              {sharedFilesLine(sharedCount)}
-            </p>
-          )}
-          {selected.files.length > 0 && (
-            <FilePreviewList
-              files={selected.files}
-              progress={progress}
-              photoFlags={photoFlags}
-              uploading={uploading}
-              onRemove={(index) => {
+          <div className="grid max-w-2xl gap-4 lg:max-w-none lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] lg:gap-x-10 lg:[&>*]:col-start-1">
+            <DropZone
+              disabled={uploading}
+              onFiles={(files) => {
                 upload.reset();
-                selected.remove(index);
+                selected.add(files);
               }}
             />
-          )}
-          {messages.length > 0 && (
-            <ul
-              role="alert"
-              className="space-y-1 rounded-xl border bg-card p-4 text-sm text-destructive"
-            >
-              {messages.map((message) => (
-                <li key={message} className="flex items-start gap-2">
-                  <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  {message}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap items-center gap-4">
-            <Button
-              size="lg"
-              data-testid="upload-submit"
-              onClick={submit}
+            <p className="flex items-start gap-2 text-sm text-muted-foreground lg:col-start-2! lg:row-span-6 lg:row-start-1 lg:max-w-[32ch] lg:pt-2">
+              <Camera className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {t.reports.upload.tips.join(" ")}
+            </p>
+            {sharedCount > 0 && selected.files.length > 0 && (
+              <p role="status" className="text-sm">
+                {sharedFilesLine(sharedCount)}
+              </p>
+            )}
+            {selected.files.length > 0 && (
+              <FilePreviewList
+                files={selected.files}
+                progress={progress}
+                photoFlags={photoFlags}
+                uploading={uploading}
+                onRemove={(index) => {
+                  upload.reset();
+                  selected.remove(index);
+                }}
+              />
+            )}
+            {messages.length > 0 && (
+              <ul
+                role="alert"
+                className="space-y-1 rounded-xl border bg-card p-4 text-sm text-destructive"
+              >
+                {messages.map((message) => (
+                  <li key={message} className="flex items-start gap-2">
+                    <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    {message}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <UploadActions
+              switcher={<ProfileSwitcherContainer />}
+              credits={me.data?.credits}
+              uploading={uploading}
               disabled={
                 !profile || selected.files.length === 0 || selected.errors.length > 0 || uploading
               }
-            >
-              {uploading && <LoaderCircle className="animate-spin" aria-hidden />}
-              {uploading ? t.reports.upload.uploading : t.reports.upload.submit}
-            </Button>
-            {me.data && (
-              <Link to="/credits" className="text-sm text-muted-foreground hover:underline">
-                {creditsLeftLabel(me.data.credits)}
-              </Link>
-            )}
+              onSubmit={submit}
+            />
           </div>
         </ConsentGateContainer>
       </div>

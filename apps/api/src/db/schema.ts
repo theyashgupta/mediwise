@@ -86,11 +86,10 @@ export const profiles = pgTable(
 );
 
 /**
- * One upload of a profile: lab panels and studies, which can come from several labs.
+ * A study and a marker take their file's lab, so `title` never names a lab.
  *
  * @remarks
- * `lab_name` is the lab of the lab panel pages. A study and a marker take the lab of their own file, so `title` never
- * names a lab. `title_edited` keeps a re-read from replacing a title the user wrote.
+ * `lab_name` is the lab of the lab panel pages. `title_edited` keeps a re-read from replacing a user's title.
  */
 export const reports = pgTable(
   "reports",
@@ -127,13 +126,7 @@ export const reports = pgTable(
   ],
 );
 
-/**
- * A diagnostic workup of one profile: reports that belong together, from the day it started to the day it ended or open.
- *
- * @remarks
- * A report points at its episode, so it belongs to one episode at most. `summary` caches the Claude paragraph by the hash
- * of its input, the same way `profiles.year_review_intro` does.
- */
+/** `summary` caches the Claude paragraph by the hash of its input. */
 export const episodes = pgTable(
   "episodes",
   {
@@ -155,12 +148,11 @@ export const episodes = pgTable(
 );
 
 /**
- * One uploaded file of a report.
+ * Page classes use upload order.
  *
  * @remarks
- * `page_classes` holds one class per page as uploaded. Identity pages are cut from the stored file, so stored page n is the
- * n-th entry that is not `identity_document`. A file with a `skip_reason` has no object in storage. `lab_name` is the lab
- * printed on the letterhead of this file.
+ * Stored pages skip identity documents, so count only non-identity entries when indexing them. Skipped files
+ * have no stored object.
  */
 export const reportFiles = pgTable(
   "report_files",
@@ -210,13 +202,7 @@ export const reportMarkers = pgTable(
   (t) => [index("report_markers_report_id_idx").on(t.reportId)],
 );
 
-/**
- * One study in a report: an imaging report, an ECG printout, an examination form or a pathology report, as printed.
- *
- * @remarks
- * `page_index` is the page in the file as uploaded, the same index as `report_files.page_classes`. `film_file_id` is a raw
- * image of the same report that sits with this study. MediWise never reads the film itself.
- */
+/** Page indices refer to the upload even after redaction, and linked films are never interpreted. */
 export const studies = pgTable(
   "studies",
   {
@@ -260,7 +246,6 @@ export const studyMeasurements = pgTable(
   (t) => [index("study_measurements_study_id_idx").on(t.studyId)],
 );
 
-/** One finding of a report: a change since the previous visit, a link between a study and markers, or a single result. */
 export const findings = pgTable(
   "findings",
   {
@@ -279,13 +264,7 @@ export const findings = pgTable(
   (t) => [index("findings_report_id_idx").on(t.reportId)],
 );
 
-/**
- * One report that repeats an earlier report of the same profile, or gives a second opinion on it.
- *
- * @remarks
- * The detector writes a `proposed` row and the user confirms or dismisses it. Only a dismissed row stops a later report from
- * settling an alert of the earlier one.
- */
+/** A linked later report can settle an earlier alert unless the user dismissed the link. */
 export const reportLinks = pgTable(
   "report_links",
   {
@@ -358,11 +337,11 @@ export const paymentOrders = pgTable(
 );
 
 /**
- * Every change to a user's report credits. The balance is the sum of `delta`.
+ * Ledger deltas sum to the balance.
  *
  * @remarks
- * `payment_ref` holds the provider's payment id on a purchase row and its refund id on a refund row, unique, so a refund
- * debits once. A payment order has at most one purchase row, so one order credits once even when two webhooks name it.
+ * Unique provider payment and refund IDs prevent repeated debits or credits. One purchase per order also
+ * guards against distinct webhook payments for the same order.
  */
 export const creditsLedger = pgTable(
   "credits_ledger",
@@ -397,12 +376,7 @@ export const markerAliasSuggestions = pgTable("marker_alias_suggestions", {
   createdAt: createdAt(),
 });
 
-/**
- * A read-only link to one report's doctor export.
- *
- * @remarks
- * Only the SHA-256 of the token is stored, so a copy of this table cannot open a link.
- */
+/** Storing only the token hash prevents a database copy from granting report access. */
 export const reportShares = pgTable(
   "report_shares",
   {
@@ -431,13 +405,7 @@ export const reportShareOpens = pgTable(
   (t) => [index("report_share_opens_share_id_idx").on(t.shareId)],
 );
 
-/**
- * One question to the assistant about one profile, with the answer as shown.
- *
- * @remarks
- * `answer` keeps report ids, not the references Claude saw, so a deleted report still leaves its sentence. A cleared row
- * keeps its usage and holds no text: `question` and `answer` are null.
- */
+/** Report deletion leaves answer sentences intact, while clearing chat erases both texts but retains usage. */
 export const assistantQuestions = pgTable(
   "assistant_questions",
   {
@@ -466,12 +434,7 @@ export const assistantQuestions = pgTable(
   ],
 );
 
-/**
- * One row per consent a user gave, with the policy version the API stamped.
- *
- * @remarks
- * Rows are never updated on a new version: a new row holds the new acceptance, so the history stays provable.
- */
+/** Append new acceptances to preserve proof of consent for each version. */
 export const consentRecords = pgTable(
   "consent_records",
   {
@@ -492,13 +455,7 @@ export const consentRecords = pgTable(
   ],
 );
 
-/**
- * One data key per user, wrapped by a master key from the environment.
- *
- * @remarks
- * `wrapped_key` starts with the id of its master key, so a rotation rewraps this row and never touches encrypted rows.
- * `key_id` is the id that every encrypted value of the user names.
- */
+/** The master ID prefix lets rotation rewrap user keys without rewriting encrypted fields. */
 export const userKeys = pgTable("user_keys", {
   id: uuid().primaryKey().defaultRandom(),
   userId: text("user_id").notNull().unique(),
@@ -507,7 +464,7 @@ export const userKeys = pgTable("user_keys", {
   createdAt: createdAt(),
 });
 
-export const assistantReviewVerdicts = ["pass", "minor", "critical"] as const;
+const assistantReviewVerdicts = ["pass", "minor", "critical"] as const;
 export type AssistantReviewVerdict = (typeof assistantReviewVerdicts)[number];
 
 export const assistantReviews = pgTable(
@@ -532,7 +489,7 @@ export const clearedQuestion = {
   clearedAt: sql`now()`,
 };
 
-export type DeletionCounts = {
+type DeletionCounts = {
   profiles: number;
   reports: number;
   files: number;
@@ -540,16 +497,21 @@ export type DeletionCounts = {
   consents?: number;
 };
 
-/**
- * One row per account deletion, kept after the user's data is gone.
- *
- * @remarks
- * Holds only the SHA-256 of the user id, so the row names no person. The retention sweep deletes a row after 2 years.
- */
-export const deletionLog = pgTable("deletion_log", {
-  id: uuid().primaryKey().defaultRandom(),
-  userIdHash: text("user_id_hash").notNull(),
-  scope: text({ enum: ["account"] }).notNull(),
-  counts: jsonb().$type<DeletionCounts>().notNull(),
-  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
-});
+/** Retain only the hashed user ID for two years after deletion. */
+export const deletionLog = pgTable(
+  "deletion_log",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userIdHash: text("user_id_hash").notNull(),
+    scope: text({ enum: ["account"] }).notNull(),
+    counts: jsonb().$type<DeletionCounts>().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("deletion_log_user_id_hash_idx").on(t.userIdHash)],
+);
+
+export const storageDeletions = pgTable("storage_deletions", {
+  storagePath: text("storage_path").primaryKey(),
+  verifyAfter: timestamp("verify_after", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}).enableRLS();

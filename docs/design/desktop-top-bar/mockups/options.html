@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top bar choices N1 to N7 (MEDI-209)</title>
+<link rel="stylesheet" href="../../taste-pass/mockups/mockup.css">
+<link rel="stylesheet" href="../../taste-pass/mockups/frames.css">
+<link rel="stylesheet" href="frames.css">
+<style>
+  .choice { display: grid; gap: 12px; }
+  .choice h2 { font: 500 20px/28px var(--font-sans); }
+  .choice .why { font-size: 14px; color: #68625e; max-width: 80ch; }
+  .choice .why b { color: #201c19; font-weight: 500; }
+  .rec { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 10px; background: #dcebea; color: #1f5e5c; font: 500 12px/22px var(--font-sans); }
+  .short .window .body { height: 380px !important; }
+  .tall .window .body { height: 760px !important; }
+  .choice .row { flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="page" id="root">
+  <header>
+    <h1>Top bar choices</h1>
+    <p>Seven choices for Yash, each with a recommendation. The frames use the real tokens and fonts. Frames are at 50 percent. Use <code>?theme=dark</code> for the dark theme.</p>
+  </header>
+</div>
+<script src="bar.js"></script>
+<script>
+  const { icon, frame, topBar, profileMenu, menuBox, item, label, sep, initial, radio, fullFamily, logo, mark, tint, places } = window.MW;
+  const theme = new URLSearchParams(location.search).get("theme") ?? "light";
+
+  const homeBody = `<main style="max-width:1600px;margin:0 auto;padding:24px 32px">
+      <h1 class="display">Home</h1><p class="muted" style="margin-top:4px">Arjun Mehta, latest report 29 Mar 2025</p>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:24px;margin-top:32px"><div class="card" style="height:220px"></div><div class="card" style="height:220px"></div></div></main>`;
+  const reportBody = (crumb = true, max = 1600) => `<main style="max-width:${max}px;margin:0 auto;padding:24px 32px">
+      ${crumb ? `<nav class="sm muted" style="display:flex;align-items:center;gap:6px;margin-bottom:12px"><span>Reports</span>${icon("right", 14)}</nav>` : ""}
+      <h1 class="display">29 Mar 2025 · blood panel (109 markers), ultrasound</h1><p class="muted" style="margin-top:4px">Lab: Sunrise Diagnostics</p>
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:32px;margin-top:32px"><div class="card" style="height:240px"></div><div class="card" style="height:240px"></div></div></main>`;
+  const f = (cap, inner, width = 1280, path = "/") =>
+    `<div class="col"><span class="cap">${cap}</span><div class="half">${frame(inner, { width, theme, path })}</div></div>`;
+
+  /** Draws the phone tab bar layout at a tablet width, for option N1 B. */
+  const tabletPhoneLayout = `
+    <div style="height:48px;display:flex;align-items:center;gap:8px;padding:0 32px">${mark}
+      <span style="display:flex;align-items:center;gap:6px;margin-left:8px;font-size:14px;font-weight:500">${initial("Arjun Mehta", 24)}Arjun Mehta<span class="muted">${icon("updown", 14)}</span></span>
+      <span class="muted" style="margin-left:auto">${icon("moon", 18)}</span><span style="width:32px;height:32px;border-radius:50%;background:var(--secondary);display:grid;place-items:center;font:500 13px/1 var(--font-sans)">A</span></div>
+    ${homeBody}
+    <nav style="position:absolute;left:0;right:0;bottom:16px;margin:0 auto;width:448px;height:64px;border-radius:32px;border:1px solid var(--border);background:var(--glass-tint-bar);box-shadow:var(--shadow-glass);display:flex;align-items:center;padding:0 6px">
+      ${[["home","Home"],["reports","Reports"],["upload","Upload"],["trends","Trends"],["profiles","Family"]].map(([id, t]) => id === "upload"
+        ? `<span style="flex:1;display:grid;justify-items:center;gap:4px;translate:0 -14px"><span style="width:48px;height:48px;border-radius:50%;background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center">${icon("upload", 20)}</span><span style="font:500 11px/1 var(--font-sans);color:var(--muted-foreground)">${t}</span></span>`
+        : `<span style="flex:1;display:grid;justify-items:center;gap:4px;padding:6px 0;border-radius:16px;${id === "home" ? `background:${tint};color:var(--primary)` : "color:var(--muted-foreground)"}">${icon(id, 20)}<span style="font:500 11px/1 var(--font-sans)">${t}</span></span>`).join("")}
+    </nav>`;
+
+  const tooltip = `<div style="position:absolute;z-index:50;top:52px;left:50%;translate:calc(-50% + 36px) 0;padding:4px 8px;border-radius:8px;background:var(--foreground);color:var(--background);font-size:12px;line-height:16px">Trends</div>`;
+
+  /** Draws the avatar menu with the profiles in a submenu, for option N3 B. */
+  const subProfiles = () => {
+    const main = `<div style="padding:6px 8px"><span class="xs muted" style="display:block">Signed in as</span><span style="display:block;font-weight:500">arjun.demo@example.com</span></div>${sep}
+      ${item(`${initial("Arjun Mehta", 20)}<span style="flex:1">Switch profile</span><span class="muted">Arjun Mehta</span><span class="muted">${icon("right", 14)}</span>`, true)}${sep}
+      ${item(`<span class="muted">${icon("settings")}</span>Settings`)}${item(`<span class="muted">${icon("coins")}</span>Report credits<span class="xs muted" style="margin-left:auto">3 left</span>`)}${sep}
+      ${item(`${icon("monitor")}Theme<span class="muted" style="margin-left:auto">Same as system</span><span class="muted">${icon("right", 14)}</span>`)}${sep}
+      ${item(`<span class="muted">${icon("logout")}</span>Sign out`)}`;
+    const sub = menuBox(`${label("Viewing for")}${fullFamily.map(([n, r], i) => item(`${initial(n, 20)}<span style="flex:1">${n}</span><span class="xs muted">${r}</span>${radio(i === 0)}`)).join("")}${sep}${item(`<span class="muted">${icon("profiles")}</span>Manage profiles`)}`,
+      "right:calc(100% + 4px);top:52px;width:260px");
+    return main + sub;
+  };
+
+  const choices = [
+    {
+      id: "N1", title: "The width where the top bar replaces the phone layout",
+      cls: "short",
+      frames: [
+        f("A: top bar from 768 px. At 768 px: icons only, the profile initial", topBar({ nav: "home", labels: false, name: false }) + homeBody, 768),
+        f("A: at 1024 px: icon and label, the profile initial", topBar({ nav: "home", name: false }) + homeBody, 1024),
+        f("B: phone layout up to 1023 px (900 px shown)", tabletPhoneLayout, 900),
+      ],
+      why: "<b>Recommend A, 768 px (Tailwind md), as today.</b> The phone layout keeps its exact range, so it does not change. Every md rule in the pages (gutters, the breadcrumb on a phone, the room under the tab bar) stays right. From 768 to 1023 px the four places show the icon only, with a tooltip and an accessible name. B moves tablets to the phone layout, which changes the layout of every page at 768 to 1023 px.",
+    },
+    {
+      id: "N2", title: "Icon and label, or icon only with a tooltip, for the centre items",
+      cls: "short",
+      frames: [
+        f("A: icon and label", topBar({ nav: "trends" }) + homeBody, 1280, "/trends"),
+        f("B: icon only, a tooltip on hover and focus", topBar({ nav: "trends", labels: false }).replace("</header>", "") + tooltip + "</header>" + homeBody, 1280, "/trends"),
+      ],
+      why: "<b>Recommend A, icon and label from 1024 px.</b> Yash asked for icons in the centre: A keeps the icons and adds the word. NN/g: a label must show next to an icon, and a label on hover only is not enough. Four labels fit in English and Hindi with room to spare. A new user reads \"Trends\" and does not guess at a chart icon. B is the 768 to 1023 px state of N1 A only.",
+    },
+    {
+      id: "N3", title: "How the profile menu shows the active profile and the other profiles",
+      cls: "tall",
+      frames: [
+        f("A: the trigger names the active profile. All profiles are radio rows at the top of the menu (8 shown)", topBar({ nav: "home", menu: profileMenu({ profiles: fullFamily, theme: "sub" }) }) + homeBody),
+        f("B: an avatar trigger. The profiles are in a Switch profile submenu", topBar({ nav: "home", trigger: "avatar", menu: subProfiles() }) + homeBody),
+      ],
+      why: "<b>Recommend A.</b> MEDI-199 rule A: the switcher always names the profile of the page. A shows the name in the bar from 1280 px, and the initial with a tooltip below that. A switch is one click and one choice, as in the sidebar today. Eight radio rows fit with no scroll, the active one with a check. B hides the active profile behind the avatar and adds one level to the most frequent action in the menu.",
+    },
+    {
+      id: "N4", title: "The theme in the profile menu",
+      cls: "tall",
+      frames: [
+        f("A: three radio rows, as in the account menu today (8 profiles)", topBar({ nav: "home", menu: profileMenu({ profiles: fullFamily, theme: "rows", focus: -1 }) }) + homeBody),
+        f("B: one Theme row that shows the current choice, the three choices in a submenu", topBar({ nav: "home", menu: profileMenu({ profiles: fullFamily, theme: "sub", subOpen: true, focus: -1 }) }) + homeBody),
+      ],
+      why: "<b>Recommend B.</b> With 8 profiles, A makes the menu about 620 px tall, so on a 1280 by 800 window it reaches the bottom edge. B saves three rows and still shows the current theme on the row. A theme change is rare and a profile switch is frequent, so the profiles get the space. With 1 to 3 profiles A also fits, so A is acceptable if Yash prefers one click for the theme.",
+    },
+    {
+      id: "N5", title: "Where the page title and the breadcrumb go",
+      cls: "short",
+      frames: [
+        f("A: in the content. The parent pages sit above the page title", topBar({ nav: "reports" }) + reportBody(), 1280, "/reports/…"),
+        f("B: a second 40 px bar under the top bar holds the breadcrumb", topBar({ nav: "reports" }) + `<div style="height:40px;border-bottom:1px solid var(--border);border-top:1px solid var(--border)"><div style="max-width:1600px;margin:0 auto;padding:0 32px;height:100%;display:flex;align-items:center;gap:6px;font-size:14px"><span class="muted">Reports</span><span class="muted">${icon("right", 14)}</span><span style="font-weight:500">29 Mar 2025 · blood panel (109 markers), ultrasound</span></div></div>` + reportBody(false), 1280, "/reports/…"),
+      ],
+      why: "<b>Recommend A.</b> The active place in the bar already names the section, and the page title (Instrument Serif) names the page. A top page such as Home or Trends shows no breadcrumb. An inner page shows its parents above the title, as on a phone today, through the same AppBreadcrumb. B adds a second band of chrome and shows the title twice.",
+    },
+    {
+      id: "N6", title: "The max width of the content area",
+      cls: "short",
+      frames: [
+        f("A: fluid to 1600 px, 32 px gutters, the bar on the same container (1920 px shown)", topBar({ nav: "reports" }) + reportBody(), 1920, "/reports/…"),
+        f("B: a 1280 px cap for the bar and the content (1920 px shown)", topBar({ nav: "reports", maxWidth: 1280 }) + reportBody(true, 1280), 1920, "/reports/…"),
+      ],
+      why: "<b>Recommend A, keep 1600 px.</b> Yash set it in MEDI-39: a narrow column with wide empty margins was the problem then. At 1280 and 1440 px A and B look the same, because the window is narrower than both caps plus gutters. The bar uses the content container, so the logo lines up with the page title and the profile menu with the right edge of the content. Prose keeps its 72ch measure in both.",
+    },
+    {
+      id: "N7", title: "Where Upload a report shows",
+      cls: "short",
+      frames: [
+        f("A: on every page except the upload page", topBar({ nav: "reports" }) + reportBody(), 1280, "/reports/…"),
+        f("B: on Home and Reports only, as today", topBar({ nav: "reports", upload: false }) + reportBody(), 1280, "/reports/…"),
+      ],
+      why: "<b>Recommend A.</b> The bar is the same on every page, so the main action has one fixed place. On a phone the upload button is in the tab bar on every page already. The upload page hides it, because it is the page the button opens.",
+    },
+  ];
+
+  document.getElementById("root").insertAdjacentHTML("beforeend", choices.map((c) => `
+    <section class="choice ${c.cls}" id="${c.id.toLowerCase()}">
+      <h2>${c.id}. ${c.title}</h2>
+      <div class="row">${c.frames.join("")}</div>
+      <p class="why">${c.why}</p>
+    </section>`).join(""));
+</script>
+</body>
+</html>

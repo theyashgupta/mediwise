@@ -5,7 +5,12 @@ import { type Browser, type Page, test } from "@playwright/test";
 const label = process.env.SWEEP_LABEL;
 const only = process.env.SWEEP_PAGES?.split(",");
 const widths = (process.env.SWEEP_WIDTHS ?? "390,1280").split(",").map(Number);
-const outDir = new URL("../../../docs/design/pages/", import.meta.url);
+const outDir = new URL(
+  `../../../${process.env.SWEEP_OUT ?? "docs/design/pages"}/`,
+  import.meta.url,
+);
+const menu = process.env.SWEEP_MENU;
+const scrolled = process.env.SWEEP_SCROLLED === "1";
 const resultsDir = new URL("../test-results/", import.meta.url);
 const themes = ["light", "dark"] as const;
 const email = "arjun.demo@example.com";
@@ -33,6 +38,7 @@ const signedOut: Target[] = [
   { name: "signup", path: "/signup" },
   { name: "forgot-password", path: "/forgot-password" },
   { name: "reset-password", path: "/reset-password" },
+  { name: "delete-account", path: "/delete-account" },
   { name: "privacy", path: "/privacy" },
   { name: "terms", path: "/terms" },
   { name: "refunds", path: "/refunds" },
@@ -51,7 +57,6 @@ const signedIn: Target[] = [
   { name: "settings", path: "/settings" },
   { name: "year-review", path: "/year-review" },
   { name: "admin", path: "/admin" },
-  { name: "design", path: "/design" },
   { name: "kitchen-sink", path: "/dev/kitchen-sink" },
 ];
 
@@ -86,6 +91,37 @@ async function countControls(page: Page) {
   }, slots);
 }
 
+/**
+ * Saves the extra desktop shots that SWEEP_MENU and SWEEP_SCROLLED ask for.
+ *
+ * @remarks
+ * SWEEP_MENU is the test id of a menu trigger, shown open over the top of the page. SWEEP_SCROLLED saves the window at the top and then over scrolled content.
+ */
+async function captureDesktopStates(page: Page, name: string, theme: Theme, width: number) {
+  const shot = (state: string) =>
+    page.screenshot({
+      path: fileURLToPath(new URL(`${name}-${state}-${theme}-${width}.jpg`, outDir)),
+      type: "jpeg",
+      quality: 70,
+      animations: "disabled",
+    });
+  if (menu) {
+    await page.getByTestId(menu).first().click();
+    await page.waitForTimeout(400);
+    await shot("menu");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }
+  if (scrolled) {
+    await shot("top");
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await page.waitForTimeout(600);
+    await shot("scrolled");
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+}
+
 async function capture(browser: Browser, targets: Target[], storageState?: string) {
   for (const width of widths) {
     for (const theme of themes) {
@@ -95,6 +131,7 @@ async function capture(browser: Browser, targets: Target[], storageState?: strin
         if (only && !only.includes(target.name)) continue;
         await page.goto(target.path);
         await settle(page);
+        await page.addStyleTag({ content: "* { content-visibility: visible !important; }" });
         await page.screenshot({
           path: fileURLToPath(new URL(`${label}-${target.name}-${theme}-${width}.jpg`, outDir)),
           fullPage: true,
@@ -102,6 +139,7 @@ async function capture(browser: Browser, targets: Target[], storageState?: strin
           quality: 70,
           animations: "disabled",
         });
+        if (width >= 768) await captureDesktopStates(page, `${label}-${target.name}`, theme, width);
         if (width === 1280 && theme === "light") {
           inventory[target.name] = await countControls(page);
         }

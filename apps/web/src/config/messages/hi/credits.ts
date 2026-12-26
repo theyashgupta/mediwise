@@ -6,8 +6,8 @@ import { formatCount } from "../locales";
 export const credits: Messages["credits"] = {
   left: (n: number) =>
     plural("hi", n, {
-      one: `${formatCount("hi", n)} रिपोर्ट बाकी`,
-      other: `${formatCount("hi", n)} रिपोर्ट बाकी`,
+      one: review(`${formatCount("hi", n)} रिपोर्ट क्रेडिट बाकी`),
+      other: review(`${formatCount("hi", n)} रिपोर्ट क्रेडिट बाकी`),
     }),
   title: "रिपोर्ट क्रेडिट",
   description: "MediWise पढ़ी गई रिपोर्ट को कैसे गिनता है।",

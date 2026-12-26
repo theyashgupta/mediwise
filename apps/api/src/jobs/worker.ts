@@ -1,14 +1,16 @@
-import { and, eq, lt, lte, or, sql } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { jobs } from "../db/schema.js";
+import { AppError } from "../common/errors.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
 import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import { failProcessReport, handleProcessReport } from "./process-report.job.js";
+import { claimJob, type Job, updateJob } from "./jobs.repo.js";
+import {
+  failProcessReport,
+  finishedProcessReport,
+  handleProcessReport,
+} from "./process-report.job.js";
 
-type Job = typeof jobs.$inferSelect;
 type Handler = {
   run: (payload: unknown, usage: ReportUsage) => Promise<void>;
   fail: (payload: unknown, error: unknown) => Promise<void>;
@@ -20,78 +22,75 @@ const handlers: Record<string, Handler> = {
 
 const pollMs = 5_000;
 const maxAttempts = 3;
-const retryDelay = sql`now() + interval '30 seconds'`;
-const staleBefore = sql`now() - interval '10 minutes'`;
+const lastFailureAttempt = 9;
 
 /**
- * Locks one due job, marks it running and counts the attempt.
+ * A crash on the last attempt must not buy another try.
  *
  * @remarks
- * A job still `running` after 10 minutes belongs to a process that died, so it is claimed again.
- * `SKIP LOCKED` lets several API processes poll the same table without taking the same job.
- */
-async function claimJob() {
-  return db.transaction(async (tx) => {
-    const [due] = await tx
-      .select({ id: jobs.id })
-      .from(jobs)
-      .where(
-        or(
-          and(eq(jobs.status, "queued"), lte(jobs.runAfter, sql`now()`)),
-          and(eq(jobs.status, "running"), lt(jobs.updatedAt, staleBefore)),
-        ),
-      )
-      .orderBy(jobs.runAfter)
-      .limit(1)
-      .for("update", { skipLocked: true });
-    if (!due) return undefined;
-    const [job] = await tx
-      .update(jobs)
-      .set({ status: "running", attempts: sql`${jobs.attempts} + 1`, updatedAt: sql`now()` })
-      .where(eq(jobs.id, due.id))
-      .returning();
-    return job;
-  });
-}
-
-/**
- * Runs one claimed job and records done, a delayed retry, or the final failure.
- *
- * @remarks
- * A job past its attempts, which only happens after a crash on the last one, fails without running again.
- * Each attempt adds its tokens to the job's stored usage, also when it throws, so the spend guard sees retries and failures.
+ * Include tokens from failed attempts and retries in the spend cap.
  */
 async function runJob(job: Job) {
   const handler = handlers[job.kind];
   const usage = job.usage ?? reportUsage();
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
+  const finish = async () => {
+    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
+    log.info(`${line} status=done`);
+  };
   try {
     if (!handler) throw new Error(`No handler for job kind ${job.kind}`);
     if (job.attempts > maxAttempts) {
       throw new Error(job.error ?? "The worker stopped while running this job");
     }
     await handler.run(job.payload, usage);
-    await db
-      .update(jobs)
-      .set({ status: "done", error: null, ...tokens(), updatedAt: sql`now()` })
-      .where(eq(jobs.id, job.id));
-    log.info(`${line} status=done`);
+    await finish();
   } catch (error) {
     const message = errorMessage(error);
-    const final = !handler || job.attempts >= maxAttempts;
-    await db
-      .update(jobs)
-      .set({
-        status: final ? "failed" : "queued",
+    const final =
+      !handler ||
+      job.attempts >= maxAttempts ||
+      (error instanceof AppError && error.status >= 400 && error.status < 500);
+    let status: Job["status"] = final ? "failed" : "queued";
+    let abandoned = job.attempts > lastFailureAttempt;
+    let detail = message;
+    if (final && handler && !abandoned) {
+      try {
+        await handler.fail(job.payload, error);
+      } catch (failure) {
+        if (job.attempts === lastFailureAttempt) {
+          abandoned = true;
+          detail = `${message} failure=${errorMessage(failure)}`;
+        } else {
+          status = "running";
+          log.error(`${line} step=fail error=${errorMessage(failure)}`);
+        }
+      }
+    }
+    if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      log.warn(`${line} report=done error=${detail}`);
+      return finish();
+    }
+    await updateJob(
+      job.id,
+      {
+        status,
         error: message,
         ...tokens(),
-        updatedAt: sql`now()`,
-        ...(!final && { runAfter: retryDelay }),
-      })
-      .where(eq(jobs.id, job.id));
-    if (final) await handler?.fail(job.payload, error);
-    log.error(`${line} status=${final ? "failed" : "retry"} error=${message}`);
+        ...(status === "running" && { attempts: Math.max(job.attempts, maxAttempts) }),
+      },
+      !final,
+    );
+    if (job.attempts > lastFailureAttempt && handler) {
+      try {
+        await handler.fail(job.payload, error);
+      } catch (failure) {
+        detail = `${message} failure=${errorMessage(failure)}`;
+      }
+    }
+    const outcome = abandoned ? "abandoned" : final ? status : "retry";
+    log.error(`${line} status=${outcome} error=${detail}`);
   }
 }
 
@@ -101,18 +100,30 @@ async function tick() {
     await logAlerts();
     await sweepIfDue();
     const job = await claimJob();
-    if (job && !(await parkIfOverBudget(job))) await runJob(job);
+    if (!job) return;
+    if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
+      await updateJob(
+        job.id,
+        {
+          status: "done",
+          error: null,
+          usage: job.usage,
+          inputTokens: job.inputTokens,
+          outputTokens: job.outputTokens,
+        },
+        false,
+      );
+      return;
+    }
+    if (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job))) {
+      await runJob(job);
+    }
   } catch (error) {
     log.error(`worker tick failed: ${errorMessage(error)}`);
   }
 }
 
-/**
- * Polls the `jobs` table every 5 seconds and runs one job at a time, and runs the retention sweep once per hour.
- *
- * @remarks
- * `stop` lets the job in hand finish, so a deploy does not leave it for the 10 minute crash recovery.
- */
+/** Drain the current job on deploy to avoid waiting 10 minutes for crash recovery. */
 export function startWorker() {
   let running = true;
   let timer: NodeJS.Timeout | undefined;

@@ -11,7 +11,7 @@ export const shell = {
     reports: "Reports",
     upload: "Upload",
     trends: "Trends",
-    profiles: "Family",
+    profiles: "Profiles",
   },
   pages: {
     ask: "Ask",
@@ -37,24 +37,17 @@ export const shell = {
   upload: "Upload a report",
   skipToContent: "Skip to content",
   mainNav: "Main",
-  menu: "Menu",
   moreActions: "More actions",
-  expandSidebar: "Expand the sidebar",
-  collapseSidebar: "Collapse the sidebar",
-  collapse: "Collapse",
   shortcuts: {
     title: "Keyboard shortcuts",
     description: "Press G, then a letter, to go to a page.",
     goTo: (page: string) => `Go to ${page}`,
-    toggleSidebar: "Collapse or expand the sidebar",
     show: "Show the keyboard shortcuts",
     then: "then",
   },
   footer: {
     nav: "About and policies",
     about: "About MediWise",
-    legal: (year: number, company: string) =>
-      `© ${year} MediWise. MediWise is a brand of ${company}.`,
   },
   notFound: {
     title: "We could not find this page",

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useT } from "@/common/hooks/use-locale";
+import { isIosApp } from "@/common/platform/native";
 import { AuthCard } from "../components/auth-card";
 import { CredentialsForm } from "../components/credentials-form";
 import { GoogleButton } from "../components/google-button";
@@ -44,11 +45,13 @@ export function SignupContainer() {
         </p>
       }
     >
-      <GoogleButton
-        pending={google.isPending}
-        error={google.error?.message}
-        onClick={() => google.mutate()}
-      />
+      {!isIosApp() && (
+        <GoogleButton
+          pending={google.isPending}
+          error={google.error?.message}
+          onClick={() => google.mutate()}
+        />
+      )}
       <CredentialsForm
         mode="sign-up"
         error={signUp.error?.message}

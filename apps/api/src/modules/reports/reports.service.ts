@@ -21,12 +21,12 @@ import {
   studyMarkers,
   type TextLocale,
 } from "@mediwise/engine";
-import type { CreateReportInput, PageClass, ReportMime } from "@mediwise/shared";
+import type { CreateReportInput, PageClass, ReportMime, ReportStatus } from "@mediwise/shared";
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { AppError } from "../../common/errors.js";
 import { env } from "../../config/env.js";
-import { createSignedUploadUrl, list, remove } from "../../lib/storage.js";
+import { createSignedUploadUrl, list } from "../../lib/storage.js";
 import { assertHealthDataConsent } from "../consents/index.js";
 import { assertCanAddReport } from "../credits/index.js";
 import { listFindings } from "../findings/index.js";
@@ -35,9 +35,9 @@ import { stepUsage } from "../extraction/index.js";
 import { writeHindi } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
 import { claudeCostCents } from "../spend/index.js";
-import { isVital } from "../studies/index.js";
+import { drainStorageDeletions } from "../storage-deletions/index.js";
 import * as repo from "./reports.repo.js";
-import { ruleTitle } from "./reports.title.js";
+import { countMarkers, ruleTitle } from "./reports.title.js";
 
 const pageSize = 20;
 const draftLifetimeMs = 60 * 60 * 1000;
@@ -50,12 +50,7 @@ const extensions: Record<ReportMime, string> = {
   "image/webp": "webp",
 };
 
-/**
- * Creates a draft report and returns one signed upload URL per file, in input order.
- *
- * @remarks
- * Supabase fixes signed upload URLs at 2 hours; a draft that is never confirmed is deleted after 1 hour on the next list.
- */
+/** Upload links follow input order and last two hours, but the next listing cleans up drafts older than one hour. */
 export async function createReport(userId: string, input: CreateReportInput) {
   if (env.CLAUDE_HARD_STOP) {
     throw new AppError(503, "We do not accept new reports at the moment. Try again later.");
@@ -81,12 +76,7 @@ export async function createReport(userId: string, input: CreateReportInput) {
   return { id, uploadUrls: uploads.map((upload) => upload.signedUrl) };
 }
 
-/**
- * Confirms every file of a draft is in storage, then queues the report for processing.
- *
- * @remarks
- * A signed URL does not limit the size, so each object must match the size declared at creation.
- */
+/** Verify declared sizes because signed URLs cannot enforce them. */
 export async function markReportUploaded(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status !== "draft") return report;
@@ -111,25 +101,14 @@ export async function listReports(userId: string, profileId: string, cursor?: st
   return { items, nextCursor: rows.length > pageSize ? (items.at(-1)?.cursor ?? null) : null };
 }
 
-/**
- * Loads a report the user owns.
- *
- * @remarks
- * Another user's report answers 404, not 403, so ids cannot be probed.
- */
+/** Return 404 for foreign reports to prevent ID probing. */
 export async function getReport(userId: string, id: string) {
   const report = await repo.findReportById(userId, id);
   if (!report) throw new AppError(404, "We could not find this report");
   return report;
 }
 
-/**
- * Loads a report with everything the report page shows, plus its Claude cost when the admin asks.
- *
- * @remarks
- * The engine never runs here: statuses, score and follow-ups are what processing stored, so a catalog change cannot move an old report.
- * Only the split into open and settled findings is new on each load, because a link can change after the read.
- */
+/** Stored scores and statuses survive catalog changes, but settlement must reflect current links. */
 export async function getReportDetail(userId: string, id: string, locale: TextLocale = "en") {
   const report = await getReport(userId, id);
   const done = report.status === "done";
@@ -190,13 +169,7 @@ type ClaudeText = Pick<
   "findings" | "settled" | "doctorQuestions" | "narrative"
 >;
 
-/**
- * Swaps the Claude-written text of a report for its stored translation in the locale, once that translation passed.
- *
- * @remarks
- * Runs after the settle step, so the English logic that drops settled findings and questions stays the only logic.
- * A text with no translation keeps its English, and English returns the input as it is.
- */
+/** Settle in English before translating to share one rule and retain English for missing translations. */
 function withClaudeText<T extends ClaudeText>(
   text: T,
   locale: TextLocale,
@@ -223,7 +196,6 @@ function withClaudeText<T extends ClaudeText>(
   };
 }
 
-/** Prices the latest read of a report in US cents, to two decimals, or null when it has no read job. */
 async function reportCostCents(id: string) {
   const job = await repo.findReadJobTokens(id);
   return job ? Math.round(claudeCostCents(job) * 100) / 100 : null;
@@ -236,13 +208,7 @@ const studyClasses = new Set<PageClass>([
   "pathology_report",
 ]);
 
-/**
- * Sorts a report's files into what the report page lists: other documents, images, skipped duplicates and a removed identity page.
- *
- * @remarks
- * An other document is a file MediWise does not read, named by its first page that is not an identity page. An image is a
- * raw film that sits with no study, so the page asks for its report.
- */
+/** Use the first non-identity page for unread documents and request reports for unmatched films. */
 function describeFiles(
   files: Awaited<ReturnType<typeof repo.listReportFiles>>,
   studies: Awaited<ReturnType<typeof repo.listStudies>>,
@@ -277,7 +243,6 @@ function describeFiles(
 
 const studyCatalog = new Map(studyMarkers.map((entry, order) => [entry.key, { entry, order }]));
 
-/** Shapes a stored study for the report page: impression first, measurements in catalog order. */
 function toStudy(study: Awaited<ReturnType<typeof repo.listStudies>>[number], locale: TextLocale) {
   return {
     id: study.id,
@@ -325,18 +290,13 @@ const catalog = new Map(
   [...markers, ...derived].map((entry, order) => [entry.key, { entry, order }]),
 );
 
-/**
- * Ranks the duplicate rows of one marker so the row the engine scored comes first.
- *
- * @remarks
- * The engine keeps the first value of a repeated marker, so only that row carries a status.
- */
-function preference(row: StoredMarker) {
+/** Only the first duplicate receives an engine status, so prefer it to match the report page. */
+export function preference(row: Pick<StoredMarker, "status" | "value">) {
   if (row.status) return 0;
   return row.value === null ? 2 : 1;
 }
 
-function toRange(low: number | null, high: number | null) {
+export function toRange(low: number | null, high: number | null) {
   return low === null && high === null ? null : { low, high };
 }
 
@@ -348,17 +308,11 @@ const egfrEquations: [string, RegExp][] = [
   ["Cockcroft-Gault", /cockcroft/i],
 ];
 
-/**
- * Reads the eGFR equation out of the printed test name, for example "eGFR (CKD-EPI 2021)".
- *
- * @remarks
- * Extraction puts the equation into the eGFR name when the report prints it, so the stored printed name holds it.
- */
+/** Extraction preserves printed eGFR equations in the test name. */
 export function egfrEquation(rawName: string) {
   return egfrEquations.find(([, pattern]) => pattern.test(rawName))?.[0] ?? null;
 }
 
-/** Returns the value as the lab printed it, only when its unit differs from the stored canonical unit. */
 function printedReading(row: StoredMarker) {
   const { printedValue, printedUnit, unit } = row;
   if (printedValue === null || !printedUnit) return null;
@@ -513,13 +467,7 @@ function buildReportDetail(
   };
 }
 
-/**
- * Loads one marker of a done report with its history across the profile's done reports, catalog copy and follow-ups.
- *
- * @remarks
- * The row comes from the same build as the report page, so value, status and marker order match it.
- * History keeps one point per date, and this report wins its own date, so the page always marks its point.
- */
+/** Reuse report ordering and let this report win same-day ties so its history point stays visible. */
 export async function getMarkerDetail(
   userId: string,
   id: string,
@@ -602,19 +550,17 @@ export async function getMarkerDetail(
   };
 }
 
-/** Saves the user's note on a report, and clears it when the note is empty. */
 export async function setReportNote(userId: string, id: string, note: string) {
   const row = await repo.updateReportNote(userId, id, note || null);
   if (!row) throw new AppError(404, "We could not find this report");
   return row;
 }
 
-/** Builds the rule title of a stored report from its lab date, markers and studies. */
 async function storedRuleTitle(id: string) {
   const facts = await repo.findTitleFacts(id);
   if (!facts) return undefined;
   return ruleTitle({
-    markerCount: facts.markerKeys.filter((key) => !key || !isVital(key)).length,
+    markerCount: countMarkers(facts.markerKeys.map((markerKey) => ({ markerKey }))),
     markerDate: facts.collectedAt,
     studies: facts.studies,
     uploadDate: facts.createdAt.toISOString().slice(0, 10),
@@ -630,7 +576,6 @@ export async function setReportTitle(userId: string, id: string, title: string) 
   return row;
 }
 
-/** Sets the rule title of every done report whose title the user did not write, and returns the count. */
 export async function backfillReportTitles() {
   const ids = await repo.listRuleTitledReportIds();
   for (const id of ids) {
@@ -649,29 +594,35 @@ export async function retryReport(userId: string, id: string) {
   return getReport(userId, id);
 }
 
+export function isUnfinished(status: ReportStatus) {
+  return status === "queued" || status === "paused" || status === "failed";
+}
+
+export function deleteReportById(userId: string, id: string) {
+  return repo.deleteReport(userId, id, isUnfinished);
+}
+
+export function deleteDraftsCreatedBefore(userId: string, before: Date) {
+  return repo.deleteDraftsCreatedBefore(userId, before, isUnfinished);
+}
+
 export async function deleteReport(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status === "processing") throw new AppError(409, "We are reading this report");
-  const { deletedCount, paths } = await repo.deleteReport(userId, id);
+  const { deletedCount } = await deleteReportById(userId, id);
   if (deletedCount === 0) throw new AppError(409, "We are reading this report");
-  if (paths.length > 0) await remove(paths);
+  await drainStorageDeletions();
 }
 
 async function deleteStaleDrafts(userId: string) {
-  const { paths } = await repo.deleteDraftsCreatedBefore(
+  const { deletedCount } = await deleteDraftsCreatedBefore(
     userId,
     new Date(Date.now() - draftLifetimeMs),
   );
-  if (paths.length > 0) await remove(paths);
+  if (deletedCount > 0) await drainStorageDeletions();
 }
 
-/**
- * Writes the Hindi text of a done report's narrative, findings and doctor questions once, and returns its status.
- *
- * @remarks
- * A stored result, done or failed, is returned with no new call, so each report pays for one translation at most.
- * The step's tokens join the report's read job, so the report cost and the monthly cap count them.
- */
+/** Cache failed translations too to avoid repeat charges and include usage in read costs and monthly spend. */
 export async function translateReport(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status !== "done") {

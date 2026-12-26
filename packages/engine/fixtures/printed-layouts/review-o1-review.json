@@ -1,0 +1,37 @@
+{
+  "note": "O1. The current cell is blank.",
+  "pages": [
+    [
+      "Test                      Result                    Past Value                Unit",
+      "Urea                      28                                                  mg/dL",
+      "Glucose                                             104                       mg/dL",
+      "Sodium                    138                                                 mmol/L"
+    ]
+  ],
+  "collectedAt": null,
+  "reportedAt": null,
+  "dateAmbiguous": false,
+  "labName": null,
+  "rows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Urea", 28, "mg/dL", null, 1]
+    },
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Sodium", 138, "mmol/L", null, 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "history",
+      "panel": null,
+      "row": ["Glucose", 104, "mg/dL", null, 1],
+      "why": "Past Value as current result",
+      "replaces": null
+    }
+  ],
+  "wrongReads": []
+}

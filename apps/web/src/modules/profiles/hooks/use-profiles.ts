@@ -1,11 +1,7 @@
 import type { ProfileInput, ProfileUpdate } from "@mediwise/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { downloadFile } from "@/common/utils/download";
-import { createProfile } from "../api/create-profile";
-import { deleteProfile } from "../api/delete-profile";
-import { exportProfileCsv } from "../api/export-profile-csv";
-import { getProfiles } from "../api/get-profiles";
-import { updateProfile } from "../api/update-profile";
+import { createProfile, deleteProfile, exportProfileCsv, getProfiles, updateProfile } from "../api";
 import type { Profile } from "../types";
 
 export function useProfiles() {

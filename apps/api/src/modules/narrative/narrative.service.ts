@@ -1,21 +1,24 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { derived, type EngineOutput, type EngineProfile, markers } from "@mediwise/engine";
+import {
+  derived,
+  type EngineOutput,
+  type EngineProfile,
+  hindiSentences,
+  markers,
+} from "@mediwise/engine";
 import { type Narrative, narrativeHeadings } from "@mediwise/shared";
 import { z } from "zod";
 import { callTool, type StepUsage } from "../extraction/index.js";
 
 const maxSentences = 12;
 const maxWords = 20;
-const diagnosisWords = /\byou have\b|\bdiagnos|\bdisease\b/i;
+export const diagnosisWords = /\byou have\b|\bdiagnos|\bdisease\b/i;
+const markerCounts = /(?<![.,\d])\b(\d+)\s+of\s+(\d+)\b(?![.,]\d)/gi;
+const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
 const names = new Map([...markers, ...derived].map((entry) => [entry.key, entry.name]));
 const statusOrder = { risk: 0, watch: 1, optimal: 2, unknown: 3 };
 
-/**
- * What the write_narrative tool returns: one flat list of sentences, each with its section and the keys it cites.
- *
- * @remarks
- * A flat list lets a retry send back only the failed items and put the new versions in the same places.
- */
+/** Flat sentence positions let partial retries replace failures in place. */
 function draftShape(key: z.ZodType<string>) {
   return z.object({
     sentences: z
@@ -100,12 +103,7 @@ Content rules:
 Two narratives that pass every rule, as write_narrative input:
 ${narrativeExamples.map((sentences) => JSON.stringify({ sentences })).join("\n")}`;
 
-/**
- * Offers write_narrative with this report's keys as the only values citedKeys takes.
- *
- * @remarks
- * The parse still takes any string, so a key outside the list fails one sentence in the validator, not the whole call.
- */
+/** Parse unknown keys as strings so validation can reject a single sentence independently. */
 function narrativeTool(keys: string[]): Anthropic.Tool {
   return {
     name: "write_narrative",
@@ -121,6 +119,9 @@ export type NarrativeRule =
   | "sections"
   | "too_many_sentences"
   | "long_sentence"
+  | "reversed_count"
+  | "several_sentences"
+  | "raw_key"
   | "semicolon"
   | "diagnosis_word"
   | "uncited"
@@ -128,13 +129,7 @@ export type NarrativeRule =
 export type NarrativeProblem = { rule: NarrativeRule; message: string; index?: number };
 export type NarrativeUsage = StepUsage & { rejections?: NarrativeRule[] };
 
-/**
- * Lists every reason a draft breaks the copy rules or cites a key that is not in this report.
- *
- * @remarks
- * An empty list means the draft is safe to store. A problem with an `index` belongs to one sentence, so a retry can
- * send back that sentence alone.
- */
+/** Indexed problems isolate sentences for retry. */
 export function validateNarrative(sentences: DraftSentence[], allowedKeys: Set<string>) {
   const problems: NarrativeProblem[] = [];
   if (!sentences.some(({ section }) => section === "The headline")) {
@@ -154,6 +149,16 @@ export function validateNarrative(sentences: DraftSentence[], allowedKeys: Set<s
       problem("long_sentence", `It has ${words} words. Use ${maxWords} or fewer.`);
     if (text.includes(";")) problem("semicolon", "It has a semicolon.");
     if (diagnosisWords.test(text)) problem("diagnosis_word", "It uses a diagnosis word.");
+    for (const [, count, total] of text.matchAll(markerCounts)) {
+      if (Number(count) > Number(total)) {
+        problem("reversed_count", "It gives a count greater than the total.");
+        break;
+      }
+    }
+    if (hindiSentences(text).length > 1)
+      problem("several_sentences", "It has more than one sentence.");
+    const key = text.match(rawKey)?.[0];
+    if (key) problem("raw_key", `It shows the raw key "${key}".`);
     if (section !== "The headline" && citedKeys.length === 0)
       problem("uncited", "It cites no key.");
     for (const key of citedKeys.filter((key) => !allowedKeys.has(key))) {
@@ -163,7 +168,6 @@ export function validateNarrative(sentences: DraftSentence[], allowedKeys: Set<s
   return problems;
 }
 
-/** Groups the draft sentences under the four headings, in heading order. */
 function toNarrative(sentences: DraftSentence[]): Narrative {
   return {
     sections: narrativeHeadings.map((heading) => ({
@@ -186,12 +190,7 @@ function bullets(items: string[]) {
   return items.length ? items.map((item) => `- ${item}`) : ["- none"];
 }
 
-/**
- * Writes the engine facts Claude may use as short lines, with every marker and pattern key in one key list.
- *
- * @remarks
- * Unmeasured markers go in by name only, because they have no page for a citation to open.
- */
+/** Unmeasured markers lack citation pages, so include names only. */
 function reportFacts(output: EngineOutput, profile: EngineProfile) {
   const { overall, tier, coverage, capped } = output.score;
   const results = [...output.markers, ...output.derived].toSorted(
@@ -242,16 +241,16 @@ Call write_narrative with exactly ${failed.length} sentences, one for each, in t
 }
 
 /**
- * Asks Claude for the report narrative from the engine output only, and returns it once it passes validation.
+ * Retry once: only the failed sentences when each problem names one, else the whole draft.
  *
  * @remarks
- * A rejected draft gets one more call. When only some sentences fail, that call sends back those sentences alone and
- * the new versions replace them. A second rejection returns null, and the report shows engine text alone.
+ * A second rejection returns null, so the report shows engine text alone.
  */
 export async function writeNarrative(
   output: EngineOutput,
   profile: EngineProfile,
   usage: NarrativeUsage,
+  call = callTool,
 ): Promise<Narrative | null> {
   const allowed = new Set([
     ...[...output.markers, ...output.derived].map((result) => result.markerKey),
@@ -269,7 +268,7 @@ export async function writeNarrative(
     usage.rejections = [...(usage.rejections ?? []), ...problems.map(({ rule }) => rule)];
   };
   const draft = async (text: string): Promise<DraftSentence[] | NarrativeProblem> => {
-    const input = await callTool(tool, system, [facts, { type: "text", text }], usage);
+    const input = await call(tool, system, [facts, { type: "text", text }], usage);
     const parsed = draftSchema.safeParse(input);
     if (parsed.success) return parsed.data.sentences;
     const message =
@@ -309,12 +308,7 @@ export async function writeNarrative(
   return null;
 }
 
-/**
- * Puts an engine sentence first under "The headline", or returns the narrative as it is when there is none.
- *
- * @remarks
- * A study alert must reach the headline on every read, so the engine writes that sentence and Claude never sees it.
- */
+/** The engine guarantees a headline for study alerts without relying on Claude. */
 export function withHeadline(narrative: Narrative, sentence: string | undefined): Narrative {
   if (!sentence) return narrative;
   return {

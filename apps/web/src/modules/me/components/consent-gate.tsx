@@ -20,10 +20,10 @@ export function ConsentGate({ missing, pending, error, onAgree }: ConsentGatePro
   return (
     <section data-testid="consent-gate" className="space-y-4 rounded-xl border bg-card p-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">{t.gateTitle}</h2>
-        <p className="text-sm text-muted-foreground">
-          {missing.includes("terms") ? t.gateDescription : t.gateChanged}
-        </p>
+        <h2 className="text-lg font-medium">{t.gateTitle}</h2>
+        {!missing.includes("terms") && (
+          <p className="text-sm text-muted-foreground">{t.gateChanged}</p>
+        )}
       </div>
       <div className="space-y-3">
         {missing.map((kind) => (

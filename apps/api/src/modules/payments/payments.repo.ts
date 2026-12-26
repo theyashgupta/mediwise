@@ -1,12 +1,15 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { lockActiveAccount, type Tx } from "../../db/deleted-accounts.js";
 import { creditsLedger, paymentOrders } from "../../db/schema.js";
-import type { Tx } from "../credits/index.js";
 
 type PaymentOrder = typeof paymentOrders.$inferSelect;
 
 export async function insertOrder(order: typeof paymentOrders.$inferInsert) {
-  await db.insert(paymentOrders).values(order);
+  await db.transaction(async (tx) => {
+    await lockActiveAccount(tx, order.userId);
+    await tx.insert(paymentOrders).values(order);
+  });
 }
 
 export async function findUserOrder(userId: string, id: string) {
@@ -23,11 +26,10 @@ export async function findOrderById(id: string) {
 }
 
 /**
- * Locks one payment order row until the transaction ends.
+ * Lock the order before ledger inserts to prevent duplicate webhook deadlocks.
  *
  * @remarks
- * Without it, two deliveries of one webhook deadlock: each ledger insert holds a key-share lock on the order row, and
- * setting the unique `provider_payment_id` needs a lock that conflicts with it.
+ * Each insert otherwise holds a key-share lock that conflicts with updating the unique provider payment ID.
  */
 async function lockOrder(tx: Tx, id: string) {
   await tx
@@ -37,12 +39,7 @@ async function lockOrder(tx: Tx, id: string) {
     .for("update");
 }
 
-/**
- * Credits the pack of a paid order and marks the order paid, and returns false when the order was credited before.
- *
- * @remarks
- * The order row is locked first, so two webhooks for one order run one after the other. The second hits the one-purchase-per-order index and inserts nothing.
- */
+/** Serialize webhooks on the order so the unique purchase index suppresses duplicate credits. */
 export async function recordPurchase(order: PaymentOrder, providerPaymentId: string) {
   return db.transaction(async (tx) => {
     await lockOrder(tx, order.id);
@@ -66,12 +63,7 @@ export async function recordPurchase(order: PaymentOrder, providerPaymentId: str
   });
 }
 
-/**
- * Debits the refunded credits and marks the order refunded, and returns false when this refund was debited before.
- *
- * @remarks
- * The unique `payment_ref` holds the refund id, so each partial refund of one order debits once.
- */
+/** Key debits by refund ID so each partial refund counts once. */
 export async function recordRefund(order: PaymentOrder, providerRefundId: string, credits: number) {
   return db.transaction(async (tx) => {
     await lockOrder(tx, order.id);

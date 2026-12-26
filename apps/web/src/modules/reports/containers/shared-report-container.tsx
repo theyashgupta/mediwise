@@ -33,27 +33,23 @@ function Content() {
 
   const { report, earlier, person, expiresAt } = shared.data;
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg border bg-muted px-3 py-2 text-sm print:hidden">
-        {t.reports.share.endsOn(shareDate(expiresAt))}
-      </p>
-      <ReportExport
-        report={report}
-        earlier={earlier}
-        person={sharedPersonDetails(person)}
-        generatedOn={new Date().toLocaleDateString(getIntlTag(), dateOptions)}
-        firstName={person.firstName}
-        onPrint={() => window.print()}
-      />
-    </div>
+    <ReportExport
+      report={report}
+      earlier={earlier}
+      person={sharedPersonDetails(person)}
+      generatedOn={new Date().toLocaleDateString(getIntlTag(), dateOptions)}
+      firstName={person.firstName}
+      onPrint={() => window.print()}
+      notice={t.reports.share.endsOn(shareDate(expiresAt))}
+    />
   );
 }
 
 export function SharedReportContainer() {
   return (
-    <div data-theme="light" className="min-h-svh bg-background text-foreground">
+    <div data-theme="light" className="safe-area-cover min-h-svh bg-background text-foreground">
       <meta name="robots" content="noindex, nofollow" />
-      <main className="mx-auto w-full max-w-[210mm] px-4 py-8 print:max-w-none print:p-0">
+      <main className="mx-auto w-full max-w-[210mm] px-4 pt-[calc(--spacing(8)+var(--safe-top))] pb-8 print:max-w-none print:p-0">
         <Content />
       </main>
     </div>

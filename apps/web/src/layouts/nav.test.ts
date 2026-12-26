@@ -17,9 +17,9 @@ test("a destination key without g first does nothing", () => {
   expect(resolveShortcut("x", true)).toBeUndefined();
 });
 
-test("[ toggles the sidebar and ? shows the shortcuts", () => {
-  expect(resolveShortcut("[", false)).toEqual({ action: "toggle-sidebar" });
+test("? shows the shortcuts and [ does nothing now that the sidebar is gone", () => {
   expect(resolveShortcut("?", false)).toEqual({ action: "show-shortcuts" });
+  expect(resolveShortcut("[", false)).toBeUndefined();
 });
 
 test("a marker page trail runs from Reports through its report", () => {

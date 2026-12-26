@@ -1,8 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { askQuestion } from "../api/ask-question";
-import { clearQuestions } from "../api/clear-questions";
-import { flagQuestion } from "../api/flag-question";
-import { listQuestions } from "../api/list-questions";
+import { askQuestion, clearQuestions, flagQuestion, listQuestions } from "../api";
 import type { Question } from "../types";
 
 const questionsKey = (profileId: string) => ["assistant", profileId] as const;
@@ -25,7 +22,7 @@ export function useQuestions(profileId: string | undefined, enabled: boolean) {
 export function useAskQuestion(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { question: string; reportId?: string }) => askQuestion(profileId, body),
+    mutationFn: (body: Parameters<typeof askQuestion>[1]) => askQuestion(profileId, body),
     onSuccess: (item) =>
       queryClient.setQueryData<Question[]>(questionsKey(profileId), (list = []) => [item, ...list]),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["me"] }),

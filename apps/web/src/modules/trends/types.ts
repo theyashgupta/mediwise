@@ -1,4 +1,4 @@
-import type { InferResponseType } from "hono/client";
+import type { InferRequestType, InferResponseType } from "hono/client";
 import type { api } from "@/lib/api";
 
 export type Trends = InferResponseType<typeof api.trends.$get, 200>;
@@ -6,6 +6,8 @@ export type Trends = InferResponseType<typeof api.trends.$get, 200>;
 export type TrendItem = Trends["markers"][number];
 
 export type TrendDetail = InferResponseType<(typeof api.trends)[":markerKey"]["$get"], 200>;
+
+export type ComparisonQuery = InferRequestType<typeof api.compare.$get>["query"];
 
 export type Comparison = InferResponseType<typeof api.compare.$get, 200>;
 
@@ -19,7 +21,7 @@ export type Direction = TrendItem["direction"];
 
 export type TrendSort = "change" | "name";
 
-export type TrendStatus = "risk" | "watch" | "optimal";
+export type TrendStatus = Exclude<TrendItem["latestStatus"], "unknown">;
 
 export type TrendSearch = {
   category?: string;

@@ -1,9 +1,9 @@
+import { DialogContent } from "@/common/components/controls/overlay-content";
 import { Copy, LoaderCircle, MessageCircle } from "lucide-react";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,

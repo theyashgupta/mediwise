@@ -4,13 +4,12 @@ import { sparklinePoints } from "../config/trends";
 
 type SparklineProps = {
   values: number[];
-  status: Status;
+  status?: Status;
+  width?: number;
+  height?: number;
 };
 
-const width = 96;
-const height = 28;
-
-export function Sparkline({ values, status }: SparklineProps) {
+export function Sparkline({ values, status, width = 96, height = 28 }: SparklineProps) {
   const points = sparklinePoints(values, width, height);
   const last = points.at(-1);
   return (
@@ -26,17 +25,29 @@ export function Sparkline({ values, status }: SparklineProps) {
         fill="none"
         strokeWidth="1.5"
         strokeLinejoin="round"
-        className="stroke-chart-1"
+        strokeLinecap="round"
+        className="stroke-muted-foreground opacity-70"
       />
-      {last && (
-        <circle
-          cx={last.x}
-          cy={last.y}
-          r="3.5"
-          strokeWidth="1.5"
-          className={cn("stroke-card", statusStyles[status].fill)}
-        />
-      )}
+      {last &&
+        (status ? (
+          <circle
+            cx={last.x}
+            cy={last.y}
+            r="3.5"
+            strokeWidth="1.5"
+            className={cn("stroke-card", statusStyles[status].fill)}
+          />
+        ) : (
+          <line
+            x1={last.x}
+            x2={last.x}
+            y1={last.y - 5}
+            y2={last.y + 5}
+            strokeWidth="2"
+            strokeLinecap="round"
+            className="stroke-primary"
+          />
+        ))}
     </svg>
   );
 }

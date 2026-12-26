@@ -14,7 +14,7 @@ export const shell: Messages["shell"] = {
     reports: "रिपोर्ट",
     upload: "अपलोड",
     trends: "ट्रेंड",
-    profiles: "परिवार",
+    profiles: "प्रोफ़ाइल",
   },
   pages: {
     ask: "पूछें",
@@ -40,24 +40,17 @@ export const shell: Messages["shell"] = {
   upload: "रिपोर्ट अपलोड करें",
   skipToContent: "सीधे सामग्री पर जाएँ",
   mainNav: "मुख्य",
-  menu: "मेन्यू",
   moreActions: "और विकल्प",
-  expandSidebar: "साइडबार खोलें",
-  collapseSidebar: "साइडबार छोटा करें",
-  collapse: "छोटा करें",
   shortcuts: {
     title: "कीबोर्ड शॉर्टकट",
     description: "किसी पेज पर जाने के लिए G दबाएँ, फिर एक अक्षर दबाएँ।",
     goTo: (page: string) => `${page} पर जाएँ`,
-    toggleSidebar: "साइडबार छोटा करें या खोलें",
     show: "कीबोर्ड शॉर्टकट दिखाएँ",
     then: "फिर",
   },
   footer: {
     nav: "जानकारी और नीतियाँ",
     about: "MediWise के बारे में",
-    legal: (year: number, company: string) =>
-      review(`© ${year} MediWise. MediWise, ${company} का एक ब्रांड है।`),
   },
   notFound: {
     title: review("हमें यह पेज नहीं मिला"),

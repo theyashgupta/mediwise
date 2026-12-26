@@ -47,7 +47,6 @@ export const auth: Messages["auth"] = {
   passwordChanged: "हमने आपका पासवर्ड बदल दिया।",
   login: {
     title: "साइन इन करें",
-    description: "अपनी रिपोर्ट देखने के लिए साइन इन करें।",
     noAccount: "खाता नहीं है?",
     createAccount: "खाता बनाएँ",
   },
@@ -77,7 +76,5 @@ export const auth: Messages["auth"] = {
   security: {
     changePassword: "पासवर्ड बदलें",
     google: "Google खाता",
-    googleLinked: "आपका खाता Google से जुड़ा है। आप Google से साइन इन कर सकते हैं।",
-    googleNotLinked: "आपका खाता Google से जुड़ा नहीं है।",
   },
 };

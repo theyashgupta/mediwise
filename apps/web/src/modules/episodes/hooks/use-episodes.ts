@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getEpisode, getEpisodes } from "../api/get-episodes";
 import {
   createEpisode,
   deleteEpisode,
   dismissProposal,
+  getEpisode,
+  getEpisodes,
   setReportEpisode,
   updateEpisode,
-} from "../api/save-episode";
+} from "../api";
 
 export function useEpisodes(profileId: string | undefined) {
   return useQuery({

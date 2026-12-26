@@ -17,12 +17,7 @@ declare module "vitest" {
 
 const migrationsFolder = new URL("migrations", import.meta.url).pathname;
 
-/**
- * Every table the migrations create and do not drop.
- *
- * @remarks
- * Read from the SQL, not from `schema.ts`, so a new table fails the fixture check below until it gets a row here.
- */
+/** Derive tables from migrations so missing schema entries cannot hide gaps in RLS fixtures. */
 function migrationTables() {
   const sqlText = readdirSync(migrationsFolder)
     .filter((file) => file.endsWith(".sql"))
@@ -44,7 +39,6 @@ const anon = createClient(local.url, local.anonKey, { auth: { persistSession: fa
 
 const idOf = ([row]: { id: string }[]) => row!.id;
 
-/** Writes one row of every table for the user and returns its id by table name. */
 async function seedRows(userId: string) {
   const profile = idOf(
     await db
@@ -68,7 +62,7 @@ async function seedRows(userId: string) {
   const file = idOf(
     await db
       .insert(schema.reportFiles)
-      .values({ reportId: report!.id, storagePath: "test.pdf", mime: "application/pdf", size: 1 })
+      .values({ reportId: report!.id, storagePath: userId, mime: "application/pdf", size: 1 })
       .returning(),
   );
   const marker = idOf(
@@ -111,7 +105,9 @@ async function seedRows(userId: string) {
       })
       .returning(),
   );
+  await db.insert(schema.storageDeletions).values({ storagePath: userId, verifyAfter: new Date() });
   return {
+    storage_deletions: userId,
     profiles: profile,
     episodes: episode,
     reports: report!.id,
@@ -216,7 +212,6 @@ async function seedRows(userId: string) {
   } satisfies Record<string, string>;
 }
 
-/** Signs up a new user on the local Supabase and returns a client that sends the anon key and the user's session. */
 async function signUp() {
   const { data, error } = await anon.auth.signUp({
     email: `rls-${randomUUID()}@example.com`,
@@ -237,12 +232,6 @@ let userA: { userId: string; client: SupabaseClient };
 let rowsA: Awaited<ReturnType<typeof seedRows>>;
 let rowsB: Awaited<ReturnType<typeof seedRows>>;
 
-/**
- * Migrates the `postgres` database, the only one PostgREST serves, and waits for PostgREST to see the tables.
- *
- * @remarks
- * The migrations are the same ones `pnpm e2e` applies, and a second run is a no-op.
- */
 beforeAll(async () => {
   await migrate(db, { migrationsFolder });
   await client`notify pgrst, 'reload schema'`;
@@ -272,6 +261,9 @@ afterAll(async () => {
   await db.delete(schema.jobs).where(inArray(schema.jobs.id, both("jobs")));
   await db.delete(schema.deletionLog).where(inArray(schema.deletionLog.id, both("deletion_log")));
   await db.delete(schema.userKeys).where(inArray(schema.userKeys.id, both("user_keys")));
+  await db
+    .delete(schema.storageDeletions)
+    .where(inArray(schema.storageDeletions.storagePath, both("storage_deletions")));
   await client.end();
 });
 
@@ -282,21 +274,28 @@ test("the fixtures write one row to every table the migrations create", () => {
 test.each(tables)(
   "%s: the anon key, with or without a session, reads, updates and deletes no row, and the service role reads both users' rows",
   async (table) => {
+    const key = table === "storage_deletions" ? "storage_path" : "id";
     const own = rowsA[table as keyof typeof rowsA];
     const other = rowsB[table as keyof typeof rowsB];
     expect(own && other, `no fixture row for ${table}`).toBeTruthy();
 
     for (const caller of [userA.client, anon]) {
-      const read = await caller.from(table).select("id");
+      const read = await caller.from(table).select(key);
       expect({ error: read.error, data: read.data }).toEqual({ error: null, data: [] });
-      const update = await caller.from(table).update({ id: other }).eq("id", other).select("id");
+      const update = await caller
+        .from(table)
+        .update({ [key]: other })
+        .eq(key, other)
+        .select(key);
       expect({ error: update.error, data: update.data }).toEqual({ error: null, data: [] });
-      const remove = await caller.from(table).delete().eq("id", other).select("id");
+      const remove = await caller.from(table).delete().eq(key, other).select(key);
       expect({ error: remove.error, data: remove.data }).toEqual({ error: null, data: [] });
     }
 
-    const { data, error } = await service.from(table).select("id").in("id", [own, other]);
+    const { data, error } = await service.from(table).select(key).in(key, [own, other]);
     expect(error).toBeNull();
-    expect(data?.map((row) => row.id).toSorted()).toEqual([own, other].toSorted());
+    expect(data?.map((row) => ("id" in row ? row.id : row.storage_path)).toSorted()).toEqual(
+      [own, other].toSorted(),
+    );
   },
 );

@@ -58,7 +58,7 @@ test("a pack bought through the stubbed Cashfree checkout adds its credits after
   await page.getByTestId("auth-consent-terms").check();
   await page.getByTestId("auth-consent-health_data").check();
   await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("user-menu")).toBeVisible();
+  await expect(page.getByTestId("profile-menu")).toBeVisible();
 
   await page.goto("/credits");
   await expect(page.getByTestId("credits-balance")).toBeVisible();

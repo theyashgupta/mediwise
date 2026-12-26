@@ -11,13 +11,15 @@ type OutOfQuestionsProps = {
 };
 
 export function OutOfQuestions({ step, pending, error, onUseCredit }: OutOfQuestionsProps) {
-  const t = useT().assistant.out;
+  const assistant = useT().assistant;
+  const t = assistant.out;
+  const hidePurchase = import.meta.env.MODE === "native" && step === "buy";
   return (
     <div
       data-testid="assistant-out"
       className="mb-3 space-y-3 rounded-xl border border-dashed px-4 py-3"
     >
-      <p>{t[step]}</p>
+      <p>{hidePurchase ? assistant.left(0) : t[step]}</p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -34,7 +36,7 @@ export function OutOfQuestions({ step, pending, error, onUseCredit }: OutOfQuest
           {t.useCredit}
         </Button>
       )}
-      {step === "buy" && (
+      {step === "buy" && !hidePurchase && (
         <Button asChild variant="outline" className="min-h-11">
           <Link to="/credits">{t.buyCredits}</Link>
         </Button>

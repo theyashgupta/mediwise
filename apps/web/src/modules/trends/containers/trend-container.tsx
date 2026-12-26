@@ -72,27 +72,23 @@ export function TrendContainer() {
     ...point,
     date: formatReportDate(point.collectedAt, point.createdAt),
   }));
-  const style = directionStyles[data.direction];
   return (
     <>
       <PageHeader
         title={data.name}
         description={t.trends.detail.values(points.length, profile.name)}
-        actions={<BackLink />}
       />
       <div className="space-y-8">
         {data.change && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-muted-foreground">{t.trends.direction[data.direction]}</span>
             <ChangeLabel
               change={data.change}
               precision={data.precision}
               unit={data.unit}
-              className={cn("text-base", style.text)}
+              className={cn("text-base", directionStyles[data.direction].text)}
             />
             <span className="text-muted-foreground">{t.trends.detail.sinceBefore}</span>
-            <span className={cn("rounded-md px-2 py-0.5 text-sm font-medium", style.badge)}>
-              {t.trends.direction[data.direction]}
-            </span>
           </p>
         )}
         {data.suggestion && (
@@ -110,8 +106,9 @@ export function TrendContainer() {
         <div className="space-y-3 rounded-xl border bg-card p-5">
           <ValueChart
             key={data.markerKey}
-            points={points.map((point) => ({
+            points={points.map((point, index) => ({
               key: point.reportId,
+              current: index === points.length - 1,
               day: point.collectedAt ?? point.createdAt,
               date: point.date,
               value: point.value,

@@ -48,7 +48,10 @@ export function lifestyleText(markerKey: string, locale: TextLocale): LifestyleT
 export type PatternText = Pick<Pattern, "name" | "description" | "whatItSuggests" | "whatToDo">;
 
 /** Returns the copy of a pattern in a locale, or the English copy when the locale has none. */
-export function patternText(pattern: PatternText & { key: string }, locale: TextLocale): PatternText {
+export function patternText(
+  pattern: PatternText & { key: string },
+  locale: TextLocale,
+): PatternText {
   const hindi = locale === "hi" ? hindiPatternText[pattern.key] : undefined;
   if (hindi) return hindi;
   const { name, description, whatItSuggests, whatToDo } = pattern;

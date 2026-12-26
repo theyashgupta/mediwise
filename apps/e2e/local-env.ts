@@ -1,22 +1,36 @@
-import { execFileSync } from "node:child_process";
+import { runCommand } from "./run-command";
 
-const status = JSON.parse(
-  execFileSync("supabase", ["status", "--workdir", import.meta.dirname, "--output", "json"], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  }),
-) as Record<"API_URL" | "DB_URL" | "ANON_KEY" | "SERVICE_ROLE_KEY" | "JWT_SECRET", string>;
+function readStatus() {
+  const output = runCommand(
+    "supabase",
+    ["status", "--workdir", import.meta.dirname, "--output", "json"],
+    {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  );
+  try {
+    return JSON.parse(output) as Record<
+      "API_URL" | "DB_URL" | "ANON_KEY" | "SERVICE_ROLE_KEY" | "JWT_SECRET",
+      string
+    >;
+  } catch {
+    throw new Error("supabase status returned invalid JSON");
+  }
+}
+
+const status = readStatus();
 
 export const webOrigin = "http://localhost:5174";
 export const shellOrigin = "http://localhost:5175";
-export const landingOrigin = "http://localhost:3200";
+export const nativeOrigin = "http://localhost:5176";
 export const apiPort = 3101;
 export const adminUserId = "00000000-0000-4000-8000-00000000ad01";
 
 export const apiEnv = {
   NODE_ENV: "development",
   PORT: String(apiPort),
-  CORS_ORIGINS: `${webOrigin},${shellOrigin}`,
+  CORS_ORIGINS: `${webOrigin},${shellOrigin},${nativeOrigin}`,
   DATABASE_URL: status.DB_URL,
   SUPABASE_URL: status.API_URL,
   SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,

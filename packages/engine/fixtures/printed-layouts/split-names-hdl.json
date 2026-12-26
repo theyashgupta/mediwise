@@ -1,0 +1,162 @@
+{
+  "note": "Keep the parenthesised name fragments, including ISE Ionized. Enzymatic UV describes the assay. T5. The long names leave one space before the result.",
+  "pages": [
+    [
+      "Example Lab",
+      "53, Example Enclave, Jaipur, India",
+      "",
+      " Patient Name : Arjun Mehta      Age/Sex : 44 Y/M",
+      " Sample ID : SD25-842            Ref Doctor : Self",
+      " Collected: 14/03/2025 07:45     Reported: 14/03/2025 16:20",
+      "",
+      "Liver Function Test",
+      " Investigation                  Result             Reference Range                   Unit",
+      " AST                            25                 0 - 40                            U/L",
+      " ALT                            30                 0 - 40                            U/L",
+      " GGT                            26                 8 - 61                            U/L",
+      "",
+      "Special Chemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      " Cholesterol                     48               mg/dL",
+      " (HDL) Enzymatic UV",
+      "",
+      " Calcium                         1.2              mmol/L",
+      " (ISE Ionized)",
+      "",
+      " Dihydroxy 1,25",
+      " Vitamin D                       42               pg/mL",
+      "",
+      "Hormones",
+      " Test                            Result           Unit               Bio Ref Interval",
+      "",
+      " Free",
+      " T3                              3.4              pg/mL",
+      "",
+      " Total",
+      " T4                              8.2              µg/dL",
+      "",
+      " Bioavailable",
+      " Testosterone                    162              ng/dL",
+      "",
+      "Red Cell Indices",
+      " Analyte                     Result        Units            Reference Range",
+      " 1. MCV                      89            fL               80 - 100",
+      " 2. MCH                      31            pg               27 - 33",
+      " 3. MCHC                     35            g/dL             31 - 36",
+      " 4. RDW                      11            %                11 - 16",
+      "",
+      "",
+      "Immunochemistry",
+      " Test                            Result           Unit               Bio Ref Interval",
+      " Glycosylated Haemoglobin (HbA1c) 6.1              %                  4.0 - 5.6",
+      " Anti Thyroid Peroxidase Antibody (Anti TPO) 12               IU/mL              < 34",
+      "",
+      "Method: Automated biochemistry analyser",
+      "Reference intervals apply to the sample type shown.",
+      "",
+      "                      *** End of Report ***",
+      "",
+      "       Verified electronically",
+      "       Laboratory In-charge",
+      "                                                           Page 1 of 1"
+    ]
+  ],
+  "collectedAt": "2025-03-14",
+  "reportedAt": "2025-03-14",
+  "dateAmbiguous": false,
+  "labName": "Example Lab",
+  "rows": [
+    { "row": ["AST", 25, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["ALT", 30, "U/L", "0 - 40", 1], "panel": "Liver Function Test", "class": "plain" },
+    { "row": ["GGT", 26, "U/L", "8 - 61", 1], "panel": "Liver Function Test", "class": "plain" },
+    {
+      "row": ["Cholesterol (HDL)", 48, "mg/dL", null, 1],
+      "panel": "Special Chemistry",
+      "class": "split-names"
+    },
+    {
+      "row": ["Calcium (ISE Ionized)", 1.2, "mmol/L", null, 1],
+      "panel": "Special Chemistry",
+      "class": "split-names"
+    },
+    {
+      "row": ["Dihydroxy 1,25 Vitamin D", 42, "pg/mL", null, 1],
+      "panel": "Special Chemistry",
+      "class": "split-names"
+    },
+    { "row": ["Free T3", 3.4, "pg/mL", null, 1], "panel": "Hormones", "class": "split-names" },
+    { "row": ["Total T4", 8.2, "µg/dL", null, 1], "panel": "Hormones", "class": "split-names" },
+    {
+      "row": ["Bioavailable Testosterone", 162, "ng/dL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names"
+    },
+    { "row": ["MCV", 89, "fL", "80 - 100", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCH", 31, "pg", "27 - 33", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["MCHC", 35, "g/dL", "31 - 36", 1], "panel": "Red Cell Indices", "class": "plain" },
+    { "row": ["RDW", 11, "%", "11 - 16", 1], "panel": "Red Cell Indices", "class": "plain" },
+    {
+      "class": "split-names",
+      "panel": "Immunochemistry",
+      "row": ["Glycosylated Haemoglobin (HbA1c)", 6.1, "%", "4.0 - 5.6", 1]
+    },
+    {
+      "class": "split-names",
+      "panel": "Immunochemistry",
+      "row": ["Anti Thyroid Peroxidase Antibody (Anti TPO)", 12, "IU/mL", "< 34", 1]
+    }
+  ],
+  "wrongRows": [
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["Cholesterol", 48, "mg/dL", null, 1],
+      "why": "Qualifier lost from Cholesterol (HDL)",
+      "replaces": 3
+    },
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["Cholesterol (HDL) Enzymatic UV", 48, "mg/dL", null, 1],
+      "why": "Cholesterol (HDL) Enzymatic UV - Method copied into name",
+      "replaces": 3
+    },
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["Calcium", 1.2, "mmol/L", null, 1],
+      "why": "Ionized qualifier dropped",
+      "replaces": 4
+    },
+    {
+      "class": "split-names",
+      "panel": "Special Chemistry",
+      "row": ["Vitamin D", 42, "pg/mL", null, 1],
+      "why": "Qualifier lost from Dihydroxy 1,25 Vitamin D",
+      "replaces": 5
+    },
+    {
+      "row": ["T3", 3.4, "pg/mL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Free omitted from T3",
+      "replaces": 6
+    },
+    {
+      "row": ["T4", 8.2, "µg/dL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Total omitted from T4",
+      "replaces": 7
+    },
+    {
+      "row": ["Testosterone", 162, "ng/dL", null, 1],
+      "panel": "Hormones",
+      "class": "split-names",
+      "why": "Bioavailable omitted from Testosterone",
+      "replaces": 8
+    }
+  ],
+  "wrongReads": []
+}

@@ -9,7 +9,7 @@ export const answerTool: Anthropic.Tool = {
   input_schema: z.toJSONSchema(answerInputSchema) as Anthropic.Tool.InputSchema,
 };
 
-export const answerExamples = [
+const answerExamples = [
   {
     question: "What was my HbA1c in my last report?",
     input: {
