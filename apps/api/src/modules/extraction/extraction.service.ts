@@ -7,10 +7,11 @@ import {
 } from "@mediwise/shared";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
-import { AppError, ReadStoppedError } from "../../common/errors.js";
+import { AppError, ClaimLostError, ReadStoppedError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
 import { anthropic } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
+import { jobClaim } from "../../lib/job-claim.js";
 import {
   compactPageTexts,
   pdfPageTexts,
@@ -164,6 +165,8 @@ export async function callTool(
     const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);
     if (cost >= userDailyCostCapCents) throw new ReadStoppedError("daily_limit");
   }
+  const renew = jobClaim.getStore();
+  if (renew && !(await renew())) throw new ClaimLostError();
   const response = await anthropic.messages.create({
     model: usage.model,
     max_tokens: maxTokens,

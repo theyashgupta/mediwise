@@ -34,6 +34,15 @@ export async function claimJob() {
 
 export type JobClaim = Pick<Job, "id" | "attempts">;
 
+export async function renewClaim(job: JobClaim) {
+  const claim = and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts));
+  const result = await db
+    .update(jobs)
+    .set({ updatedAt: sql`now()` })
+    .where(and(claim, eq(jobs.status, "running")));
+  return result.count > 0;
+}
+
 export async function updateJob(
   job: JobClaim,
   result: Pick<Job, "status" | "error"> &

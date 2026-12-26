@@ -41,8 +41,8 @@ const create = vi.hoisted(() => vi.fn());
 vi.mock("../lib/delete-sign-in.js", () => ({ deleteSignIn: async () => undefined }));
 vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
 
-async function workerJob(attempts: number) {
-  create.mockReset().mockResolvedValue({
+function classificationResponse() {
+  return {
     content: [{ type: "tool_use", name: "classify_pages", input: { pages: ["raw_image"] } }],
     usage: {
       input_tokens: 7,
@@ -50,7 +50,11 @@ async function workerJob(attempts: number) {
       cache_creation_input_tokens: 2,
       output_tokens: 5,
     },
-  });
+  };
+}
+
+async function workerJob(attempts: number) {
+  create.mockReset().mockResolvedValue(classificationResponse());
   const cap = env.CLAUDE_MONTHLY_CAP_CENTS;
   env.CLAUDE_MONTHLY_CAP_CENTS = (await spend.getSpendSummary()).costCents + 100;
   const userId = randomUUID();
@@ -313,9 +317,7 @@ const stoppedSteps = [
   { step: "findings", tool: "write_findings" },
 ];
 
-test.each(
-  ["refusal", "max_tokens"].flatMap((reason) => stoppedSteps.map((row) => ({ ...row, reason }))),
-)("a stopped call at $step with $reason runs once", async ({ step, tool, reason }) => {
+async function filmForStep(step: string) {
   const film = await filmJob(0);
   const study = step === "study page" || step === "findings";
   const pageClass = study ? "imaging_report" : "lab_panel";
@@ -354,6 +356,13 @@ test.each(
       ],
     },
   };
+  return { film, inputs };
+}
+
+test.each(
+  ["refusal", "max_tokens"].flatMap((reason) => stoppedSteps.map((row) => ({ ...row, reason }))),
+)("a stopped call at $step with $reason runs once", async ({ step, tool, reason }) => {
+  const { film, inputs } = await filmForStep(step);
   const calls: string[] = [];
   create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
     const name = tools[0]!.name;
@@ -407,6 +416,80 @@ test.each(
       }),
     );
   }
+});
+
+test.each([
+  { step: "narrative", calls: ["record_extraction", "map_markers"] },
+  { step: "findings", calls: ["record_studies"] },
+])("losing the claim before $step leaves the report unfinished", async ({ step, calls }) => {
+  const { film, inputs } = await filmForStep(step);
+  const paid: string[] = [];
+  let reclaimed: jobsRepo.Job | undefined;
+  create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
+    const name = tools[0]!.name;
+    paid.push(name);
+    if (name === calls.at(-1)) {
+      await ageJob(film.id);
+      reclaimed = await jobsRepo.claimJob();
+    }
+    return {
+      content: [{ type: "tool_use", name, input: inputs[name] }],
+      usage: { input_tokens: 7, output_tokens: 5 },
+    };
+  });
+  const info = vi.spyOn(log, "info");
+  onTestFinished(() => info.mockRestore());
+
+  await startWorker().stop();
+
+  expect(reclaimed).toMatchObject({ id: film.id, attempts: 2, status: "running" });
+  expect(paid).toEqual(calls);
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("processing");
+  const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
+  expect(rows.find((row) => row.id === film.id)).toEqual(reclaimed);
+  expect(rows.filter((row) => row.kind === "lost_usage")).toMatchObject([
+    { inputTokens: 7 * calls.length, outputTokens: 5 * calls.length },
+  ]);
+  expect(info).toHaveBeenCalledWith(
+    `worker job=${film.id} kind=process_report attempt=1 status=stale`,
+  );
+  await expectSingleDebit(film);
+});
+
+async function ageJob(id: string) {
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '11 minutes'` })
+    .where(eq(jobs.id, id));
+}
+
+test("a worker stops calling Claude when its job is reclaimed mid-call", async () => {
+  const { id, reportId, image, download } = await unclassifiedFilm();
+  const storagePath = randomUUID();
+  const second = await sharp(image).negate().jpeg().toBuffer();
+  download.mockImplementation(async (path) => (path === storagePath ? second : image));
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.storagePath, storagePath));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, storagePath));
+  });
+  await db.insert(reportFiles).values({
+    reportId,
+    storagePath,
+    mime: "image/jpeg",
+    size: second.length,
+    pageIndex: 1,
+  });
+
+  let reclaimed: jobsRepo.Job | undefined;
+  create.mockImplementationOnce(async () => {
+    await ageJob(id);
+    reclaimed = await jobsRepo.claimJob();
+    return classificationResponse();
+  });
+  await startWorker().stop();
+
+  expect(reclaimed).toMatchObject({ id, attempts: 2 });
+  expect(create).toHaveBeenCalledTimes(1);
 });
 
 test("a Claude network error queues a retry and keeps the debit", async () => {
@@ -608,49 +691,88 @@ test("a report completed during download keeps the other worker's result and deb
 
 type FilmJob = Awaited<ReturnType<typeof filmJob>>;
 
-async function stallWorker({ download, image }: FilmJob) {
-  let release!: (data: typeof image) => void;
-  const data = new Promise<typeof image>((resolve) => {
+async function stallCall<T>(install: (call: () => Promise<T>) => void, fallback: T) {
+  let release!: (value: T) => void;
+  const data = new Promise<T>((resolve) => {
     release = resolve;
   });
   const started = new Promise<void>((resolve) => {
-    download.mockImplementationOnce(() => {
+    install(() => {
       resolve();
       return data;
     });
   });
   const worker = startWorker().stop();
-  const finish = async (buffer: typeof image) => {
-    release(buffer);
+  const finish = async (value: T) => {
+    release(value);
     await worker;
   };
-  onTestFinished(() => finish(image));
+  onTestFinished(() => finish(fallback));
   await Promise.race([
     started,
     worker.then(() => {
-      throw new Error("Worker stopped before download");
+      throw new Error("Worker stopped before the expected call");
     }),
   ]);
   return finish;
 }
 
-async function stalledFilmJob(classify = false) {
+function stallWorker({ download, image }: FilmJob) {
+  return stallCall((call) => download.mockImplementationOnce(call), image);
+}
+
+async function stalledFilmJob() {
   const job = await filmJob(0);
-  if (classify) {
-    await db
-      .update(reportFiles)
-      .set({ pageClasses: null })
-      .where(eq(reportFiles.reportId, job.reportId));
-    job.usage.classify.inputTokens = 4;
-    await db.update(jobs).set({ usage: job.usage }).where(eq(jobs.id, job.id));
-  }
   const finishFirst = await stallWorker(job);
-  await db
-    .update(jobs)
-    .set({ updatedAt: sql`now() - interval '11 minutes'` })
-    .where(eq(jobs.id, job.id));
+  await ageJob(job.id);
   return { ...job, finishFirst };
 }
+
+async function stalledClassification() {
+  const job = await unclassifiedFilm();
+  job.usage.classify.inputTokens = 4;
+  await db.update(jobs).set({ usage: job.usage }).where(eq(jobs.id, job.id));
+  const response = classificationResponse();
+  const finish = await stallCall((call) => create.mockImplementationOnce(call), response);
+  await ageJob(job.id);
+  return { ...job, finishFirst: () => finish(response) };
+}
+
+test("a worker that loses its claim during download never calls Claude", async () => {
+  const film = await unclassifiedFilm();
+  const finish = await stallWorker(film);
+  await ageJob(film.id);
+  const reclaimed = await jobsRepo.claimJob();
+  expect(reclaimed).toMatchObject({ id: film.id, attempts: 2, status: "running" });
+
+  await finish(film.image);
+
+  expect(create).not.toHaveBeenCalled();
+  expect(await db.select().from(jobs).where(eq(jobs.userId, film.userId))).toEqual([reclaimed]);
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("processing");
+  await expectSingleDebit(film);
+});
+
+test("the worker renews its claim while Claude is responding", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const film = await stalledClassification();
+  await vi.advanceTimersByTimeAsync(61_000);
+  await vi.waitFor(async () => {
+    const fresh = and(eq(jobs.id, film.id), sql`${jobs.updatedAt} > now() - interval '1 minute'`);
+    expect(await db.$count(jobs, fresh)).toBe(1);
+  });
+  expect(await jobsRepo.claimJob()).toBeUndefined();
+
+  await film.finishFirst();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "done", attempts: 1 });
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("done");
+  expect(create).toHaveBeenCalledTimes(1);
+});
 
 async function expectCompletedRead({ id, reportId, userId }: FilmJob) {
   const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
@@ -758,7 +880,7 @@ async function expectLostUsage(userId: string) {
 test.each(["before", "after"])(
   "tokens count once when the stale attempt finishes %s the live attempt",
   async (order) => {
-    const film = await stalledFilmJob(true);
+    const film = await stalledClassification();
     const finishSecond = await stallWorker(film);
     const current = async () => {
       const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
@@ -767,7 +889,7 @@ test.each(["before", "after"])(
     if (order === "after") await finishSecond(film.image);
     const live = await current();
     expect(live).toMatchObject({ status: order === "after" ? "done" : "running", attempts: 2 });
-    await film.finishFirst(film.image);
+    await film.finishFirst();
     expect(await current()).toEqual(live);
     if (order === "before") await finishSecond(film.image);
 
@@ -843,10 +965,10 @@ test("a refunded attempt cannot complete a replacement read without a debit", as
 });
 
 test("retry before the worker saves usage keeps the old tokens and adds only the new ones", async () => {
-  const film = await stalledFilmJob(true);
+  const film = await stalledClassification();
   await failReport(film.reportId, new Error("Read failed"), { id: film.id, attempts: 1 });
   await reportsRepo.requeueFailedReport(film.userId, film.reportId, () => {});
-  await film.finishFirst(film.image);
+  await film.finishFirst();
 
   const rows = await expectLostUsage(film.userId);
   expect(rows).toHaveLength(3);
@@ -890,7 +1012,7 @@ test.each(["parked", "resumed"])(
 );
 
 test("a lost done reply counts the read once and keeps a newer Hindi translation", async () => {
-  const film = await stalledFilmJob(true);
+  const film = await stalledClassification();
   const translate = { ...film.usage.narrative, outputTokens: 10_000 };
   const original = jobsRepo.updateJob;
   const update = vi.spyOn(jobsRepo, "updateJob").mockImplementationOnce(async (...args) => {
@@ -905,7 +1027,7 @@ test("a lost done reply counts the read once and keeps a newer Hindi translation
   });
   onTestFinished(() => update.mockRestore());
 
-  await film.finishFirst(film.image);
+  await film.finishFirst();
 
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
   expect(rows).toHaveLength(2);
@@ -930,7 +1052,7 @@ test("a lost done reply counts the read once and keeps a newer Hindi translation
 });
 
 test("tokens count once when a profile is deleted mid-read and the done reply is lost", async () => {
-  const film = await stalledFilmJob(true);
+  const film = await stalledClassification();
   const originalSave = reportsRepo.saveReportResult;
   const save = vi.spyOn(reportsRepo, "saveReportResult").mockImplementationOnce(async (...args) => {
     await deleteProfile(film.userId, film.profileId);
@@ -944,7 +1066,7 @@ test("tokens count once when a profile is deleted mid-read and the done reply is
   });
   onTestFinished(() => update.mockRestore());
 
-  await film.finishFirst(film.image);
+  await film.finishFirst();
 
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
   expect(rows).toHaveLength(1);
@@ -969,7 +1091,7 @@ test("tokens count once when a profile is deleted mid-read and the done reply is
 });
 
 test("report deletion keeps earlier usage and the running attempt's new tokens", async () => {
-  const film = await stalledFilmJob(true);
+  const film = await stalledClassification();
   await db
     .update(jobs)
     .set({ inputTokens: 16, outputTokens: 0, error: "Earlier read failed" })
@@ -977,7 +1099,7 @@ test("report deletion keeps earlier usage and the running attempt's new tokens",
   await db.update(reports).set({ status: "done" }).where(eq(reports.id, film.reportId));
   await deleteReportById(film.userId, film.reportId);
 
-  await film.finishFirst(film.image);
+  await film.finishFirst();
   const rows = await expectLostUsage(film.userId);
   expect(rows).toHaveLength(2);
   expect(rows.find((row) => row.id === film.id)).toMatchObject({
@@ -991,11 +1113,11 @@ test("report deletion keeps earlier usage and the running attempt's new tokens",
 });
 
 test("account deletion keeps earlier usage and only the late attempt's new tokens anonymously", async () => {
-  const film = await stalledFilmJob(true);
+  const film = await stalledClassification();
   const anonymous = () => db.select().from(jobs).where(isNull(jobs.userId));
   const prior = new Set((await anonymous()).map((row) => row.id));
   await deleteMe(film.userId);
-  await film.finishFirst(film.image);
+  await film.finishFirst();
 
   const rows = (await anonymous()).filter((row) => !prior.has(row.id));
   onTestFinished(async () => {
