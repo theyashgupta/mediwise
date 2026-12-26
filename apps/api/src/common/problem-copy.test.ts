@@ -16,6 +16,11 @@ test("the expired upload message tells Hindi readers to upload the report again"
   expect(problemText(message, "hi")).toContain("रिपोर्ट फिर से अपलोड करें");
 });
 
+test("the Hindi retry limit message tells readers to try again tomorrow", () => {
+  const message = "MediWise can read your reports 10 times in one day. Try again tomorrow.";
+  expect(problemText(message, "hi")).toContain("कल फिर कोशिश करें।");
+});
+
 function missingTranslations(source: string) {
   if (!source.includes("problem")) return [];
   const file = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest);
