@@ -386,6 +386,24 @@ async function readJobState(tx: Tx, reportId: string) {
   return state;
 }
 
+type JobClaim = { id: string; attempts: number };
+
+async function lockJobClaim(tx: Tx, claim?: JobClaim) {
+  if (!claim) return true;
+  const [job] = await tx
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, claim.id),
+        eq(jobs.attempts, claim.attempts),
+        inArray(jobs.status, ["running", "failed"]),
+      ),
+    )
+    .for("update");
+  return Boolean(job);
+}
+
 export async function updateReportStatus(
   id: string,
   status: "processing" | "paused" | "failed",
@@ -393,6 +411,7 @@ export async function updateReportStatus(
   skip: (current: ReportStatus) => boolean = () => false,
   refundIds: string[] = [],
   checkJobs?: (state: Awaited<ReturnType<typeof readJobState>>) => void,
+  claim?: JobClaim,
 ) {
   const [owner] = await db
     .select({ userId: profiles.ownerUserId })
@@ -411,6 +430,8 @@ export async function updateReportStatus(
       .for("no key update");
     if (!row) return "missing" as const;
     if (skip(row.status)) return "skipped" as const;
+    const current = await lockJobClaim(tx, claim);
+    if (!current) return "skipped" as const;
     checkJobs?.(await readJobState(tx, id));
     await refundHeldCredits(tx, owner.userId, refundIds);
     await change.write(tx);

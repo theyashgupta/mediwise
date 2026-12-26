@@ -257,6 +257,150 @@ test("a report completed during download keeps the other worker's result and deb
   expect(await findBalance(userId)).toBe(0);
 });
 
+type FilmJob = Awaited<ReturnType<typeof filmJob>>;
+
+async function stallWorker({ download, image }: FilmJob) {
+  let release!: (data: typeof image) => void;
+  const data = new Promise<typeof image>((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    download.mockImplementationOnce(() => {
+      resolve();
+      return data;
+    });
+  });
+  const worker = startWorker().stop();
+  const finish = async (buffer: typeof image) => {
+    release(buffer);
+    await worker;
+  };
+  onTestFinished(() => finish(image));
+  await Promise.race([
+    started,
+    worker.then(() => {
+      throw new Error("Worker stopped before download");
+    }),
+  ]);
+  return finish;
+}
+
+async function stalledFilmJob() {
+  const job = await filmJob(0);
+  const finishFirst = await stallWorker(job);
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '11 minutes'` })
+    .where(eq(jobs.id, job.id));
+  return { ...job, finishFirst };
+}
+
+async function expectCompletedRead({ id, reportId, userId }: FilmJob) {
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ status: "done", attempts: 2 });
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("done");
+  expect(await findBalance(userId)).toBe(0);
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, reportId));
+  expect(entries).toEqual([{ reason: "upload", delta: -1 }]);
+}
+
+test("a late failure cannot overwrite a job that another worker parked over budget", async () => {
+  const film = await stalledFilmJob();
+  env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+  await startWorker().stop();
+  await film.finishFirst(Buffer.from("invalid image"));
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "paused_budget", attempts: 1 });
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("paused");
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, film.reportId));
+  expect(entries).toEqual([{ reason: "upload", delta: -1 }]);
+});
+
+test("a superseded failure cannot refund a completed read during an operator reread", async () => {
+  const film = await stalledFilmJob();
+  await startWorker().stop();
+  await expectCompletedRead(film);
+  film.download.mockImplementationOnce(async () => {
+    await film.finishFirst(Buffer.from("invalid image"));
+    return film.image;
+  });
+
+  await expect(processReport(film.reportId, reportUsage())).resolves.toBe(true);
+  await expectCompletedRead(film);
+});
+
+test("a failure delayed before the status write cannot refund a newer read", async () => {
+  const film = await filmJob(0);
+  film.download.mockResolvedValueOnce(Buffer.from("invalid image"));
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const original = reportsRepo.updateReportStatus;
+  const update = vi.spyOn(reportsRepo, "updateReportStatus");
+  const failing = new Promise<void>((resolve) => {
+    update.mockImplementation(async (...args) => {
+      if (args[1] === "failed") {
+        resolve();
+        await blocked;
+      }
+      return original(...args);
+    });
+  });
+  const first = startWorker().stop();
+  onTestFinished(async () => {
+    release();
+    await first;
+  });
+  try {
+    await Promise.race([
+      failing,
+      first.then(() => {
+        throw new Error("Worker stopped before the failed status write");
+      }),
+    ]);
+  } finally {
+    update.mockRestore();
+  }
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '11 minutes'` })
+    .where(eq(jobs.id, film.id));
+  await startWorker().stop();
+  await expectCompletedRead(film);
+
+  film.download.mockImplementationOnce(async () => {
+    release();
+    await first;
+    return film.image;
+  });
+  await expect(processReport(film.reportId, reportUsage())).resolves.toBe(true);
+  await expectCompletedRead(film);
+});
+
+test("a superseded success keeps the job running and blocks an operator reread", async () => {
+  const film = await stalledFilmJob();
+  const finishSecond = await stallWorker(film);
+  await film.finishFirst(film.image);
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "running", attempts: 2 });
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("done");
+  await expect(processReport(film.reportId, reportUsage())).rejects.toThrow(
+    "A job for this report is unfinished.",
+  );
+
+  await finishSecond(Buffer.from("invalid image"));
+  await expectCompletedRead(film);
+});
+
 test("a stale job cannot refund a completed report during an operator reread", async () => {
   const { userId, reportId, image, download } = await filmJob(3);
   await db.update(reports).set({ status: "done" }).where(eq(reports.id, reportId));

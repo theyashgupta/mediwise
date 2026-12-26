@@ -52,15 +52,17 @@ export async function findPurchasesThisMonth() {
 }
 
 /** Parks a running job without counting the attempt. */
-export async function parkJob(id: string) {
-  await db
+export async function parkJob(job: { id: string; attempts: number }) {
+  const [parked] = await db
     .update(jobs)
     .set({
       status: "paused_budget",
       attempts: sql`greatest(${jobs.attempts} - 1, 0)`,
       updatedAt: sql`now()`,
     })
-    .where(and(eq(jobs.id, id), eq(jobs.status, "running")));
+    .where(and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts), eq(jobs.status, "running")))
+    .returning({ id: jobs.id });
+  return Boolean(parked);
 }
 
 export async function resumeParkedJobs() {
