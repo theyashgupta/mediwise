@@ -581,6 +581,7 @@ test.each([
   { step: "findings", calls: ["record_studies"] },
 ])("losing the claim before $step leaves the report unfinished", async ({ step, calls }) => {
   const { film, inputs } = await filmForStep(step);
+  await db.update(jobs).set({ usage: null }).where(eq(jobs.id, film.id));
   const paid: string[] = [];
   let reclaimed: jobsRepo.Job | undefined;
   create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
@@ -605,8 +606,10 @@ test.each([
   expect(await reportsRepo.findReportStatus(film.reportId)).toBe("processing");
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
   expect(rows.find((row) => row.id === film.id)).toEqual(reclaimed);
+  expect(reclaimed?.inputTokens ?? 0).toBe(7 * (calls.length - 1));
+  expect(reclaimed?.outputTokens ?? 0).toBe(5 * (calls.length - 1));
   expect(rows.filter((row) => row.kind === "lost_usage")).toMatchObject([
-    { inputTokens: 7 * calls.length, outputTokens: 5 * calls.length },
+    { inputTokens: 7, outputTokens: 5 },
   ]);
   expect(info).toHaveBeenCalledWith(
     `worker job=${film.id} kind=process_report attempt=1 status=stale`,
