@@ -150,10 +150,10 @@ test("sign-out clears the local session while the browser is offline", async () 
     });
     expect(localStorage.getItem(key)).toBeNull();
   } finally {
-    vi.useRealTimers();
     online.mockRestore();
     await act(async () => {
       window.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(0);
       await pending;
     });
   }

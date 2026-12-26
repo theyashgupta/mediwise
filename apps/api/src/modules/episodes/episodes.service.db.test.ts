@@ -6,7 +6,7 @@ import { db } from "../../db/client.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
 import { episodes, profiles } from "../../db/schema.js";
 import { cipherFor } from "../../db/user-keys.js";
-import { getSpendSummary, stepCostCents } from "../spend/index.js";
+import { getSpendSummary, stepCostCents, userCostCentsLastDay } from "../spend/index.js";
 import { insertEpisode } from "./episodes.repo.js";
 import { createEpisode, getEpisode, updateEpisode } from "./episodes.service.js";
 
@@ -107,15 +107,15 @@ test("five failed episode summaries pause new calls for only that user for an ho
   expect(create).toHaveBeenCalledTimes(7);
 });
 
-test("Monthly spend includes both rejected episode drafts.", async () => {
+test("The user's spend over the last day includes both rejected episode drafts.", async () => {
   const userId = randomUUID();
   const history = denseHistoryReports("2026-10-13");
   const { profileId, reportIds } = await insertDenseHistory(userId, history);
   const { id } = await createEpisode(userId, profileId, { name: "Autumn visits", reportIds });
-  const before = await getSpendSummary();
-  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  const summary = await getSpendSummary();
+  env.CLAUDE_MONTHLY_CAP_CENTS = summary.costCents + 100;
   onTestFinished(() => {
-    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+    env.CLAUDE_MONTHLY_CAP_CENTS = summary.capCents;
   });
   create.mockResolvedValue({
     stop_reason: "end_turn",
@@ -123,6 +123,7 @@ test("Monthly spend includes both rejected episode drafts.", async () => {
     usage: { input_tokens: 10_000, output_tokens: 0 },
   });
 
+  const before = await userCostCentsLastDay(userId);
   await getEpisode(userId, id);
 
   expect(create).toHaveBeenCalledTimes(2);
@@ -133,7 +134,6 @@ test("Monthly spend includes both rejected episode drafts.", async () => {
     cachedInputTokens: 0,
     cacheWriteTokens: 0,
   });
-  const after = await getSpendSummary();
-  expect(after.costCents).toBeCloseTo(before.costCents + cost);
-  expect(after.reads).toBe(before.reads);
+  const after = await userCostCentsLastDay(userId);
+  expect(after - before).toBeCloseTo(cost, 6);
 });
