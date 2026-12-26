@@ -16,3 +16,12 @@ WHERE r."question_id" = q."id"
   AND encode(sha256(convert_to(q."user_id", 'UTF8')), 'hex') IN (
     SELECT "user_id_hash" FROM "deletion_log" WHERE "scope" = 'account'
   );
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mediwise_app') THEN
+    GRANT UPDATE ON public.credits_ledger, public.payment_orders TO mediwise_app;
+    GRANT SELECT, DELETE ON public.assistant_reviews TO mediwise_app;
+  END IF;
+END;
+$$;

@@ -589,6 +589,28 @@ To rotate the master key:
 
 Apply migration `0033` before deploying the API so file deletions enter the retry queue. The first hourly sweep also deletes drafts older than 1 hour. It deletes failed reports only if they are older than 30 days and have no markers or studies. A job update for that report within the last 30 days restarts the waiting period.
 
+### Unlinked billing records (0035)
+
+Run this migration at a quiet time. It locks payment orders first, then the credit ledger. A data download takes the locks in the opposite order. If PostgreSQL aborts either operation, retry that operation.
+
+1. Apply migration `0035_unlink_deleted_accounts`.
+2. Deploy the API and the web at once. The old admin page cannot show a null account ID.
+3. Wait for the old API instance to stop. Manually rerun both `UPDATE` statements and the `DELETE` in `apps/api/src/db/migrations/0035_unlink_deleted_accounts.sql`, in file order. These statements are safe to repeat. Repeat this step after an API rollback and subsequent roll forward.
+
+Check for rows that still name an account without a sign-in. The backfill cannot match accounts deleted before the deletion log existed.
+
+```sql
+select 'payment_orders' as t, count(*)
+from payment_orders p
+where p.user_id is not null
+  and not exists (select 1 from auth.users u where u.id::text = p.user_id)
+union all
+select 'credits_ledger' as t, count(*)
+from credits_ledger c
+where c.user_id is not null
+  and not exists (select 1 from auth.users u where u.id::text = c.user_id);
+```
+
 ## Roll back
 
 - Web: Cloudflare Pages, the project, Deployments. Open the last good production deploy, click the menu, Rollback to this deployment. This does not rebuild.

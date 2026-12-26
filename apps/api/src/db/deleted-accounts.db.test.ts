@@ -266,6 +266,35 @@ test("a review submitted after account deletion cannot restore a grade", async (
   expect(await gradeCount(id)).toBe(0);
 });
 
+test("account deletion unlinks a purchase that commits while it waits for the order", async () => {
+  const userId = testOwner();
+  const paymentOrderId = await testOrder(userId);
+  const id = randomUUID();
+  let pending: Promise<PromiseSettledResult<void>[]> | undefined;
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: paymentOrders.id })
+        .from(paymentOrders)
+        .where(eq(paymentOrders.id, paymentOrderId))
+        .for("update");
+      pending = Promise.allSettled([deleteAllByOwner(userId, { userIdHash: hashUserId(userId) })]);
+      await blockedPid(tx);
+      await tx
+        .insert(creditsLedger)
+        .values({ id, userId, paymentOrderId, reason: "purchase", delta: 5 });
+    });
+  } catch (error) {
+    await pending;
+    throw error;
+  }
+  const [result] = (await pending)!;
+  if (result?.status === "rejected") throw result.reason;
+
+  const [row] = await db.select().from(creditsLedger).where(eq(creditsLedger.id, id));
+  expect(row).toMatchObject({ userId: null, paymentOrderId, delta: 5 });
+});
+
 test.each(["purchase", "refund"])(
   "a %s webhook that read the order before deletion records no account ID",
   async (reason) => {
@@ -316,7 +345,9 @@ test("the backfill removes billing links and grades only for previously deleted 
 
   const migration = new URL("./migrations/0035_unlink_deleted_accounts.sql", import.meta.url);
   const statements = readFileSync(migration, "utf8").split("--> statement-breakpoint");
-  for (const statement of statements.slice(2)) await db.execute(sql.raw(statement));
+  for (const statement of statements) {
+    if (/^\s*(UPDATE|DELETE)\b/i.test(statement)) await db.execute(sql.raw(statement));
+  }
 
   await expectBilling(owner, true);
   await expectBilling(other, false);

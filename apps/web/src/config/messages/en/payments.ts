@@ -26,9 +26,9 @@ export const payments = {
       "If MediWise cannot read a report and it has no results, MediWise deletes it. This happens at least 30 days after the last try.",
     kept: "What we keep",
     payments:
-      "We keep payment records because tax law requires them. We also keep records of orders that you did not pay. We remove your account ID from these records. They keep the payment ID. The payment provider can connect this ID to you.",
+      "We keep payment records because tax law requires them. We also keep records of orders that you did not pay. We remove your account ID from these records. They keep the order ID and the payment ID. The payment provider can connect these IDs to you.",
     usage:
-      "We keep credit records so that our accounts stay correct. We remove your account ID and our notes from them. They can contain report IDs. We delete your assistant questions and answers, and the quality grades of the answers. We keep some assistant usage data, such as question counts and costs, with your account ID. When you delete your account, we delete that usage data about 90 days later.",
+      "We keep credit records so that our accounts stay correct. We remove your account ID and our notes from them. They can contain report IDs, order IDs and payment IDs. We delete your assistant questions and answers, and the quality grades of the answers. We keep some assistant usage data, such as question counts and costs, with your account ID. When you delete your account, we delete that usage data about 90 days later.",
     record:
       "We keep one record for at least one year to show what we deleted. It includes the time, item counts and a one-way code from your account ID. It contains no name, email address or report value.",
     backups: "Our backup copies of the database can contain your data for up to 3 months.",
