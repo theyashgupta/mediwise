@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { coverageCap } from "@mediwise/engine";
 import { z } from "zod";
 import { AppError } from "../../common/errors.js";
+import { redraft } from "../../common/redraft.js";
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { callTool, type StepUsage, stepUsage } from "../extraction/index.js";
@@ -201,44 +202,38 @@ function reviewFacts(review: YearReview) {
   return lines.join("\n");
 }
 
-/** Retry once with validation feedback before falling back. */
 async function writeIntro(facts: string, keys: string[], usage: StepUsage) {
   const allowed = new Set(keys);
   const tool = introTool(keys);
   const factsBlock: Anthropic.TextBlockParam = { type: "text", text: facts };
   const ask = "Write the intro for this year in review with the write_intro tool.";
-  const draft = async (text: string) => {
+  const rejected: NarrativeProblem[] = [];
+  const result = await redraft(2, ask, async (text) => {
     const input = await callTool(tool, system, [factsBlock, { type: "text", text }], usage);
     const parsed = introSchema.safeParse(input);
-    if (!parsed.success) {
+    let problems: NarrativeProblem[];
+    if (parsed.success) {
+      const { sentences } = parsed.data;
+      problems = validateNarrative(
+        sentences.map((sentence) => ({ ...sentence, section: "The headline" as const })),
+        allowed,
+      );
+      if (problems.length === 0) return { value: sentences.map(({ text }) => text) };
+    } else {
       const message =
         input === undefined ? "No write_intro call was made." : z.prettifyError(parsed.error);
-      return {
-        sentences: null,
-        problems: [{ rule: "invalid_call", message }] as NarrativeProblem[],
-      };
+      problems = [{ rule: "invalid_call", message }];
     }
-    const sentences = parsed.data.sentences;
-    const problems = validateNarrative(
-      sentences.map((sentence) => ({ ...sentence, section: "The headline" as const })),
-      allowed,
+    rejected.push(...problems);
+    const reasons = problems.map(({ message, index }) =>
+      index === undefined ? message : `"${parsed.data?.sentences[index]?.text}" ${message}`,
     );
-    return { sentences, problems };
-  };
-
-  const first = await draft(ask);
-  if (first.sentences && first.problems.length === 0)
-    return first.sentences.map(({ text }) => text);
-  const reasons = first.problems.map(({ message, index }) =>
-    index === undefined ? message : `"${first.sentences?.[index]?.text}" ${message}`,
-  );
-  const second = await draft(
-    `${ask}\n\nWe rejected your previous write_intro call:\n${reasons.map((reason) => `- ${reason}`).join("\n")}\nCall it again and fix every problem.`,
-  );
-  if (second.sentences && second.problems.length === 0) {
-    return second.sentences.map(({ text }) => text);
-  }
-  log.warn("Year review intro rejected twice", [...first.problems, ...second.problems]);
+    return {
+      feedback: `We rejected your previous write_intro call:\n${reasons.map((reason) => `- ${reason}`).join("\n")}\nCall it again and fix every problem.`,
+    };
+  });
+  if (result) return result;
+  log.warn("Year review intro rejected twice", rejected);
   return null;
 }
 

@@ -18,7 +18,7 @@ import { CheckboxField } from "@/common/components/checkbox-field";
 import { Input } from "@/common/components/controls/input";
 import { ConsentLabel } from "@/modules/me";
 import { type SignUpValues, signInSchema, signUpSchema } from "../config/schemas";
-import { FormError } from "./form-error";
+import { FormError } from "@/common/components/form-error";
 
 type CredentialsFormProps = {
   mode: "sign-in" | "sign-up";

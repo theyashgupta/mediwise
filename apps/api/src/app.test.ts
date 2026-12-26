@@ -98,14 +98,16 @@ test("CORS gives no allow header to an origin outside the list", async () => {
   expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
 });
 
-test("the 61st share link opened from one IP in one hour returns a 429 problem", async () => {
-  const open = (ip: string) =>
-    app.request("/share/some-token", { headers: { "X-Forwarded-For": `${ip}, 10.0.0.1` } });
-  for (let i = 0; i < 60; i++) expect((await open("203.0.113.7")).status).toBe(404);
-  const res = await open("203.0.113.7");
+test("the 61st share view from one CF-Connecting-IP returns 429 even when X-Forwarded-For changes", async () => {
+  const open = (ip: string, attempt: number) =>
+    app.request("/share/some-token", {
+      headers: { "CF-Connecting-IP": ip, "X-Forwarded-For": `192.0.2.${attempt}` },
+    });
+  for (let i = 1; i <= 60; i++) expect((await open("203.0.113.7", i)).status).toBe(404);
+  const res = await open("203.0.113.7", 61);
   expect(res.status).toBe(429);
   expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(3500);
-  expect((await open("203.0.113.8")).status).toBe(404);
+  expect((await open("203.0.113.8", 62)).status).toBe(404);
 });
 
 test("the 6th account delete in one hour returns a 429 problem in the language of the request", async () => {

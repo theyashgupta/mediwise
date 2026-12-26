@@ -1,3 +1,4 @@
+import { FormError } from "@/common/components/form-error";
 import { DialogContent } from "@/common/components/controls/overlay-content";
 import { useState } from "react";
 import { useT } from "@/common/hooks/use-locale";
@@ -55,11 +56,7 @@ export function DeleteAccountDialog({
             onChange={(event) => setTyped(event.target.value)}
           />
         </Field>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FormError message={error} />}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">{copy.cancel}</Button>
