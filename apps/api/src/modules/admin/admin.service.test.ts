@@ -1,7 +1,6 @@
 import { policyVersion } from "@mediwise/shared";
 import { afterEach, expect, test, vi } from "vitest";
 import { log } from "../../middleware/logger.js";
-import { requeueFailedReport } from "../reports/reports.repo.js";
 import {
   alertsFor,
   errorClass,
@@ -68,12 +67,14 @@ vi.mock("../consents/consents.repo.js", () => ({
   listConsentsByUser: async () => [{ kind: "health_data", policyVersion, withdrawnAt: null }],
 }));
 
+const requeueFailedReport = vi.hoisted(() =>
+  vi.fn(async (_owner: string, _id: string, check: (uploads: number, waiting: number) => void) =>
+    check(10, 0),
+  ),
+);
 vi.mock("../reports/reports.repo.js", () => ({
   findReportById: async () => ({ status: "failed" }),
-  requeueFailedReport: vi.fn(
-    async (_owner: string, _id: string, check: (uploads: number, waiting: number) => void) =>
-      check(10, 0),
-  ),
+  requeueFailedReport,
 }));
 
 const listJobsThisMonth = vi.hoisted(() => vi.fn().mockResolvedValue([]));
