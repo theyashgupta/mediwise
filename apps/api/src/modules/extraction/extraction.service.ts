@@ -27,7 +27,13 @@ import {
 } from "../../lib/poppler.js";
 import { stepCostCents, userCostCentsLastDay, userDailyCostCapCents } from "../spend/index.js";
 import { checkedLabName } from "./extraction.header.js";
-import { addUsage, type ReportUsage, type StepUsage, usageDifference } from "./extraction.usage.js";
+import {
+  addUnrecordedCall,
+  addUsage,
+  type ReportUsage,
+  type StepUsage,
+  usageDifference,
+} from "./extraction.usage.js";
 
 export type ReportFileData = { mime: string; data: Buffer };
 export type ReportPage = { text: string; header?: Buffer } | { mime: string; image: Buffer };
@@ -173,7 +179,7 @@ export async function callTool(
     const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);
     if (cost >= userDailyCostCapCents) throw new ReadStoppedError("daily_limit");
   }
-  const request = anthropic.messages.create({
+  const body: Anthropic.MessageCreateParamsNonStreaming = {
     model: usage.model,
     max_tokens: maxTokens,
     thinking: thinkingOff(usage.model),
@@ -182,9 +188,9 @@ export async function callTool(
     tool_choice: { type: "auto", disable_parallel_tool_use: true },
     messages: [{ role: "user", content }],
     metadata: claudeMetadata(),
-  });
-  const response = await request.catch((error: unknown) => {
-    if (mayHaveBeenBilled(error)) usage.unrecordedCalls = (usage.unrecordedCalls ?? 0) + 1;
+  };
+  const response = await anthropic.messages.create(body).catch((error: unknown) => {
+    if (mayHaveBeenBilled(error)) addUnrecordedCall(usage, body);
     throw error;
   });
   addUsage(usage, response.usage);

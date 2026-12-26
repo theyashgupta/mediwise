@@ -12,8 +12,12 @@ beforeEach(() => {
 
 test("a translation with only an unrecorded call writes a usage row with zero tokens", async () => {
   const usage = reportUsage();
-  usage.translate = stepUsage("claude-haiku-5-5");
-  Object.assign(usage.translate, { unrecordedCalls: 1 });
+  usage.translate = {
+    ...stepUsage("claude-haiku-5-5"),
+    unrecordedCalls: 1,
+    unrecordedInputTokens: 900,
+    unrecordedOutputTokens: 16_000,
+  };
 
   await recordUsage("owner", usage, "report");
 

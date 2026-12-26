@@ -7,8 +7,6 @@ const centsPerMTok: Record<string, { input: number; output: number; cacheRead: n
   "claude-sonnet-5-5": sonnet,
 };
 const cacheWriteRate = 1.25;
-const inputTokensPerUnrecordedCall = 100_000;
-const outputTokensPerUnrecordedCall = 16_000;
 
 /**
  * Price unknown models conservatively at Sonnet 5.5 with a 0.1 cache read rate.
@@ -19,13 +17,12 @@ const outputTokensPerUnrecordedCall = 16_000;
  */
 export function stepCostCents(step: StepUsage) {
   const price = centsPerMTok[step.model] ?? unknownModel;
-  const calls = step.unrecordedCalls ?? 0;
   const input =
     step.inputTokens +
     step.cacheWriteTokens * cacheWriteRate +
     step.cachedInputTokens * price.cacheRead +
-    calls * inputTokensPerUnrecordedCall;
-  const output = step.outputTokens + calls * outputTokensPerUnrecordedCall;
+    (step.unrecordedInputTokens ?? 0);
+  const output = step.outputTokens + (step.unrecordedOutputTokens ?? 0);
   return (input * price.input + output * price.output) / 1_000_000;
 }
 

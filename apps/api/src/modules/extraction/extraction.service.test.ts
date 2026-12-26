@@ -27,6 +27,10 @@ function connectionError(code: string, syscall: string) {
   return new Anthropic.APIConnectionError({ cause: new TypeError("fetch failed", { cause }) });
 }
 
+const recordTool: Anthropic.Tool = { name: "record", input_schema: { type: "object" } };
+const panel: Anthropic.TextBlockParam = { type: "text", text: "Test panel!" };
+const textTokens = 22;
+
 test.each([
   { kind: "timeout", error: new Anthropic.APIConnectionTimeoutError(), billed: true },
   { kind: "reset", error: connectionError("ECONNRESET", "read"), billed: true },
@@ -43,19 +47,55 @@ test.each([
     edge.create.mockRejectedValue(error);
 
     for (const count of [1, 2]) {
-      const call = callTool(
-        { name: "record", input_schema: { type: "object" } },
-        "Use record.",
-        [{ type: "text", text: "Test panel" }],
-        usage,
-      );
+      const call = callTool(recordTool, "Use record.", [panel], usage);
 
       await expect(call).rejects.toBe(error);
-      if (billed) expect(usage).toHaveProperty("unrecordedCalls", count);
-      else expect(usage).not.toHaveProperty("unrecordedCalls");
+      const expected = stepUsage(usage.model);
+      if (billed) {
+        expected.unrecordedCalls = count;
+        expected.unrecordedInputTokens = textTokens * count;
+        expected.unrecordedOutputTokens = 16_000 * count;
+      }
+      expect(usage).toStrictEqual(expected);
     }
   },
 );
+
+const largeImage: Anthropic.ImageBlockParam = {
+  type: "image",
+  source: { type: "base64", media_type: "image/jpeg", data: "AAAA".repeat(100_000) },
+};
+
+test.each([
+  { kind: "a large image", block: largeImage, input: textTokens + 4_800 },
+  {
+    kind: "oversized text",
+    block: { type: "text" as const, text: "x".repeat(400_000) },
+    input: 100_000,
+  },
+  {
+    kind: "a tool result",
+    block: { type: "tool_result" as const, tool_use_id: "tool_1", content: "ok" },
+    input: 100_000,
+  },
+])("callTool adds a separate allowance for each timeout with $kind", async ({ block, input }) => {
+  const usage = { ...stepUsage("claude-haiku-5-5"), inputTokens: 50, outputTokens: 10 };
+  const before = { ...usage };
+  const error = new Anthropic.APIConnectionTimeoutError();
+  edge.create.mockRejectedValue(error);
+
+  for (const count of [1, 2]) {
+    const call = callTool(recordTool, "Use record.", [panel, block], usage);
+
+    await expect(call).rejects.toBe(error);
+    expect(usage).toStrictEqual({
+      ...before,
+      unrecordedCalls: count,
+      unrecordedInputTokens: input * count,
+      unrecordedOutputTokens: 16_000 * count,
+    });
+  }
+});
 
 test("two missing extraction calls give a 422 after one request to correct the report", async () => {
   edge.create.mockResolvedValue({ content: [], usage: { input_tokens: 10, output_tokens: 0 } });
