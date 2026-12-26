@@ -1,0 +1,218 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, expect, test, vi } from "vitest";
+import { askQuestion } from "../modules/assistant/assistant.service.js";
+import { getDashboard } from "../modules/dashboard/dashboard.service.js";
+import { findEarlierVisits } from "../modules/findings/index.js";
+import { listLinkedPairs, loadSequence, proposeLinks } from "../modules/links/index.js";
+import { getReportDetail } from "../modules/reports/index.js";
+import { db } from "./client.js";
+import { denseHistoryReports, insertDenseHistory } from "./dense-history.js";
+import { creditsLedger, findings, reportFiles, studies, studyMeasurements } from "./schema.js";
+import { cipherFor } from "./user-keys.js";
+
+const proxy = await vi.hoisted(async () => {
+  const { createConnection, createServer } = await import("node:net");
+  const { once } = await import("node:events");
+  const target = new URL(process.env.DATABASE_URL!);
+  const delay = 150;
+  let connections = 0;
+  let initialConnections = 0;
+  let started = 0;
+  let queries = 0;
+  let peak = 0;
+  const outstanding = new Set<number>();
+  const pipelined = new Set<number>();
+
+  function frames(startup: boolean, visit: (type: string) => void) {
+    let pending: Buffer = Buffer.alloc(0);
+    return (chunk: Buffer) => {
+      pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+      while (pending.length >= (startup ? 4 : 5)) {
+        const offset = startup ? 0 : 1;
+        const size = offset + pending.readUInt32BE(offset);
+        if (size < offset + 4) throw new Error("Invalid PostgreSQL frame length");
+        if (pending.length < size) break;
+        if (!startup) visit(String.fromCharCode(pending[0]!));
+        startup = false;
+        pending = pending.subarray(size);
+      }
+    };
+  }
+
+  const server = createServer((client) => {
+    const id = ++connections;
+    const upstream = createConnection({
+      host: target.hostname.replace(/^\[|\]$/g, ""),
+      port: Number(target.port || 5432),
+    });
+    const request = frames(true, (type) => {
+      if (!started || (type !== "P" && type !== "Q")) return;
+      if (outstanding.has(id)) pipelined.add(id);
+      outstanding.add(id);
+      peak = Math.max(peak, outstanding.size);
+    });
+    const response = frames(false, (type) => {
+      if (!started || type !== "Z") return;
+      queries++;
+      outstanding.delete(id);
+    });
+    client.on("data", (chunk: Buffer) => {
+      request(chunk);
+      upstream.write(chunk);
+    });
+    upstream.on("data", (chunk: Buffer) => {
+      setTimeout(() => {
+        response(chunk);
+        client.write(chunk);
+      }, delay);
+    });
+    client.on("error", () => upstream.destroy());
+    upstream.on("error", () => client.destroy());
+    client.on("close", () => upstream.destroy());
+    upstream.on("close", () => client.destroy());
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
+  const local = new URL(target);
+  local.hostname = "127.0.0.1";
+  local.port = String(address.port);
+  vi.stubEnv("DATABASE_URL", local.href);
+  vi.stubEnv("CLAUDE_MONTHLY_CAP_CENTS", "1000000000");
+
+  return {
+    server,
+    start() {
+      initialConnections = connections;
+      queries = 0;
+      peak = 0;
+      pipelined.clear();
+      outstanding.clear();
+      started = performance.now();
+    },
+    snapshot() {
+      return { queries, depth: Math.round((performance.now() - started) / delay), peak };
+    },
+    stop() {
+      started = 0;
+      expect([...pipelined]).toEqual([]);
+      expect(peak).toBeLessThanOrEqual(10);
+      expect([...outstanding]).toEqual([]);
+      expect(connections).toBe(initialConnections);
+    },
+  };
+});
+
+let beforeClaude: ReturnType<typeof proxy.snapshot> | undefined;
+
+vi.mock("../modules/extraction/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../modules/extraction/index.js")>()),
+  callTool: async () => {
+    beforeClaude ??= proxy.snapshot();
+    return { kind: "refuse", refuseKind: "not_in_data", sentences: [] };
+  },
+}));
+
+afterAll(async () => {
+  await db.$client.end({ timeout: 2 });
+  await new Promise<void>((resolve) => proxy.server.close(() => resolve()));
+  vi.unstubAllEnvs();
+});
+
+async function measure<T>(path: string, run: () => Promise<T>) {
+  beforeClaude = undefined;
+  proxy.start();
+  try {
+    const result = await run();
+    const { queries, depth, peak } = beforeClaude ?? proxy.snapshot();
+    process.stdout.write(`${path} queries=${queries} depth=${depth} peak=${peak}\n`);
+    expect(queries).toBeGreaterThan(0);
+    expect(peak).toBeGreaterThan(0);
+    return result;
+  } finally {
+    proxy.stop();
+  }
+}
+
+async function seedStudies(reportIds: string[]) {
+  const files = reportIds.map((reportId) => ({
+    id: randomUUID(),
+    reportId,
+    storagePath: `${reportId}.pdf`,
+    mime: "application/pdf",
+    size: 1000,
+  }));
+  const rows = files.map(({ id, reportId }) => ({
+    id: randomUUID(),
+    reportId,
+    reportFileId: id,
+    kind: "ecg" as const,
+    bodyRegion: "Heart",
+    pageIndex: 0,
+  }));
+  await db.insert(reportFiles).values(files);
+  await db.insert(studies).values(rows);
+  const measurements = rows.map(({ id }) => ({
+    studyId: id,
+    key: "heart_rate",
+    value: 72,
+    unit: "bpm",
+  }));
+  await db.insert(studyMeasurements).values(measurements);
+}
+
+test("database reads stay within ten connections without pipelining", async () => {
+  await Promise.all(Array.from({ length: 10 }, () => db.$client`select 1`));
+  const userId = randomUUID();
+  const history = denseHistoryReports("2026-10-13");
+  const { profileId, reportIds } = await insertDenseHistory(userId, history);
+  const panel = history.findIndex(({ collectedAt }) => collectedAt === "2026-09-15");
+  const reportId = reportIds[panel]!;
+  const newest = reportIds.at(-1)!;
+  const cipher = await cipherFor(userId);
+  await seedStudies(reportIds);
+  await db.insert(creditsLedger).values([
+    { userId, delta: 1, reason: "grant" },
+    { userId, delta: -1, reason: "questions", note: "20 questions" },
+  ]);
+
+  const detail = () => getReportDetail(userId, reportId);
+  const report = await measure("getReportDetail", detail);
+  expect(report.studies[0]?.measurements[0]?.key).toBe("heart_rate");
+  await measure("getReportDetail x3", () => Promise.all([detail(), detail(), detail()]));
+
+  const sequence = await measure("loadSequence", () => loadSequence(reportId));
+  expect(sequence!.later.length).toBeGreaterThan(1);
+  const earlier = await measure("findEarlierVisits", () =>
+    findEarlierVisits(profileId, newest, history.at(-1)!.collectedAt),
+  );
+  expect(earlier.length).toBeGreaterThan(1);
+
+  const dashboard = () => getDashboard(userId, profileId);
+  const empty = await measure("getDashboard (no findings)", dashboard);
+  expect(empty.latest?.id).toBe(reportId);
+  expect(empty.newestFinding).toBeNull();
+  await db.insert(findings).values({
+    reportId: newest,
+    kind: "risk",
+    severity: "watch",
+    title: cipher.encrypt("Review HbA1c"),
+    body: cipher.encrypt("Ask about the latest result."),
+    citedKeys: ["hba1c"],
+    citedStudyIds: [],
+    rank: 0,
+  });
+  const open = await measure("getDashboard (open finding)", dashboard);
+  expect(open.newestFinding?.reportId).toBe(newest);
+
+  await measure("askQuestion (before Claude)", () =>
+    askQuestion(userId, profileId, { question: "What was my HbA1c?", reportId: newest }),
+  );
+  expect(beforeClaude).toBeDefined();
+
+  const current = sequence!.current;
+  const dated = { id: reportId, date: current.date, createdAt: history[panel]!.createdAt };
+  await measure("proposeLinks", () => proposeLinks(userId, profileId, dated, current));
+  expect((await listLinkedPairs(profileId)).length).toBeGreaterThan(1);
+}, 120_000);
