@@ -4,7 +4,7 @@ import { logAlerts } from "../modules/admin/index.js";
 import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import { claimJob, type Job, updateJob } from "./jobs.repo.js";
+import { claimJob, type Job, type JobClaim, updateJob } from "./jobs.repo.js";
 import {
   failProcessReport,
   finishedProcessReport,
@@ -13,7 +13,7 @@ import {
 
 type Handler = {
   run: (payload: unknown, usage: ReportUsage) => Promise<void>;
-  fail: (payload: unknown, error: unknown) => Promise<void>;
+  fail: (payload: unknown, error: unknown, claim: JobClaim) => Promise<void>;
 };
 
 const handlers: Record<string, Handler> = {
@@ -36,7 +36,7 @@ async function runJob(job: Job) {
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
   const finish = async () => {
-    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
+    await updateJob(job, { status: "done", error: null, ...tokens() }, false);
     log.info(`${line} status=done`);
   };
   try {
@@ -57,7 +57,7 @@ async function runJob(job: Job) {
     let detail = message;
     if (final && handler && !abandoned) {
       try {
-        await handler.fail(job.payload, error);
+        await handler.fail(job.payload, error, job);
       } catch (failure) {
         if (job.attempts === lastFailureAttempt) {
           abandoned = true;
@@ -73,7 +73,7 @@ async function runJob(job: Job) {
       return finish();
     }
     await updateJob(
-      job.id,
+      job,
       {
         status,
         error: message,
@@ -84,7 +84,7 @@ async function runJob(job: Job) {
     );
     if (job.attempts > lastFailureAttempt && handler) {
       try {
-        await handler.fail(job.payload, error);
+        await handler.fail(job.payload, error, job);
       } catch (failure) {
         detail = `${message} failure=${errorMessage(failure)}`;
       }
@@ -103,7 +103,7 @@ async function tick() {
     if (!job) return;
     if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
       await updateJob(
-        job.id,
+        job,
         {
           status: "done",
           error: null,

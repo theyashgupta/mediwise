@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ReportUsage } from "../modules/extraction/index.js";
 import { chargeReport, refundReport } from "../modules/credits/index.js";
 import { failReport, isReportDone, pauseReport, processReport } from "../modules/reports/index.js";
+import type { JobClaim } from "./jobs.repo.js";
 
 const payloadSchema = z.object({ reportId: z.uuid() });
 
@@ -15,9 +16,9 @@ export async function handleProcessReport(payload: unknown, usage: ReportUsage) 
   }
 }
 
-export async function failProcessReport(payload: unknown, error: unknown) {
+export async function failProcessReport(payload: unknown, error: unknown, claim?: JobClaim) {
   const parsed = payloadSchema.safeParse(payload);
-  if (parsed.success) await failReport(parsed.data.reportId, error);
+  if (parsed.success) await failReport(parsed.data.reportId, error, claim);
 }
 
 export async function pauseProcessReport(payload: unknown) {

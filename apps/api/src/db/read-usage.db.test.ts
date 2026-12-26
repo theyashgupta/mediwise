@@ -47,16 +47,30 @@ async function fixture() {
 test("a read keeps only model and token counts through retries and deletion", async () => {
   const { id, profileId, reportId, rows } = await fixture();
   const createdAt = new Date("2025-01-01");
-  await db.insert(jobs).values({ id, kind: "process_report", payload: { reportId }, createdAt });
+  const job = { id, attempts: 0 };
+  await db.insert(jobs).values({
+    ...job,
+    status: "running",
+    kind: "process_report",
+    payload: { reportId },
+    createdAt,
+  });
   const usage = { ...reportUsage(), extract: counts };
-  const result = { status: "done", error: null } as const;
   const extra = { ...counts, rejections: ["test reason"], dropped: ["test text"] };
   const first = { ...usage, extract: extra };
-  await updateJob(id, { ...result, ...usageTotals(first), usage: first }, false);
+  await updateJob(
+    job,
+    { status: "running", error: null, ...usageTotals(first), usage: first },
+    true,
+  );
   expect(await rows()).toEqual([{ id, reportId, createdAt, usage }]);
 
   const replacement = { ...usage, extract: { ...counts, inputTokens: 42 } };
-  await updateJob(id, { ...result, ...usageTotals(replacement), usage: replacement }, false);
+  await updateJob(
+    job,
+    { status: "done", error: null, ...usageTotals(replacement), usage: replacement },
+    false,
+  );
   const expected = [{ id, reportId, createdAt, usage: replacement }];
   expect(await rows()).toEqual(expected);
 

@@ -38,8 +38,8 @@ export async function isOverBudget() {
   return over;
 }
 
-export async function parkJob(id: string) {
-  await repo.parkJob(id);
+export async function parkJob(job: { id: string; attempts: number }) {
+  return repo.parkJob(job);
 }
 
 export async function resumeParkedJobs() {
