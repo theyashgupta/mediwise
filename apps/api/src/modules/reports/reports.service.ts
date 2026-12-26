@@ -53,15 +53,11 @@ const extensions: Record<ReportMime, string> = {
   "image/webp": "webp",
 };
 
-function assertReportReadsEnabled() {
+/** Upload links follow input order and last two hours, but a draft expires after one. */
+export async function createReport(userId: string, input: CreateReportInput) {
   if (env.CLAUDE_HARD_STOP) {
     throw new AppError(503, "We do not accept new reports at the moment. Try again later.");
   }
-}
-
-/** Upload links follow input order and last two hours, but a draft expires after one. */
-export async function createReport(userId: string, input: CreateReportInput) {
-  assertReportReadsEnabled();
   await getOwnedProfile(userId, input.profileId);
   await assertHealthDataConsent(userId);
   const id = randomUUID();
@@ -624,7 +620,9 @@ export async function retryReport(
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
-  assertReportReadsEnabled();
+  if (env.CLAUDE_HARD_STOP) {
+    throw new AppError(503, "MediWise cannot read reports at the moment. Try again later.");
+  }
   await assertHealthDataConsent(userId);
   await repo.requeueFailedReport(userId, id, check);
   return getReport(userId, id, locale);

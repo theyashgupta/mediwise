@@ -6,7 +6,9 @@ const hindi = {
   "Not Found": review("नहीं मिला"),
   Unauthorized: review("साइन इन ज़रूरी है।"),
   "Sign in to continue.": review("आगे बढ़ने के लिए साइन इन करें।"),
-  "Your session is not valid. Sign in again.": review("आपका सत्र मान्य नहीं है। फिर से साइन इन करें।"),
+  "Your session is not valid. Sign in again.": review(
+    "आपका सत्र मान्य नहीं है। फिर से साइन इन करें।",
+  ),
   "Service Unavailable": review("सेवा उपलब्ध नहीं है।"),
   "We cannot check your session. Try again later.": review(
     "हम आपके सत्र की जाँच नहीं कर पा रहे हैं। बाद में फिर कोशिश करें।",
@@ -34,6 +36,9 @@ const hindi = {
   "We could not find this report": review("हमें यह रिपोर्ट नहीं मिली।"),
   "We do not accept new reports at the moment. Try again later.": review(
     "अभी हम नई रिपोर्ट नहीं ले रहे हैं। बाद में फिर कोशिश करें।",
+  ),
+  "MediWise cannot read reports at the moment. Try again later.": review(
+    "MediWise अभी रिपोर्ट नहीं पढ़ सकता। बाद में फिर कोशिश करें।",
   ),
   "Some files did not finish uploading": review("कुछ फ़ाइलें पूरी तरह अपलोड नहीं हुईं।"),
   "This upload is too old. Upload the report again.": review(
@@ -90,7 +95,9 @@ const hindi = {
   ),
   "Select a different report": review("कोई दूसरी रिपोर्ट चुनें।"),
   "Select a report of the same person": review("उसी व्यक्ति की कोई रिपोर्ट चुनें।"),
-  "Wait until we read both reports": review("जब तक हम दोनों रिपोर्ट पढ़ न लें, तब तक इंतज़ार करें।"),
+  "Wait until we read both reports": review(
+    "जब तक हम दोनों रिपोर्ट पढ़ न लें, तब तक इंतज़ार करें।",
+  ),
   "You have no report credits left.": review("आपके पास कोई रिपोर्ट क्रेडिट नहीं बचा।"),
   "You can add 5 reports in one day. Try again tomorrow.": review(
     "आप एक दिन में 5 रिपोर्ट जोड़ सकते हैं। कल फिर कोशिश करें।",
@@ -114,7 +121,9 @@ const hindi = {
   "This pack does not exist.": review("यह पैक मौजूद नहीं है।"),
   "Order not found": review("ऑर्डर नहीं मिला।"),
   "The webhook signature is not valid.": review("वेबहुक का हस्ताक्षर मान्य नहीं है।"),
-  "We could not save this question. Try again.": review("हम यह सवाल सेव नहीं कर सके। फिर से कोशिश करें।"),
+  "We could not save this question. Try again.": review(
+    "हम यह सवाल सेव नहीं कर सके। फिर से कोशिश करें।",
+  ),
   "We could not find this question": review("हमें यह सवाल नहीं मिला।"),
   "The assistant is not available now. Try again later.": review(
     "सहायक अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",

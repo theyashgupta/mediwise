@@ -233,7 +233,7 @@ test("confirming a queued report again after an hour returns 200 without another
   expect(await upload.queued()).toHaveLength(1);
 });
 
-test("the hard stop refuses an owner's retry with the upload problem and leaves the failed read alone", async () => {
+test("the hard stop refuses an owner's retry and leaves the report failed", async () => {
   const upload = await draft(0);
   expect((await upload.confirm()).status).toBe(200);
   const previous = env.CLAUDE_HARD_STOP;
@@ -251,7 +251,9 @@ test("the hard stop refuses an owner's retry with the upload problem and leaves 
   const response = await retry();
 
   expect(response.status).toBe(503);
-  expect(await response.json()).toEqual(await (await upload.create()).json());
+  expect(await response.json()).toMatchObject({
+    title: "MediWise cannot read reports at the moment. Try again later.",
+  });
   expect(await upload.rows()).toEqual([{ id: upload.id, status: "failed" }]);
   expect(await upload.queued()).toMatchObject([{ status: "failed" }]);
   expect(await upload.ledger()).toEqual(ledger);

@@ -270,7 +270,7 @@ test("the hard stop refuses an admin retry without queuing or charging the owner
 
   expect(res.status).toBe(503);
   expect(await res.json()).toMatchObject({
-    title: "We do not accept new reports at the moment. Try again later.",
+    title: "MediWise cannot read reports at the moment. Try again later.",
   });
   expect(await state()).toEqual({ status: "failed", deltas: [-1, 1] });
   const reads = await db
