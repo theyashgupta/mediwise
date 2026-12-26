@@ -7,6 +7,8 @@ type MessagesClient = {
   };
 };
 
+const noRetryStatuses = new Set([408, 504, 524]);
+
 function isUncertainStatus(status: number) {
   return status === 408 || (status >= 500 && status !== 529);
 }
@@ -92,7 +94,7 @@ const preventResend: Middleware = async (request, next) => {
       : new Anthropic.APIConnectionError({ cause: error instanceof Error ? error : undefined });
     throw new ClaudeFetchFailed(failure);
   }
-  if (!response.ok && !isUncertainStatus(response.status)) return response;
+  if (!response.ok && !noRetryStatuses.has(response.status)) return response;
 
   const headers = new Headers(response.headers);
   headers.set("x-should-retry", "false");
