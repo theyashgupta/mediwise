@@ -25,7 +25,10 @@ export async function findBalance(userId: string) {
 }
 
 export function findCreditUsage(userId: string) {
-  return readCreditUsage(userId, db);
+  return db.transaction((tx) => readCreditUsage(userId, tx), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
 }
 
 export function findQuestionCounts(userId: string) {

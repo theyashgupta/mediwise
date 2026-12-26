@@ -181,6 +181,49 @@ test("a report paused after a refund reserves the last credit", async () => {
   expect(await getCreditBalance(userId)).toBe(1);
 });
 
+test("a report charged again after a refund leaves the last credit free when paused", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 2, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+  await refundReport(reportId);
+  await chargeReport(reportId, "job");
+  await pauseReport(reportId);
+
+  expect(await takeQuestionPack(userId)).toEqual({ credits: 0, questionsLeft: 25 });
+});
+
+test("a charge that commits during a credit usage read leaves no free credit", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 1, "test grant");
+  const reportId = await newReport(userId, "queued");
+
+  const { pending } = await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table reports in access exclusive mode`);
+    const pending = Promise.allSettled([findCreditUsage(userId)]);
+    const deadline = Date.now() + 3000;
+    while (true) {
+      const waiting = await tx.execute(sql`
+        select 1 from pg_locks
+        where relation = 'reports'::regclass and mode = 'AccessShareLock'
+          and granted = false and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+      if (waiting.length) break;
+      if (Date.now() >= deadline) {
+        throw new Error("Timed out waiting for findCreditUsage to read reports");
+      }
+    }
+
+    await tx.insert(creditsLedger).values({ userId, reportId, delta: -1, reason: "upload" });
+    return { pending };
+  });
+
+  const [result] = await pending;
+  if (result.status === "rejected") throw result.reason;
+  const usage = result.value;
+  expect(usage.balance - usage.waiting).toBe(0);
+});
+
 async function draftWithOneCredit(minutes: 59 | 61) {
   const userId = randomUUID();
   await insertGrant(userId, 1, "test grant");
