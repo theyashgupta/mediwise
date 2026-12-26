@@ -1,10 +1,11 @@
 /** @vitest-environment jsdom */
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { messages } from "@/config/messages";
 import {
   fakeNetwork,
+  familyNetwork,
   me,
   memberProfile,
   renderApp,
@@ -383,4 +384,124 @@ test("an open title field closes when the reader moves to another report", async
     await screen.findByRole("heading", { level: 1, name: "Second panel" }, { timeout: 10_000 }),
   ).toBeTruthy();
   expect(screen.queryByRole("textbox", { name: text.rename.label })).toBeNull();
+});
+
+describe("loading reports for the link picker", () => {
+  const text = messages.en.report.links;
+  const loadError = "We could not load all your reports.";
+  const retry = { name: messages.en.common.retry };
+  const picker = { name: text.otherReport };
+  const newer = {
+    id: "00000000-0000-4000-8000-0000000000c2",
+    status: "done",
+    title: "Thyroid panel",
+  };
+  const older = {
+    id: "00000000-0000-4000-8000-0000000000c3",
+    status: "done",
+    title: "Lipid panel",
+  };
+
+  async function openLinks() {
+    await renderApp(`/reports/${report.id}`);
+    await userEvent.click(
+      await screen.findByRole("heading", { name: text.title }, { timeout: 10_000 }),
+    );
+    expect(await screen.findByText(loadError)).toBeTruthy();
+    expect(screen.getByRole("button", retry)).toBeTruthy();
+  }
+
+  test("the picker offers page one when page two fails and both pages after retry", async () => {
+    let available = false;
+    familyNetwork({
+      [`GET /reports/${report.id}`]: () => report,
+      "GET /reports": ({ path }) => {
+        if (!new URL(path, window.location.origin).searchParams.has("cursor")) {
+          return { items: [newer], nextCursor: "older-reports" };
+        }
+        return available
+          ? { items: [older], nextCursor: null }
+          : new Response(null, { status: 500 });
+      },
+    });
+    await openLinks();
+    await userEvent.click(screen.getByRole("combobox", picker));
+    expect(await screen.findByRole("option", { name: newer.title })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: older.title })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+
+    available = true;
+    await userEvent.click(screen.getByRole("button", retry));
+    await waitFor(() => expect(screen.queryByText(loadError)).toBeNull());
+    expect(screen.queryByRole("button", retry)).toBeNull();
+    await userEvent.click(screen.getByRole("combobox", picker));
+    expect(await screen.findByRole("option", { name: older.title })).toBeTruthy();
+    expect(screen.getByRole("option", { name: newer.title })).toBeTruthy();
+  });
+
+  test("the links section offers retry without a picker when page one fails", async () => {
+    familyNetwork({
+      [`GET /reports/${report.id}`]: () => report,
+      "GET /reports": () => new Response(null, { status: 500 }),
+    });
+    await openLinks();
+    expect(screen.queryByRole("combobox", picker)).toBeNull();
+  });
+
+  test("the links section and error stay visible while page one retries", async () => {
+    let startRetry!: () => void;
+    const started = new Promise<void>((resolve) => {
+      startRetry = resolve;
+    });
+    let retrying = false;
+    familyNetwork({
+      [`GET /reports/${report.id}`]: () => report,
+      "GET /reports": () =>
+        retrying ? new Promise<never>(() => startRetry()) : new Response(null, { status: 500 }),
+    });
+    await openLinks();
+
+    retrying = true;
+    await userEvent.click(screen.getByRole("button", retry));
+    await act(async () => {
+      await started;
+      await new Promise<number>((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    });
+    expect(screen.getByRole("heading", { name: text.title })).toBeTruthy();
+    expect(screen.getByText(loadError)).toBeTruthy();
+    expect(screen.getByRole("button", retry)).toBeTruthy();
+  });
+
+  test("the links section offers retry when only the current report loaded", async () => {
+    familyNetwork({
+      [`GET /reports/${report.id}`]: () => report,
+      "GET /reports": ({ path }) =>
+        new URL(path, window.location.origin).searchParams.has("cursor")
+          ? new Response(null, { status: 500 })
+          : { items: [report], nextCursor: "older-reports" },
+    });
+    await openLinks();
+    expect(screen.queryByRole("combobox", picker)).toBeNull();
+  });
+
+  test("an existing link stays visible alongside the load error and retry button", async () => {
+    const link = {
+      id: "00000000-0000-4000-8000-0000000000d1",
+      kind: "repeat",
+      state: "confirmed",
+      createdBy: "user",
+      role: "later",
+      other: { id: newer.id, title: newer.title, date: "2026-07-01" },
+    };
+    familyNetwork({
+      [`GET /reports/${report.id}`]: () => ({ ...report, links: [link] }),
+      "GET /reports": () => new Response(null, { status: 500 }),
+    });
+    await renderApp(`/reports/${report.id}`);
+    expect(await screen.findByText(loadError, {}, { timeout: 10_000 })).toBeTruthy();
+    expect(screen.getByRole("link", { name: text.repeatOf(newer.title) })).toBeTruthy();
+    expect(screen.getByRole("button", retry)).toBeTruthy();
+  });
 });

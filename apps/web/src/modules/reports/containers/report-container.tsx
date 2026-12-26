@@ -151,11 +151,12 @@ export function ReportContainer() {
               hash={hash}
               filter={filter}
               onFilterChange={setFilter}
-              hasCandidates={linkCandidates.length > 0}
+              hasLinkActions={linkCandidates.length > 0 || siblings.failed}
               links={
                 <ReportLinks
                   links={detail.links}
                   candidates={linkCandidates}
+                  onRetry={siblings.failed ? siblings.refetch : undefined}
                   busy={links.link.isPending || links.update.isPending}
                   failed={links.link.isError || links.update.isError}
                   onUpdate={(linkId, state) => links.update.mutate({ reportId, linkId, state })}

@@ -49,25 +49,49 @@ export function useReports(profileId: string | undefined) {
   });
 }
 
+let reportListRun = 0;
+
 export function useAllReports(profileId: string | undefined) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["reports", "list", profileId, "all"],
     queryFn: async ({ client, queryKey }) => {
-      if (!profileId) return [];
+      if (!profileId) return { items: [], complete: true };
+      const run = ++reportListRun;
       let page = await getReports(profileId);
-      const items = [...page.items];
+      const result = { items: [...page.items], complete: true };
+      const cached = client.getQueryData<typeof result>(queryKey);
       while (page.nextCursor !== null) {
-        page = await getReports(profileId, page.nextCursor);
-        items.push(...page.items);
+        const cursor = page.nextCursor;
+        try {
+          page = cached?.complete
+            ? await getReports(profileId, cursor)
+            : await client.fetchQuery({
+                queryKey: [...queryKey, run, cursor],
+                queryFn: () => getReports(profileId, cursor),
+                retry: client.getDefaultOptions().queries?.retry ?? 3,
+                staleTime: 0,
+                gcTime: 0,
+              });
+        } catch (error) {
+          if (cached?.complete) throw error;
+          result.complete = false;
+          break;
+        }
+        result.items.push(...page.items);
       }
-      const cached = client.getQueryData<ReportSummary[]>(queryKey);
-      await invalidateIfReportFinished(client, cached, items);
-      return items;
+      await invalidateIfReportFinished(client, cached?.items, result.items);
+      return result;
     },
     enabled: Boolean(profileId),
     refetchInterval: (query) =>
-      query.state.data?.some((item) => inProgress(item.status)) ? 10_000 : false,
+      query.state.data?.items.some((item) => inProgress(item.status)) ? 10_000 : false,
   });
+
+  return {
+    data: query.data?.items,
+    failed: query.data ? !query.data.complete : query.errorUpdateCount > 0,
+    refetch: () => query.refetch(),
+  };
 }
 
 export function useReport(id: string) {

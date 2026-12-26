@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Link2 } from "lucide-react";
 import { useState } from "react";
+import { ErrorState } from "@/common/components/error-state";
 import { FormError } from "@/common/components/form-error";
 import { useT } from "@/common/hooks/use-locale";
 import { formatShortPlainDate } from "@/common/utils/date";
@@ -14,6 +15,7 @@ type ReportLinksProps = {
   candidates: { id: string; label: string }[];
   busy: boolean;
   failed: boolean;
+  onRetry?: () => void;
   onUpdate: (linkId: string, state: "confirmed" | "dismissed") => void;
   onLink: (otherId: string, kind: LinkKind) => void;
 };
@@ -25,6 +27,7 @@ export function ReportLinks({
   candidates,
   busy,
   failed,
+  onRetry,
   onUpdate,
   onLink,
 }: ReportLinksProps) {
@@ -91,6 +94,7 @@ export function ReportLinks({
           ))}
         </ul>
       )}
+      {onRetry && <ErrorState message={text.loadError} onRetry={onRetry} />}
       {candidates.length > 0 && (
         <form
           className="grid gap-3 sm:grid-cols-[18rem_11rem_auto] sm:justify-start"

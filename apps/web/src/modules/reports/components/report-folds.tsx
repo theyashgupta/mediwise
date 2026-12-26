@@ -23,7 +23,7 @@ type ReportFoldsProps = {
   hash: string;
   filter: MarkerFilter;
   onFilterChange: (next: MarkerFilter) => void;
-  hasCandidates: boolean;
+  hasLinkActions: boolean;
   links: ReactNode;
   note: ReactNode;
   episode: ReactNode;
@@ -35,7 +35,7 @@ export function ReportFolds({
   hash,
   filter,
   onFilterChange,
-  hasCandidates,
+  hasLinkActions,
   links,
   note,
   episode,
@@ -145,7 +145,7 @@ export function ReportFolds({
       description: t.report.links.description,
       count: detail.links.length || undefined,
       defaultOpen: detail.links.length > 0,
-      shown: detail.links.length > 0 || hasCandidates,
+      shown: detail.links.length > 0 || hasLinkActions,
       content: links,
     },
     {
