@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
@@ -26,15 +27,16 @@ const store = vi.hoisted(() => {
   const reports: Report[] = [];
   const rows: Row[] = [];
   const intros = new Map<string, { hash: string; sentences: string[] | null }>();
-  const spend = { overBudget: false };
-  const owned = (owner: string, id: string) => owner === "alice" && id === profileId;
+  const profiles = new Set<string>();
+  const owned = (owner: string, id: string) => owner === "alice" && profiles.has(id);
   const done = (owner: string, id: string) =>
     owned(owner, id) ? [...reports].sort((a, b) => a.collectedAt.localeCompare(b.collectedAt)) : [];
   return {
     reports,
     rows,
     intros,
-    spend,
+    profiles,
+    jobs: [] as { outputTokens: number }[],
     create: vi.fn(),
     profilesRepo: {
       findProfileById: async (owner: string, id: string) =>
@@ -83,10 +85,12 @@ vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
   anthropic: { messages: { create: store.create } },
 }));
-vi.mock("../spend/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../spend/index.js")>()),
-  recordUsage: vi.fn(),
-  isOverBudget: async () => store.spend.overBudget,
+vi.mock("../spend/spend.repo.js", () => ({
+  insertLostUsage: async (_: string, tokens: { outputTokens: number }) => {
+    store.jobs.push(tokens);
+  },
+  listJobsThisMonth: async () => [...store.jobs],
+  listQuestionsThisMonth: async () => [],
 }));
 
 type Reading = { value: number; status: string; date: string };
@@ -117,8 +121,8 @@ async function getReview(user = "alice") {
   return { status: res.status, body: (await res.json()) as Review };
 }
 
-async function writeIntro(user = "alice") {
-  const res = await app.request(`/profiles/${profileId}/year-review/intro`, {
+async function writeIntro(user = "alice", id = profileId) {
+  const res = await app.request(`/profiles/${id}/year-review/intro`, {
     method: "POST",
     headers: { "x-user": user },
   });
@@ -153,7 +157,9 @@ beforeEach(() => {
   store.reports.splice(0);
   store.rows.splice(0);
   store.intros.clear();
-  store.spend.overBudget = false;
+  store.profiles.clear();
+  store.profiles.add(profileId);
+  store.jobs.length = 0;
   store.create.mockReset();
   store.create.mockResolvedValue(intro(goodIntro));
   store.reports.push(
@@ -420,8 +426,30 @@ describe("cache", () => {
   });
 });
 
+test("parallel requests for one profile get the same intro with one Claude call", async () => {
+  const responses = await Promise.all([writeIntro(), writeIntro()]);
+
+  expect(store.create).toHaveBeenCalledTimes(1);
+  for (const { status, body } of responses) {
+    expect(status).toBe(200);
+    expect(body.intro).toEqual(goodIntro.map(({ text }) => text));
+  }
+});
+
+test("parallel intro requests for one account call Claude once near the monthly cap", async () => {
+  store.profiles.add("5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a11");
+  store.profiles.add("5f0c6a8e-6c1a-4a39-9c43-2c1f7c3e2a12");
+  store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
+
+  const responses = await Promise.all([...store.profiles].map((id) => writeIntro("alice", id)));
+
+  expect(store.create).toHaveBeenCalledTimes(1);
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+  expect(responses.filter(({ body }) => body.intro?.[0] === engineText[0])).toHaveLength(2);
+});
+
 test("over the monthly Claude cap the intro is the engine text, with no Claude call and nothing cached", async () => {
-  store.spend.overBudget = true;
+  store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 });
   const { status, body } = await writeIntro();
   expect(status).toBe(200);
   expect(body.intro).toEqual(engineText);
