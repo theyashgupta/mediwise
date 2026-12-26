@@ -81,7 +81,10 @@ vi.mock("../links/links.repo.js", () => ({
   listReportsAfter: async () => [],
   listVisitDates: async () => [],
 }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: store.create } },
+}));
 vi.mock("../spend/spend.repo.js", () => ({
   insertLostUsage: async (_: string, tokens: { outputTokens: number }) => {
     store.jobs.push(tokens);

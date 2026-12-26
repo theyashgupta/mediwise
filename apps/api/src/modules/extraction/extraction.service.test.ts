@@ -1,19 +1,129 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  callTool,
   extractReport,
   printedAge,
   printedRange,
   printedValue,
   readPages,
+  withJobRead,
 } from "./extraction.service.js";
-import { stepUsage } from "./extraction.usage.js";
+import { reportUsage, stepUsage } from "./extraction.usage.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
-beforeEach(() => edge.create.mockReset());
+beforeEach(() => {
+  edge.create.mockReset();
+});
+
+function connectionError(code: string, syscall: string) {
+  const cause = Object.assign(new Error(code), { code, syscall });
+  return new Anthropic.APIConnectionError({ cause: new TypeError("fetch failed", { cause }) });
+}
+
+const recordTool: Anthropic.Tool = { name: "record", input_schema: { type: "object" } };
+const panel: Anthropic.TextBlockParam = { type: "text", text: "Test panel!" };
+const textTokens = 22;
+
+test.each([
+  { kind: "timeout", error: new Anthropic.APIConnectionTimeoutError(), billed: true },
+  { kind: "reset", error: connectionError("ECONNRESET", "read"), billed: true },
+  { kind: "refusal", error: connectionError("ECONNREFUSED", "connect"), billed: false },
+  {
+    kind: "rate limit",
+    error: new Anthropic.RateLimitError(429, {}, "Too many requests", new Headers()),
+    billed: false,
+  },
+])(
+  "callTool rethrows a $kind and marks the step only if billing is possible",
+  async ({ error, billed }) => {
+    const usage = stepUsage("claude-haiku-5-5");
+    edge.create.mockRejectedValue(error);
+
+    for (const count of [1, 2]) {
+      const call = callTool(recordTool, "Use record.", [panel], usage);
+
+      await expect(call).rejects.toBe(error);
+      const expected = stepUsage(usage.model);
+      if (billed) {
+        expected.unrecordedCalls = count;
+        expected.unrecordedInputTokens = textTokens * count;
+        expected.unrecordedOutputTokens = 16_000 * count;
+      }
+      expect(usage).toStrictEqual(expected);
+    }
+  },
+);
+
+test("callTool waits for the timeout allowance to be saved and skips the save on a 429", async () => {
+  const usage = reportUsage();
+  const timeout = new Anthropic.APIConnectionTimeoutError();
+  const limited = new Anthropic.RateLimitError(429, {}, "Too many requests", new Headers());
+  edge.create.mockRejectedValueOnce(timeout).mockRejectedValueOnce(limited);
+  let saved: typeof usage.extract | undefined;
+  const saveUsage = vi.fn(async () => {
+    const snapshot = structuredClone(usage.extract);
+    await setImmediate();
+    saved = snapshot;
+  });
+  const read = () => callTool(recordTool, "Use record.", [panel], usage.extract);
+  const options = { operatorRetry: true, saveUsage };
+
+  await expect(withJobRead("owner", usage, read, options)).rejects.toBe(timeout);
+  expect(saveUsage).toHaveBeenCalledTimes(1);
+  expect(saved).toMatchObject({
+    unrecordedCalls: 1,
+    unrecordedInputTokens: textTokens,
+    unrecordedOutputTokens: 16_000,
+  });
+
+  await expect(withJobRead("owner", usage, read, options)).rejects.toBe(limited);
+  expect(saveUsage).toHaveBeenCalledTimes(1);
+});
+
+const largeImage: Anthropic.ImageBlockParam = {
+  type: "image",
+  source: { type: "base64", media_type: "image/jpeg", data: "AAAA".repeat(100_000) },
+};
+
+test.each([
+  { kind: "a large image", block: largeImage, input: textTokens + 4_800 },
+  {
+    kind: "oversized text",
+    block: { type: "text" as const, text: "x".repeat(400_000) },
+    input: 100_000,
+  },
+  {
+    kind: "a tool result",
+    block: { type: "tool_result" as const, tool_use_id: "tool_1", content: "ok" },
+    input: 100_000,
+  },
+])("callTool adds a separate allowance for each timeout with $kind", async ({ block, input }) => {
+  const usage = { ...stepUsage("claude-haiku-5-5"), inputTokens: 50, outputTokens: 10 };
+  const before = { ...usage };
+  const error = new Anthropic.APIConnectionTimeoutError();
+  edge.create.mockRejectedValue(error);
+
+  for (const count of [1, 2]) {
+    const call = callTool(recordTool, "Use record.", [panel, block], usage);
+
+    await expect(call).rejects.toBe(error);
+    expect(usage).toStrictEqual({
+      ...before,
+      unrecordedCalls: count,
+      unrecordedInputTokens: input * count,
+      unrecordedOutputTokens: 16_000 * count,
+    });
+  }
+});
 
 test("two missing extraction calls give a 422 after one request to correct the report", async () => {
   edge.create.mockResolvedValue({ content: [], usage: { input_tokens: 10, output_tokens: 0 } });
