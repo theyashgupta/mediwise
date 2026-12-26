@@ -253,7 +253,9 @@ test.each([
     return today;
   });
   store.isOverBudget.mockResolvedValueOnce(true);
-  store.assertQuestionLeft.mockRejectedValueOnce(new AppError(402, "No questions left"));
+  store.assertQuestionLeft.mockRejectedValueOnce(
+    new AppError(402, "You have no questions left. Buy credits to ask more questions."),
+  );
 
   const result = askQuestion("limited", "profile", { question: "What was my HbA1c?" });
   await expect(result).rejects.toMatchObject({ status, message });
