@@ -240,7 +240,9 @@ let rowsA: Awaited<ReturnType<typeof seedRows>>;
 let rowsB: Awaited<ReturnType<typeof seedRows>>;
 
 beforeAll(async () => {
+  await client`select pg_advisory_lock(hashtext('mediwise:rls:migrations'))`;
   await migrate(db, { migrationsFolder });
+  await client`select pg_advisory_unlock(hashtext('mediwise:rls:migrations'))`;
   await client`notify pgrst, 'reload schema'`;
   await vi.waitFor(
     async () => {
