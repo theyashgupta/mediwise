@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, configure, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -184,7 +185,7 @@ export async function renderApp(
     </Providers>,
   );
   await act(() => router.navigate({ href: path, replace: true }));
-  return view;
+  return { ...view, onlineManager };
 }
 
 /** Renders one container inside the app providers, for a page that has no route. */

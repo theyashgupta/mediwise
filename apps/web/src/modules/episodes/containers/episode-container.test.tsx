@@ -96,6 +96,27 @@ test("the dialog stays open during deletion and shows an alert if the request fa
   );
 });
 
+test("deleting an episode offline shows an alert inside the delete dialog", async () => {
+  familyNetwork({
+    [`GET ${path}`]: () => episode,
+    [`DELETE ${path}`]: () => Promise.reject(new TypeError("Failed to fetch")),
+  });
+  const { onlineManager } = await renderApp(path);
+  const openDelete = await screen.findByRole("button", { name: "Delete the episode" });
+  onlineManager.setOnline(false);
+  try {
+    await userEvent.click(openDelete);
+    const dialog = within(await screen.findByRole("dialog", { name: "Delete this episode?" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
+
+    expect((await dialog.findByRole("alert")).textContent).toBe(
+      "We could not delete the episode. Try again.",
+    );
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
 test("opening a family member's episode makes that member the active profile", async () => {
   network();
   await renderApp(path);
