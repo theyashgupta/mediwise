@@ -31,6 +31,7 @@ This eval uses the real defect F4. The cause is read from code on both ends: `ap
 
 The runner is `scripts/eval-pattern.mjs` with the flag `--web`. The checks are in `scripts/eval-web.mjs`.
 The score uses vitest and file checks only. Static checks run only in GitHub CI, so the score marks them `NOT SCORED`.
+The [static score](static-score.md) adds one GitHub CI result per diff.
 
 - `NOT SCORED`: the lint, typecheck and Prettier parts of C7.
 - C3: the runner puts back all changed files that are not tests, not only the hook. New files stay.
