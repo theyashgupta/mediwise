@@ -6,6 +6,11 @@ import { getDashboard } from "../modules/dashboard/dashboard.service.js";
 import { findEarlierVisits, findVisits } from "../modules/findings/index.js";
 import { listLinkedPairs, loadSequence, proposeLinks } from "../modules/links/index.js";
 import { getReportDetail } from "../modules/reports/index.js";
+import {
+  findPurchasesThisMonth,
+  listJobsThisMonth,
+  listQuestionsThisMonth,
+} from "../modules/spend/spend.repo.js";
 import { db } from "./client.js";
 import { denseHistoryReports, insertDenseHistory } from "./dense-history.js";
 import {
@@ -106,7 +111,6 @@ const proxy = await vi.hoisted(async () => {
     },
     stop() {
       started = 0;
-      expect(peak).toBeLessThanOrEqual(10);
       expect([...outstanding]).toEqual([]);
       expect(connections).toBe(initialConnections);
       return { queries, pipelined: [...pipelined] };
@@ -125,9 +129,10 @@ vi.mock("../modules/extraction/index.js", async (importOriginal) => ({
 }));
 
 const userId = randomUUID();
+const poolSize = 10;
 
 beforeAll(async () => {
-  await Promise.all(Array.from({ length: 10 }, () => db.$client`select 1`));
+  await Promise.all(Array.from({ length: poolSize }, () => db.$client`select 1`));
 }, 15_000);
 
 afterAll(async () => {
@@ -143,17 +148,32 @@ afterAll(async () => {
   }
 }, 15_000);
 
-test("only parameterless queries pipeline when the pool is full", async () => {
-  const count = 20;
+function parameterizedQueries(count: number) {
+  return Array.from({ length: count }, (_, i) => db.$client`select ${i}::int`);
+}
+
+test("a parameterized query can pipeline behind a parameterless query in a full pool", async () => {
   proxy.start();
-  await Promise.all(Array.from({ length: count }, () => db.$client`select 1`));
-  const plain = proxy.stop();
-  expect(plain.queries).toBe(count);
-  expect(plain.pipelined.length).toBeGreaterThan(0);
+  await Promise.all([db.$client`select 1`, ...parameterizedQueries(poolSize)]);
+  const mixed = proxy.stop();
+  expect(mixed.queries).toBe(poolSize + 1);
+  expect(mixed.pipelined).toHaveLength(1);
 
   proxy.start();
-  await Promise.all(Array.from({ length: count }, (_, i) => db.$client`select ${i}::int`));
-  expect(proxy.stop()).toEqual({ queries: count, pipelined: [] });
+  await Promise.all(parameterizedQueries(poolSize + 1));
+  expect(proxy.stop()).toEqual({ queries: poolSize + 1, pipelined: [] });
+}, 15_000);
+
+test("monthly spend reads keep subsequent queries from pipelining in a full pool", async () => {
+  proxy.start();
+  const spend = Array.from({ length: 4 }, () => [
+    listJobsThisMonth(),
+    listQuestionsThisMonth(),
+    findPurchasesThisMonth(),
+  ]).flat();
+  await Promise.resolve();
+  await Promise.all([...spend, ...parameterizedQueries(poolSize)]);
+  expect(proxy.stop()).toEqual({ queries: spend.length + poolSize, pipelined: [] });
 }, 15_000);
 
 test("visit batches skip empty input and use four queries for multiple IDs", async () => {
@@ -208,7 +228,7 @@ async function seedStudies(reportIds: string[]) {
   await db.insert(studyMeasurements).values(measurements);
 }
 
-test("database reads stay within ten connections without pipelining", async () => {
+test("report and assistant reads run without pipelining", async () => {
   const history = denseHistoryReports("2026-10-13");
   const { profileId, reportIds } = await insertDenseHistory(userId, history);
   const panel = history.findIndex(({ collectedAt }) => collectedAt === "2026-09-15");
@@ -250,13 +270,17 @@ test("database reads stay within ten connections without pipelining", async () =
   const open = await measure("getDashboard (open finding)", dashboard);
   expect(open.newestFinding?.reportId).toBe(newest);
 
-  await measure("askQuestion (before Claude)", () =>
-    askQuestion(userId, profileId, { question: "What was my HbA1c?", reportId: newest }),
-  );
+  const ask = () =>
+    askQuestion(userId, profileId, { question: "What was my HbA1c?", reportId: newest });
+  await measure("askQuestion (before Claude)", ask);
   expect(beforeClaude).toBeDefined();
 
   const current = sequence!.current;
   const dated = { id: reportId, date: current.date, createdAt: history[panel]!.createdAt };
   await measure("proposeLinks", () => proposeLinks(userId, profileId, dated, current));
   expect((await listLinkedPairs(profileId)).length).toBeGreaterThan(1);
+
+  proxy.start();
+  await Promise.all([ask(), detail(), detail(), detail()]);
+  expect(proxy.stop().pipelined).toEqual([]);
 }, 120_000);

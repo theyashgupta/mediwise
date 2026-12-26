@@ -69,7 +69,7 @@ export async function findVisits(reportIds: string[]) {
       .from(studies)
       .innerJoin(reportFiles, eq(reportFiles.id, studies.reportFileId))
       .where(inArray(studies.reportId, reportIds))
-      .orderBy(asc(studies.pageIndex)),
+      .orderBy(asc(studies.pageIndex), asc(studies.id)),
     db
       .select({
         parentId: studyMeasurements.studyId,
