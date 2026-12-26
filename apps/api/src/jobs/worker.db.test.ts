@@ -29,6 +29,7 @@ import { processReport, retryReport } from "../modules/reports/index.js";
 import * as reportsRepo from "../modules/reports/reports.repo.js";
 import { deleteReportById } from "../modules/reports/reports.service.js";
 import * as spend from "../modules/spend/index.js";
+import { resumeIfUnderBudget } from "./budget.js";
 import * as jobsRepo from "./jobs.repo.js";
 import { startWorker } from "./worker.js";
 
@@ -192,14 +193,26 @@ async function failedFilmAtLimit() {
   return film;
 }
 
+async function prioritizeQueuedReport(userId: string) {
+  await db
+    .update(jobs)
+    .set({ runAfter: new Date("1900-01-01T00:00:00Z") })
+    .where(
+      and(eq(jobs.userId, userId), eq(jobs.kind, "process_report"), eq(jobs.status, "queued")),
+    );
+}
+
 test("an operator retry at the limit survives a budget pause and a worker retry", async () => {
   const { userId, reportId, profileId } = await failedFilmAtLimit();
   await retryFailedReport(reportId);
+  await prioritizeQueuedReport(userId);
   const cap = env.CLAUDE_MONTHLY_CAP_CENTS;
   env.CLAUDE_MONTHLY_CAP_CENTS = 0;
   await startWorker().stop();
   expect(await reportsRepo.findReportStatus(reportId)).toBe("paused");
   env.CLAUDE_MONTHLY_CAP_CENTS = cap;
+  await resumeIfUnderBudget();
+  await prioritizeQueuedReport(userId);
   create.mockRejectedValueOnce(new Error("Connection lost"));
   await startWorker().stop();
   const [retry] = await db
@@ -207,10 +220,7 @@ test("an operator retry at the limit survives a budget pause and a worker retry"
     .from(jobs)
     .where(and(eq(jobs.userId, userId), eq(jobs.status, "queued")));
   expect(retry).toMatchObject({ attempts: 1 });
-  await db
-    .update(jobs)
-    .set({ runAfter: sql`now()` })
-    .where(eq(jobs.id, retry!.id));
+  await prioritizeQueuedReport(userId);
   const { classify } = reportUsage();
   const price = spend.stepCostCents({ ...classify, outputTokens: 1_000_000 });
   classify.outputTokens = Math.ceil((spend.userDailyCostCapCents * 1_000_000) / price);
@@ -235,6 +245,10 @@ test("an operator retry at the limit survives a budget pause and a worker retry"
   env.CLAUDE_MONTHLY_CAP_CENTS += cost;
 
   const next = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(reportFiles).where(eq(reportFiles.reportId, next));
+    await db.delete(storageDeletions).where(eq(storageDeletions.storagePath, next));
+  });
   await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
   await db.insert(reports).values({ id: next, profileId, sourceKind: "photos", status: "draft" });
   await db.insert(reportFiles).values({
@@ -245,6 +259,7 @@ test("an operator retry at the limit survives a budget pause and a worker retry"
     pageClasses: ["lab_panel"],
   });
   await reportsRepo.queueDraftReport(userId, next);
+  await prioritizeQueuedReport(userId);
   await startWorker().stop();
   expect(create).toHaveBeenCalledTimes(2);
   expect(await reportsRepo.findReportById(userId, next)).toMatchObject({
@@ -259,6 +274,7 @@ test.each(["refusal", "max_tokens"])(
   async (reason) => {
     const { userId, reportId } = await failedFilmAtLimit();
     await retryFailedReport(reportId);
+    await prioritizeQueuedReport(userId);
     create.mockResolvedValueOnce({
       stop_reason: reason,
       content: [],
@@ -271,6 +287,7 @@ test.each(["refusal", "max_tokens"])(
     });
     expect(await findBalance(userId)).toBe(1);
     await retryReport(userId, reportId);
+    await prioritizeQueuedReport(userId);
     await startWorker().stop();
     expect(create).toHaveBeenCalledTimes(1);
     expect(await reportsRepo.findReportById(userId, reportId)).toMatchObject({
