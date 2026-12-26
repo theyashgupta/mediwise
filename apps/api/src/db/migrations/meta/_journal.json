@@ -246,6 +246,13 @@
       "when": 1798243200000,
       "tag": "0035_unlink_deleted_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798257424107,
+      "tag": "0036_read_usage",
+      "breakpoints": true
     }
   ]
 }

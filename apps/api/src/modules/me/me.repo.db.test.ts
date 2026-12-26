@@ -352,6 +352,7 @@ const exportKeys = exportedTables.map(([, key]) => key);
 
 const excludedTables = {
   jobs: "Internal work queue",
+  read_usage: "Internal cost counts",
   marker_alias_suggestions: "The marker already holds the raw name and unit",
   assistant_reviews: "Internal answer quality grades",
   user_keys: "Secret key material",

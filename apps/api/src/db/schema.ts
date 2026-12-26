@@ -320,6 +320,13 @@ export const jobs = pgTable(
   (t) => [index("jobs_status_idx").on(t.status), index("jobs_user_id_idx").on(t.userId)],
 );
 
+export const readUsage = pgTable("read_usage", {
+  id: uuid().primaryKey(),
+  reportId: text("report_id"),
+  usage: jsonb().$type<ReportUsage>().notNull(),
+  createdAt: createdAt(),
+});
+
 export const paymentOrders = pgTable(
   "payment_orders",
   {
