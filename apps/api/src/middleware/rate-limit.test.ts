@@ -69,9 +69,10 @@ test("each IPv4-mapped address shares the limit of its IPv4 address", async () =
   expect(await viewShare("192.0.2.1")).toBe(429);
 });
 
-test("share views accept a malformed CF-Connecting-IP header", async () => {
+test("share views with the same malformed CF-Connecting-IP value share one limit", async () => {
+  for (let i = 0; i < 60; i++) expect(await viewShare("bad:address")).toBe(204);
+  expect(await viewShare("bad:address")).toBe(429);
   expect(await viewShare("2001:db8:2::1%eth0")).toBe(204);
-  expect(await viewShare("bad:address")).toBe(204);
 });
 
 test("a request for another key removes a key idle for exactly one hour", async () => {
