@@ -212,6 +212,13 @@ vi.mock("../modules/reports/reports.repo.js", () => ({
 
 vi.mock("../modules/findings/findings.repo.js", () => ({
   findEarlierVisits: async () => edge.earlier,
+  findVisits: async (ids: string[]) =>
+    new Map(
+      ids.flatMap((id) => {
+        const visit = edge.visits.get(id);
+        return visit ? [[id, { profileId: "profile-1", patterns: [], visit }] as const] : [];
+      }),
+    ),
   findVisit: async (id: string) => {
     const visit = edge.visits.get(id);
     return visit && { profileId: "profile-1", patterns: [], visit };

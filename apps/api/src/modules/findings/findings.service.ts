@@ -17,6 +17,10 @@ export function findEarlierVisits(profileId: string, reportId: string, date: str
   return repo.findEarlierVisits(profileId, reportId, date);
 }
 
+export function findVisits(reportIds: string[]) {
+  return repo.findVisits(reportIds);
+}
+
 export function findVisit(reportId: string) {
   return repo.findVisit(reportId);
 }

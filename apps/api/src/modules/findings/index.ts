@@ -5,6 +5,7 @@ export {
   type FindingRule,
   type FindingsUsage,
   findVisit,
+  findVisits,
   listFindings,
   statesSettledAsCurrent,
   writeFindings,
