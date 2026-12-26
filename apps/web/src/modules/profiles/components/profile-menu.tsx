@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Coins, LogOut, Monitor, Moon, Settings, Sun, Users } from "lucide-react";
-import { useT } from "@/common/hooks/use-locale";
+import { getIntlTag, useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import {
   DropdownMenu,
@@ -104,7 +104,7 @@ export function ProfileMenu({
             <span className="flex-1">{t.shell.pages.credits}</span>
             {credits !== undefined && (
               <span className="text-xs text-muted-foreground">
-                {t.credits.left(Math.max(credits, 0))}
+                {Math.max(credits, 0).toLocaleString(getIntlTag())}
               </span>
             )}
           </Link>
