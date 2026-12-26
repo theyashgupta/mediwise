@@ -37,6 +37,10 @@ jobs:
 
   e2e:
     if: ${{ !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -77,13 +81,14 @@ jobs:
           done
       # Prints the coverage summary of every package and fails when one drops below its threshold.
       # The api coverage runs the unit and db tests together, the db tests in their own database on this Supabase.
-      - run: pnpm coverage
+      - if: matrix.shard == 1
+        run: pnpm coverage
       - run: pnpm --filter @mediwise/e2e exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             apps/e2e/playwright-report
             apps/e2e/test-results

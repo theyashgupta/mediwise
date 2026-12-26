@@ -114,25 +114,44 @@ test("the APK job caches Gradle dependencies", () => {
   expect(findStep(apk, "actions/setup-java")).toContain("cache: gradle");
 });
 
-function expectIosTriggers(workflow) {
-  const triggers = workflow.split("\non:\n")[1].split(/^[^\s#]/m)[0];
-  expect(triggers.match(/^ {2}[^\s#][^:]*/gm)).toEqual(["  push", "  workflow_dispatch"]);
-  expect(triggers).toMatch(/^ {4}branches: \[main\]$/m);
-  expect(triggers.split("paths:")[1]).toMatch(/^ {6}- "\.github\/workflows\/ios\.yml"$/m);
+const iosPaths = `    paths:
+      - ".github/workflows/ios.yml"
+      - "apps/mobile/**"`;
+
+function expectIos(workflow) {
+  expect(triggers(workflow)).toBe(`  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+${iosPaths}
+  push:
+    branches: [main]
+${iosPaths}
+  schedule:
+    - cron: "30 20 * * *"
+  workflow_dispatch:`);
+  expect(block(workflow, "simulator").replace(/\n +/g, " ")).toContain(
+    "    if: >- github.event_name != 'pull_request' || " +
+      "(!github.event.pull_request.draft && " +
+      "github.event.pull_request.head.repo.full_name == github.repository && " +
+      "github.actor != 'dependabot[bot]') ",
+  );
+  expectCheckPolicy(workflow);
 }
 
-test("iOS runs on main and by hand, not on pull requests", () => {
-  expectIosTriggers(ios);
-});
-
-test.each([
-  ["a pull_request trigger", "\n  push:\n", "\n  pull_request:\n  push:\n"],
-  ["push paths without its own workflow", '      - ".github/workflows/ios.yml"\n', ""],
-  ["a commented out path", '- ".github/workflows/ios.yml"', '# - ".github/workflows/ios.yml"'],
-])("the iOS trigger check rejects %s", (_case, from, to) => {
-  const workflow = ios.replace(from, to);
-  expect(workflow).not.toBe(ios);
-  expect(() => expectIosTriggers(workflow)).toThrow();
+test("iOS runs for eligible mobile changes, nightly and by request", () => {
+  expectIos(ios);
+  rejectsChanges(ios, expectIos, [
+    [iosPaths, ""],
+    [iosPaths, `${iosPaths}\n      - "apps/web/**"`],
+    [`[main]\n${iosPaths}`, `[main]\n${iosPaths}\n      - "packages/**"`],
+    [`[main]\n${iosPaths}`, "[main]"],
+    [", ready_for_review", ""],
+    ['  schedule:\n    - cron: "30 20 * * *"\n', ""],
+    ["workflow_dispatch:", ""],
+    ["!github.event.pull_request.draft &&", ""],
+    ["head.repo.full_name", "base.repo.full_name"],
+    ["github.actor !=", "github.actor =="],
+    ["cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: true"],
+  ]);
 });
 
 const check = readWorkflow("check");
@@ -190,30 +209,57 @@ function expectTitle(workflow) {
     "    types: [opened, edited, synchronize, reopened, ready_for_review]",
   );
   const condition =
-    "(github.event.action != 'edited' || github.event.changes.title) && " +
-    "(github.event.action != 'synchronize' || !github.event.pull_request.draft)";
+    "!github.event.pull_request.draft && " +
+    "(github.event.action != 'edited' || github.event.changes.title)";
   const job = block(workflow, "title").replace(/\n +/g, " ");
-  expect(job).toContain(`    if: >- ${condition} `);
+  expect(job).toContain(`    if: >- \${{ ${condition} }} `);
   expect(job).toContain(` name: >- \${{ ${condition} && 'pr-title' || 'title-skipped' }} `);
 }
 
-test("body edits and draft pushes leave the previous title result intact", () => {
+test("body edits and drafts leave the previous title result intact", () => {
   expectTitle(title);
   rejectsChanges(title, expectTitle, [
     [", ready_for_review", ""],
+    [", synchronize", ""],
     ["  title:", "  pr-title:"],
     ["changes.title", "changes.body"],
-    ["!github.event.pull_request.draft", "true"],
+    ["!github.event.pull_request.draft &&", ""],
     ["'title-skipped'", "'pr-title'"],
-    ["draft) &&", "draft) ||"],
+    ["changes.title) &&", "changes.title) ||"],
   ]);
 });
 
 const ready = "${{ !github.event.pull_request.draft }}";
+const shardFlag = "--shard=${{ matrix.shard }}/${{ strategy.job-total }}";
+
+function expectShards(workflow) {
+  const e2e = block(workflow, "e2e");
+  expect(workflow.match(/^ {4}strategy:/gm)).toEqual(["    strategy:"]);
+  expect(e2e.split("    strategy:\n")[1].split(/^ {4}\S/m)[0]).toBe(
+    "      fail-fast: false\n      matrix:\n        shard: [1, 2]\n",
+  );
+  expect(findStep(e2e, "supabase start")).not.toMatch(/^ *(?:if|continue-on-error):/m);
+  const upload = findStep(e2e, "actions/upload-artifact");
+  expect(upload.split("\n")).toContain("          name: playwright-report-${{ matrix.shard }}");
+}
+
+test("only e2e splits into two shards with separate Supabase instances and reports", () => {
+  expectShards(check);
+  rejectsChanges(check, expectShards, [
+    ["fail-fast: false", "fail-fast: true"],
+    ["[1, 2]", "[1]"],
+    ["[1, 2]", "[1, 2, 3]"],
+    ["[1, 2]", "[1, 2]\n        exclude: [{ shard: 2 }]"],
+    ["[1, 2]", "[1, 2]\n        include: [{ shard: 3 }]"],
+    ["  perf:", "  perf:\n    strategy:\n      matrix:\n        shard: [1, 2]"],
+    ["name: Start Supabase", "name: Start Supabase\n        if: matrix.shard == 1"],
+    ["playwright-report-${{ matrix.shard }}", "playwright-report"],
+  ]);
+});
 
 test.each([
-  ["e2e", "pnpm coverage", ""],
-  ["e2e", "pnpm e2e", ""],
+  ["e2e", "pnpm coverage", "matrix.shard == 1"],
+  ["e2e", `pnpm e2e ${shardFlag}`, ""],
   ["perf", "pnpm perf", ""],
   ["static", "pnpm size", ""],
   ["static", "pnpm check", "github.event.pull_request.draft"],
@@ -234,7 +280,18 @@ test.each([
     [step, `${step}        if: false\n`],
     [step, `${step}        continue-on-error: true\n`],
   ]);
-  if (condition) {
+  if (command === "pnpm coverage") {
+    rejectsChanges(check, verify, [
+      [step, "      - run: pnpm coverage\n"],
+      [condition, "matrix.shard == 3"],
+    ]);
+  } else if (command.endsWith(shardFlag)) {
+    rejectsChanges(check, verify, [
+      [` ${shardFlag}`, ""],
+      ["${{ strategy.job-total }}", "2"],
+      ["${{ strategy.job-total }}", "3"],
+    ]);
+  } else if (condition) {
     const opposite = condition === ready ? "github.event.pull_request.draft" : ready;
     rejectsChanges(check, verify, [[step, step.replace(condition, opposite)]]);
   }
@@ -378,7 +435,7 @@ test("only PR updates cancel previous checks and every job propagates failure", 
   expectCheckPolicy(check);
   rejectsChanges(check, expectCheckPolicy, [
     ["github.event_name == 'pull_request' && github.ref || github.sha", "github.ref"],
-    ["- run: pnpm e2e", "- run: pnpm e2e\n        continue-on-error: true"],
+    [`- run: pnpm e2e ${shardFlag}`, "$&\n        continue-on-error: true"],
     ["- run: pnpm perf", "- continue-on-error: true\n        run: pnpm perf"],
     ["cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: true"],
   ]);

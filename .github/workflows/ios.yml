@@ -1,22 +1,35 @@
 name: iOS simulator
 
-# Not on pull requests: the job takes 18 min and failed in 10 of 19 runs, so it runs on main and by hand.
+# Nightly runs catch shared changes outside the mobile paths.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/ios.yml"
+      - "apps/mobile/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/ios.yml"
       - "apps/mobile/**"
-      - "apps/web/**"
-      - "packages/**"
+  schedule:
+    - cron: "30 20 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   simulator:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

@@ -191,26 +191,30 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
   The skipped gate has the name `check-draft`, so it cannot satisfy the required `check`.
 - On ready pull requests, main pushes and deploy calls, `lint-and-test` runs `pnpm check:static`
   and `pnpm size`. The static checks include the mobile and config tests.
-- In parallel, `e2e` starts Supabase, runs the other unit tests and database tests with
-  `pnpm coverage`, installs Chromium and runs `pnpm e2e`. The job has a 20-minute limit.
-  On failure, it uploads the Playwright report and traces as `playwright-report`.
+- Two `e2e` shards split the Playwright tests. Each starts its own Supabase, installs Chromium
+  and has a 20-minute limit. Only shard 1 runs `pnpm coverage` for unit and database tests.
+  If one shard fails, the other continues. The failed shard uploads its report and traces as
+  `playwright-report-1` or `playwright-report-2`.
 - On ready pull requests, `changes` selects [performance checks](#performance-budgets) for changes
   to `apps/web`, `apps/api`, `apps/e2e`, `packages`, `pnpm-lock.yaml` or `check.yml`.
 - For ready pull requests from the same repository, except those from Dependabot, `changes`
   selects Android for changes to `apps/mobile`, `apps/web`, `packages`, `android.yml` or `check.yml`.
-  Android also runs on matching main pushes and by hand. iOS runs on matching main pushes and by hand.
+  Android also runs on matching main pushes and by hand.
+- iOS runs outside the gate on ready pull requests and main pushes that change `apps/mobile/**`
+  or `.github/workflows/ios.yml`. It skips pull requests from forks and Dependabot.
+  It also runs nightly at 20:30 UTC and by hand. Only pull request updates cancel earlier runs.
 - The ready PR gate reports `check` only after `changes`, `lint-and-test`, `e2e`, `perf` and Android
-  finish. The gate requires success from each job unless `changes` explicitly excluded a skipped
-  `perf` or Android job.
+  finish. Both shards must pass. Only `perf` and Android may skip, and only when `changes`
+  excludes that job.
 - On every push to `main`, including in forks, `deploy-web.yml` calls `check.yml` once.
   Deployment requires a successful `check` result and a run that has not been cancelled.
   Static checks, coverage, e2e and perf must pass. Deploy jobs use `queue: max` to preserve
   pending builds and run one at a time. On `main`, newer [web changes](DEPLOY.md#deploy-the-web)
   cause a notice and skip the upload. A newer docs-only commit permits the upload.
   Manual rollbacks from tags or other branches skip the comparison with `main` and log a notice.
-- The separate `pr-title` check runs when a pull request opens, reopens, changes title or becomes
-  ready for review, and on new commits to ready pull requests. Other edits and draft pushes skip
-  the job under a different name to preserve the previous result.
+- The independent `pr-title` check runs when a pull request becomes ready for review.
+  It also runs when a ready pull request opens, reopens, gets a new commit or changes title.
+  Drafts and edits to other fields use `title-skipped` to preserve the previous result.
 
 ## Bundle size
 

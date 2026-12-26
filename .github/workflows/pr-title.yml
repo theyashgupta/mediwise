@@ -12,12 +12,12 @@ permissions:
 jobs:
   title:
     if: >-
-      (github.event.action != 'edited' || github.event.changes.title) &&
-      (github.event.action != 'synchronize' || !github.event.pull_request.draft)
+      ${{ !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title) }}
     # A skipped run must preserve a failed title check on the same commit.
     name: >-
-      ${{ (github.event.action != 'edited' || github.event.changes.title) &&
-      (github.event.action != 'synchronize' || !github.event.pull_request.draft) &&
+      ${{ !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title) &&
       'pr-title' || 'title-skipped' }}
     runs-on: ubuntu-latest
     steps:
