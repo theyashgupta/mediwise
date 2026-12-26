@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 function checkEsToolkit(lockfile) {
-  const entries = lockfile.matchAll(/^  es-toolkit@(\d+\.\d+\.\d+(?:-[\w.-]+)?):/gm);
+  const entries = lockfile.matchAll(/^ {2}es-toolkit@(\d+\.\d+\.\d+(?:-[\w.-]+)?):/gm);
   const versions = Array.from(entries, (match) => match[1]);
   const vulnerable = versions.filter((version) => {
     const [core, prerelease] = version.split("-");
