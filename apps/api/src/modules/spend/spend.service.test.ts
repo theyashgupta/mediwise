@@ -114,3 +114,68 @@ test("another account can finish a paid call while the first account waits", asy
   finish();
   await first;
 });
+
+function holdAccount() {
+  vi.useFakeTimers();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const first = runPaidCall("alice", () => gate);
+  onTestFinished(async () => {
+    vi.useRealTimers();
+    release();
+    await first;
+  });
+  return release;
+}
+
+test("after ten seconds the caller gets the fallback and its skipped turn never runs", async () => {
+  const release = holdAccount();
+  const skipped = vi.fn(async () => "paid");
+  const received = vi.fn();
+  const result = runPaidCall("alice", skipped, () => "engine").then(received);
+
+  await vi.advanceTimersByTimeAsync(9_999);
+  expect(received).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(received).toHaveBeenCalledExactlyOnceWith("engine");
+
+  const later = vi.fn(async () => "later");
+  const next = runPaidCall("alice", later);
+  await vi.advanceTimersByTimeAsync(10_001);
+  expect(later).not.toHaveBeenCalled();
+  release();
+  await Promise.all([result, next]);
+  expect(later).toHaveBeenCalledTimes(1);
+  expect(skipped).not.toHaveBeenCalled();
+});
+
+test("a turn that starts in time can run longer than ten seconds", async () => {
+  const release = holdAccount();
+  const fallback = vi.fn(() => "engine");
+  const result = runPaidCall(
+    "alice",
+    () => new Promise<string>((resolve) => setTimeout(() => resolve("paid"), 11_000)),
+    fallback,
+  );
+
+  await vi.advanceTimersByTimeAsync(9_999);
+  release();
+  await vi.advanceTimersByTimeAsync(11_001);
+  await expect(result).resolves.toBe("paid");
+  expect(fallback).not.toHaveBeenCalled();
+});
+
+test("a turn that starts in time passes its error to the caller", async () => {
+  const release = holdAccount();
+  const result = runPaidCall(
+    "alice",
+    async () => {
+      throw new Error("Call failed");
+    },
+    () => "engine",
+  );
+  release();
+  await expect(result).rejects.toThrow("Call failed");
+});
