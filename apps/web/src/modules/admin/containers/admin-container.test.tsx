@@ -152,10 +152,15 @@ test("the date filters and a click on a user ask for that range and that user", 
       `/admin/credits?from=2026-10-01&to=2026-10-14&userId=${userB}`,
     ),
   );
-  await userEvent.click(screen.getByTestId("admin-user-filter"));
-  await waitFor(() =>
-    expect(requests.at(-1)?.path).toBe("/admin/credits?from=2026-10-01&to=2026-10-14"),
-  );
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
+  try {
+    await userEvent.click(screen.getByTestId("admin-user-filter"));
+    await waitFor(() =>
+      expect(requests.at(-1)?.path).toBe("/admin/credits?from=2026-10-01&to=2026-10-14"),
+    );
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("re-read on a failed report calls the admin retry and loads the failed reads again", async () => {

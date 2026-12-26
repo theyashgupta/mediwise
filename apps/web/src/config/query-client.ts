@@ -1,3 +1,13 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryClient } from "@tanstack/react-query";
 
-export const queryClient = new QueryClient();
+function markQueriesStale(): Promise<void> {
+  return queryClient.invalidateQueries({ refetchType: "none" });
+}
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30_000 } },
+  mutationCache: new MutationCache({
+    onSuccess: markQueriesStale,
+    onError: markQueriesStale,
+  }),
+});

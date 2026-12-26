@@ -149,6 +149,11 @@ async function buildOverview(userId: string, profileId: string, locale: TextLoca
   return { attention, suggestions, patterns };
 }
 
+export async function getDashboardStatus(userId: string, profileId: string) {
+  await getOwnedProfile(userId, profileId);
+  return { processingCount: await repo.countReportsInProgress(userId, profileId) };
+}
+
 /**
  * Compare the newest scored full panel only with another full panel.
  *

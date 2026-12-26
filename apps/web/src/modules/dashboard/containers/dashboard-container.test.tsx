@@ -13,6 +13,7 @@ import {
   renderApp,
   resetApp,
   selfProfile,
+  type SentRequest,
   switchProfile,
 } from "@/test/render-app";
 
@@ -112,7 +113,10 @@ function network(assistantMe: object, home: object = dashboard) {
   });
 }
 
-afterEach(resetApp);
+afterEach(() => {
+  resetApp();
+  vi.useRealTimers();
+});
 
 const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
 
@@ -147,6 +151,190 @@ function watchMarker(index: number) {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+function dashboardCount(requests: SentRequest[]) {
+  return requests.filter(({ path }) => path.split("?")[0] === "/dashboard").length;
+}
+
+async function focusHome() {
+  await act(async () => {
+    window.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await waitFor(() => expect(queryClient.isFetching({ queryKey: ["dashboard"] })).toBe(0));
+}
+
+test("Home refetches on focus only after 30 seconds", async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  const requests = network(me);
+  await renderApp("/");
+  await screen.findByTestId("latest-report-link");
+
+  clock.mockReturnValue(now + 29_999);
+  await focusHome();
+  const insideWindow = dashboardCount(requests);
+
+  clock.mockReturnValue(now + 30_001);
+  await focusHome();
+  expect([insideWindow, dashboardCount(requests)]).toEqual([1, 2]);
+});
+
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+describe("Home during a read", () => {
+  const processing = messages.en.dashboard.processing;
+
+  async function startReading(processingCount: number) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const home = { ...dashboard, processingCount };
+    const requests = fakeNetwork({
+      "GET /me": () => me,
+      "GET /profiles": () => [selfProfile],
+      "GET /dashboard": () => home,
+      "GET /dashboard/family": () => [],
+      "GET /dashboard/status": () => ({ processingCount: home.processingCount }),
+    });
+    await renderApp("/");
+    const title =
+      processingCount === 1 ? processing.titleOne : processing.titleMany(processingCount);
+    await screen.findByText(title);
+    return {
+      home,
+      dashboards: () => dashboardCount(requests),
+      polls: () =>
+        requests.filter(({ path }) => path === `/dashboard/status?profileId=${selfProfile.id}`)
+          .length,
+    };
+  }
+
+  test("Home polls only status for a minute and reloads once when the last read ends", async () => {
+    const { home, dashboards, polls } = await startReading(1);
+    await advance(60_000);
+    expect(dashboards()).toBe(1);
+    expect(polls()).toBeGreaterThanOrEqual(12);
+
+    home.processingCount = 0;
+    await advance(5_100);
+    await waitFor(() => expect(screen.queryByText(processing.titleOne)).toBeNull());
+    expect(dashboards()).toBe(2);
+    const stoppedAt = polls();
+    await advance(15_000);
+    expect(polls()).toBe(stoppedAt);
+    expect(dashboards()).toBe(2);
+  });
+
+  test("Home reloads once when two reads drop to one and continues polling status", async () => {
+    const { home, dashboards, polls } = await startReading(2);
+    await advance(100);
+    home.processingCount = 1;
+    await advance(5_100);
+    await screen.findByText(processing.titleOne);
+    expect(dashboards()).toBe(2);
+    const continuedFrom = polls();
+    await advance(10_100);
+    expect(dashboards()).toBe(2);
+    expect(polls()).toBeGreaterThan(continuedFrom);
+  });
+
+  test("a second read ignores the previous read's cached zero count", async () => {
+    const { home, dashboards, polls } = await startReading(1);
+    await advance(100);
+    home.processingCount = 0;
+    await advance(5_100);
+    await waitFor(() => expect(screen.queryByText(processing.titleOne)).toBeNull());
+    const stoppedAt = polls();
+    const beforeRestart = dashboards();
+
+    home.processingCount = 1;
+    await act(() => queryClient.invalidateQueries({ queryKey: ["dashboard"] }));
+    await screen.findByText(processing.titleOne);
+    await advance(5_100);
+    expect(dashboards() - beforeRestart).toBe(1);
+    expect(polls()).toBeGreaterThan(stoppedAt);
+  });
+});
+
+describe("returning Home within 30 seconds", () => {
+  const defaults = queryClient.getDefaultOptions();
+  const failure = "The sample report could not be read.";
+
+  afterEach(() => queryClient.setDefaultOptions(defaults));
+
+  async function openReport(initialStatus: "failed" | "processing") {
+    queryClient.setDefaultOptions({
+      ...defaults,
+      queries: { ...defaults.queries, staleTime: 30_000 },
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const report = {
+      id: reportId,
+      profileId: selfProfile.id,
+      status: initialStatus,
+      title: "Sample panel",
+      date: "2026-08-04",
+      fileNames: [],
+      header: { title: "Sample panel" },
+      labs: [],
+      links: [],
+      files: { otherDocuments: [], duplicates: [], identityRemoved: false },
+    };
+    const count = () => (report.status === "processing" ? 1 : 0);
+    const requests = fakeNetwork({
+      "GET /me": () => me,
+      "GET /profiles": () => [selfProfile],
+      "GET /dashboard": () => ({
+        ...dashboard,
+        latest: null,
+        recent: [{ ...report, error: report.status === "failed" ? failure : null }],
+        processingCount: count(),
+      }),
+      "GET /dashboard/family": () => [],
+      "GET /dashboard/status": () => ({ processingCount: count() }),
+      "GET /reports": () => ({ items: [], nextCursor: null }),
+      [`GET /reports/${reportId}`]: () => report,
+      [`POST /reports/${reportId}/retry`]: () => {
+        report.status = "processing";
+        return { id: reportId };
+      },
+    });
+    await renderApp("/");
+    await userEvent.click(await screen.findByTestId("recent-report-link"));
+    await screen.findByTestId("report-status");
+    expect(dashboardCount(requests)).toBe(1);
+    return { report, requests };
+  }
+
+  test("a retry on the report page makes Home show the new read immediately", async () => {
+    const { requests } = await openReport("failed");
+    await userEvent.click(screen.getByRole("button", { name: messages.en.report.readAgain }));
+    await screen.findByText(messages.en.report.reading);
+    await userEvent.click(screen.getByRole("link", { name: messages.en.shell.home }));
+
+    await screen.findByTestId("recent-report-link");
+    await waitFor(() => expect(dashboardCount(requests)).toBe(2));
+    expect(await screen.findByText(messages.en.dashboard.processing.titleOne)).toBeTruthy();
+    expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  test("Home refetches after the report page sees a read fail", async () => {
+    const { report, requests } = await openReport("processing");
+    await screen.findByText(messages.en.report.reading);
+    report.status = "failed";
+    await advance(3_100);
+    await screen.findByRole("button", { name: messages.en.report.readAgain });
+    await userEvent.click(screen.getByRole("link", { name: messages.en.shell.home }));
+
+    await screen.findByTestId("recent-report-link");
+    await waitFor(() => expect(dashboardCount(requests)).toBe(2));
+    expect(await screen.findByText(failure)).toBeTruthy();
+    expect(screen.queryByText(messages.en.dashboard.processing.titleOne)).toBeNull();
+  });
+});
 
 describe.each(["en", "hi"] as const)("the header on Home in %s", (locale) => {
   const t = messages[locale].dashboard;

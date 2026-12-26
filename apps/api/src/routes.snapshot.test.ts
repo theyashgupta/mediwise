@@ -25,6 +25,8 @@ test("the app registers routes and middleware in the expected order", () => {
     ALL /me/export
     GET /dashboard
     GET /dashboard
+    GET /dashboard/status
+    GET /dashboard/status
     GET /dashboard/family
     GET /me
     PATCH /me

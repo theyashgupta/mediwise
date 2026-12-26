@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getReport, getReports } from "../api";
 import { inProgress } from "../config/status";
 
@@ -11,7 +11,19 @@ import { inProgress } from "../config/status";
 export function useReports(profileId: string | undefined) {
   return useInfiniteQuery({
     queryKey: ["reports", "list", profileId],
-    queryFn: ({ pageParam }) => getReports(profileId ?? "", pageParam),
+    queryFn: async ({ client, queryKey, pageParam }) => {
+      const page = await getReports(profileId ?? "", pageParam);
+      const cached = client.getQueryData<InfiniteData<typeof page>>(queryKey);
+      const finished = cached?.pages.some(({ items }) =>
+        items.some(
+          (old) =>
+            inProgress(old.status) &&
+            page.items.some((row) => row.id === old.id && !inProgress(row.status)),
+        ),
+      );
+      if (finished) await client.invalidateQueries({ refetchType: "none" });
+      return page;
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: Boolean(profileId),
@@ -25,7 +37,14 @@ export function useReports(profileId: string | undefined) {
 export function useReport(id: string) {
   return useQuery({
     queryKey: ["reports", id],
-    queryFn: () => getReport(id),
+    queryFn: async ({ client, queryKey }) => {
+      const report = await getReport(id);
+      const cached = client.getQueryData<typeof report>(queryKey);
+      if (cached && inProgress(cached.status) && !inProgress(report.status)) {
+        await client.invalidateQueries({ refetchType: "none" });
+      }
+      return report;
+    },
     refetchInterval: (query) =>
       query.state.data && inProgress(query.state.data.status) ? 3_000 : false,
   });

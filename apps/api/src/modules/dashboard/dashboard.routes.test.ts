@@ -195,6 +195,31 @@ beforeEach(() => {
   store.alerts.clear();
 });
 
+test("dashboard status returns only the number of queued and processing reports", async () => {
+  store.reports.push(
+    done("d", "2026-10-10", 80),
+    { ...done("f", "2026-10-11", 0), status: "failed", score: null },
+    { ...done("q", "2026-10-12", 0), status: "queued", score: null },
+    { ...done("p", "2026-10-12", 0), status: "processing", score: null },
+  );
+  const res = await app.request(`/dashboard/status?profileId=${profileId}`);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ processingCount: 2 });
+});
+
+test("dashboard status returns a 404 problem for another user's profile", async () => {
+  const res = await app.request(`/dashboard/status?profileId=${profileId}`, {
+    headers: { "x-user": "mallory" },
+  });
+  expect(res.status).toBe(404);
+  expect(res.headers.get("content-type")).toContain("application/problem+json");
+  expect(await res.json()).toMatchObject({ status: 404, title: "We could not find this profile" });
+});
+
+test("dashboard status requires a profile id", async () => {
+  expect((await app.request("/dashboard/status")).status).toBe(400);
+});
+
 test("a profile with no reports gets an empty dashboard", async () => {
   const res = await dashboard();
   expect(res.status).toBe(200);
