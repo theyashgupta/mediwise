@@ -83,7 +83,7 @@ Fix: start a new full deploy of the live commit in Render. On 2026-12-26 the Ren
 - About 05:52: `/health` answered 200 to an outside request.
 - About 06:13: 1 request after 21 idle minutes woke the API normally (200 in 37.6 seconds).
 
-In the dashboard, the nearest option is Manual Deploy, then Deploy latest commit. Restart service and the dashboard options were not tried for this failure. After a rollback or a failed deploy, the latest commit can be the bad one, so check the commit first. Do not use Deploy a specific commit: it turns off automatic deploys ([Render deploy docs](https://render.com/docs/deploys)).
+In the dashboard, the nearest option is Manual Deploy, then Deploy latest commit. Use it only if the latest commit is the live commit. If it is not, for example after a rollback or a failed deploy, use the Render API call "trigger deploy" (`POST /services/{serviceId}/deploys`) with `commitId` set to the live commit. Without `commitId`, the call deploys the latest commit. The API call does not turn off automatic deploys, but Deploy a specific commit in the dashboard does ([Render deploy docs](https://render.com/docs/deploys)). Restart service and the dashboard options were not tried for this failure.
 
 ### Health check rule
 
