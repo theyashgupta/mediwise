@@ -3,6 +3,8 @@ import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { log } from "../middleware/logger.js";
 import { AppError } from "./errors.js";
+import { requestLocale } from "./locale.js";
+import { problemText } from "./problem-copy.js";
 
 /** All API errors share the RFC 9457 problem format. */
 export function problem<S extends ContentfulStatusCode>(
@@ -12,8 +14,15 @@ export function problem<S extends ContentfulStatusCode>(
   detail?: string,
   extensions?: Record<string, string>,
 ) {
+  const locale = requestLocale(c);
   return c.json(
-    { ...extensions, type: "about:blank", title, status, ...(detail && { detail }) },
+    {
+      ...extensions,
+      type: "about:blank",
+      title: problemText(title, locale),
+      status,
+      ...(detail && { detail: problemText(detail, locale) }),
+    },
     status,
     {
       "Content-Type": "application/problem+json",

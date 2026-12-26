@@ -257,6 +257,9 @@ test.each([
       keysAtRequest.push(sessionKeys());
       if (reply === "stalled") return new Promise<Response>(() => undefined);
       if (typeof reply === "string") throw new TypeError("Failed to fetch");
+      if (reply === 401 || reply === 403) {
+        return Response.json({ code: "bad_jwt", message: "Expired" }, { status: reply });
+      }
       return new Response(null, { status: reply });
     });
 
@@ -282,10 +285,14 @@ test.each([
       expect(requests).toHaveLength(0);
       return;
     }
-    expect(keysAtRequest).toEqual([[]]);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.method).toBe("POST");
-    expect(requests[0]?.url).toBe(host + "/auth/v1/logout?scope=local");
+    const refresh = reply === 401 || reply === 403;
+    const urls = [host + "/auth/v1/logout?scope=local"];
+    if (refresh) urls.push(host + "/auth/v1/token?grant_type=refresh_token");
+    expect(keysAtRequest).toEqual(urls.map(() => []));
+    expect(requests.map(({ method, url }) => [method, url])).toEqual(
+      urls.map((url) => ["POST", url]),
+    );
+    if (refresh) expect(await requests[1]?.json()).toEqual({ refresh_token: "sample-refresh" });
     expect(requests[0]?.headers.get("Authorization")).toBe("Bearer sample-access");
   },
 );
@@ -319,3 +326,190 @@ test("signing out other sessions keeps this browser signed in", async () => {
   expect(requests.at(-1)?.url).toBe(host + "/auth/v1/logout?scope=others");
   expect(stored()).toStrictEqual(session);
 });
+
+const updatedUser = { ...session.user, user_metadata: { locale: "hi" } };
+const freshSession = { ...session, access_token: "fresh-access", refresh_token: "fresh-refresh" };
+const otherSession = {
+  ...session,
+  access_token: "other-access",
+  refresh_token: "other-refresh",
+  user: { ...session.user, id: "other-user", email: "ravi@example.com" },
+};
+
+function pauseResponse() {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { pending, release };
+}
+
+async function startUpdate({ expired = false, initial = session } = {}) {
+  const { auth, listener } = await prepareSignOut();
+  const current = expired
+    ? { ...initial, expires_at: Math.floor(Date.now() / 1000) - 10 }
+    : initial;
+  localStorage.setItem(key, JSON.stringify(current));
+  const response = pauseResponse();
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    requests.push(request);
+    const url = new URL(request.url);
+    if (request.method === "PUT" && url.pathname === "/auth/v1/user") {
+      await response.pending;
+      return Response.json(updatedUser);
+    }
+    if (url.pathname === "/auth/v1/recover") return Response.json({});
+    if (url.pathname === "/auth/v1/token") {
+      if (url.searchParams.get("grant_type") === "pkce") return Response.json(session);
+      const password = url.searchParams.get("grant_type") === "password";
+      return Response.json(password ? otherSession : freshSession);
+    }
+    if (url.pathname === "/auth/v1/logout") return new Response(null, { status: 204 });
+    return new Response(null, { status: 400 });
+  });
+
+  const update = auth.updateUser({ data: updatedUser.user_metadata });
+  await vi.advanceTimersByTimeAsync(0);
+  const put = requests.at(-1);
+  expect(put?.method).toBe("PUT");
+  expect(put?.url).toBe(host + "/auth/v1/user");
+  if (expired) {
+    expect(requests[0]?.url).toBe(host + "/auth/v1/token?grant_type=refresh_token");
+    expect(put?.headers.get("Authorization")).toBe("Bearer fresh-access");
+  }
+  function finishUpdate() {
+    response.release();
+    return update;
+  }
+  return { auth, listener, finishUpdate };
+}
+
+test.each([
+  { action: "this tab signs out", anotherTab: false, expired: false },
+  { action: "another tab signs out", anotherTab: true, expired: false },
+  { action: "sign-out follows an expired token refresh", anotherTab: false, expired: true },
+])("a pending update cannot restore the session when $action", async ({ anotherTab, expired }) => {
+  const { auth, listener, finishUpdate } = await startUpdate({ expired });
+  const signingOut = anotherTab ? await loadClient() : auth;
+  await signingOut.initialize();
+  await signingOut.signOutThisDevice();
+  await vi.waitFor(() => expect(listener).toHaveBeenCalledWith("SIGNED_OUT", null));
+  expect(localStorage.getItem(key)).toBeNull();
+  await finishUpdate();
+
+  const calls = listener.mock.calls;
+  const index = calls.findIndex(([event]) => event === "SIGNED_OUT");
+  expect.soft(localStorage.getItem(key)).toBeNull();
+  expect.soft((await auth.getSession()).data.session).toBeNull();
+  expect(calls.slice(index + 1).filter(([, value]) => value !== null)).toEqual([]);
+});
+
+test("a reset link still works when an earlier update finishes after sign-out", async () => {
+  const { auth, finishUpdate } = await startUpdate();
+  await auth.signOutThisDevice();
+  expect((await auth.resetPasswordForEmail(credentials.email)).error).toBeNull();
+  const verifier = String(stored(verifierKey));
+  expect(verifier).toMatch(/^.+\/recovery$/);
+  expect((await finishUpdate()).error?.name).toBe("AuthSessionMissingError");
+
+  history.replaceState(null, "", "/reset-password?code=reset");
+  const callback = await loadClient();
+  expect((await callback.getSession()).data.session).toStrictEqual(session);
+  await checkExchange("reset", verifier.replace("/recovery", ""));
+});
+
+test("a pending update leaves an unreadable session untouched", async () => {
+  const { listener, finishUpdate } = await startUpdate();
+  localStorage.setItem(key, "{");
+  const result = await finishUpdate();
+  expect(result.error?.name).toBe("AuthSessionMissingError");
+  expect(localStorage.getItem(key)).toBe("{");
+  expect(listener).not.toHaveBeenCalledWith("USER_UPDATED", expect.anything());
+});
+
+test("a pending update leaves a different account signed in", async () => {
+  const { auth, listener, finishUpdate } = await startUpdate();
+  await auth.signOutThisDevice();
+  const result = await auth.signInWithPassword({ ...credentials, email: otherSession.user.email });
+  expect(result.error).toBeNull();
+  expect(stored()).toStrictEqual(otherSession);
+  await finishUpdate();
+  expect.soft(stored()).toStrictEqual(otherSession);
+  expect(listener.mock.lastCall?.[1]).toStrictEqual(otherSession);
+});
+
+test("a user update saves the new user and emits USER_UPDATED", async () => {
+  const { listener, finishUpdate } = await startUpdate();
+  expect((await finishUpdate()).error).toBeNull();
+  const updated = { ...session, user: updatedUser };
+  expect(stored()).toStrictEqual(updated);
+  expect(listener).toHaveBeenCalledWith("USER_UPDATED", updated);
+});
+
+test("a pending update keeps the refreshed session without restoring provider tokens", async () => {
+  const initial = {
+    ...session,
+    provider_token: "sample-provider-access",
+    provider_refresh_token: "sample-provider-refresh",
+  };
+  const { auth, listener, finishUpdate } = await startUpdate({ initial });
+  expect((await auth.refreshSession()).error).toBeNull();
+  expect(stored()).toStrictEqual(freshSession);
+  const result = await finishUpdate();
+  expect(result.error).toBeNull();
+  expect(result.data.user).toStrictEqual(updatedUser);
+  const updated = { ...freshSession, user: updatedUser };
+  expect(stored()).toStrictEqual(updated);
+  expect(listener).toHaveBeenCalledWith("USER_UPDATED", updated);
+});
+
+test.each([401, 403, 503])(
+  "device sign-out refreshes only if the server rejects the bearer with an auth error (%i)",
+  async (status) => {
+    const { auth, listener } = await prepareSignOut();
+    const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 10 };
+    localStorage.setItem(key, JSON.stringify(expired));
+    const response = pauseResponse();
+    const keysAtRequest: string[][] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      keysAtRequest.push(sessionKeys());
+      await response.pending;
+      const url = new URL(request.url);
+      if (url.pathname === "/auth/v1/token") return Response.json(freshSession);
+      if (request.method === "POST" && url.pathname === "/auth/v1/logout") {
+        if (request.headers.get("Authorization") === "Bearer fresh-access") {
+          return new Response(null, { status: 204 });
+        }
+        return Response.json({ code: "bad_jwt", message: "Expired" }, { status });
+      }
+      return new Response(null, { status: 400 });
+    });
+
+    const finished = vi.fn();
+    const signOut = auth.signOutThisDevice().then(finished);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(keysAtRequest).toEqual([[]]);
+    expect(finished).toHaveBeenCalledOnce();
+    expect(sessionKeys()).toEqual([]);
+    response.release();
+    await signOut;
+    await vi.advanceTimersByTimeAsync(0);
+
+    for (const keys of keysAtRequest) expect(keys).toEqual([]);
+    expect(sessionKeys()).toEqual([]);
+    expect(listener).toHaveBeenCalledExactlyOnceWith("SIGNED_OUT", null);
+    const logout = host + "/auth/v1/logout?scope=local";
+    const refresh = host + "/auth/v1/token?grant_type=refresh_token";
+    expect(requests.map((request) => request.url)).toEqual(
+      status === 503 ? [logout] : [logout, refresh, logout],
+    );
+    expect(requests[0]?.headers.get("Authorization")).toBe("Bearer sample-access");
+    if (status === 503) return;
+    expect(await requests[1]?.json()).toEqual({ refresh_token: "sample-refresh" });
+    expect(requests[2]?.method).toBe("POST");
+    expect(requests[2]?.headers.get("Authorization")).toBe("Bearer fresh-access");
+  },
+);

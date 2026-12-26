@@ -1,4 +1,5 @@
 import { AppError } from "../../common/errors.js";
+import type { ProblemText } from "../../common/problem-copy.js";
 import { env } from "../../config/env.js";
 import type { CreditUsage, QuestionCounts } from "../../db/fragments.js";
 import { findUserIdByEmail } from "../../lib/supabase-users.js";
@@ -60,7 +61,7 @@ function nextStepOf(freeCredit: boolean): QuestionsNextStep {
   return env.PAYMENTS_ENABLED ? "buy" : "add_report";
 }
 
-const noQuestionsMessage: Record<QuestionsNextStep, string> = {
+const noQuestionsMessage: Record<QuestionsNextStep, ProblemText> = {
   use_credit: `You have no questions left. Use 1 credit to get ${questionsPerPack} more questions.`,
   buy: "You have no questions left. Buy credits to ask more questions.",
   add_report: `You have no questions left. Add a report to get ${questionsPerRead} more questions.`,

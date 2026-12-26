@@ -5,7 +5,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
 import { env } from "../../config/env.js";
 import type { AuthEnv } from "../../middleware/auth.js";
+import type { exportByOwner } from "./me.repo.js";
 import { meRoutes } from "./me.routes.js";
+
+type Download = Awaited<ReturnType<typeof exportByOwner>>["data"];
 
 const store = vi.hoisted(() => {
   const state = {
@@ -33,12 +36,6 @@ const store = vi.hoisted(() => {
         state.names.set(owner, name);
         return name;
       },
-      listFilesByOwner: async (owner: string) =>
-        (state.paths.get(owner) ?? []).map((path, index) => ({
-          reportId: "r1",
-          path,
-          name: index === 0 ? null : `page ${index}.jpg`,
-        })),
       deleteAllByOwner: async (owner: string, log: { userIdHash: string }) => {
         const paths = state.paths.get(owner) ?? [];
         state.queued.push(...paths);
@@ -46,11 +43,30 @@ const store = vi.hoisted(() => {
         state.names.delete(owner);
         state.paths.delete(owner);
       },
-      exportByOwner: async (owner: string) => ({
-        profiles: [{ name: state.names.get(owner) }],
-        reports: [],
-        markers: [],
-        questions: [],
+      exportByOwner: async (owner: string, withFiles = false) => ({
+        data: {
+          profiles: [{ name: state.names.get(owner) }],
+          episodes: [],
+          reports: [],
+          markers: [],
+          reportFiles: [],
+          studies: [],
+          studyMeasurements: [],
+          findings: [],
+          reportLinks: [],
+          followUps: [],
+          questions: [],
+          consents: [],
+          shares: [],
+          shareOpens: [],
+          credits: [],
+          payments: [],
+        } satisfies Record<keyof Download, unknown[]>,
+        files: (withFiles ? (state.paths.get(owner) ?? []) : []).map((path, index) => ({
+          reportId: "r1",
+          path,
+          name: index === 0 ? null : `page ${index}.jpg`,
+        })),
       }),
     },
     storage: {
@@ -360,11 +376,23 @@ test("GET /me/export answers a JSON attachment with the user's data", async () =
     markers: [],
   });
   expect(Object.keys(body).sort()).toEqual([
+    "consents",
+    "credits",
+    "episodes",
     "exportedAt",
+    "findings",
+    "followUps",
     "markers",
+    "payments",
     "profiles",
     "questions",
+    "reportFiles",
+    "reportLinks",
     "reports",
+    "shareOpens",
+    "shares",
+    "studies",
+    "studyMeasurements",
   ]);
 });
 

@@ -25,8 +25,7 @@ export async function problemError(res: { status: number; json(): Promise<unknow
     return new ProblemError(getT().common.requestFailed, res.status);
   }
   if (!parsed.success) return new ProblemError(getT().common.httpError(res.status), res.status);
-  return new ProblemError(
-    [parsed.data.title, parsed.data.detail].filter(Boolean).join(". "),
-    res.status,
-  );
+  const { title, detail } = parsed.data;
+  const separator = title.endsWith("।") ? " " : ". ";
+  return new ProblemError([title, detail].filter(Boolean).join(separator), res.status);
 }

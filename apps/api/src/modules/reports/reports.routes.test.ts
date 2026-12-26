@@ -13,6 +13,7 @@ const store = vi.hoisted(() => {
     owner: string;
     profileId: string;
     status: string;
+    error?: string;
     createdAt: Date;
     note?: string | null;
     title?: string | null;
@@ -45,6 +46,7 @@ const store = vi.hoisted(() => {
     id,
     profileId,
     status,
+    error,
     createdAt,
     note,
     title,
@@ -54,6 +56,7 @@ const store = vi.hoisted(() => {
     id,
     profileId,
     status,
+    error,
     createdAt,
     note: note ?? null,
     title: title ?? null,
@@ -1316,4 +1319,23 @@ test.each([
   ["eGFR", null],
 ])("the printed name %j names the eGFR equation %j", (rawName, equation) => {
   expect(egfrEquation(rawName)).toBe(equation);
+});
+
+test("report detail and list translate a stored failure only for Hindi reads", async () => {
+  const { body } = await create([pdf]);
+  const report = store.reports.find((row) => row.id === body.id);
+  if (!report) throw new Error("Missing report");
+  report.status = "failed";
+  report.error = "We could not read this report. Try again in a few minutes.";
+  const error = "हम यह रिपोर्ट पढ़ नहीं सके। कुछ मिनट बाद फिर से कोशिश करें।";
+  const path = `/reports/${body.id}`;
+  expect(await (await read(path, "hi")).json()).toMatchObject({ error });
+  const page = await read(`/reports?profileId=${aliceProfile}`, "hi");
+  expect(await page.json()).toMatchObject({ items: [{ error }] });
+  const uploaded = await app.request(`${path}/uploaded`, {
+    method: "POST",
+    headers: { "Accept-Language": "hi" },
+  });
+  expect(await uploaded.json()).toMatchObject({ error });
+  expect(await (await read(path)).json()).toMatchObject({ error: report.error });
 });

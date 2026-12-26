@@ -18,13 +18,7 @@ import {
 import { giveConsents } from "../consents/index.js";
 import { type Cipher, cipherFor } from "../../db/user-keys.js";
 import { ensureSelfProfile } from "../profiles/index.js";
-import {
-  deleteAllByOwner,
-  exportByOwner,
-  findSelfName,
-  listFilesByOwner,
-  updateSelfName,
-} from "./me.repo.js";
+import { deleteAllByOwner, exportByOwner, findSelfName, updateSelfName } from "./me.repo.js";
 
 async function ownerWithQuestions(questions: string[]) {
   const userId = randomUUID();
@@ -50,7 +44,7 @@ test("the data download holds the owner's questions with their answers and no qu
   const alice = await ownerWithQuestions(["What was my HbA1c?", "Should I worry?"]);
   await ownerWithQuestions(["Bob's question?"]);
 
-  const { questions } = await exportByOwner(alice);
+  const { questions } = (await exportByOwner(alice)).data;
 
   expect(questions.map(({ question }) => question).toSorted()).toEqual([
     "Should I worry?",
@@ -72,7 +66,7 @@ test("the data download leaves out cleared questions", async () => {
     .set({ clearedAt: new Date() })
     .where(eq(assistantQuestions.question, "Cleared?"));
 
-  const { questions } = await exportByOwner(alice);
+  const { questions } = (await exportByOwner(alice)).data;
 
   expect(questions.map(({ question }) => question)).toEqual(["Kept?"]);
 });
@@ -113,7 +107,7 @@ test("consent rows go out with the data download, go away with the account, and 
   await giveConsents(owner, ["terms", "health_data"], "Mozilla/5.0 Test");
   await giveConsents(owner, ["assistant_review"]);
 
-  const { consents } = await exportByOwner(owner);
+  const { consents } = (await exportByOwner(owner)).data;
   expect(consents.map(({ kind }) => kind).toSorted()).toEqual([
     "assistant_review",
     "health_data",
@@ -127,7 +121,7 @@ test("consent rows go out with the data download, go away with the account, and 
   expect(await db.select().from(consentRecords).where(eq(consentRecords.userId, owner))).toEqual(
     [],
   );
-  expect((await exportByOwner(owner)).consents).toEqual([]);
+  expect((await exportByOwner(owner)).data.consents).toEqual([]);
   const [row] = await db.select().from(deletionLog).where(eq(deletionLog.userIdHash, userIdHash));
   expect(row?.counts.consents).toBe(3);
 });
@@ -152,7 +146,7 @@ test("the self name is stored encrypted and the data download returns profiles i
     expect(column).toMatch(/^v1:/);
   }
 
-  const { profiles: exported } = await exportByOwner(userId);
+  const { profiles: exported } = (await exportByOwner(userId)).data;
   expect(exported[0]).toMatchObject({
     name: "Asha Rao",
     dateOfBirth: "1984-03-02",
@@ -235,7 +229,7 @@ test("the file list of the data download names each file as uploaded, not as sto
     name: cipher.encrypt("asha-cbc.pdf"),
   });
 
-  expect(await listFilesByOwner(userId)).toEqual([
+  expect((await exportByOwner(userId, true)).files).toEqual([
     { reportId: report!.id, path: `${userId}/${report!.id}/0.pdf`, name: "asha-cbc.pdf" },
   ]);
 });
@@ -613,11 +607,63 @@ async function seedDownload(dateOfBirth: string) {
   };
 }
 
+test("the data download keeps reports, markers and files consistent when a report arrives", async () => {
+  const userId = randomUUID();
+  const cipher = await cipherFor(userId);
+  const { profile, report, marker } = await seedSecondProfile(userId, "first", cipher);
+  const file = (reportId: string) => ({
+    reportId,
+    storagePath: `${userId}/${reportId}/0.pdf`,
+    name: cipher.encrypt(`${reportId}.pdf`),
+    mime: "application/pdf",
+    size: 1,
+  });
+  await db.insert(reportFiles).values(file(report.id));
+
+  const { pending } = await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table report_markers in access exclusive mode`);
+    const pending = Promise.allSettled([exportByOwner(userId, true)]);
+    const deadline = Date.now() + 3000;
+    while (true) {
+      const waiting = await tx.execute(sql`
+        select 1 from pg_locks
+        where relation = 'report_markers'::regclass and mode = 'AccessShareLock'
+          and not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+      if (waiting.length) break;
+      if (Date.now() >= deadline) {
+        throw new Error("Timed out waiting for the export to read report_markers");
+      }
+    }
+
+    const reportId = randomUUID();
+    await tx.insert(reports).values({ id: reportId, profileId: profile.id, sourceKind: "pdf" });
+    await tx.insert(schema.reportMarkers).values({ reportId, rawName: "second" });
+    await tx.insert(reportFiles).values(file(reportId));
+    return { pending };
+  });
+
+  const [result] = await pending;
+  if (result.status === "rejected") throw result.reason;
+  const { data: download, files } = result.value;
+  const reportIds = download.reports.map(({ id }) => id);
+  expect.soft(reportIds).toEqual([report.id]);
+  expect(download.markers).toContainEqual(expect.objectContaining(marker));
+  expect(download.reportFiles).toContainEqual(expect.objectContaining({ reportId: report.id }));
+  for (const row of [...download.markers, ...download.reportFiles]) {
+    expect.soft(reportIds).toContain(row.reportId);
+  }
+  const stored = files.map(({ reportId, name }) => ({ reportId, name }));
+  const exported = download.reportFiles.map(({ reportId, name }) => ({ reportId, name }));
+  expect(stored).toHaveLength(exported.length);
+  expect(stored).toEqual(expect.arrayContaining(exported));
+});
+
 test("the data download holds a row of every kind that the account has", async () => {
   const owner = await seedDownload("1991-01-01");
   await seedDownload("1992-02-02");
 
-  const download = await exportByOwner(owner.userId);
+  const { data: download } = await exportByOwner(owner.userId);
 
   for (const key of exportKeys) {
     expect
@@ -648,7 +694,7 @@ test("the data download never holds data of another account", async () => {
     [a, b],
     [b, a],
   ] as const) {
-    const download = await exportByOwner(owner.userId);
+    const { data: download } = await exportByOwner(owner.userId);
     const json = JSON.stringify(download);
     const forbidden = [crossLinkId, ...other.privateValues, ...owner.secrets, ...other.secrets];
     for (const value of ["v1:", ...forbidden]) {
@@ -670,7 +716,7 @@ test("every table of the schema is exported or left out with a reason", () => {
 
 test("every column is in the data download or left out with a reason", async () => {
   const owner = await seedDownload("1991-01-01");
-  const download = await exportByOwner(owner.userId);
+  const { data: download } = await exportByOwner(owner.userId);
 
   for (const [table, key, columns, excluded] of exportedTables) {
     const exported = columns.split(" ");
