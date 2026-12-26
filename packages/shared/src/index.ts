@@ -150,7 +150,7 @@ export const assistantRefusalKinds = [
   "fallback",
 ] as const;
 export type AssistantRefusalKind = (typeof assistantRefusalKinds)[number];
-const assistantCiteKinds = [
+export const assistantCiteKinds = [
   "value",
   "report",
   "finding",

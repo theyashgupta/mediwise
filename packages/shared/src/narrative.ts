@@ -8,7 +8,7 @@ export const narrativeHeadings = [
 ] as const;
 
 /** The plain-English narrative Claude writes from the engine output, one cited sentence at a time. */
-const narrativeSchema = z.object({
+export const narrativeSchema = z.object({
   sections: z.array(
     z.object({
       heading: z.enum(narrativeHeadings),
