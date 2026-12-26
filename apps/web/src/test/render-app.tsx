@@ -80,7 +80,11 @@ function polyfillBrowser() {
 }
 
 polyfillBrowser();
-queryClient.setDefaultOptions({ queries: { retry: false } });
+const defaults = queryClient.getDefaultOptions();
+queryClient.setDefaultOptions({
+  ...defaults,
+  queries: { ...defaults.queries, retry: false },
+});
 configure({ asyncUtilTimeout: 3000 });
 
 export function problem(status: number, title = "Request failed") {
