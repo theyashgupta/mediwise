@@ -129,7 +129,7 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
 
   const files = report.files.filter((file) => !file.skipReason);
   let batchSize = 1;
-  for (let offset = 0; offset < files.length; ) {
+  for (let offset = 0; offset < files.length;) {
     const batch = files.slice(offset, offset + batchSize);
     offset += batch.length;
     const prepared: PreparedFile[] = [];
