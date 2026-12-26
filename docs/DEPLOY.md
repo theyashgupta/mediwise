@@ -78,7 +78,7 @@ On 2026-12-26 Render did not wake the production API for about 30 minutes. `medi
 
 Fix: deploy the live commit again in Render. On 2026-12-26 the production API answered again after such a deploy: it was live in about 1 minute and `/health` answered 200.
 
-In the dashboard, open the service and select Manual Deploy, then Restart service. This deploys the live commit again, with the same configuration ([Render deploy docs](https://render.com/docs/deploys)). The ticket does not name the method of the 2026-12-26 deploy, so Restart service is not proven for this failure. Do not use Deploy latest commit after a rollback or a failed deploy: it can deploy the bad commit. Do not use Deploy a specific commit: it turns off automatic deploys.
+In the dashboard, open the service and select Manual Deploy, then Restart service. This deploys the live commit again, with the same configuration ([Render deploy docs](https://render.com/docs/deploys)). MEDI-313 does not name the method of the 2026-12-26 deploy, so Restart service is not proven for this failure. Do not use Deploy latest commit after a rollback or a failed deploy: it can deploy the bad commit. Do not use Deploy a specific commit: it turns off automatic deploys.
 
 ### Health check rule
 
@@ -87,7 +87,7 @@ This rule applies to each check by a person or an agent.
 1. Read the deploy state on the Deploys page of the service in Render. A live deploy does not show that the instance is awake.
 2. Send at most 1 outside request, with a long timeout: `curl -i -m 120 https://mediwise-api-ij2v.onrender.com/health`. A retry counts as a request.
 3. If the answer is 429 with `hibernate-rate-limited`, or a page with `cf-mitigated: challenge`, stop the requests and use the fix above.
-4. If the request times out, do not send it again. Read the deploy state and the logs in Render. If the logs show no app start after the request, use the fix above. If they show a start that failed, correct that error first.
+4. If the request times out, do not send it again. Read the logs of the service in Render. If the last start or stop line is `worker stopped`, the API sleeps: use the fix above. In each other case, do not use the fix: find the cause in the logs.
 
 `scripts/smoke.sh` and the Keep-alive workflow do not follow this rule yet. Each sends more than 1 request to the API, and `curl` retries a 429. Do not run them by hand while Render refuses to wake the API.
 
