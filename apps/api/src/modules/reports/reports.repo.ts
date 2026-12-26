@@ -728,7 +728,6 @@ export async function deleteDraftsCreatedBefore(
   );
 }
 
-/** Keep Hindi counts on the latest read even after its job expires. */
 export async function saveTranslation(
   reportId: string,
   translations: ReportTranslations,

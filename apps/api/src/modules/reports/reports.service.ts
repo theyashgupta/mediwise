@@ -663,7 +663,6 @@ async function deleteStaleDrafts(userId: string) {
   if (deletedCount > 0) await drainStorageDeletions();
 }
 
-/** Cache rejected Hindi drafts and count each paid attempt even if the cache write fails. */
 export async function translateReport(userId: string, id: string) {
   const report = await getReport(userId, id);
   if (report.status !== "done") {
