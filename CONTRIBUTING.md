@@ -40,12 +40,16 @@ Copy the env files with `cp`. Do not paste their values into an issue, a commit 
 
 Read `lint-and-test` for static results on every pull request and push to `main`. Static checks run only in CI, so do not run them on your machine.
 
-Drafts run `pnpm check`. Ready pull requests and main pushes run `pnpm check:static`, `e2e_1`
-and `e2e_2`. Only `e2e_1` runs `pnpm coverage`. On ready pull requests, the
+Drafts run `pnpm check` on open, reopen and new commits. Ready pull requests and main pushes
+run `pnpm check:static`, `e2e_1` and `e2e_2`. Only `e2e_1` runs `pnpm coverage`.
+On ready pull requests, the
 [`check` gate](docs/testing.md#in-ci) requires `changes`, `lint-and-test` and both shards to pass.
 It also requires `perf` and Android when `changes` selects them. iOS runs independently for eligible
-mobile or iOS workflow changes, nightly and by hand. The separate `pr-title` check skips drafts
-and edits that leave the title unchanged.
+mobile or iOS workflow changes, nightly and by hand.
+
+The only required check is `check`. Its final step validates the current pull request title
+against Conventional Commits. Changing the title on a ready pull request starts a full run.
+Other edits and all draft edits leave active checks and previous results intact.
 
 | Step      | What it enforces                                                                               |
 | - | - |

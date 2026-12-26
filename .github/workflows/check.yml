@@ -2,20 +2,30 @@ name: check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
   workflow_call:
     outputs:
       deploy:
         value: ${{ jobs.changes.outputs.deploy }}
 
 # A new commit on a pull request cancels the run of the commit before it. Each main commit keeps its run.
+# Ignored edits must leave the current check running.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}${{
+    github.event.action == 'edited' &&
+    (github.event.pull_request.draft || !github.event.changes.title) && '-edit' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static:
-    name: lint-and-test
+    if: >-
+      github.event.action != 'edited' ||
+      (github.event.changes.title && !github.event.pull_request.draft)
+    name: >-
+      ${{ github.event.action == 'edited' &&
+      (github.event.pull_request.draft || !github.event.changes.title) &&
+      'lint-skipped' || 'lint-and-test' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -37,7 +47,9 @@ jobs:
 
   # Use two jobs because rerunning one matrix shard can hide a failure in the other.
   e2e_1:
-    if: ${{ !github.event.pull_request.draft }}
+    if: >-
+      ${{ !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -93,7 +105,9 @@ jobs:
           retention-days: 14
 
   e2e_2:
-    if: ${{ !github.event.pull_request.draft }}
+    if: >-
+      ${{ !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -103,7 +117,9 @@ jobs:
 
   # The perf job runs on a pull request only when the change can move a Lighthouse number.
   changes:
-    if: ${{ !github.event.pull_request.draft }}
+    if: >-
+      ${{ !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title) }}
     runs-on: ubuntu-latest
     outputs:
       web: ${{ steps.diff.outputs.web }}
@@ -206,10 +222,15 @@ jobs:
     secrets: inherit
 
   gate:
-    # GitHub treats skipped jobs as passing, so drafts need a separate name.
-    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}
+    # GitHub treats skipped jobs as passing, so a skipped gate needs another name.
+    name: >-
+      ${{ (github.event.pull_request.draft && 'check-draft') ||
+      (github.event.action == 'edited' && !github.event.changes.title && 'check-skipped') ||
+      'check' }}
     needs: [changes, static, e2e_1, e2e_2, perf, android]
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >-
+      always() && github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title)
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -228,3 +249,20 @@ jobs:
           [[ "$PERF" == success || ( "$PERF" == skipped && "$WEB" == false ) ]] || exit 1
           [[ "$ANDROID" == success || \
             ( "$ANDROID" == skipped && "$BUILD_ANDROID" == false ) ]] || exit 1
+      # This step reads the live title even when only the gate reruns.
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            refactor
+            perf
+            test
+            docs
+            style
+            build
+            ci
+            chore
+            revert

@@ -136,7 +136,7 @@ ${iosPaths}
       "github.event.pull_request.head.repo.full_name == github.repository && " +
       "github.actor != 'dependabot[bot]')",
   );
-  expectCheckPolicy(workflow);
+  expectCheckPolicy(workflow, "");
 }
 
 test("iOS runs for eligible mobile changes, nightly and by request", () => {
@@ -161,7 +161,6 @@ test("iOS runs for eligible mobile changes, nightly and by request", () => {
 const check = readWorkflow("check");
 const deployWeb = readWorkflow("deploy-web");
 const android = readWorkflow("android");
-const title = readWorkflow("pr-title");
 
 function block(workflow, key) {
   const body = workflow.split(`\n  ${key}:\n`)[1].split(/^ {2}\S|^[^\s#]/m)[0];
@@ -208,37 +207,16 @@ test("Android runs by request, on matching main pushes and through the PR workfl
   ]);
 });
 
-function expectTitle(workflow) {
-  expect(block(workflow, "pull_request")).toBe(
-    "    types: [opened, edited, synchronize, reopened, ready_for_review]",
-  );
-  const condition =
-    "!github.event.pull_request.draft && " +
-    "(github.event.action != 'edited' || github.event.changes.title)";
-  const titleJob = block(workflow, "title");
-  expect(findStep(titleJob, "amannn/action-semantic-pull-request")).not.toMatch(/^ *if:/m);
-  expect(workflow).not.toMatch(/^ *(?:- )?(?:continue-on-error|concurrency):/m);
-  const job = titleJob.replace(/\n +/g, " ");
-  expect(job).toContain(`    if: >- \${{ ${condition} }} `);
-  expect(job).toContain(` name: >- \${{ ${condition} && 'pr-title' || 'title-skipped' }} `);
-}
-
-test("body edits and drafts leave the previous title result intact", () => {
-  expectTitle(title);
-  rejectsChanges(title, expectTitle, [
-    [", ready_for_review", ""],
-    [", synchronize", ""],
-    ["  title:", "  pr-title:"],
-    ["changes.title", "changes.body"],
-    ["!github.event.pull_request.draft &&", ""],
-    ["'title-skipped'", "'pr-title'"],
-    ["changes.title) &&", "changes.title) ||"],
-    ["        env:", "        if: false\n$&"],
-    ["        env:", "        continue-on-error: true\n$&"],
-    ["jobs:", "concurrency:\n  group: title\n  cancel-in-progress: true\njobs:"],
-  ]);
-});
-
+const ignoredEdit =
+  "github.event.action == 'edited' && " +
+  "(github.event.pull_request.draft || !github.event.changes.title)";
+const titleGuard = "(github.event.action != 'edited' || github.event.changes.title)";
+const readyJob = `    if: >-
+      \${{ !github.event.pull_request.draft &&
+      ${titleGuard} }}`;
+const staticIf = `    if: >-
+      github.event.action != 'edited' ||
+      (github.event.changes.title && !github.event.pull_request.draft)`;
 const ready = "${{ !github.event.pull_request.draft }}";
 const shardFlag = "--shard=${{ env.SHARD }}/2";
 
@@ -257,7 +235,7 @@ test.each([
 
 function expectShards(workflow) {
   expect(workflow).not.toMatch(/^ {4}strategy:/m);
-  const header = `    if: ${ready}
+  const header = `${readyJob}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -283,7 +261,6 @@ test("two independent e2e jobs share steps and upload separate reports", () => {
     ["steps: *e2e_steps", "steps:\n      - run: pnpm e2e"],
     ["name: Start Supabase", "name: Start Supabase\n        if: env.SHARD == '1'"],
     ["playwright-report-${{ env.SHARD }}", "playwright-report"],
-    [`e2e_1:\n    if: ${ready}`, "e2e_1:"],
   ]);
 });
 
@@ -327,15 +304,16 @@ test.each([
 });
 
 function expectChecks(workflow) {
-  expect(block(workflow, "pull_request")).toBe(
-    "    types: [opened, synchronize, reopened, ready_for_review]",
-  );
   expect(workflow).not.toMatch(/^ {2}check:|^ {4}name: check$/m);
-  const lint = block(workflow, "static");
-  expect(lint).toMatch(/^ {4}name: lint-and-test$/m);
-  expect(lint).not.toMatch(/^ {4}if:/m);
+  const lint = block(workflow, "static").split("\n    runs-on:")[0];
+  expect(lint.replace(/\n +/g, " ")).toBe(
+    staticIf.replace(/\n +/g, " ") +
+      ` name: >- \${{ ${ignoredEdit} && 'lint-skipped' || 'lint-and-test' }}`,
+  );
+  for (const job of ["e2e_1", "e2e_2", "changes"]) {
+    expect(block(workflow, job).startsWith(`${readyJob}\n`)).toBe(true);
+  }
   const changes = block(workflow, "changes");
-  expect(changes.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(changes).toContain("      web: ${{ steps.diff.outputs.web }}");
   expect(changes).toContain("      android: ${{ steps.diff.outputs.android }}");
   expect(changes.replace(/\n +/g, " ")).toContain(
@@ -354,14 +332,22 @@ function expectChecks(workflow) {
     secrets: inherit`);
 }
 
-test("drafts run all unit tests and other runs split them between static and coverage", () => {
+test("only title edits on ready pull requests start checks after an edit", () => {
   expectChecks(check);
+  for (const job of ["e2e_1", "e2e_2", "changes"]) {
+    const header = `${job}:\n${readyJob}`;
+    rejectsChanges(check, expectChecks, [
+      [header, header.replace("!github.event.pull_request.draft &&", "")],
+      [header, header.replace(titleGuard, "true")],
+    ]);
+  }
   rejectsChanges(check, expectChecks, [
-    [", ready_for_review", ""],
-    ["  pull_request:", "  pull_request:\n    paths: [apps/**]"],
+    [staticIf, ""],
+    [staticIf, staticIf.replace(" && !github.event.pull_request.draft", "")],
+    [staticIf, staticIf.replace("github.event.changes.title && ", "")],
+    ["'lint-skipped'", "'lint-and-test'"],
     ["  static:", "  check:\n  static:"],
     ["lint-and-test", "check"],
-    [`changes:\n    if: ${ready}`, "changes:"],
     ["steps.diff.outputs.web", "steps.diff.outputs.android"],
     ["steps.diff.outputs.android", "steps.diff.outputs.web"],
     ["github.event_name == 'pull_request' &&\n", "true &&\n"],
@@ -447,19 +433,23 @@ function checkJobs(workflow) {
   return Array.from(jobs.matchAll(/^ {2}([\w-]+):/gm), (match) => match[1]);
 }
 
-function expectCheckPolicy(workflow) {
+function expectCheckPolicy(workflow, suffix) {
   const concurrency = workflow.split("\nconcurrency:\n")[1].split("\njobs:")[0].trimEnd();
-  expect(concurrency).toBe(
+  expect(concurrency.replace("group: >-\n    ", "group: ").replace(/\n {4}/g, " ")).toBe(
     "  group: ${{ github.workflow }}-" +
-      "${{ github.event_name == 'pull_request' && github.ref || github.sha }}\n" +
+      "${{ github.event_name == 'pull_request' && github.ref || github.sha }}" +
+      `${suffix}\n` +
       "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
   );
   expect(workflow.split("\njobs:\n")[1]).not.toMatch(/^ +(?:- )?continue-on-error:/m);
 }
 
 test("only PR updates cancel previous checks and every job propagates failure", () => {
-  expectCheckPolicy(check);
-  rejectsChanges(check, expectCheckPolicy, [
+  const suffix = `\${{ ${ignoredEdit} && '-edit' || '' }}`;
+  const verify = (workflow) => expectCheckPolicy(workflow, suffix);
+  verify(check);
+  rejectsChanges(check, verify, [
+    ["'-edit'", "''"],
     ["github.event_name == 'pull_request' && github.ref || github.sha", "github.ref"],
     [`- run: pnpm e2e ${shardFlag}`, "$&\n        continue-on-error: true"],
     ["- run: pnpm perf", "- continue-on-error: true\n        run: pnpm perf"],
@@ -467,7 +457,7 @@ test("only PR updates cancel previous checks and every job propagates failure", 
   ]);
   for (const job of checkJobs(check)) {
     const header = `\n  ${job}:\n`;
-    rejectsChanges(check, expectCheckPolicy, [[header, `${header}    continue-on-error: true\n`]]);
+    rejectsChanges(check, verify, [[header, `${header}    continue-on-error: true\n`]]);
   }
 });
 
@@ -475,18 +465,40 @@ function guardJobs(workflow) {
   return checkJobs(workflow).filter((job) => job !== "gate");
 }
 
+const titleSha = "66e72920af32222769c386d81f89656ebcb6d6d5";
+const titleStep = `uses: amannn/action-semantic-pull-request@${titleSha} # v6.1.4
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            refactor
+            perf
+            test
+            docs
+            style
+            build
+            ci
+            chore
+            revert`;
+
 function expectGate(workflow) {
+  expect(workflow).not.toMatch(/^ *permissions:/m);
   const guards = guardJobs(workflow);
   const gate = block(workflow, "gate");
-  expect(gate).toContain(
-    "    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}\n",
-  );
   const needs = gate.match(/^ {4}needs: \[(.+)\]$/m);
   expect(needs?.[1].split(", ").sort()).toEqual([...guards].sort());
-  expect(gate).toContain(
-    "    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n",
-  );
-  expect(gate.match(/^ {6}- .+$/gm)).toEqual(["      - shell: bash"]);
+  expect(gate.split("\n    runs-on:")[0]).toBe(`    name: >-
+      \${{ (github.event.pull_request.draft && 'check-draft') ||
+      (github.event.action == 'edited' && !github.event.changes.title && 'check-skipped') ||
+      'check' }}
+    needs: [${needs[1]}]
+    if: >-
+      always() && github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      ${titleGuard}`);
+  const steps = gate.split(/^ {6}- /m).slice(1);
+  expect(steps).toEqual([expect.stringMatching(/^shell: bash\n/), titleStep]);
   const step = findStep(gate, "shell: bash");
   expect(step).not.toMatch(/^ *if:/m);
   for (const job of guards) {
@@ -500,11 +512,19 @@ test("only ready pull requests report the check gate after all guards finish", (
   expectGate(check);
   rejectsChanges(check, expectGate, [
     ["'check-draft'", "'check'"],
+    ["'check-skipped'", "'check'"],
+    ["  gate:", "  gate:\n    permissions: read-all"],
+    [`      - ${titleStep}`, ""],
+    [titleStep, `${titleStep}\n        if: false`],
+    [titleStep, `${titleStep}\n        continue-on-error: true`],
+    [titleStep, titleStep.replace("            feat\n", "")],
+    [titleStep, `${titleStep}\n            extra`],
     ["perf, android]", "perf]"],
     ["e2e_1, e2e_2,", "e2e_1,"],
     ["  gate:", "  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 0\n  gate:"],
     ["always() && ", ""],
     ["'pull_request' && !github.event.pull_request.draft", "'pull_request'"],
+    [`${titleGuard}\n    runs-on:`, "true\n    runs-on:"],
     ["needs.static.result", "needs.changes.result"],
     ["WEB: ${{ needs.changes.outputs.web", "WEB: ${{ needs.changes.outputs.android"],
     ["BUILD_ANDROID:", "BUILD:"],
@@ -610,7 +630,7 @@ function triggers(workflow) {
 
 function expectCheckCall(workflow) {
   expect(triggers(workflow)).toBe(`  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
   workflow_call:
     outputs:
       deploy:
@@ -628,6 +648,9 @@ function expectCheckCall(workflow) {
 test("check runs only for pull requests and callers and returns the push decision", () => {
   expectCheckCall(check);
   rejectsChanges(check, expectCheckCall, [
+    [", edited", ""],
+    [", synchronize", ""],
+    [", ready_for_review", ""],
     ["  pull_request:", "  push:\n  pull_request:"],
     ["  pull_request:", "  pull_request:\n    paths-ignore: [docs/**]"],
     ["jobs.changes.outputs.deploy", "jobs.changes.outputs.web"],
@@ -636,7 +659,7 @@ test("check runs only for pull requests and callers and returns the push decisio
     ["github.event.before", "github.sha"],
     ["if: github.event_name == 'push'", "if: false"],
     ["  static:", "  coverage:\n  static:"],
-    ["name: lint-and-test", "name: coverage"],
+    ["  static:", "  static:\n    name: coverage"],
   ]);
 });
 

@@ -185,10 +185,15 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 
 ### In CI
 
-`check.yml` runs when a pull request opens, reopens, gets a new commit or becomes ready for review.
+`check.yml` runs when a pull request opens, reopens, gets a new commit, becomes ready for review
+or changes its title.
 
-- On a draft, only `lint-and-test` runs in this workflow. It runs `pnpm check` and `pnpm size`.
-  The skipped gate has the name `check-draft`, so it cannot satisfy the required `check`.
+- A title change on a ready pull request starts a full run. Other edits and all draft edits
+  run no jobs. They use a separate concurrency group so they leave active checks running.
+  The skipped jobs use `lint-skipped` and either `check-draft` or `check-skipped`.
+  These names preserve the previous results for `lint-and-test` and `check`.
+- When a draft opens, reopens or gets a new commit, only `lint-and-test` runs.
+  It runs `pnpm check` and `pnpm size`. The skipped gate uses `check-draft`.
 - On ready pull requests, main pushes and deploy calls, `lint-and-test` runs `pnpm check:static`
   and `pnpm size`. The static checks include the mobile and config tests.
 - `e2e_1` and `e2e_2` split the Playwright tests. Each starts its own Supabase, installs Chromium
@@ -206,15 +211,14 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 - On ready pull requests, the `check` gate requires `changes`, `lint-and-test`, `e2e_1` and `e2e_2`
   to pass. It checks each shard separately, even after a rerun. Only `perf` and Android may skip,
   and only when `changes` excludes that job.
+  The gate then checks the current title against Conventional Commits, even on a gate-only rerun.
+  Only `check` is required for merge.
 - On every push to `main`, including in forks, `deploy-web.yml` calls `check.yml` once.
   Deployment requires a successful `check` result and a run that has not been cancelled.
   Static checks, coverage, e2e and perf must pass. Deploy jobs use `queue: max` to preserve
   pending builds and run one at a time. On `main`, newer [web changes](DEPLOY.md#deploy-the-web)
   cause a notice and skip the upload. A newer docs-only commit permits the upload.
   Manual rollbacks from tags or other branches skip the comparison with `main` and log a notice.
-- The independent `pr-title` check runs when a pull request becomes ready for review.
-  It also runs when a ready pull request opens, reopens, gets a new commit or changes title.
-  Drafts and edits to other fields use `title-skipped` to preserve the previous result.
 
 ## Bundle size
 

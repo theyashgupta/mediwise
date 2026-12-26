@@ -38,7 +38,7 @@ Result of each MEDI-48 check before the repository goes public. Checked on 2026-
 - [x] `.github/ISSUE_TEMPLATE`: bug form, feature form, security contact link.
 - [x] `.github/PULL_REQUEST_TEMPLATE.md`.
 - [x] `.github/dependabot.yml`: npm and GitHub Actions, weekly, 7-day cooldown on npm.
-- [x] `.github/workflows/pr-title.yml`: conventional pull request titles.
+- [x] The `check` gate in `.github/workflows/check.yml` validates pull request titles.
 
 ## 5. Commit rules
 
@@ -63,7 +63,7 @@ Result of each MEDI-48 check before the repository goes public. Checked on 2026-
 
 - [ ] Decide on the history (see section 1) and apply it.
 - [ ] Turn on private vulnerability reporting (Settings, Code security).
-- [ ] Add a branch rule on `main` that requires signed commits and the `check` and `pr-title` checks.
+- [ ] Add a branch rule on `main` that requires signed commits and only one status check, `check`.
 - [ ] Turn on Dependabot alerts.
 - [ ] Rotate any key that was ever shared outside the env files.
 
