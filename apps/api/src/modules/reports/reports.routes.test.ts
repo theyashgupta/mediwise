@@ -909,7 +909,10 @@ test("a done report groups markers by catalog category with catalog copy, ranks 
     ],
     derived: [{ markerKey: "tc_hdl_ratio", name: "Total cholesterol to HDL ratio" }],
     unmapped: [{ rawName: "HBsAg", valueText: "Non Reactive" }],
-    followUps: [{ kind: "retest", next: "Book" }, { kind: "measure" }],
+    followUps: [
+      { kind: "retest", next: "Book a retest in 8 to 12 weeks. Take both reports to your doctor." },
+      { kind: "measure" },
+    ],
     unmeasured: [{ markerKey: "lipoprotein_a" }],
   });
 });

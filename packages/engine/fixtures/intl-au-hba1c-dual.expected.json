@@ -404,7 +404,7 @@
       "markerKey": "hba1c",
       "title": "Retest HbA1c in 8 to 12 weeks",
       "why": "Your HbA1c is well outside your calibrated range. By ADA criteria, 5.7% to 6.4% is prediabetes and 6.5% or above is diabetes. It does not need fasting, which makes it the most practical long-term sugar measure.",
-      "next": "Diet, activity, weight and sleep move it over months. Iron deficiency anaemia can make the value falsely high. Recent blood loss or some hemoglobin variants can make it falsely low. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 1
     },
     {
@@ -412,7 +412,7 @@
       "markerKey": "insulin_fasting",
       "title": "Measure Fasting insulin",
       "why": "Fasting insulin is not on this report. High fasting insulin with normal sugar is an early sign of insulin resistance, often years before prediabetes. Combined with glucose it gives HOMA-IR.",
-      "next": "Ask for Fasting insulin at your next blood test. Insulin is the hormone that moves sugar from blood into cells. Fasting insulin shows how hard the pancreas works to hold fasting sugar in range.",
+      "next": "Ask for Fasting insulin at your next blood test.",
       "rank": 2
     },
     {
@@ -420,7 +420,7 @@
       "markerKey": "apolipoprotein_b",
       "title": "Measure Apolipoprotein B",
       "why": "Apolipoprotein B is not on this report. ApoB predicts heart risk at least as well as LDL and better when triglycerides are high. ESC/EAS sets under 100 mg/dL for moderate risk, and AHA/ACC treats 130 or above as a risk enhancer.",
-      "next": "Ask for Apolipoprotein B at your next blood test. Every LDL, VLDL and Lp(a) particle carries exactly one ApoB protein. Measuring ApoB counts the harmful particles directly.",
+      "next": "Ask for Apolipoprotein B at your next blood test.",
       "rank": 3
     },
     {
@@ -428,7 +428,7 @@
       "markerKey": "lipoprotein_a",
       "title": "Measure Lipoprotein(a)",
       "why": "Lipoprotein(a) is not on this report. A high level raises the risk of heart attack, stroke and aortic valve narrowing, even when LDL is good. The EAS calls under 30 mg/dL low and over 50 high.",
-      "next": "Ask for Lipoprotein(a) at your next blood test. Lp(a) is an LDL-like particle with an extra protein attached. Your genes mostly set its level, and it stays about the same for life.",
+      "next": "Ask for Lipoprotein(a) at your next blood test.",
       "rank": 4
     },
     {
@@ -436,7 +436,7 @@
       "markerKey": "hs_crp",
       "title": "Measure High-sensitivity CRP",
       "why": "High-sensitivity CRP is not on this report. The AHA and CDC class under 1 mg/L as low heart risk. They class 1 to 3 as average and above 3 as high. A value above 10 usually reflects a passing infection, so you should repeat the test when you are well.",
-      "next": "Ask for High-sensitivity CRP at your next blood test. hs-CRP measures the same protein as CRP but detects much lower levels. That makes it useful for spotting quiet, long-term inflammation.",
+      "next": "Ask for High-sensitivity CRP at your next blood test.",
       "rank": 5
     },
     {
@@ -444,7 +444,7 @@
       "markerKey": "alt",
       "title": "Measure ALT (SGPT)",
       "why": "ALT (SGPT) is not on this report. ALT is the most liver-specific routine enzyme, and a raised value is often the first sign of fatty liver. The ACG sets the healthy upper limit at 33 U/L for men and 25 for women. This is lower than many lab ranges.",
-      "next": "Ask for ALT (SGPT) at your next blood test. ALT is an enzyme made mostly in liver cells. When those cells are inflamed or damaged, ALT leaks into blood.",
+      "next": "Ask for ALT (SGPT) at your next blood test.",
       "rank": 6
     },
     {
@@ -452,7 +452,7 @@
       "markerKey": "tsh",
       "title": "Measure Thyroid stimulating hormone",
       "why": "Thyroid stimulating hormone is not on this report. TSH is the most sensitive screen for an underactive or overactive thyroid. The ATA and AACE use 0.45 to 4.12 as the reference range from a large US survey. A TSH above 10 usually prompts treatment.",
-      "next": "Ask for Thyroid stimulating hormone at your next blood test. The pituitary gland makes TSH to tell the thyroid how much hormone to release. When thyroid output drops, TSH rises, and when output is high, TSH falls.",
+      "next": "Ask for Thyroid stimulating hormone at your next blood test.",
       "rank": 7
     },
     {
@@ -460,7 +460,7 @@
       "markerKey": "vitamin_d",
       "title": "Measure Vitamin D (25-OH)",
       "why": "Vitamin D (25-OH) is not on this report. The Endocrine Society's 2011 guideline calls under 20 ng/mL deficient and 30 or above sufficient. Its 2024 update stopped advising routine testing in healthy adults, but very low levels still harm bone and muscle.",
-      "next": "Ask for Vitamin D (25-OH) at your next blood test. This test measures 25-hydroxy vitamin D, the storage form made in the liver from sunlight and food. It reflects supply over the past few weeks.",
+      "next": "Ask for Vitamin D (25-OH) at your next blood test.",
       "rank": 8
     },
     {
@@ -468,7 +468,7 @@
       "markerKey": "vitamin_b12",
       "title": "Measure Vitamin B12",
       "why": "Vitamin B12 is not on this report. Low B12 causes tiredness, tingling, memory problems and large-cell anaemia, and nerve damage can become permanent. The BSH treats under 200 pg/mL as likely deficient and 200 to 300 as a grey zone.",
-      "next": "Ask for Vitamin B12 at your next blood test. The body needs vitamin B12 to make red blood cells and to keep nerves healthy. It comes almost only from animal foods such as milk, yogurt (curd), eggs, fish and meat.",
+      "next": "Ask for Vitamin B12 at your next blood test.",
       "rank": 9
     }
   ],

@@ -1804,7 +1804,7 @@
       "markerKey": "vitamin_b12",
       "title": "Ask your doctor about a supplement for low Vitamin B12",
       "why": "Your Vitamin B12 is below your calibrated range. Low B12 causes tiredness, tingling, memory problems and large-cell anaemia, and nerve damage can become permanent. The BSH treats under 200 pg/mL as likely deficient and 200 to 300 as a grey zone.",
-      "next": "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks. Vegetarian and vegan diets, metformin, long-term acid-reducing pills and age lower it. Supplements, injections and more dairy, eggs or fish raise it.",
+      "next": "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks.",
       "rank": 1
     },
     {
@@ -1812,7 +1812,7 @@
       "markerKey": "vitamin_d",
       "title": "Ask your doctor about a supplement for low Vitamin D (25-OH)",
       "why": "Your Vitamin D (25-OH) is below your calibrated range. The Endocrine Society's 2011 guideline calls under 20 ng/mL deficient and 30 or above sufficient. Its 2024 update stopped advising routine testing in healthy adults, but very low levels still harm bone and muscle.",
-      "next": "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks. Midday sun on bare skin, supplements and fortified foods raise it. Little time outdoors, darker skin, covering clothing, obesity and some medicines lower it.",
+      "next": "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks.",
       "rank": 2
     },
     {
@@ -1820,7 +1820,7 @@
       "markerKey": "ferritin",
       "title": "Ask your doctor about a supplement for low Ferritin",
       "why": "Your Ferritin is below your calibrated range. Low ferritin is the earliest sign of iron deficiency, often before hemoglobin falls. The WHO calls under 15 ng/mL deficient in healthy adults. The AGA uses under 45 to diagnose iron deficiency in anaemia.",
-      "next": "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks. Heavy periods, blood donation, pregnancy and a low-iron diet lower it. Inflammation, infection, fatty liver and alcohol raise it, which can hide low iron.",
+      "next": "Ask your doctor whether a supplement suits you and what dose to take. Retest in 8 to 12 weeks.",
       "rank": 3
     },
     {
@@ -1828,7 +1828,7 @@
       "markerKey": "ldl_cholesterol",
       "title": "Retest LDL cholesterol in 8 to 12 weeks",
       "why": "Your LDL cholesterol is well outside your calibrated range. LDL is the best-proven cause of heart attack and stroke, and lower is better for arteries. ATP III calls under 100 mg/dL optimal and 160 or above high.",
-      "next": "Genetics, saturated and trans fats and weight gain raise it. Soluble fibre, fewer saturated fats, exercise and medicines such as statins lower it. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 4
     },
     {
@@ -1836,7 +1836,7 @@
       "markerKey": "triglycerides",
       "title": "Retest Triglycerides in 8 to 12 weeks",
       "why": "Your Triglycerides is well outside your calibrated range. Under 150 mg/dL is normal and 200 or above is high, by ATP III. High triglycerides with low HDL is a typical pattern of insulin resistance and raises heart risk.",
-      "next": "Sugar, refined carbohydrates, alcohol and weight gain raise them sharply. Exercise, weight loss, less sugar and alcohol, and omega-3 rich fish lower them. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 5
     },
     {
@@ -1844,7 +1844,7 @@
       "markerKey": "vldl_cholesterol",
       "title": "Retest VLDL cholesterol in 8 to 12 weeks",
       "why": "Your VLDL cholesterol is well outside your calibrated range. Labs calculate it from triglycerides, so it rises and falls with them. It also counts toward non-HDL cholesterol, which tracks heart risk.",
-      "next": "Whatever moves triglycerides moves it. Sugar, alcohol and weight gain raise it, and exercise and weight loss lower it. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 6
     },
     {
@@ -1852,7 +1852,7 @@
       "markerKey": "homocysteine",
       "title": "Retest Homocysteine in 8 to 12 weeks",
       "why": "Your Homocysteine is well outside your calibrated range. A high level is linked with higher risk of stroke and heart disease, and often signals low B12 or folate. Refsum and colleagues set the upper reference limit at 15 µmol/L for adults, or 12 where diets are folate-rich.",
-      "next": "Low B12 or folate, kidney disease, smoking, heavy coffee and some medicines raise it. Correcting B12 and folate usually lowers it within weeks. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 7
     },
     {
@@ -1860,7 +1860,7 @@
       "markerKey": "hdl_cholesterol",
       "title": "Retest HDL cholesterol in 8 to 12 weeks",
       "why": "Your HDL cholesterol is well outside your calibrated range. Low HDL is under 40 mg/dL in men and under 50 in women. It is linked with higher heart risk and insulin resistance. Raising HDL with drugs did not cut heart attacks, so HDL is a signal rather than a target.",
-      "next": "Exercise, weight loss and quitting smoking raise it. Refined carbohydrates, inactivity, belly fat and smoking lower it. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 8
     },
     {
@@ -1868,7 +1868,7 @@
       "markerKey": "vitamin_b12",
       "title": "Retest Vitamin B12 in 8 to 12 weeks",
       "why": "Your Vitamin B12 is well outside your calibrated range. Low B12 causes tiredness, tingling, memory problems and large-cell anaemia, and nerve damage can become permanent. The BSH treats under 200 pg/mL as likely deficient and 200 to 300 as a grey zone.",
-      "next": "Vegetarian and vegan diets, metformin, long-term acid-reducing pills and age lower it. Supplements, injections and more dairy, eggs or fish raise it. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 9
     },
     {
@@ -1876,7 +1876,7 @@
       "markerKey": "vitamin_d",
       "title": "Retest Vitamin D (25-OH) in 8 to 12 weeks",
       "why": "Your Vitamin D (25-OH) is well outside your calibrated range. The Endocrine Society's 2011 guideline calls under 20 ng/mL deficient and 30 or above sufficient. Its 2024 update stopped advising routine testing in healthy adults, but very low levels still harm bone and muscle.",
-      "next": "Midday sun on bare skin, supplements and fortified foods raise it. Little time outdoors, darker skin, covering clothing, obesity and some medicines lower it. Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
+      "next": "Book a retest in 8 to 12 weeks. Take both reports to your doctor.",
       "rank": 10
     },
     {
@@ -1892,7 +1892,7 @@
       "markerKey": "apolipoprotein_b",
       "title": "Measure Apolipoprotein B",
       "why": "Apolipoprotein B is not on this report. ApoB predicts heart risk at least as well as LDL and better when triglycerides are high. ESC/EAS sets under 100 mg/dL for moderate risk, and AHA/ACC treats 130 or above as a risk enhancer.",
-      "next": "Ask for Apolipoprotein B at your next blood test. Every LDL, VLDL and Lp(a) particle carries exactly one ApoB protein. Measuring ApoB counts the harmful particles directly.",
+      "next": "Ask for Apolipoprotein B at your next blood test.",
       "rank": 12
     },
     {
@@ -1900,7 +1900,7 @@
       "markerKey": "lipoprotein_a",
       "title": "Measure Lipoprotein(a)",
       "why": "Lipoprotein(a) is not on this report. A high level raises the risk of heart attack, stroke and aortic valve narrowing, even when LDL is good. The EAS calls under 30 mg/dL low and over 50 high.",
-      "next": "Ask for Lipoprotein(a) at your next blood test. Lp(a) is an LDL-like particle with an extra protein attached. Your genes mostly set its level, and it stays about the same for life.",
+      "next": "Ask for Lipoprotein(a) at your next blood test.",
       "rank": 13
     }
   ],
