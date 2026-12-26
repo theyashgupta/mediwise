@@ -1,14 +1,16 @@
-import { MutationCache, QueryClient } from "@tanstack/react-query";
+import { MutationCache, type MutationMeta, QueryClient } from "@tanstack/react-query";
 
-function markQueriesStale() {
+function markQueriesStale(meta: MutationMeta | undefined) {
   void queryClient.invalidateQueries({ refetchType: "none" });
-  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  if (meta?.skipDashboardRefetch !== true) {
+    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  }
 }
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000 } },
   mutationCache: new MutationCache({
-    onSuccess: markQueriesStale,
-    onError: markQueriesStale,
+    onSuccess: (_data, _variables, _result, mutation) => markQueriesStale(mutation.meta),
+    onError: (_error, _variables, _result, mutation) => markQueriesStale(mutation.meta),
   }),
 });

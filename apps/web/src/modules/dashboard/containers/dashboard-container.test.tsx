@@ -181,6 +181,31 @@ test("Home refetches on focus only after 30 seconds", async () => {
   expect([insideWindow, dashboardCount(requests)]).toEqual([1, 2]);
 });
 
+test("signing out from Home sends no further dashboard or family requests", async () => {
+  const requests = fakeNetwork({
+    "GET /me": () => me,
+    "GET /profiles": () => [selfProfile],
+    "GET /dashboard": () => dashboard,
+    "GET /dashboard/family": () => [],
+    "POST /auth/v1/logout": () => new Response(null, { status: 204 }),
+  });
+  const homeRequests = () =>
+    requests
+      .map(({ path }) => path.split("?")[0])
+      .filter((path) => path === "/dashboard" || path === "/dashboard/family")
+      .sort();
+  await renderApp("/");
+  await screen.findByTestId("latest-report-link");
+  await userEvent.click(await screen.findByTestId("profile-menu"));
+  const signOut = await screen.findByTestId("sign-out");
+  expect(homeRequests()).toEqual(["/dashboard", "/dashboard/family"]);
+
+  await userEvent.click(signOut);
+  await screen.findByTestId("auth-password");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(homeRequests()).toEqual(["/dashboard", "/dashboard/family"]);
+});
+
 async function advance(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -319,6 +344,17 @@ describe("returning Home within 30 seconds", () => {
     expect(dashboardCount(requests)).toBe(1);
     return { report, requests };
   }
+
+  test("retrying a failed report on Home reloads the dashboard exactly once", async () => {
+    const { requests } = await renderHome("failed", "detail");
+    const retry = await screen.findByRole("button", { name: messages.en.report.readAgain });
+    expect(dashboardCount(requests)).toBe(1);
+
+    await userEvent.click(retry);
+    await screen.findByText(messages.en.dashboard.processing.titleOne);
+    await advance(100);
+    expect(dashboardCount(requests)).toBe(2);
+  });
 
   test("a retry on the report page makes Home show the new read immediately", async () => {
     const { requests } = await openReport("failed");

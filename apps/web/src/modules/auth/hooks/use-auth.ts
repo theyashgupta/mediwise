@@ -163,6 +163,7 @@ export function useUpdatePassword() {
 export function useSignOut() {
   return useMutation({
     networkMode: "always",
+    meta: { skipDashboardRefetch: true },
     mutationFn: () => supabase.auth.signOutThisDevice(),
   });
 }
