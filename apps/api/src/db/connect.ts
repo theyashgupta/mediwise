@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import postgres from "postgres";
 
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
@@ -30,15 +31,14 @@ export function connect(url: string, options?: Parameters<typeof postgres>[1]) {
   return postgres(url, { ...options, ssl: "require" });
 }
 
-function pgUsesTls(url: string, pgSslMode?: string) {
-  const params = new Map(new URL(url, "postgres://base").searchParams);
-  const mode = params.get("sslmode");
-  if (mode) return mode !== "disable";
-  if (params.get("sslrootcert") || params.get("sslcert") || params.get("sslkey")) return true;
+function migrateSsl(url: string, pgSslMode?: string): "require" | "verify-full" | { ca: string } {
+  const params = new Map(new URLSearchParams(url.split("?")[1]));
+  const rootCert = params.get("sslrootcert");
+  if (rootCert && rootCert !== "system") return { ca: readFileSync(rootCert, "utf8") };
 
-  const ssl = params.get("ssl");
-  if (ssl !== undefined) return ssl === "true" || ssl === "1" || ssl === "no-verify";
-  return ["prefer", "require", "verify-ca", "verify-full", "no-verify"].includes(pgSslMode ?? "");
+  const mode = params.get("sslmode") || params.get("ssl") || rootCert || pgSslMode || "";
+  const unverified = ["", "disable", "false", "0", "no-verify"].includes(mode);
+  return unverified && params.get("sslnegotiation") !== "direct" ? "require" : "verify-full";
 }
 
 export function drizzleCredentials(url: string, pgSslMode?: string) {
@@ -46,7 +46,6 @@ export function drizzleCredentials(url: string, pgSslMode?: string) {
 
   const { host, port, user, pass, database, connection } = postgres(url).options;
   if (isLocal(host) && !("host" in connection)) return { url };
-  if (pgUsesTls(url, pgSslMode)) return { url };
 
   return {
     host: host[0]!,
@@ -54,6 +53,6 @@ export function drizzleCredentials(url: string, pgSslMode?: string) {
     user,
     password: typeof pass === "string" ? pass : undefined,
     database,
-    ssl: "require",
+    ssl: migrateSsl(url, pgSslMode),
   } as const;
 }

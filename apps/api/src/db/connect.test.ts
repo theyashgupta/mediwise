@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { connect, drizzleCredentials } from "./connect.js";
 
@@ -102,44 +103,46 @@ test("Drizzle uses decoded credentials and requires TLS for a remote database", 
 });
 
 test.each([
-  "?sslmode=allow",
-  "?sslmode=prefer",
-  "?sslmode=require",
-  "?sslmode=verify-ca",
-  "?sslmode=verify-full",
-  "?sslmode=no-verify",
-  "?ssl=true",
-  "?ssl=1",
-  "?ssl=no-verify",
-  `?sslrootcert=${file}`,
-  `?sslcert=${file}`,
-  `?sslkey=${file}`,
-  "?%73slmode=require",
-  "?sslmode=disable&sslmode=require",
-  `?sslmode=&sslrootcert=${file}&ssl=false`,
-])("Drizzle keeps the remote URL when pg enables TLS for %s", (query) => {
-  const url = remote + query;
-  expect(drizzleCredentials(url)).toStrictEqual({ url });
-});
-
-test.each(["prefer", "require", "verify-ca", "verify-full", "no-verify"])(
-  "Drizzle keeps the remote URL when PGSSLMODE is %s",
-  (mode) => {
-    expect(drizzleCredentials(remote, mode)).toStrictEqual({ url: remote });
-  },
-);
-
-test.each([
-  ["", undefined],
-  ["?sslmode=disable", undefined],
-  ["?ssl=false", undefined],
-  [`?sslrootcert=${file}&sslmode=disable`, undefined],
-  ["?sslmode=require&sslmode=disable", undefined],
-  ["", "disable"],
-  ["?ssl=false", "require"],
-  ["?ssl=", "require"],
-])("Drizzle requires TLS by host for query '%s' and PGSSLMODE %s", (query, mode) => {
+  ["", undefined, "require"],
+  ["?sslmode=disable", undefined, "require"],
+  ["?ssl=false", undefined, "require"],
+  ["?ssl=0", undefined, "require"],
+  ["?sslmode=no-verify", undefined, "require"],
+  ["?sslmode=require&sslmode=disable", undefined, "require"],
+  ["", "disable", "require"],
+  ["?ssl=false", "require", "require"],
+  ["?sslmode=disable&ssl%6Dode=require&application_name=my app", undefined, undefined],
+  ["?sslmode=allow", undefined, "verify-full"],
+  ["?sslmode=prefer", undefined, "verify-full"],
+  ["?sslmode=require", undefined, "verify-full"],
+  ["?sslmode=verify-ca", undefined, "verify-full"],
+  ["?sslmode=verify-full", undefined, "verify-full"],
+  ["?ssl=true", undefined, "verify-full"],
+  ["?ssl=1", undefined, "verify-full"],
+  ["?ssl=verify-full", undefined, "verify-full"],
+  ["?%73slmode=require", undefined, "verify-full"],
+  ["?sslnegotiation=direct", undefined, "verify-full"],
+  ["?sslrootcert=system", undefined, "verify-full"],
+  ["", "prefer", "verify-full"],
+  ["", "require", "verify-full"],
+  ["", "verify-ca", "verify-full"],
+  ["", "verify-full", "verify-full"],
+])("Drizzle enforces TLS for query '%s' and PGSSLMODE %s", (query, mode, expected) => {
   const credentials = drizzleCredentials(remote + query, mode);
   expect(credentials).not.toHaveProperty("url");
-  expect(credentials).toMatchObject({ host: "db.example.com", ssl: "require" });
+  if (expected === undefined) {
+    expect(["require", "verify-full"]).toContain(credentials.ssl);
+    return;
+  }
+  expect(credentials).toMatchObject({ host: "db.example.com", ssl: expected });
+});
+
+test.each(["", "&sslmode=require"])("Drizzle uses the root certificate with '%s'", (suffix) => {
+  const credentials = drizzleCredentials(`${remote}?sslrootcert=${file}${suffix}`);
+  expect(credentials.ssl).toStrictEqual({ ca: readFileSync(import.meta.filename, "utf8") });
+});
+
+test("Drizzle uses the first host in a multi-host URL with ports", () => {
+  const url = "postgres://a:b@h1.example.com:5432,h2.example.com:5432/t";
+  expect(drizzleCredentials(url).host).toBe("h1.example.com");
 });
