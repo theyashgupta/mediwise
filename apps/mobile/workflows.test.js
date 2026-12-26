@@ -223,7 +223,7 @@ test.each([
   const expected = condition ? `if: ${condition}\n        ${run}` : run;
   function verify(workflow) {
     const steps = block(workflow, job)
-      .split(/^      - /m)
+      .split(/^ {6}- /m)
       .slice(1);
     expect(steps.map((step) => step.trimEnd())).toContain(expected);
   }
@@ -244,10 +244,10 @@ function expectChecks(workflow) {
   expect(block(workflow, "pull_request")).toBe(
     "    types: [opened, synchronize, reopened, ready_for_review]",
   );
-  expect(workflow).not.toMatch(/^  check:|^    name: check$/m);
+  expect(workflow).not.toMatch(/^ {2}check:|^ {4}name: check$/m);
   const lint = block(workflow, "static");
-  expect(lint).toMatch(/^    name: lint-and-test$/m);
-  expect(lint).not.toMatch(/^    if:/m);
+  expect(lint).toMatch(/^ {4}name: lint-and-test$/m);
+  expect(lint).not.toMatch(/^ {4}if:/m);
   const e2e = block(workflow, "e2e");
   expect(e2e.startsWith(`    if: ${ready}\n`)).toBe(true);
   const changes = block(workflow, "changes");
@@ -361,7 +361,7 @@ test("the diff selects web and eligible Android builds independently", { timeout
 
 function checkJobs(workflow) {
   const jobs = workflow.split("\njobs:\n")[1];
-  return Array.from(jobs.matchAll(/^  ([\w-]+):/gm), (match) => match[1]);
+  return Array.from(jobs.matchAll(/^ {2}([\w-]+):/gm), (match) => match[1]);
 }
 
 function expectCheckPolicy(workflow) {
@@ -398,12 +398,12 @@ function expectGate(workflow) {
   expect(gate).toContain(
     "    name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}\n",
   );
-  const needs = gate.match(/^    needs: \[(.+)\]$/m);
+  const needs = gate.match(/^ {4}needs: \[(.+)\]$/m);
   expect(needs?.[1].split(", ").sort()).toEqual([...guards].sort());
   expect(gate).toContain(
     "    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft\n",
   );
-  expect(gate.match(/^      - .+$/gm)).toEqual(["      - shell: bash"]);
+  expect(gate.match(/^ {6}- .+$/gm)).toEqual(["      - shell: bash"]);
   const step = findStep(gate, "shell: bash");
   for (const job of guards) {
     expect(step).toContain(`          ${job.toUpperCase()}: \${{ needs.${job}.result }}\n`);
@@ -529,10 +529,10 @@ function expectCheckCall(workflow) {
     outputs:
       deploy:
         value: \${{ jobs.changes.outputs.deploy }}`);
-  expect(workflow).not.toMatch(/^  coverage:|^    name: coverage$/m);
+  expect(workflow).not.toMatch(/^ {2}coverage:|^ {4}name: coverage$/m);
   const changes = block(workflow, "changes");
   expect(changes.split("\n")).toContain("      deploy: ${{ steps.deploy.outputs.deploy }}");
-  expect(findStep(changes, "actions/checkout")).toMatch(/^          fetch-depth: 0$/m);
+  expect(findStep(changes, "actions/checkout")).toMatch(/^ {10}fetch-depth: 0$/m);
   expect(findStep(changes, "id: deploy")).toContain(
     "id: deploy\n        if: github.event_name == 'push'\n        env:\n" +
       "          BEFORE: ${{ github.event.before }}\n",
@@ -560,7 +560,7 @@ function expectDeployWorkflow(workflow) {
   repository_dispatch:
     types: [cms-published]
   workflow_dispatch:`);
-  expect(workflow).not.toMatch(/^concurrency:|^  coverage:|^    name: coverage$/m);
+  expect(workflow).not.toMatch(/^concurrency:|^ {2}coverage:|^ {4}name: coverage$/m);
   expect(block(workflow, "check")).toBe("    uses: ./.github/workflows/check.yml");
   const deploy = block(workflow, "deploy");
   expect(deploy.split("    runs-on:")[0].trimEnd()).toBe(`    needs: check
@@ -572,10 +572,10 @@ function expectDeployWorkflow(workflow) {
       group: deploy-mediwise
       cancel-in-progress: false
       queue: max`);
-  expect(findStep(deploy, "actions/checkout")).toMatch(/^          fetch-depth: 0$/m);
-  const steps = deploy.split(/^      - /m);
+  expect(findStep(deploy, "actions/checkout")).toMatch(/^ {10}fetch-depth: 0$/m);
+  const steps = deploy.split(/^ {6}- /m);
   const guard = findStep(deploy, "id: current");
-  expect(guard).toMatch(/^id: current\n        run: \|\n/);
+  expect(guard).toMatch(/^id: current\n {8}run: \|\n/);
   expect(steps.indexOf(guard)).toBeGreaterThan(steps.indexOf(findStep(deploy, "name: Build")));
   const upload = findStep(deploy, "cloudflare/wrangler-action");
   expect(steps[steps.indexOf(guard) + 1]).toBe(upload);
@@ -625,7 +625,7 @@ function guardStep(workflow) {
 
 test("the push decision and the last check before upload use identical paths", () => {
   function paths(step) {
-    const match = step.match(/^          paths=\((.+)\)$/m);
+    const match = step.match(/^ {10}paths=\((.+)\)$/m);
     expect(match).toBeTruthy();
     expect(step).toContain('-- "${paths[@]}"');
     return match[1].split(" ");
