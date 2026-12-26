@@ -105,14 +105,17 @@ test("the Claude client rejects without retrying when the response body fails", 
   expectBilling(await call.catch((error: unknown) => error), true);
 });
 
-test("the Claude client retries a connect timeout and returns the message", async () => {
-  const { fetch, create } = await setup();
-  const cause = Object.assign(new Error("Connect Timeout Error"), {
+function connectTimeout() {
+  return Object.assign(new Error("Connect Timeout Error"), {
     name: "ConnectTimeoutError",
     code: "UND_ERR_CONNECT_TIMEOUT",
   });
+}
+
+test("the Claude client retries a connect timeout and returns the message", async () => {
+  const { fetch, create } = await setup();
   fetch
-    .mockRejectedValueOnce(new TypeError("fetch failed", { cause }))
+    .mockRejectedValueOnce(fetchFailure(connectTimeout()))
     .mockResolvedValueOnce(Response.json(message));
 
   await expect(create()).resolves.toMatchObject(message);
@@ -122,42 +125,60 @@ test("the Claude client retries a connect timeout and returns the message", asyn
 test("the Claude client retries a connection error and returns the message", async () => {
   const { fetch, create } = await setup();
   fetch
-    .mockRejectedValueOnce(fetchFailure("ECONNREFUSED"))
+    .mockRejectedValueOnce(fetchFailure(systemError("ECONNREFUSED", "connect")))
     .mockResolvedValueOnce(Response.json(message));
 
   await expect(create()).resolves.toMatchObject(message);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-function fetchFailure(code: string, syscall?: string) {
-  const message = code === "UND_ERR_CONNECT_TIMEOUT" ? "Connect Timeout Error" : code;
-  const cause = Object.assign(new Error(message), { code, syscall });
+function systemError(code: string, syscall: string) {
+  return Object.assign(new Error(`${syscall} ${code}`), { code, syscall });
+}
+
+function fetchFailure(cause: Error) {
   return new TypeError("fetch failed", { cause });
 }
 
+function failureCase(cause: Error, attempts: number, billed: boolean) {
+  return { kind: cause.message, error: fetchFailure(cause), attempts, billed };
+}
+
 test.each([
+  failureCase(systemError("ECONNREFUSED", "connect"), 3, false),
+  failureCase(systemError("ENETUNREACH", "connect"), 3, false),
+  failureCase(systemError("EHOSTUNREACH", "connect"), 3, false),
+  failureCase(systemError("ENOTFOUND", "getaddrinfo"), 3, false),
+  failureCase(systemError("EAI_AGAIN", "getaddrinfo"), 3, false),
+  failureCase(systemError("ETIMEDOUT", "connect"), 3, false),
+  failureCase(systemError("EADDRNOTAVAIL", "connect"), 3, false),
+  failureCase(systemError("ENETDOWN", "connect"), 3, false),
+  failureCase(connectTimeout(), 3, false),
+  failureCase(
+    new AggregateError(
+      [systemError("ETIMEDOUT", "connect"), systemError("ECONNREFUSED", "connect")],
+      "multiple failed connections",
+    ),
+    3,
+    false,
+  ),
+  failureCase(systemError("EHOSTUNREACH", "read"), 1, true),
+  failureCase(systemError("ENETUNREACH", "read"), 1, true),
+  failureCase(systemError("ETIMEDOUT", "read"), 1, true),
+  failureCase(systemError("EPIPE", "write"), 1, true),
+  ...["ECONNRESET", "UND_ERR_SOCKET", "UNKNOWN"].map((code) =>
+    failureCase(Object.assign(new Error(code), { code }), 1, true),
+  ),
   { kind: "bare fetch failure", error: new TypeError("fetch failed"), attempts: 1, billed: true },
-  { kind: "read ETIMEDOUT", error: fetchFailure("ETIMEDOUT", "read"), attempts: 1, billed: true },
-  ...["ETIMEDOUT", "EADDRNOTAVAIL", "ENETDOWN"].map((code) => ({
-    kind: `connect ${code}`,
-    error: fetchFailure(code, "connect"),
-    attempts: 3,
-    billed: false,
-  })),
-  ...["ECONNRESET", "UND_ERR_SOCKET", "EPIPE", "UNKNOWN"].map((code) => ({
-    kind: code,
-    error: fetchFailure(code),
-    attempts: 1,
-    billed: true,
-  })),
-  ...[
-    "UND_ERR_CONNECT_TIMEOUT",
-    "ECONNREFUSED",
-    "ENOTFOUND",
-    "EAI_AGAIN",
-    "ENETUNREACH",
-    "EHOSTUNREACH",
-  ].map((code) => ({ kind: code, error: fetchFailure(code), attempts: 3, billed: false })),
+  failureCase(
+    new AggregateError(
+      [systemError("ETIMEDOUT", "connect"), systemError("EHOSTUNREACH", "read")],
+      "a connection failure followed by a read failure",
+    ),
+    1,
+    true,
+  ),
+  failureCase(new AggregateError([], "an empty aggregate"), 1, true),
 ])(
   "$kind takes $attempts attempts (possible charge $billed)",
   async ({ error, attempts, billed }) => {

@@ -15,8 +15,7 @@ const outputTokensPerUnrecordedCall = 16_000;
  *
  * @remarks
  * ponytail: Haiku 5.5 costs more above 100K prompt tokens, so add that price tier if prompts exceed 100K. Cache
- * writes cost 1.25 times input and reads vary by model. Each unrecorded call holds an allowance of
- * 100K input and 16K output tokens.
+ * writes cost 1.25 times input and reads vary by model.
  */
 export function stepCostCents(step: StepUsage) {
   const price = centsPerMTok[step.model] ?? unknownModel;

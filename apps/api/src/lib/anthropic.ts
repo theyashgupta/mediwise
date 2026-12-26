@@ -1,8 +1,4 @@
-import Anthropic, {
-  type APIConnectionError,
-  type APIRequest,
-  type MiddlewareNext,
-} from "@anthropic-ai/sdk";
+import Anthropic, { type APIConnectionError, type Middleware } from "@anthropic-ai/sdk";
 import { env } from "../config/env.js";
 
 type MessagesClient = {
@@ -12,21 +8,21 @@ type MessagesClient = {
 };
 
 const uncertainStatuses = new Set([408, 504, 524]);
-const neverSentCodes = new Set([
-  "UND_ERR_CONNECT_TIMEOUT",
-  "ECONNREFUSED",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ENETUNREACH",
-  "EHOSTUNREACH",
-]);
 
-/** A failed connect, DNS lookup or refused connection proves that no request left, so a resend is safe. */
+function failedBeforeSend(cause: unknown) {
+  if (typeof cause !== "object" || cause === null) return false;
+  return (
+    ("syscall" in cause && (cause.syscall === "connect" || cause.syscall === "getaddrinfo")) ||
+    ("code" in cause && cause.code === "UND_ERR_CONNECT_TIMEOUT")
+  );
+}
+
 function neverSent(error: unknown) {
   const cause = error instanceof Error ? error.cause : undefined;
-  if (typeof cause !== "object" || cause === null) return false;
-  if ("syscall" in cause && cause.syscall === "connect") return true;
-  return "code" in cause && typeof cause.code === "string" && neverSentCodes.has(cause.code);
+  if (cause instanceof AggregateError) {
+    return cause.errors.length > 0 && cause.errors.every(failedBeforeSend);
+  }
+  return failedBeforeSend(cause);
 }
 
 class ClaudeConnectTimeout extends Anthropic.APIConnectionTimeoutError {}
@@ -40,13 +36,6 @@ class ClaudeFetchFailed extends Error {
   }
 }
 
-/**
- * Reserve spend when Claude may have processed a request without returning usage.
- *
- * @remarks
- * Invalid headers can throw a TypeError before fetch. The SDK wraps a dropped response body
- * in APIConnectionError.
- */
 export function mayHaveBeenBilled(error: unknown) {
   if (error instanceof ClaudeConnectTimeout) return false;
   if (error instanceof Anthropic.APIConnectionError) return !neverSent(error.cause);
@@ -63,14 +52,7 @@ function isTimeoutOrAbort(error: unknown) {
   );
 }
 
-/**
- * Avoid a second charge when the first request may have reached Claude.
- *
- * @remarks
- * The SDK retries nested fetch errors and timeout messages. The wrapper hides both until
- * the SDK finishes its retry decision.
- */
-async function preventResend(request: APIRequest, next: MiddlewareNext) {
+const preventResend: Middleware = async (request, next) => {
   let response: Response;
   try {
     response = await next(request);
@@ -95,7 +77,7 @@ async function preventResend(request: APIRequest, next: MiddlewareNext) {
     statusText: response.statusText,
     headers,
   });
-}
+};
 
 /**
  * Restore SDK connection errors after the retry decision.

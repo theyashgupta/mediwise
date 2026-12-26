@@ -22,15 +22,15 @@ beforeEach(() => {
   edge.create.mockReset();
 });
 
-function connectionError(code: string) {
-  const cause = Object.assign(new Error(code), { code });
+function connectionError(code: string, syscall: string) {
+  const cause = Object.assign(new Error(code), { code, syscall });
   return new Anthropic.APIConnectionError({ cause: new TypeError("fetch failed", { cause }) });
 }
 
 test.each([
   { kind: "timeout", error: new Anthropic.APIConnectionTimeoutError(), billed: true },
-  { kind: "reset", error: connectionError("ECONNRESET"), billed: true },
-  { kind: "refusal", error: connectionError("ECONNREFUSED"), billed: false },
+  { kind: "reset", error: connectionError("ECONNRESET", "read"), billed: true },
+  { kind: "refusal", error: connectionError("ECONNREFUSED", "connect"), billed: false },
   {
     kind: "rate limit",
     error: new Anthropic.RateLimitError(429, {}, "Too many requests", new Headers()),
