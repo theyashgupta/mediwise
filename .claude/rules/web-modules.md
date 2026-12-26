@@ -256,7 +256,7 @@ These checks reject new and stale entries.
 
 Use `git merge-base HEAD origin/main` for the comparison.
 `turbo run test` alone can replay old results for the merge-base checks and the repository source scan.
-Use `pnpm test` or `pnpm check`. Both run `pnpm test:gates` outside Turbo.
+Use `pnpm test:gates`. It does not read the Turbo cache.
 This runs both merge-base checks and `printed-check-unconnected.test.ts` against the current source.
 The architecture test applies the current rules to both trees.
 Do not increase any architecture rule total above the merge base.

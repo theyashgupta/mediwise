@@ -15,4 +15,4 @@ Acceptance:
 
 - The glucose trend of the dense fixture shows no repeat ring on a weekly optimal value.
 - A repeat of a risk value within 30 days keeps its ring, as MEDI-67 tests it.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.

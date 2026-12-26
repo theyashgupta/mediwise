@@ -28,7 +28,7 @@ Acceptance:
 - A test: a deleted report keeps its 5 free questions.
 - A test: a fallback answer leaves questions left unchanged.
 - A spend test: an assistant question counts in the month total.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Depends on: [assistant-grounding](assistant-grounding.md).
 

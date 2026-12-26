@@ -31,7 +31,7 @@ Acceptance:
 - `validateAnswer` has one test per rule, including the pattern-name and quoted-study exceptions.
 - A route test: an emergency question returns the fixed copy and makes no Claude call.
 - `pnpm eval:assistant 3` on `claude-haiku-5-5` passes 30 of 30. Paste the output in the pull request.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Depends on: MEDI-68 (episodes) merged. The quota ticket ([assistant-quota](assistant-quota.md)) adds charging.
 

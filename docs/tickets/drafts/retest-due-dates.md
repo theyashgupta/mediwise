@@ -26,6 +26,6 @@ Acceptance:
 - A test passes for the due date: a `watch` HbA1c from 1 Feb 2025 is due 31 Jan 2026.
 - A test of the `.ics` function passes, and the file opens in Google Calendar and Apple Calendar. Write the check in the PR.
 - Home shows the section in light, dark and phone. Add the screenshots to `docs/design/pages` and a row to the Pages table in `docs/DESIGN.md`.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
 
 Read `docs/tickets/NOTES.md` before you start. It overrides this text and holds the env copy step.

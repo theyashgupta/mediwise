@@ -6,7 +6,7 @@ For website and CMS tests, see the private repository `theyashgupta/mediwise-sit
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
-| Unit | `pnpm check` | Typecheck, lint and Vitest in every package, with rendered page tests for the web. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
+| Unit | `pnpm --filter <package> test` | Vitest in one package, with rendered page tests for the web. Typecheck and lint run only in CI, in the `check` job. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
 | Coverage | `pnpm coverage` | The unit tests again with V8 coverage. It prints a summary per package and fails below the package threshold. |
 | Database | `pnpm test:db` | The SQL in `apps/api` against a real Postgres: credits ledger, purchases, question packs and questions left, the Claude spend cap with assistant questions, and the history queries (earlier values, same-day order, trends, compare, retests). |
 | End-to-end | `pnpm e2e` | The main flow in a real browser, against a local Supabase and the real API and web. |
@@ -171,7 +171,7 @@ supabase stop --workdir apps/e2e
 - `pnpm e2e` applies the Drizzle migrations to the local database. Then it starts the API on port 3101 and the web on port 5174, with the same commands as `pnpm dev`. It also builds the web and serves the build with `vite preview` on port 5175 for the offline spec. The API and the web get the local Supabase URL and keys, not the values in `apps/*/.env`. The API gets `ADMIN_USER_ID` set to the fixed id of the demo account, so only that account opens `/admin`.
 - The dev web server always gets `NODE_ENV=development`. A shell with `NODE_ENV=production` would otherwise turn off the dev-only `/dev/kitchen-sink` page that `score-ring.spec.ts` opens.
 - The suite does not use a running `pnpm dev`. That process uses `apps/api/.env`, which has the real Claude key and the dev Supabase project.
-- On a machine with 8 GB of RAM, do not run `pnpm e2e` together with `pnpm check` or `pnpm dev`. Stop Supabase when you are done.
+- On a machine with 8 GB of RAM, do not run `pnpm e2e` together with the unit tests or `pnpm dev`. Stop Supabase when you are done.
 - Each run makes a new user. The local database keeps the old users until `supabase stop`.
 - When a test fails, Playwright keeps a screenshot and a trace in `apps/e2e/test-results`. Open a trace with `pnpm --filter @mediwise/e2e exec playwright show-trace <path>/trace.zip`.
 
@@ -249,7 +249,7 @@ Update the baseline only when the growth is necessary, or when a chunk is new, r
 
 - Raise a budget when the scores stay higher in CI. Set a performance budget 10 points under the lowest CI median of at least two runs, because one run moves by about 7 points. Record the numbers in DESIGN.md. Do not use numbers from a laptop.
 - Never lower a budget to make a change pass. When a change must make a page slower, write the reason in the pull request and in DESIGN.md, in the same commit as the new budget.
-- On a machine with 8 GB of RAM, do not run `pnpm perf` together with `pnpm check`, `pnpm dev` or `pnpm e2e`. Other work on the machine makes the scores lower.
+- On a machine with 8 GB of RAM, do not run `pnpm perf` together with the unit tests, `pnpm dev` or `pnpm e2e`. Other work on the machine makes the scores lower.
 
 ## Supply-chain scan
 

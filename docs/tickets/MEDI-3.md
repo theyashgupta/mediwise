@@ -34,4 +34,4 @@ MEDI-2.
 - `pnpm db:migrate` creates the tables and is idempotent on a second run.
 - `curl $VITE_API_URL/me` returns `{ "userId": "dev-user" }`.
 - A signed upload URL from `storage.ts` accepts a PUT of a small file, and `list` shows it.
-- `pnpm check` passes.
+- The `check` job of the pull request passes.
