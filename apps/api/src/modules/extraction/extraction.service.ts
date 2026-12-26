@@ -186,8 +186,11 @@ export async function callTool(
     messages: [{ role: "user", content }],
     metadata: claudeMetadata(),
   };
-  const response = await anthropic.messages.create(body).catch((error: unknown) => {
-    if (mayHaveBeenBilled(error)) addUnrecordedCall(usage, body);
+  const response = await anthropic.messages.create(body).catch(async (error: unknown) => {
+    if (mayHaveBeenBilled(error)) {
+      addUnrecordedCall(usage, body);
+      await job?.saveUsage?.();
+    }
     throw error;
   });
   addUsage(usage, response.usage);

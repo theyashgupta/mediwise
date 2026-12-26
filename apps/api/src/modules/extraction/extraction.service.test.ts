@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   callTool,
@@ -8,8 +9,9 @@ import {
   printedRange,
   printedValue,
   readPages,
+  withJobRead,
 } from "./extraction.service.js";
-import { stepUsage } from "./extraction.usage.js";
+import { reportUsage, stepUsage } from "./extraction.usage.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 
@@ -60,6 +62,32 @@ test.each([
     }
   },
 );
+
+test("callTool waits for the timeout allowance to be saved and skips the save on a 429", async () => {
+  const usage = reportUsage();
+  const timeout = new Anthropic.APIConnectionTimeoutError();
+  const limited = new Anthropic.RateLimitError(429, {}, "Too many requests", new Headers());
+  edge.create.mockRejectedValueOnce(timeout).mockRejectedValueOnce(limited);
+  let saved: typeof usage.extract | undefined;
+  const saveUsage = vi.fn(async () => {
+    const snapshot = structuredClone(usage.extract);
+    await setImmediate();
+    saved = snapshot;
+  });
+  const read = () => callTool(recordTool, "Use record.", [panel], usage.extract);
+  const options = { operatorRetry: true, saveUsage };
+
+  await expect(withJobRead("owner", usage, read, options)).rejects.toBe(timeout);
+  expect(saveUsage).toHaveBeenCalledTimes(1);
+  expect(saved).toMatchObject({
+    unrecordedCalls: 1,
+    unrecordedInputTokens: textTokens,
+    unrecordedOutputTokens: 16_000,
+  });
+
+  await expect(withJobRead("owner", usage, read, options)).rejects.toBe(limited);
+  expect(saveUsage).toHaveBeenCalledTimes(1);
+});
 
 const largeImage: Anthropic.ImageBlockParam = {
   type: "image",
