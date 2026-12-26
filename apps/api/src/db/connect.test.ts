@@ -66,11 +66,14 @@ test.each(["", "postgres://test:test@localhost/test"])("Drizzle keeps the URL %s
   expect(drizzleCredentials(url)).toStrictEqual({ url });
 });
 
-test("Drizzle requires TLS when a local URL has a host override", () => {
-  const credentials = drizzleCredentials("postgres://a:b@localhost/t?host=db.example.com");
-  expect(credentials).not.toHaveProperty("url");
-  expect(credentials.ssl).toBe("require");
-});
+test.each(["?host=", "?%68ost="])(
+  "Drizzle requires TLS when a local URL has a %s override",
+  (query) => {
+    const credentials = drizzleCredentials(`postgres://a:b@localhost/t${query}db.example.com`);
+    expect(credentials).not.toHaveProperty("url");
+    expect(credentials.ssl).toBe("require");
+  },
+);
 
 test("Drizzle uses decoded credentials and requires TLS for a remote database", () => {
   const url = "postgres://test%40example.com:p%2Fss%3Aword@db.example.com:6543/test";

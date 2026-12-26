@@ -33,8 +33,8 @@ export function connect(url: string, options?: Parameters<typeof postgres>[1]) {
 export function drizzleCredentials(url: string) {
   if (!url) return { url };
 
-  const { host, port, user, pass, database, ssl } = postgres(url).options;
-  if (isLocal(host) && !/[?&]host=/.test(url)) return { url };
+  const { host, port, user, pass, database, ssl, connection } = postgres(url).options;
+  if (isLocal(host) && !("host" in connection)) return { url };
 
   const mode = remoteSsl(ssl);
   return {
