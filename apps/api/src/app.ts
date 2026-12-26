@@ -46,7 +46,7 @@ export const app = new Hono()
       strictTransportSecurity: "max-age=31536000; includeSubDomains",
     }),
   )
-  .use(cors({ origin: env.CORS_ORIGINS, maxAge: 600 }))
+  .use(cors({ origin: env.CORS_ORIGINS, maxAge: 7200 }))
   .use(compress())
   .use(
     bodyLimit({
