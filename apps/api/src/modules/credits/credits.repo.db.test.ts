@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
 import { assistantQuestions, creditsLedger, profiles, reports } from "../../db/schema.js";
-import { insertGrant } from "./credits.repo.js";
+import { pauseReport } from "../reports/index.js";
+import { findCreditUsage, insertGrant } from "./credits.repo.js";
 import {
+  assertCanAddReport,
   chargeReport,
   getCreditBalance,
   getQuestionsLeft,
@@ -119,6 +121,107 @@ test("a queued report keeps its credit when the user takes a question pack", asy
   await expect(takeQuestionPack(userId)).rejects.toMatchObject({ status: 402 });
   expect(await packRows(userId)).toEqual([]);
   expect(await getCreditBalance(userId)).toBe(1);
+});
+
+test("a user can spend the last credit on a question pack after a charged report pauses", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 2, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+  await pauseReport(reportId);
+
+  expect(await takeQuestionPack(userId)).toEqual({ credits: 0, questionsLeft: 25 });
+});
+
+test("a charged and paused report counts once toward the daily limit of five reports", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 6, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+  await pauseReport(reportId);
+  for (let i = 0; i < 3; i++) {
+    await chargeReport(await newReport(userId));
+  }
+
+  await expect(findCreditUsage(userId).then(assertCanAddReport)).resolves.toBeUndefined();
+  await newReport(userId, "queued");
+  await expect(findCreditUsage(userId).then(assertCanAddReport)).rejects.toMatchObject({
+    status: 429,
+  });
+});
+
+test("a charged report leaves the last credit available while it is still queued", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 2, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+
+  expect(await takeQuestionPack(userId)).toEqual({ credits: 0, questionsLeft: 25 });
+});
+
+test("a report paused before the charge reserves the last credit", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 1, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await pauseReport(reportId);
+
+  await expect(takeQuestionPack(userId)).rejects.toMatchObject({ status: 402 });
+  expect(await getCreditBalance(userId)).toBe(1);
+});
+
+test("a report paused after a refund reserves the last credit", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 1, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+  await refundReport(reportId);
+  await pauseReport(reportId);
+
+  await expect(takeQuestionPack(userId)).rejects.toMatchObject({ status: 402 });
+  expect(await getCreditBalance(userId)).toBe(1);
+});
+
+test("a report charged again after a refund leaves the last credit free when paused", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 2, "test grant");
+  const reportId = await newReport(userId, "queued");
+  await chargeReport(reportId, "job");
+  await refundReport(reportId);
+  await chargeReport(reportId, "job");
+  await pauseReport(reportId);
+
+  expect(await takeQuestionPack(userId)).toEqual({ credits: 0, questionsLeft: 25 });
+});
+
+test("a charge that commits during a credit usage read leaves no free credit", async () => {
+  const userId = randomUUID();
+  await insertGrant(userId, 1, "test grant");
+  const reportId = await newReport(userId, "queued");
+
+  const { pending } = await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table reports in access exclusive mode`);
+    const pending = Promise.allSettled([findCreditUsage(userId)]);
+    const deadline = Date.now() + 3000;
+    while (true) {
+      const waiting = await tx.execute(sql`
+        select 1 from pg_locks
+        where relation = 'reports'::regclass and mode = 'AccessShareLock'
+          and granted = false and pg_backend_pid() = any(pg_blocking_pids(pid))
+      `);
+      if (waiting.length) break;
+      if (Date.now() >= deadline) {
+        throw new Error("Timed out waiting for findCreditUsage to read reports");
+      }
+    }
+
+    await tx.insert(creditsLedger).values({ userId, reportId, delta: -1, reason: "upload" });
+    return { pending };
+  });
+
+  const [result] = await pending;
+  if (result.status === "rejected") throw result.reason;
+  const usage = result.value;
+  expect(usage.balance - usage.waiting).toBe(0);
 });
 
 async function draftWithOneCredit(minutes: 59 | 61) {
