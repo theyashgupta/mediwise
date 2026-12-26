@@ -40,22 +40,22 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.133.0",
-    "@hono/node-server": "2.1.6",
+    "@hono/node-server": "2.1.13",
     "@mediwise/engine": "workspace:*",
     "@mediwise/shared": "workspace:*",
     "@supabase/supabase-js": "2.118.0",
     "cashfree-pg": "6.0.6",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.16",
-    "jose": "6.2.15",
+    "jose": "6.3.1",
     "postgres": "3.4.9",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@mediwise/config": "workspace:*",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.5",
     "drizzle-kit": "0.31.11",
-    "tsx": "4.23.15"
+    "tsx": "4.23.16"
   }
 }
