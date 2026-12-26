@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -40,7 +41,10 @@ const { getSpendSummary, recordUsage, resumeParkedJobs } = spend;
 const create = vi.hoisted(() => vi.fn());
 
 vi.mock("../lib/delete-sign-in.js", () => ({ deleteSignIn: async () => undefined }));
-vi.mock("../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+vi.mock("../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/anthropic.js")>()),
+  anthropic: { messages: { create } },
+}));
 
 function classificationResponse() {
   return {
@@ -214,6 +218,29 @@ test("classification cost counts while extraction is pending", async () => {
     release();
     await finished;
   }
+});
+
+test("a classification timeout saves its allowance while the job is still running", async () => {
+  const { id } = await unclassifiedFilm();
+  create.mockRejectedValueOnce(new Anthropic.APIConnectionTimeoutError());
+  const saveJobUsage = jobsRepo.saveJobUsage;
+  let saved: jobsRepo.Job | undefined;
+  const save = vi.spyOn(jobsRepo, "saveJobUsage").mockImplementationOnce(async (claim, totals) => {
+    const count = await saveJobUsage(claim, totals);
+    [saved] = await db.select().from(jobs).where(eq(jobs.id, id));
+    return count;
+  });
+  onTestFinished(() => save.mockRestore());
+
+  await startWorker().stop();
+
+  expect(saved).toMatchObject({
+    status: "running",
+    inputTokens: 0,
+    outputTokens: 0,
+    usage: { classify: { unrecordedCalls: 1, unrecordedOutputTokens: 16_000 } },
+  });
+  expect(saved?.usage?.classify.unrecordedInputTokens).toBeGreaterThan(4_800);
 });
 
 test("a usage save failure logs the step and lets the read finish", async () => {
@@ -409,7 +436,14 @@ test("an operator retry at the limit survives a budget pause and a worker retry"
     .update(jobs)
     .set({ updatedAt: sql`now() - interval '25 hours'` })
     .where(and(eq(jobs.userId, userId), eq(jobs.kind, "lost_usage")));
-  expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(cost, 8);
+  const held = retry!.usage!.classify;
+  expect(held).toMatchObject({
+    unrecordedCalls: 1,
+    unrecordedInputTokens: expect.any(Number),
+    unrecordedOutputTokens: 16_000,
+  });
+  const allowance = spend.stepCostCents(held);
+  expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(cost + allowance, 8);
   env.CLAUDE_MONTHLY_CAP_CENTS += cost;
 
   const next = randomUUID();

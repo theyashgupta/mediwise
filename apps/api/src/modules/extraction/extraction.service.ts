@@ -16,7 +16,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import { AppError, ReadStoppedError } from "../../common/errors.js";
 import { redraft } from "../../common/redraft.js";
-import { anthropic } from "../../lib/anthropic.js";
+import { anthropic, mayHaveBeenBilled } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
 import { assertJobClaim } from "../../lib/job-claim.js";
 import {
@@ -27,7 +27,12 @@ import {
 } from "../../lib/poppler.js";
 import { isAtDailyCostLimit } from "../spend/index.js";
 import { checkedLabName } from "./extraction.header.js";
-import { addUsage, type ReportUsage, type StepUsage } from "./extraction.usage.js";
+import {
+  addUnrecordedCall,
+  addUsage,
+  type ReportUsage,
+  type StepUsage,
+} from "./extraction.usage.js";
 
 export type ReportFileData = { mime: string; data: Buffer };
 export type ReportPage = { text: string; header?: Buffer } | { mime: string; image: Buffer };
@@ -171,7 +176,7 @@ export async function callTool(
   if (job && !job.operatorRetry && (await isAtDailyCostLimit(job.userId, job.usage, job.jobId))) {
     throw new ReadStoppedError("daily_limit");
   }
-  const response = await anthropic.messages.create({
+  const body: Anthropic.MessageCreateParamsNonStreaming = {
     model: usage.model,
     max_tokens: maxTokens,
     thinking: thinkingOff(usage.model),
@@ -180,6 +185,13 @@ export async function callTool(
     tool_choice: { type: "auto", disable_parallel_tool_use: true },
     messages: [{ role: "user", content }],
     metadata: claudeMetadata(),
+  };
+  const response = await anthropic.messages.create(body).catch(async (error: unknown) => {
+    if (mayHaveBeenBilled(error)) {
+      addUnrecordedCall(usage, body);
+      await job?.saveUsage?.();
+    }
+    throw error;
   });
   addUsage(usage, response.usage);
   await job?.saveUsage?.();

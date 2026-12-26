@@ -1,4 +1,4 @@
-import Anthropic, { type Middleware } from "@anthropic-ai/sdk";
+import Anthropic, { type APIConnectionError, type Middleware } from "@anthropic-ai/sdk";
 import { env } from "../config/env.js";
 
 type MessagesClient = {
@@ -7,12 +7,45 @@ type MessagesClient = {
   };
 };
 
-class ClaudeDeadlineExceeded extends Error {}
+const uncertainStatuses = new Set([408, 504, 524]);
+
+function failedBeforeSend(cause: unknown) {
+  if (typeof cause !== "object" || cause === null) return false;
+  return (
+    ("syscall" in cause && (cause.syscall === "connect" || cause.syscall === "getaddrinfo")) ||
+    ("code" in cause && cause.code === "UND_ERR_CONNECT_TIMEOUT")
+  );
+}
+
+function neverSent(error: unknown) {
+  const cause = error instanceof Error ? error.cause : undefined;
+  if (cause instanceof AggregateError) {
+    return cause.errors.length > 0 && cause.errors.every(failedBeforeSend);
+  }
+  return failedBeforeSend(cause);
+}
+
+class ClaudeConnectTimeout extends Anthropic.APIConnectionTimeoutError {}
+
+class ClaudeFetchFailed extends Error {
+  readonly connectionError: APIConnectionError;
+
+  constructor(connectionError: APIConnectionError) {
+    super();
+    this.connectionError = connectionError;
+  }
+}
+
+export function mayHaveBeenBilled(error: unknown) {
+  if (error instanceof ClaudeConnectTimeout) return false;
+  if (error instanceof Anthropic.APIConnectionError) return !neverSent(error.cause);
+  if (error instanceof Anthropic.APIError) {
+    return error.status !== undefined && uncertainStatuses.has(error.status);
+  }
+  return !(error instanceof TypeError || error instanceof Anthropic.AnthropicError);
+}
 
 function isTimeoutOrAbort(error: unknown) {
-  if (error instanceof Error && "code" in error && error.code === "UND_ERR_CONNECT_TIMEOUT") {
-    return false;
-  }
   return (
     (error instanceof Error && error.name === "AbortError") ||
     /timed? ?out|FetchRequestCanceledException/i.test(String(error))
@@ -24,12 +57,18 @@ const preventResend: Middleware = async (request, next) => {
   try {
     response = await next(request);
   } catch (error) {
-    if (isTimeoutOrAbort(error) || (error instanceof Error && isTimeoutOrAbort(error.cause))) {
-      throw new ClaudeDeadlineExceeded();
+    const timeout =
+      isTimeoutOrAbort(error) || (error instanceof Error && isTimeoutOrAbort(error.cause));
+    if (neverSent(error)) {
+      if (timeout) throw new ClaudeConnectTimeout({ message: "Could not connect to Claude" });
+      throw error;
     }
-    throw error;
+    const failure = timeout
+      ? new Anthropic.APIConnectionTimeoutError()
+      : new Anthropic.APIConnectionError({ cause: error instanceof Error ? error : undefined });
+    throw new ClaudeFetchFailed(failure);
   }
-  if (!response.ok && ![408, 504, 524].includes(response.status)) return response;
+  if (!response.ok && !uncertainStatuses.has(response.status)) return response;
 
   const headers = new Headers(response.headers);
   headers.set("x-should-retry", "false");
@@ -41,7 +80,7 @@ const preventResend: Middleware = async (request, next) => {
 };
 
 /**
- * Restore the SDK timeout outside middleware because even a nested timeout triggers a retry.
+ * Restore SDK connection errors after the retry decision.
  *
  * @remarks
  * The stub import is lazy, so production never loads the fixtures.
@@ -58,9 +97,7 @@ function createClient(): MessagesClient {
         try {
           return await client.messages.create(body);
         } catch (error) {
-          if (error instanceof ClaudeDeadlineExceeded) {
-            throw new Anthropic.APIConnectionTimeoutError();
-          }
+          if (error instanceof ClaudeFetchFailed) throw error.connectionError;
           throw error;
         }
       },
