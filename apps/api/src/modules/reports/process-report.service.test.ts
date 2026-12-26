@@ -150,6 +150,7 @@ const files = vi.hoisted(() => ({
   }[],
   raw: new Map<string, Buffer>(),
   skipped: new Map<string, string>(),
+  failSaveId: "",
   known: false,
   queued: new Set<string>(),
   events: [] as string[],
@@ -166,6 +167,7 @@ vi.mock("./reports.repo.js", () => ({
   updateReportStatus: async () => {},
   listProfileFileHashes: async () => (files.known ? ["hash"] : []),
   updateReportFile: async (id: string, row: { skipReason?: string }) => {
+    if (id === files.failSaveId) throw new Error("Save failed");
     if (!row.skipReason) return true;
     files.skipped.set(id, row.skipReason);
     files.events.push(row.skipReason);
@@ -188,6 +190,7 @@ beforeEach(() => {
   files.rows.length = 0;
   files.raw.clear();
   files.skipped.clear();
+  files.failSaveId = "";
   files.known = false;
   files.events.length = 0;
   files.queued.clear();
@@ -355,16 +358,22 @@ test("classification of ten photos peaks at four concurrent calls", async () => 
   expect(timing.peak).toBe(4);
 });
 
-test("a stopped read takes precedence over a network error in the same batch", async () => {
-  await photos([1, 2, 3]);
+test.each([
+  { failure: "an earlier network error", stop: 4, network: 3 },
+  { failure: "a later network error", stop: 3, network: 4 },
+  { failure: "a sibling save error", stop: 4, network: null },
+])("a stopped read takes precedence over $failure", async ({ stop, network }) => {
+  await photos([1, 2, 3, 4]);
+  if (network === null) files.failSaveId = "file-2";
   const stopped = new ReadStoppedError("refusal");
   stubClassification((photo) => {
-    if (photo === 2) throw new Error("Connection lost");
-    if (photo === 3) throw stopped;
-    return "lab_panel";
+    if (photo === network) throw new Error("Connection lost");
+    if (photo === stop) throw stopped;
+    return photo === 2 ? "identity_document" : "lab_panel";
   });
   await expect(processReport("r", reportUsage())).rejects.toBe(stopped);
   expect(stopped.name).toBe("ReadStoppedError");
+  expect(files.skipped.get("file-1")).toBe("identity");
 });
 
 test("a refusal preserves usage from slower siblings and stops the next batch", async () => {
