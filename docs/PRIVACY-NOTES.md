@@ -4,6 +4,14 @@ This file records what MediWise does with consent, with the data of family membe
 
 ## What the app does
 
+### Sign-out on one device (MEDI-262)
+
+The app first deletes the session on the device. It then asks the server to revoke the session. If the access token expired, the app makes one refresh call. After a network or server error, this call can retry for about 30 seconds. If the refresh succeeds, the app repeats the request to revoke the session.
+
+The server session can stay active if the device is offline, the server fails or the tab closes. The user sees no error. The app keeps no token for a later attempt.
+
+The app pins `@supabase/auth-js` to version 2.118.0. It calls three private methods, `_removeSession`, `_saveSession` and `_refreshAccessToken`. Tests in `lib/supabase.test.ts` fail if one of these methods changes. Check these methods and tests on each upgrade.
+
 ### Consent records (MEDI-165)
 
 - Sign-up shows two separate boxes. Both are clear at the start, and the form does not submit until both are ticked.
