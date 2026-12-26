@@ -28,6 +28,7 @@ import { posix } from "node:path";
 import { AppError } from "../../common/errors.js";
 import { problemText } from "../../common/problem-copy.js";
 import { env } from "../../config/env.js";
+import { jobQueued } from "../../lib/job-wake.js";
 import { createSignedUploadUrl, list } from "../../lib/storage.js";
 import { log } from "../../middleware/logger.js";
 import { assertHealthDataConsent } from "../consents/index.js";
@@ -108,7 +109,10 @@ export async function markReportUploaded(userId: string, id: string, locale: Tex
         object.name === posix.basename(file.storagePath) && object.metadata?.size === file.size,
     ),
   );
-  if (complete) await repo.queueDraftReport(userId, id);
+  if (complete) {
+    await repo.queueDraftReport(userId, id);
+    jobQueued.emit("queued");
+  }
   const { report: current, expiredDraft } = await getReportWithExpiry(userId, id, locale);
   if (current.status !== "draft") return current;
   if (!complete && !expiredDraft) throw new AppError(409, "Some files did not finish uploading");
@@ -639,6 +643,7 @@ export async function retryReport(
   await assertHealthDataConsent(userId);
   if (source === "operator") await repo.requeueFailedReport(userId, id, () => {}, true);
   else await repo.requeueFailedReport(userId, id, assertCanRetryReport);
+  jobQueued.emit("queued");
   return getReport(userId, id, locale);
 }
 

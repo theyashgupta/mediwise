@@ -1,6 +1,8 @@
+import { AsyncResource } from "node:async_hooks";
 import { AppError, ClaimLostError, ReadStoppedError } from "../common/errors.js";
 import { isProblemText } from "../common/problem-copy.js";
 import { jobClaim } from "../lib/job-claim.js";
+import { jobQueued } from "../lib/job-wake.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
 import {
@@ -190,34 +192,48 @@ async function tick() {
     await logAlerts();
     await sweepIfDue();
     const job = await claimJob();
-    if (!job) return;
+    if (!job) return false;
     if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
       await updateJob(job, { status: "done", error: null }, false);
-      return;
-    }
-    if (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job))) {
+    } else if (job.attempts > lastFailureAttempt || !(await parkIfOverBudget(job))) {
       await runJob(job);
     }
+    return true;
   } catch (error) {
     log.error(`worker tick failed: ${errorMessage(error)}`);
+    return false;
   }
 }
 
 /** Drain the current job on deploy to avoid waiting 10 minutes for crash recovery. */
 export function startWorker() {
   let running = true;
+  let wakePending = false;
   let timer: NodeJS.Timeout | undefined;
   let current = Promise.resolve();
   const loop = () => {
-    current = tick().finally(() => {
-      if (running) timer = setTimeout(loop, pollMs);
+    timer = undefined;
+    wakePending = false;
+    current = tick().then((claimed) => {
+      if (running) timer = setTimeout(loop, claimed || wakePending ? 0 : pollMs);
     });
   };
+  const wake = AsyncResource.bind(() => {
+    if (!running) return;
+    if (timer === undefined) {
+      wakePending = true;
+      return;
+    }
+    clearTimeout(timer);
+    loop();
+  });
+  jobQueued.on("queued", wake);
   loop();
   log.info("worker started");
   return {
     stop: async () => {
       running = false;
+      jobQueued.off("queued", wake);
       clearTimeout(timer);
       await current;
       log.info("worker stopped");

@@ -1,6 +1,7 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../../config/env.js";
+import { jobQueued } from "../../lib/job-wake.js";
 import * as storage from "../../lib/storage.js";
 import { assertCanRetryReport } from "../credits/index.js";
 import * as repo from "./reports.repo.js";
@@ -92,7 +93,7 @@ vi.mock("./reports.repo.js", () => ({
     translations: edge.translations.get(id),
   }),
   saveTranslation: edge.saveTranslation,
-  queueDraftReport: async () => {},
+  queueDraftReport: vi.fn(),
   requeueFailedReport: vi.fn(),
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
@@ -125,8 +126,34 @@ vi.mock("../../lib/storage.js", () => ({
 }));
 
 beforeEach(() => {
+  vi.mocked(repo.requeueFailedReport).mockClear();
+  vi.mocked(repo.queueDraftReport).mockClear();
   edge.translations.clear();
   edge.translations.set("translated", { hi: { status: "done", text: hindi } });
+});
+
+function watchQueue() {
+  const wake = vi.fn();
+  const commit = vi.fn();
+  jobQueued.on("queued", wake);
+  onTestFinished(() => {
+    jobQueued.off("queued", wake);
+  });
+  return { wake, commit };
+}
+
+test.each(["user", "operator"] as const)("%s retries wake after commit", async (source) => {
+  const { wake, commit } = watchQueue();
+  edge.findReportById
+    .mockResolvedValueOnce({ status: "failed" })
+    .mockResolvedValueOnce({ status: "queued" });
+  vi.mocked(repo.requeueFailedReport).mockImplementationOnce(async () => {
+    await Promise.resolve();
+    commit();
+  });
+  await retryReport("owner", "id", "en", source);
+  expect(wake).toHaveBeenCalledTimes(1);
+  expect(commit).toHaveBeenCalledBefore(wake);
 });
 
 test("a failed report is requeued with the owner's daily retry check", async () => {
@@ -360,3 +387,27 @@ test.each(["queued", "done"])(
     expect(await markReportUploaded("owner", "id")).toMatchObject({ status });
   },
 );
+
+test("a confirmed upload wakes the worker after commit", async () => {
+  const { wake, commit } = watchQueue();
+  edge.findReportById
+    .mockResolvedValueOnce({ status: "draft" })
+    .mockResolvedValueOnce({ status: "queued" });
+  vi.mocked(repo.queueDraftReport).mockImplementationOnce(async () => {
+    await Promise.resolve();
+    commit();
+  });
+  await markReportUploaded("owner", "id");
+  expect(wake).toHaveBeenCalledTimes(1);
+  expect(commit).toHaveBeenCalledBefore(wake);
+});
+
+test("an incomplete upload does not wake the worker", async () => {
+  const { wake } = watchQueue();
+  edge.listReportFiles.mockResolvedValueOnce([{ storagePath: "owner/id/0.pdf", size: 2 }]);
+  await expect(markReportUploaded("owner", "id")).rejects.toMatchObject({
+    status: 409,
+    message: "Some files did not finish uploading",
+  });
+  expect(wake).not.toHaveBeenCalled();
+});
