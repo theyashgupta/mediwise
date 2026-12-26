@@ -87,7 +87,7 @@ This rule applies to each check by a person or an agent.
 1. Read the deploy state on the Deploys page of the service in Render. A live deploy does not show that the instance is awake.
 2. Send at most 1 outside request, with a long timeout: `curl -i -m 120 https://mediwise-api-ij2v.onrender.com/health`. A retry counts as a request.
 3. If the answer is 429 with `hibernate-rate-limited`, or a page with `cf-mitigated: challenge`, stop the requests and use the fix above.
-4. If the request times out, do not send it again. Read the deploy state and the logs in Render.
+4. If the request times out, do not send it again. Read the deploy state and the logs in Render. If the logs show no app start after the request, use the fix above. If they show a start that failed, correct that error first.
 
 `scripts/smoke.sh` and the Keep-alive workflow do not follow this rule yet. Each sends more than 1 request to the API, and `curl` retries a 429. Do not run them by hand while Render refuses to wake the API.
 
