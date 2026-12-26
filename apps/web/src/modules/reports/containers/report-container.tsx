@@ -24,7 +24,7 @@ import { formatReportDate } from "../config/report";
 import { useReportLinks } from "../hooks/use-report-links";
 import { useReportTranslation } from "../hooks/use-report-translation";
 import { useDeleteReport } from "../hooks/use-delete-report";
-import { useReport, useReports } from "../hooks/use-reports";
+import { useAllReports, useReport } from "../hooks/use-reports";
 import { useRetryReport } from "../hooks/use-retry-report";
 import { useUpdateReportNote } from "../hooks/use-update-report-note";
 import { useUpdateReportTitle } from "../hooks/use-update-report-title";
@@ -46,7 +46,7 @@ export function ReportContainer() {
   const saveNote = useUpdateReportNote();
   const saveTitle = useUpdateReportTitle();
   const links = useReportLinks();
-  const siblings = useReports(report.data?.profileId);
+  const siblings = useAllReports(report.data?.profileId);
   const assistantOn = useMe().data?.assistant.enabled ?? false;
   useEntityProfile(report.data?.profileId);
   const translation = useReportTranslation(reportId, report.data?.translation);
@@ -64,7 +64,7 @@ export function ReportContainer() {
   const detail = report.data;
   const { header, status } = detail;
   const filter: MarkerFilter = show ?? "all";
-  const linkCandidates = (siblings.data?.pages.flatMap((page) => page.items) ?? [])
+  const linkCandidates = (siblings.data ?? [])
     .filter(
       (item) =>
         item.status === "done" &&

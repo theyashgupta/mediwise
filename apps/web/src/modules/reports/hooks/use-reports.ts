@@ -34,6 +34,25 @@ export function useReports(profileId: string | undefined) {
   });
 }
 
+export function useAllReports(profileId: string | undefined) {
+  return useQuery({
+    queryKey: ["reports", "list", profileId, "all"],
+    queryFn: async () => {
+      if (!profileId) return [];
+      let page = await getReports(profileId);
+      const items = [...page.items];
+      while (page.nextCursor !== null) {
+        page = await getReports(profileId, page.nextCursor);
+        items.push(...page.items);
+      }
+      return items;
+    },
+    enabled: Boolean(profileId),
+    refetchInterval: (query) =>
+      query.state.data?.some((item) => inProgress(item.status)) ? 10_000 : false,
+  });
+}
+
 export function useReport(id: string) {
   return useQuery({
     queryKey: ["reports", id],

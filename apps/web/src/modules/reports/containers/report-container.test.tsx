@@ -303,6 +303,44 @@ test("the fold titles sit as level 3 headings under the Report sections heading"
   ).toBeTruthy();
 });
 
+test("the other report picker lists done reports from both pages in page order", async () => {
+  const newer = {
+    id: "00000000-0000-4000-8000-0000000000c2",
+    status: "done",
+    title: "Thyroid panel",
+    collectedAt: "2026-07-01",
+    createdAt: "2026-07-02T12:00:00.000Z",
+  };
+  const older = {
+    id: "00000000-0000-4000-8000-0000000000c3",
+    status: "done",
+    title: "Lipid panel",
+    collectedAt: "2026-06-01",
+    createdAt: "2026-06-02T12:00:00.000Z",
+  };
+  const nextCursor = "older-reports";
+  fakeNetwork({
+    "GET /me": () => me,
+    "GET /profiles": () => [selfProfile, memberProfile],
+    [`GET /reports/${report.id}`]: () => report,
+    "GET /reports": ({ path }) =>
+      new URL(path, window.location.origin).searchParams.get("cursor") === nextCursor
+        ? { items: [older], nextCursor: null }
+        : { items: [newer], nextCursor },
+  });
+  await renderApp(`/reports/${report.id}`);
+  const text = messages.en.report.links;
+
+  await userEvent.click(
+    await screen.findByRole("heading", { name: text.title }, { timeout: 10_000 }),
+  );
+  await userEvent.click(await screen.findByRole("combobox", { name: text.otherReport }));
+
+  const first = await screen.findByRole("option", { name: newer.title });
+  const second = await screen.findByRole("option", { name: older.title });
+  expect(screen.getAllByRole("option")).toEqual([first, second]);
+});
+
 test("an open title field closes when the reader moves to another report", async () => {
   const otherId = "00000000-0000-4000-8000-0000000000c2";
   fakeNetwork({
