@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { setLocale } from "@/common/hooks/use-locale";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { expect, test } from "vitest";
 import { Dialog, DialogContent as DefaultDialog, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent as DefaultSheet, SheetTitle } from "@/components/ui/sheet";
@@ -37,6 +38,33 @@ for (const [Root, Title, Default, Content] of [
     } finally {
       overlay.unmount();
       await setLocale("en");
+    }
+  });
+
+  test(`${Root.name} without a trigger gives focus back to the button that opened it`, async () => {
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <Root open={open} onOpenChange={setOpen}>
+            <Content aria-describedby={undefined}>
+              <Title>Title</Title>
+            </Content>
+          </Root>
+        </>
+      );
+    }
+    const view = render(<Opener />);
+    try {
+      const opener = screen.getByRole("button", { name: "Open" });
+      opener.focus();
+      fireEvent.click(opener);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+    } finally {
+      view.unmount();
     }
   });
 }
