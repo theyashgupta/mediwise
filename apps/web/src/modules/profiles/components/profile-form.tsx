@@ -9,6 +9,7 @@ import {
 } from "@mediwise/shared";
 import { type Resolver, useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
+import { FormError } from "@/common/components/form-error";
 import { getT, useT } from "@/common/hooks/use-locale";
 import { Badge } from "@/components/ui/badge";
 import { CheckboxField } from "@/common/components/checkbox-field";
@@ -258,11 +259,7 @@ export function ProfileForm({
             )}
           />
         )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FormError message={error} />}
         <Button
           type="submit"
           disabled={submitting}

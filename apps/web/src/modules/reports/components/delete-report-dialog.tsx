@@ -1,3 +1,4 @@
+import { FormError } from "@/common/components/form-error";
 import { DialogContent } from "@/common/components/controls/overlay-content";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
@@ -33,11 +34,7 @@ export function DeleteReportDialog({
           <DialogTitle>{t.report.deleteDialog.title}</DialogTitle>
           <DialogDescription>{t.report.deleteDialog.description}</DialogDescription>
         </DialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FormError message={error} />}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">{t.report.deleteDialog.cancel}</Button>

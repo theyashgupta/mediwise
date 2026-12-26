@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { FormError } from "@/common/components/form-error";
 import { getIntlTag, useT } from "@/common/hooks/use-locale";
 import { CheckboxLine } from "@/common/components/checkbox-line";
 import { Button } from "@/common/components/controls/button";
@@ -57,11 +58,7 @@ export function ConsentPrompt({
           </CheckboxLine>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FormError message={error} />}
       <Button
         size="sm"
         className="w-full sm:w-fit"

@@ -168,6 +168,22 @@ describe("validateFindingBody", () => {
 });
 
 describe("writeFindings", () => {
+  test("after one retry missing bodies use their own fallback or disappear", async () => {
+    edge.create.mockResolvedValue(toolUse([liverBody]));
+    const usage: FindingsUsage = stepUsage("stub");
+
+    const findings = await writeFindings([tsh, liver, settledAlert], [visit], usage);
+
+    expect(edge.create).toHaveBeenCalledTimes(2);
+    expect(request(1).messages[0]?.content[1]?.text).toBe(
+      "We rejected these bodies. Write a new body for each one that passes every rule.\n" +
+        "1. You wrote no body for it.\n3. You wrote no body for it.\n" +
+        "Call write_findings with only these findings: 1, 3.",
+    );
+    expect(findings.map(({ body }) => body)).toEqual([liverBody.body, settledAlert.fallback]);
+    expect(usage).toMatchObject({ dropped: 2, rejections: Array(4).fill("missing") });
+  });
+
   test("each finding gets its body, the method note and the engine title and keys", async () => {
     edge.create.mockResolvedValueOnce(toolUse([tshBody, liverBody]));
     const usage: FindingsUsage = stepUsage("claude-haiku-5-5");

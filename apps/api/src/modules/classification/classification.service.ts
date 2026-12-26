@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { type PageClass, pageClasses } from "@mediwise/shared";
 import sharp from "sharp";
 import { z } from "zod";
+import { redraft } from "../../common/redraft.js";
 import { compactPageTexts } from "../../lib/poppler.js";
 import { callTool, type ReportPage, type StepUsage } from "../extraction/index.js";
 
@@ -57,19 +58,16 @@ async function pageBlocks(pages: ReportPage[]) {
 export async function classifyPages(pages: ReportPage[], usage: StepUsage): Promise<PageClass[]> {
   const blocks = await pageBlocks(pages);
   const ask = `This file has ${pages.length} pages. Classify each page with the classify_pages tool.`;
-  let problem = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const input = await callTool(
-      classifyTool,
-      classifySystem,
-      [...blocks, { type: "text", text: problem ? `${ask}\n\n${problem}` : ask }],
-      usage,
-    );
-    const parsed = classifySchema.safeParse(input);
-    if (parsed.success && parsed.data.pages.length === pages.length) return parsed.data.pages;
-    problem = parsed.success
-      ? `Your previous call gave ${parsed.data.pages.length} classes. Give exactly ${pages.length}.`
+  const result = await redraft(2, ask, async (text) => {
+    const content = [...blocks, { type: "text" as const, text }];
+    const input = await callTool(classifyTool, classifySystem, content, usage);
+    const classes = classifySchema.safeParse(input).data?.pages;
+    if (classes?.length === pages.length) return { value: classes };
+    const feedback = classes
+      ? `Your previous call gave ${classes.length} classes. Give exactly ${pages.length}.`
       : "Your previous call was not valid. Call classify_pages with one class per page.";
-  }
-  throw new Error("Claude did not classify every page");
+    return { feedback };
+  });
+  if (!result) throw new Error("Claude did not classify every page");
+  return result;
 }

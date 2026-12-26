@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { episodesRoutes, profileEpisodesRoutes, reportEpisodeRoutes } from "./episodes.routes.js";
@@ -318,6 +319,39 @@ describe("ownership", () => {
 });
 
 describe("episode page", () => {
+  test("two rejected summaries log both problems in order and return the engine summary", async ({
+    onTestFinished,
+  }) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
+    onTestFinished(() => {
+      warn.mockRestore();
+    });
+    store.create
+      .mockResolvedValueOnce(summary([{ text: "Retest TSH in six weeks.", citedKeys: ["tsh"] }]))
+      .mockResolvedValueOnce(summary([{ text: "TSH fell; it improved.", citedKeys: ["tsh"] }]));
+    const id = await createWorkup();
+    const { body } = await call("GET", `/episodes/${id}`);
+
+    expect(store.create).toHaveBeenCalledTimes(2);
+    const retry = store.create.mock.calls[1]![0].messages[0].content[1].text as string;
+    expect(retry).toBe(
+      "Write the summary for this episode with the write_summary tool.\n\n" +
+        "We rejected your previous write_summary call:\n" +
+        '- "Retest TSH in six weeks." It suggests a test.\n' +
+        "Call it again and fix every problem.",
+    );
+    expect(body.summary).toEqual([
+      "This episode has 5 reports over 42 days.",
+      "1 marker has more than one value.",
+      "1 of them is improving.",
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("Episode summary rejected twice", [
+      { message: "It suggests a test.", index: 0 },
+      { rule: "semicolon", message: "It has a semicolon.", index: 0 },
+    ]);
+  });
+
   test("the page shows the timeline, the repeated markers with a direction, and the summary", async () => {
     const id = await createWorkup();
     const { status, body } = await call("GET", `/episodes/${id}`);

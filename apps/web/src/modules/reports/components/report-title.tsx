@@ -1,5 +1,6 @@
 import { maxReportTitleLength } from "@mediwise/shared";
 import { useState } from "react";
+import { FormError } from "@/common/components/form-error";
 import { getIntlTag, useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import { Input } from "@/common/components/controls/input";
@@ -25,11 +26,7 @@ export function ReportTitle({
 }: ReportTitleProps) {
   const t = useT();
   const [draft, setDraft] = useState(title);
-  const error = failed && (
-    <p role="alert" className="text-sm text-destructive">
-      {t.report.rename.saveError}
-    </p>
-  );
+  const error = failed && <FormError message={t.report.rename.saveError} />;
 
   if (!editing) {
     return (

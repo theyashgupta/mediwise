@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/common/components/controls/input";
 import { type EmailInput, emailSchema } from "../config/schemas";
-import { FormError } from "./form-error";
+import { FormError } from "@/common/components/form-error";
 
 type EmailFormProps = {
   submitting: boolean;

@@ -1,5 +1,4 @@
 export { finishOAuth, redirectIfSession, requireSession } from "./api";
-export { FormError } from "./components/form-error";
 export { loginSearchSchema } from "./config/login-search";
 export { ForgotPasswordContainer } from "./containers/forgot-password-container";
 export { LoginContainer } from "./containers/login-container";

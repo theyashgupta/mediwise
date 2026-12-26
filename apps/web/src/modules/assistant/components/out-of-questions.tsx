@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { FormError } from "@/common/components/form-error";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 import type { Me } from "../types";
@@ -20,11 +21,7 @@ export function OutOfQuestions({ step, pending, error, onUseCredit }: OutOfQuest
       className="mb-3 space-y-3 rounded-xl border border-dashed px-4 py-3"
     >
       <p>{hidePurchase ? assistant.left(0) : t[step]}</p>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FormError message={error} />}
       {step === "use_credit" && (
         <Button
           data-testid="assistant-use-credit"

@@ -7,6 +7,7 @@ import {
 } from "@mediwise/shared";
 import { z } from "zod";
 import { AppError } from "../../common/errors.js";
+import { redraft } from "../../common/redraft.js";
 import { anthropic } from "../../lib/anthropic.js";
 import { claudeMetadata } from "../../lib/claude-user.js";
 import {
@@ -299,34 +300,29 @@ function expandReport(report: CompactReport, firstPage: string | undefined): Ext
   };
 }
 
-/** Retry once with validation errors before failing the read. */
 export async function extractReport(pages: ReportPage[], usage: StepUsage, call = callTool) {
   const blocks = reportContent(pages);
   const ask = "Record every test result printed in this report with the record_extraction tool.";
-  let errors = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const prompt = errors
-      ? `${ask}\n\nYour previous record_extraction call failed validation:\n${errors}\nCall it again with every test, corrected.`
-      : ask;
-    const input = await call(
-      extractionTool,
-      extractionSystem,
-      [...blocks, { type: "text", text: prompt }],
-      usage,
-    );
+  const report = await redraft(2, ask, async (text) => {
+    const content = [...blocks, { type: "text" as const, text }];
+    const input = await call(extractionTool, extractionSystem, content, usage);
     const parsed = compactReportSchema.safeParse(input);
-    if (parsed.success) {
-      const first = pages[0];
-      const firstPage = first && "text" in first ? first.text : undefined;
-      return extractedReportSchema.parse(expandReport(parsed.data, firstPage));
-    }
-    errors =
+    if (parsed.success) return { value: parsed.data };
+    const errors =
       input === undefined ? "No record_extraction call was made." : z.prettifyError(parsed.error);
+    return {
+      feedback: `Your previous record_extraction call failed validation:\n${errors}\nCall it again with every test, corrected.`,
+    };
+  });
+  if (!report) {
+    throw new AppError(
+      422,
+      "We could not read the values in this report. Upload clearer photos or a PDF.",
+    );
   }
-  throw new AppError(
-    422,
-    "We could not read the values in this report. Upload clearer photos or a PDF.",
-  );
+  const first = pages[0];
+  const firstPage = first && "text" in first ? first.text : undefined;
+  return extractedReportSchema.parse(expandReport(report, firstPage));
 }
 
 /** Send only alias misses by index with panel and unit, rejecting panel mismatches and incompatible units. */
