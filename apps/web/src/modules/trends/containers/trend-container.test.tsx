@@ -118,9 +118,8 @@ test("a trend with a change names its direction in visible text and marks only t
     () => worsening,
     () => worsening,
   );
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    DOMRect.fromRect({ width: 600, height: 240 }),
-  );
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(240);
   await renderApp("/trends/tsh");
 
   const word = await screen.findByText(messages.en.trends.direction.worsening);

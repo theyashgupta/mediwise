@@ -10,7 +10,7 @@ The app first deletes the session on the device. It then asks the server to revo
 
 The server session can stay active if the device is offline, the server fails or the tab closes. The user sees no error. The app keeps no token for a later attempt.
 
-The app pins `@supabase/auth-js` to version 2.118.0. It calls three private methods, `_removeSession`, `_saveSession` and `_refreshAccessToken`. Tests in `lib/supabase.test.ts` fail if one of these methods changes. Check these methods and tests on each upgrade.
+The app pins `@supabase/auth-js` to version 2.120.1. After an API 401, the `signOut` override checks the session before local sign-out. It keeps the session if a temporary network or server error prevents a token refresh. The app calls three private methods, `_removeSession`, `_saveSession` and `_refreshAccessToken`. Tests in `lib/supabase.test.ts` fail if one of these methods changes. Check these methods and tests on each upgrade.
 
 ### Consent records (MEDI-165)
 

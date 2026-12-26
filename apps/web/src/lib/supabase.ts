@@ -1,4 +1,9 @@
-import { AuthClient, AuthSessionMissingError, type Session } from "@supabase/auth-js";
+import {
+  AuthClient,
+  AuthSessionMissingError,
+  isAuthRetryableFetchError,
+  type Session,
+} from "@supabase/auth-js";
 import { env } from "@/config/env";
 
 const url = env.supabaseUrl.trim();
@@ -67,6 +72,14 @@ class BrowserAuthClient extends AuthClient {
       await this.storage.setItem(this.verifierKey, verifier);
     }
     return result;
+  }
+
+  override async signOut(...args: Parameters<InstanceType<typeof AuthClient>["signOut"]>) {
+    if (args[0]?.scope === "local") {
+      const { error } = await this.getSession();
+      if (isAuthRetryableFetchError(error)) return { error };
+    }
+    return super.signOut(...args);
   }
 
   async signOutThisDevice() {
