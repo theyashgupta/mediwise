@@ -51,7 +51,10 @@ const hindi = {
   [question]: "मेरी स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है। क्या मुझे और टेस्ट कराने हैं?",
 };
 
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 vi.mock("../findings/findings.repo.js", () => ({
   listFindings: async () => [oldFinding],

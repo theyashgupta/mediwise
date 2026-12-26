@@ -251,7 +251,10 @@ vi.mock("../consents/consents.repo.js", () => ({
   },
 }));
 const edge = vi.hoisted(() => ({ create: vi.fn(), insertLostUsage: vi.fn() }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: edge.create } },
+}));
 
 const app = new Hono<AuthEnv>()
   .use(async (c, next) => {

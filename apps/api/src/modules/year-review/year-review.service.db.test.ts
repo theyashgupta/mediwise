@@ -7,7 +7,10 @@ import { listSeries } from "../trends/index.js";
 import { buildYearReview, writeYearReviewIntro } from "./year-review.service.js";
 
 const create = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create } },
+}));
 
 test("audit row 20: the year in review score compares the two full panels, not the last glucose-only report", async () => {
   const userId = randomUUID();

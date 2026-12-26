@@ -11,7 +11,10 @@ import { insertEpisode } from "./episodes.repo.js";
 import { createEpisode, getEpisode, updateEpisode } from "./episodes.service.js";
 
 const create = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create } },
+}));
 
 beforeEach(() => {
   create.mockReset();

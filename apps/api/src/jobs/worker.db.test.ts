@@ -1234,6 +1234,28 @@ test.each(["parked", "resumed"])(
   },
 );
 
+test("a done job with matching token totals must also match the unrecorded calls", async () => {
+  const { id, usage } = await workerJob(3);
+  const claim = { id, attempts: 3 };
+  usage.extract.unrecordedCalls = 1;
+  const done = { status: "done" as const, error: null, usage, ...usageTotals(usage) };
+
+  expect(await jobsRepo.updateJob(claim, done, false)).toBe(true);
+  expect(await jobsRepo.updateJob(claim, done, false)).toBe(true);
+  usage.extract.unrecordedCalls = 2;
+  expect(await jobsRepo.updateJob(claim, done, false)).toBe(false);
+});
+
+test("a done reply without usage does not need to repeat the stored usage", async () => {
+  const { id } = await workerJob(3);
+  const claim = { id, attempts: 3 };
+  const done = { status: "done" as const, error: null };
+  await db.update(jobs).set({ inputTokens: 0, outputTokens: 0 }).where(eq(jobs.id, id));
+
+  expect(await jobsRepo.updateJob(claim, done, false)).toBe(true);
+  expect(await jobsRepo.updateJob(claim, done, false)).toBe(true);
+});
+
 test("a lost done reply counts the read once and keeps a newer Hindi translation", async () => {
   const film = await stalledClassification();
   const translate = { ...film.usage.narrative, outputTokens: 10_000 };

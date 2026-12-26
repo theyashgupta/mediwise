@@ -65,7 +65,10 @@ vi.mock("../findings/findings.repo.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../findings/findings.repo.js")>()),
   findVisit: async () => undefined,
 }));
-vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
+vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
+  anthropic: { messages: { create: store.create } },
+}));
 
 const app = new Hono<AuthEnv>()
   .use(async (c, next) => {
