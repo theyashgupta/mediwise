@@ -45,7 +45,7 @@ test("five failed year review intros pause new calls for only that user for an h
     create.mockReset();
   });
   env.CLAUDE_MONTHLY_CAP_CENTS = Number.MAX_SAFE_INTEGER;
-  create.mockReset().mockRejectedValue(new Error("Offline"));
+  create.mockReset().mockRejectedValue(new TypeError("Offline"));
 
   for (let i = 0; i < 5; i++) await read();
   expect(create).toHaveBeenCalledTimes(5);
