@@ -100,9 +100,10 @@ It holds the rules of the feature.
 
 A business limit is a maximum on what a user can have or do, such as profiles for each account.
 
-- Put the number in a named constant in the service or `<feature>.<part>.ts` that decides. Example: `readsPerDay` in `credits.service.ts`.
+- Put the number in a named constant in a service file of the module that decides. Example: `readsPerDay` in `credits.service.ts`.
 - If the web also reads the number, put it in `packages/shared` instead. Example: `maxProfilesPerUser`.
 - Do not put it in `config/constants.ts`, a repo or a routes file.
+- A length or size limit of a request field stays in its zod schema, in `*.schemas.ts` or `packages/shared`.
 - An hourly request limit of a route stays in `middleware/rate-limit.ts`, with `hourlyLimit`.
 - Gate: no automatic check finds the place of the number. The code review checks it.
 
