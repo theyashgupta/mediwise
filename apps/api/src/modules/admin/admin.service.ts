@@ -154,7 +154,7 @@ export async function logAlerts(now = new Date()) {
 export async function retryFailedReport(id: string) {
   const owner = await repo.findReportOwner(id);
   if (!owner) throw new AppError(404, "We could not find this report");
-  await retryReport(owner, id, undefined, () => {});
+  await retryReport(owner, id, undefined, "operator");
 }
 
 export async function releaseAbandonedReport(id: string) {

@@ -128,10 +128,16 @@ const jobRead = new AsyncLocalStorage<{
   userId: string;
   usage: ReportUsage;
   before: ReportUsage;
+  operatorRetry: boolean;
 }>();
 
-export function withJobRead<T>(userId: string, usage: ReportUsage, read: () => Promise<T>) {
-  return jobRead.run({ userId, usage, before: structuredClone(usage) }, read);
+export function withJobRead<T>(
+  userId: string,
+  usage: ReportUsage,
+  read: () => Promise<T>,
+  operatorRetry = false,
+) {
+  return jobRead.run({ userId, usage, before: structuredClone(usage), operatorRetry }, read);
 }
 
 /** Sonnet 5.5 rejects disabled and requires between_tools. */
@@ -152,7 +158,7 @@ export async function callTool(
   usage: StepUsage,
 ) {
   const job = jobRead.getStore();
-  if (job) {
+  if (job && !job.operatorRetry) {
     const stored = await userCostCentsLastDay(job.userId);
     const added = usageDifference(job.usage, job.before);
     const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);

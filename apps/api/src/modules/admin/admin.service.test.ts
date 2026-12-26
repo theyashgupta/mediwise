@@ -209,7 +209,7 @@ test("a failed abandoned report query logs a safe error and preserves spend and 
 
 test("an operator can retry a failed report at the owner's daily limit", async () => {
   await retryFailedReport("r1");
-  expect(requeueFailedReport).toHaveBeenCalledWith("user-a", "r1", expect.any(Function));
+  expect(requeueFailedReport).toHaveBeenCalledWith("user-a", "r1", expect.any(Function), true);
 });
 
 test("a retry of a report that does not exist is a 404", async () => {
