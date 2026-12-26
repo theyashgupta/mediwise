@@ -281,6 +281,7 @@ async function exportQuestionsAndConsents(ownerUserId: string, cipher: Cipher) {
         question: assistantQuestions.question,
         answer: assistantQuestions.answer,
         refusalKind: assistantQuestions.refusalKind,
+        charged: assistantQuestions.charged,
         flaggedAt: assistantQuestions.flaggedAt,
         createdAt: assistantQuestions.createdAt,
       })

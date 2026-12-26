@@ -1,6 +1,6 @@
 import { policyVersion } from "@mediwise/shared";
 import { randomUUID } from "node:crypto";
-import { eq, getTableName, is, or, sql } from "drizzle-orm";
+import { eq, getTableColumns, getTableName, is, or, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
@@ -257,24 +257,104 @@ test("account deletion counts deleted file rows including skipped files", async 
   expect(row?.counts.files).toBe(2);
 });
 
-const exportKeys = {
-  profiles: "profiles",
-  reports: "reports",
-  report_markers: "markers",
-  assistant_questions: "questions",
-  consent_records: "consents",
-  episodes: "episodes",
-  report_files: "reportFiles",
-  studies: "studies",
-  study_measurements: "studyMeasurements",
-  findings: "findings",
-  report_links: "reportLinks",
-  follow_ups: "followUps",
-  credits_ledger: "credits",
-  payment_orders: "payments",
-  report_shares: "shares",
-  report_share_opens: "shareOpens",
-} as const;
+const exportedTables = [
+  [
+    profiles,
+    "profiles",
+    "id ownerUserId name relation dateOfBirth dateOfBirthApproximate sex ancestry isSelf " +
+      "permissionConfirmedAt guardianConfirmedAt yearReviewIntro " +
+      "episodeProposalDismissedOn createdAt",
+    {},
+  ],
+  [
+    reports,
+    "reports",
+    "id profileId status labName title titleEdited collectedAt reportedAt dateAmbiguous " +
+      "sourceKind score tier coverage verdict patterns doctorQuestions narrative " +
+      "narrativeStatus translations note episodeId error createdAt",
+    {},
+  ],
+  [
+    schema.reportMarkers,
+    "markers",
+    "id reportId markerKey rawName value valueText unit printedValue printedUnit labRangeLow " +
+      "labRangeHigh status calibratedLow calibratedHigh note derived reportFileId",
+    {},
+  ],
+  [
+    assistantQuestions,
+    "questions",
+    "id profileId focusReportId question answer refusalKind charged flaggedAt createdAt",
+    {
+      userId: "Account filter",
+      rules: "Internal rule names",
+      model: "Internal model selection",
+      usage: "Internal token counts",
+      costCents: "Internal processing cost",
+      clearedAt: "Cleared questions stay out of the download",
+    },
+  ],
+  [
+    consentRecords,
+    "consents",
+    "kind policyVersion acceptedAt withdrawnAt userAgentHash",
+    { id: "Internal record identifier", userId: "Account filter" },
+  ],
+  [schema.episodes, "episodes", "id profileId name startedOn endedOn note summary createdAt", {}],
+  [
+    reportFiles,
+    "reportFiles",
+    "id reportId mime size pageIndex name pageClasses skipReason labName",
+    { storagePath: "Private storage location", sha256: "Internal duplicate detection" },
+  ],
+  [
+    schema.studies,
+    "studies",
+    "id reportId kind bodyRegion findingsText impressionText familyHistory specimen adequacy " +
+      "resultText performedAt signedBy reportFileId pageIndex filmFileId",
+    {},
+  ],
+  [
+    schema.studyMeasurements,
+    "studyMeasurements",
+    "id studyId key value valueText unit printedRange status",
+    {},
+  ],
+  [
+    schema.findings,
+    "findings",
+    "id reportId kind severity title body citedKeys citedStudyIds rank",
+    {},
+  ],
+  [
+    schema.reportLinks,
+    "reportLinks",
+    "id earlierReportId laterReportId kind createdBy state createdAt",
+    {},
+  ],
+  [schema.followUps, "followUps", "id reportId kind markerKey title why nextAction rank", {}],
+  [
+    schema.creditsLedger,
+    "credits",
+    "id delta reason reportId paymentOrderId paymentRef note createdAt",
+    { userId: "Account filter" },
+  ],
+  [
+    schema.paymentOrders,
+    "payments",
+    "id packId credits amount providerPaymentId status paidAt createdAt",
+    { userId: "Account filter" },
+  ],
+  [
+    schema.reportShares,
+    "shares",
+    "id reportId expiresAt endedAt createdAt",
+    { tokenHash: "Private share token hash", ownerUserId: "The report identifies the owner" },
+  ],
+  [schema.reportShareOpens, "shareOpens", "id shareId openedAt", {}],
+] as const;
+
+const exportKeys = exportedTables.map(([, key]) => key);
 
 const excludedTables = {
   jobs: "Internal work queue",
@@ -299,6 +379,7 @@ async function seedProfile(userId: string, tag: string, dateOfBirth: string, cip
     id: profileId,
     ownerUserId: userId,
     relation: "self",
+    isSelf: true,
     ancestry: "unknown",
     name: encrypt(profile.name),
     dateOfBirth: encrypt(dateOfBirth),
@@ -425,6 +506,7 @@ async function seedAccount(userId: string, profileId: string, tag: string, ciphe
   const question = {
     id: randomUUID(),
     profileId,
+    charged: true,
     question: `question-${tag}`,
     answer: { sentences: [{ text: `answer-${tag}`, cites: [] }] },
   };
@@ -443,11 +525,26 @@ async function seedAccount(userId: string, profileId: string, tag: string, ciphe
   };
 }
 
+async function seedSecondProfile(userId: string, tag: string, { encrypt }: Cipher) {
+  const profile = { id: randomUUID(), name: `sibling-${tag}`, isSelf: false };
+  await db.insert(profiles).values({
+    ...profile,
+    ownerUserId: userId,
+    name: encrypt(profile.name),
+    relation: "sibling",
+    ancestry: "unknown",
+  });
+  const report = { id: randomUUID(), profileId: profile.id, title: `sibling-report-${tag}` };
+  await db.insert(reports).values({ ...report, title: encrypt(report.title), sourceKind: "pdf" });
+  return { profile, report };
+}
+
 async function seedDownload(dateOfBirth: string) {
   const userId = randomUUID();
   const tag = randomUUID();
   const cipher = await cipherFor(userId);
   const profile = await seedProfile(userId, tag, dateOfBirth, cipher);
+  const second = await seedSecondProfile(userId, tag, cipher);
   const profileId = profile.profiles.id;
   const reports = await seedReports(profileId, profile.episodes.id, tag, cipher);
   const reportId = reports.reports.id;
@@ -479,7 +576,17 @@ async function seedDownload(dateOfBirth: string) {
     userId,
     rows,
     earlierReportId,
-    privateValues: [userId, ...ids, earlierReportId, account.consentId, tag, dateOfBirth],
+    second,
+    privateValues: [
+      userId,
+      ...ids,
+      earlierReportId,
+      second.profile.id,
+      second.report.id,
+      account.consentId,
+      tag,
+      dateOfBirth,
+    ],
     secrets: [...study.secrets, tokenHash],
   };
 }
@@ -488,13 +595,15 @@ test("the data download holds a row of every kind that the account has", async (
   const owner = await seedDownload("1991-01-01");
   await seedDownload("1992-02-02");
 
-  const download: Record<string, unknown> = await exportByOwner(owner.userId);
+  const download = await exportByOwner(owner.userId);
 
-  for (const key of Object.values(exportKeys)) {
+  for (const key of exportKeys) {
     expect
       .soft(download[key], key)
       .toEqual(expect.arrayContaining([expect.objectContaining(owner.rows[key])]));
   }
+  expect(download.profiles).toContainEqual(expect.objectContaining(owner.second.profile));
+  expect(download.reports).toContainEqual(expect.objectContaining(owner.second.report));
   expect(download.reports).toContainEqual(expect.objectContaining({ id: owner.earlierReportId }));
 });
 
@@ -521,7 +630,7 @@ test("the data download never holds data of another account", async () => {
     for (const value of ["v1:", ...forbidden]) {
       expect(json).not.toContain(value);
     }
-    expect.soft(Object.keys(download)).toEqual(expect.arrayContaining(Object.values(exportKeys)));
+    expect.soft(Object.keys(download)).toEqual(expect.arrayContaining(exportKeys));
   }
 });
 
@@ -530,6 +639,19 @@ test("every table of the schema is exported or left out with a reason", () => {
     .filter((value) => is(value, PgTable))
     .map((table) => getTableName(table));
 
-  const classified = [...Object.keys(exportKeys), ...Object.keys(excludedTables)];
+  const exported = exportedTables.map(([table]) => getTableName(table));
+  const classified = [...exported, ...Object.keys(excludedTables)];
   expect(tables.toSorted()).toEqual(classified.toSorted());
+});
+
+test("every column is in the data download or left out with a reason", async () => {
+  const owner = await seedDownload("1991-01-01");
+  const download = await exportByOwner(owner.userId);
+
+  for (const [table, key, columns, excluded] of exportedTables) {
+    const exported = columns.split(" ");
+    const classified = [...exported, ...Object.keys(excluded)];
+    expect.soft(Object.keys(download[key][0] ?? {}).toSorted(), key).toEqual(exported.toSorted());
+    expect.soft(Object.keys(getTableColumns(table)).toSorted(), key).toEqual(classified.toSorted());
+  }
 });
