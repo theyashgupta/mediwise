@@ -43,5 +43,5 @@ export async function updateJob(
   await db
     .update(jobs)
     .set({ ...result, updatedAt: sql`now()`, ...(retry && { runAfter: retryDelay }) })
-    .where(and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts)));
+    .where(and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts), eq(jobs.status, "running")));
 }

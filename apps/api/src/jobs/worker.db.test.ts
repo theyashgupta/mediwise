@@ -307,6 +307,22 @@ async function expectCompletedRead({ id, reportId, userId }: FilmJob) {
   expect(entries).toEqual([{ reason: "upload", delta: -1 }]);
 }
 
+test("a late failure cannot overwrite a job that another worker parked over budget", async () => {
+  const film = await stalledFilmJob();
+  env.CLAUDE_MONTHLY_CAP_CENTS = 0;
+  await startWorker().stop();
+  await film.finishFirst(Buffer.from("invalid image"));
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, film.id));
+  expect(job).toMatchObject({ status: "paused_budget", attempts: 1 });
+  expect(await reportsRepo.findReportStatus(film.reportId)).toBe("paused");
+  const entries = await db
+    .select({ reason: creditsLedger.reason, delta: creditsLedger.delta })
+    .from(creditsLedger)
+    .where(eq(creditsLedger.reportId, film.reportId));
+  expect(entries).toEqual([{ reason: "upload", delta: -1 }]);
+});
+
 test("a superseded failure cannot refund a completed read during an operator reread", async () => {
   const film = await stalledFilmJob();
   await startWorker().stop();
