@@ -13,6 +13,20 @@ afterEach(() => {
   resetApp();
 });
 
+test("login wakes the API once across a trip to signup and back", async () => {
+  const requests = fakeNetwork({ "GET /health": () => ({}) });
+  const healthRequests = () => requests.filter(({ path }) => path === "/health");
+  const { login, signup } = messages.en.auth;
+  await renderApp("/login", { signedIn: false });
+  const createAccount = await screen.findByRole("link", { name: login.createAccount });
+  expect(healthRequests()).toMatchObject([{ method: "GET" }]);
+
+  await userEvent.click(createAccount);
+  await userEvent.click(await screen.findByRole("link", { name: signup.signIn }));
+  await screen.findByRole("link", { name: login.createAccount });
+  expect(healthRequests()).toHaveLength(1);
+});
+
 test("forgot password stays in the app without a bridge and opens the site with one", async () => {
   vi.stubEnv("MODE", "native");
   fakeNetwork({});
