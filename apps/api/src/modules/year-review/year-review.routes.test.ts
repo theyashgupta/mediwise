@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { yearReviewRoutes } from "./year-review.routes.js";
@@ -315,8 +316,20 @@ describe("read", () => {
 });
 
 describe("intro", () => {
-  test("an intro that still cites an unknown marker after correction returns the engine text", async () => {
-    store.create.mockResolvedValue(intro([{ text: "TSH stayed optimal.", citedKeys: ["tsh"] }]));
+  test("two rejected intros log both problems in order and return the engine text", async ({
+    onTestFinished,
+  }) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
+    onTestFinished(() => {
+      warn.mockRestore();
+    });
+    store.create
+      .mockResolvedValueOnce(intro([{ text: "TSH stayed optimal.", citedKeys: ["tsh"] }]))
+      .mockResolvedValueOnce(
+        intro([
+          { text: "Your score rose; LDL cholesterol improved.", citedKeys: ["ldl_cholesterol"] },
+        ]),
+      );
 
     const { body } = await writeIntro();
 
@@ -329,6 +342,11 @@ describe("intro", () => {
         "Call it again and fix every problem.",
     );
     expect(body.intro).toEqual(engineText);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("Year review intro rejected twice", [
+      { rule: "unknown_key", message: 'It cites "tsh", which is not in this report.', index: 0 },
+      { rule: "semicolon", message: "It has a semicolon.", index: 0 },
+    ]);
   });
 
   test("an intro that passes the validator is returned and cites only review markers", async () => {

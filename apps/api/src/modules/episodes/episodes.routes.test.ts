@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { episodesRoutes, profileEpisodesRoutes, reportEpisodeRoutes } from "./episodes.routes.js";
@@ -318,10 +319,16 @@ describe("ownership", () => {
 });
 
 describe("episode page", () => {
-  test("a summary that repeats test advice after correction returns the engine summary", async () => {
-    store.create.mockResolvedValue(
-      summary([{ text: "Retest TSH in six weeks.", citedKeys: ["tsh"] }]),
-    );
+  test("two rejected summaries log both problems in order and return the engine summary", async ({
+    onTestFinished,
+  }) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
+    onTestFinished(() => {
+      warn.mockRestore();
+    });
+    store.create
+      .mockResolvedValueOnce(summary([{ text: "Retest TSH in six weeks.", citedKeys: ["tsh"] }]))
+      .mockResolvedValueOnce(summary([{ text: "TSH fell; it improved.", citedKeys: ["tsh"] }]));
     const id = await createWorkup();
     const { body } = await call("GET", `/episodes/${id}`);
 
@@ -337,6 +344,11 @@ describe("episode page", () => {
       "This episode has 5 reports over 42 days.",
       "1 marker has more than one value.",
       "1 of them is improving.",
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("Episode summary rejected twice", [
+      { message: "It suggests a test.", index: 0 },
+      { rule: "semicolon", message: "It has a semicolon.", index: 0 },
     ]);
   });
 
