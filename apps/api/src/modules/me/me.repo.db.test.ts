@@ -534,9 +534,22 @@ async function seedSecondProfile(userId: string, tag: string, { encrypt }: Ciphe
     relation: "sibling",
     ancestry: "unknown",
   });
-  const report = { id: randomUUID(), profileId: profile.id, title: `sibling-report-${tag}` };
+  const episode = { id: randomUUID(), profileId: profile.id, name: `sibling-episode-${tag}` };
+  await db.insert(schema.episodes).values({
+    ...episode,
+    name: encrypt(episode.name),
+    startedOn: "2025-02-01",
+  });
+  const report = {
+    id: randomUUID(),
+    profileId: profile.id,
+    episodeId: episode.id,
+    title: `sibling-report-${tag}`,
+  };
   await db.insert(reports).values({ ...report, title: encrypt(report.title), sourceKind: "pdf" });
-  return { profile, report };
+  const marker = { id: randomUUID(), reportId: report.id, rawName: `sibling-marker-${tag}` };
+  await db.insert(schema.reportMarkers).values(marker);
+  return { profile, episode, report, marker };
 }
 
 async function seedDownload(dateOfBirth: string) {
@@ -582,7 +595,9 @@ async function seedDownload(dateOfBirth: string) {
       ...ids,
       earlierReportId,
       second.profile.id,
+      second.episode.id,
       second.report.id,
+      second.marker.id,
       account.consentId,
       tag,
       dateOfBirth,
@@ -603,7 +618,9 @@ test("the data download holds a row of every kind that the account has", async (
       .toEqual(expect.arrayContaining([expect.objectContaining(owner.rows[key])]));
   }
   expect(download.profiles).toContainEqual(expect.objectContaining(owner.second.profile));
+  expect(download.episodes).toContainEqual(expect.objectContaining(owner.second.episode));
   expect(download.reports).toContainEqual(expect.objectContaining(owner.second.report));
+  expect(download.markers).toContainEqual(expect.objectContaining(owner.second.marker));
   expect(download.reports).toContainEqual(expect.objectContaining({ id: owner.earlierReportId }));
 });
 
@@ -630,7 +647,7 @@ test("the data download never holds data of another account", async () => {
     for (const value of ["v1:", ...forbidden]) {
       expect(json).not.toContain(value);
     }
-    expect.soft(Object.keys(download)).toEqual(expect.arrayContaining(exportKeys));
+    expect.soft(Object.keys(download).toSorted()).toEqual(exportKeys.toSorted());
   }
 });
 

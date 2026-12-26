@@ -98,16 +98,18 @@ This file records what MediWise does with consent, with the data of family membe
 
 `GET /me/export` includes every profile the account owns. It includes episodes, reports, file details, markers, studies, measurements, findings and follow-ups. A link between reports appears only if the account owns both reports.
 
-The download includes questions and answers the user has kept. The `charged` field shows whether a question counted toward the quota. The download also includes consent records, credit history, payment orders, report shares and the times people opened them. It omits storage paths, file hashes and share token hashes.
+The download includes questions and answers the user has kept. The `charged` field shows whether a question counted toward the quota. For assistant questions, the download omits `rules`, `model`, `usage` and `costCents`. It also omits the consent record `id`.
+
+The download also includes consent records, credit history, payment orders, report shares and the times people opened them. It omits storage paths, file hashes and share token hashes.
 
 The download leaves out six tables.
 
-- `jobs` holds the internal work queue.
+- `jobs` holds the internal work queue. Each row holds the user ID and can briefly hold error text.
 - `marker_alias_suggestions` repeats marker names and units already in the download.
 - `assistant_reviews` holds internal quality ratings for answers.
 - `user_keys` holds secret encryption keys.
 - `deletion_log` records a hash of the account ID only after account deletion.
-- `storage_deletions` queues files for cleanup and has no account ID.
+- `storage_deletions` queues files for cleanup. It has no owner column. Each storage path contains the account ID.
 
 ### Data download with files (MEDI-167)
 
