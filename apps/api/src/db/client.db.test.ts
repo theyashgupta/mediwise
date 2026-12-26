@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "node:net";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { askQuestion } from "../modules/assistant/assistant.service.js";
 import { getDashboard } from "../modules/dashboard/dashboard.service.js";
@@ -34,6 +34,7 @@ const proxy = await vi.hoisted(async () => {
   let initialConnections = 0;
   let started = 0;
   let queries = 0;
+  let flushes = 0;
   let peak = 0;
   const outstanding = new Set<number>();
   const pipelined = new Set<number>();
@@ -61,7 +62,9 @@ const proxy = await vi.hoisted(async () => {
       port: Number(target.port || 5432),
     });
     const request = frames(true, (type) => {
-      if (!started || (type !== "P" && type !== "Q")) return;
+      if (!started) return;
+      if (type === "H") flushes++;
+      if (type !== "P" && type !== "Q") return;
       if (outstanding.has(id)) pipelined.add(id);
       outstanding.add(id);
       peak = Math.max(peak, outstanding.size);
@@ -112,10 +115,14 @@ const proxy = await vi.hoisted(async () => {
     start() {
       initialConnections = connections;
       queries = 0;
+      flushes = 0;
       peak = 0;
       pipelined.clear();
       outstanding.clear();
       started = performance.now();
+    },
+    get flushes() {
+      return flushes;
     },
     snapshot() {
       return { queries, depth: Math.round((performance.now() - started) / delay), peak };
@@ -163,6 +170,50 @@ afterAll(async () => {
 function parameterizedQueries(count: number) {
   return Array.from({ length: count }, (_, i) => db.$client`select ${i}::int`);
 }
+
+test("parameterized Drizzle queries take one round trip even inside savepoints", async () => {
+  async function checkSelect(client: Pick<typeof db, "execute">) {
+    const [row] = await client.execute(sql`
+      select ${"sample"}::text as label, ${false}::boolean as enabled,
+             ${42}::int as amount, ${null}::text as missing
+    `);
+    expect(row).toEqual({ label: "sample", enabled: false, amount: 42, missing: null });
+  }
+
+  const id = randomUUID();
+  const values = {
+    rules: ["first", "second, quoted"],
+    usage: {
+      model: "test",
+      inputTokens: 10,
+      cachedInputTokens: 2,
+      cacheWriteTokens: 1,
+      outputTokens: 4,
+    },
+    createdAt: new Date("2026-01-02T03:04:05.123Z"),
+  };
+
+  proxy.start();
+  try {
+    await checkSelect(db);
+    await db.insert(assistantQuestions).values({ id, userId, ...values });
+    const [question] = await db
+      .select()
+      .from(assistantQuestions)
+      .where(eq(assistantQuestions.id, id));
+    expect(question).toMatchObject(values);
+    await db.transaction(async (tx) => {
+      await checkSelect(tx);
+      await tx.transaction(async (nested) => {
+        await checkSelect(nested);
+        await nested.transaction(checkSelect);
+      });
+    });
+    expect(proxy.flushes).toBe(0);
+  } finally {
+    proxy.stop();
+  }
+});
 
 test("the database client never pipelines queries in a full pool", async () => {
   proxy.start();
