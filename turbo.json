@@ -39,6 +39,10 @@
       "dependsOn": ["transit"],
       "cache": false
     },
+    "@mediwise/config#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/pnpm-lock.yaml"]
+    },
     "@mediwise/web#test": {
       "dependsOn": ["transit"],
       "inputs": [
