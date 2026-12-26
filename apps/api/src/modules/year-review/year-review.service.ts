@@ -273,23 +273,24 @@ export async function getYearReview(userId: string, profileId: string) {
 
 /** Cache rejected intros as null to avoid repeat charges, but leave over-budget fallbacks uncached for later generation. */
 export async function writeYearReviewIntro(userId: string, profileId: string) {
-  const review = await loadReview(userId, profileId);
-  const facts = reviewFacts(review);
+  const initial = await loadReview(userId, profileId);
   const model = env.ANTHROPIC_NARRATIVE_MODEL;
-  const hash = introHash(model, facts);
-  const cached = await cachedIntro(profileId, review, hash);
-  if (cached) return { ...review, intro: cached };
+  const initialHash = introHash(model, reviewFacts(initial));
+  const cached = await cachedIntro(profileId, initial, initialHash);
+  if (cached) return { ...initial, intro: cached };
 
-  const keys = [...review.moved, ...review.stillAtRisk, ...review.measuredOnce].map(
-    ({ markerKey }) => markerKey,
-  );
   return runPaidCall(userId, async () => {
-    await loadReview(userId, profileId);
+    const review = await loadReview(userId, profileId);
+    const facts = reviewFacts(review);
+    const hash = introHash(model, facts);
     const stored = await cachedIntro(profileId, review, hash);
     if (stored) return { ...review, intro: stored };
     if (atClaudeFailureLimit(userId) || (await isOverBudget())) {
       return { ...review, intro: engineIntro(review) };
     }
+    const keys = [...review.moved, ...review.stillAtRisk, ...review.measuredOnce].map(
+      ({ markerKey }) => markerKey,
+    );
     const usage = stepUsage(model);
     try {
       const sentences = await trackClaudeFailures(userId, writeIntro(facts, keys, usage));
