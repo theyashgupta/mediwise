@@ -6,7 +6,7 @@ For website and CMS tests, see the private repository `theyashgupta/mediwise-sit
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
-| Unit | `pnpm --filter <package> test` | Vitest in one package, with rendered page tests for the web. Typecheck and lint run only in CI, in the `check` job. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
+| Unit | `pnpm --filter <package> test` | Vitest in one package, with rendered page tests for the web. Typecheck and lint run only in CI, in the `lint-and-test` job. The rules are in [.claude/rules/testing.md](../.claude/rules/testing.md). |
 | Coverage | `pnpm coverage` | The unit tests again with V8 coverage. It prints a summary per package and fails below the package threshold. |
 | Database | `pnpm test:db` | The SQL in `apps/api` against a real Postgres: credits ledger, purchases, question packs and questions left, the Claude spend cap with assistant questions, and the history queries (earlier values, same-day order, trends, compare, retests). |
 | End-to-end | `pnpm e2e` | The main flow in a real browser, against a local Supabase and the real API and web. |
@@ -47,7 +47,7 @@ A web page test renders the whole app in jsdom with Testing Library. It uses the
 
 ## Coverage
 
-`pnpm coverage` runs the `coverage` script of each package that has unit tests: api, web, engine, shared and design-tokens. The CI `e2e` job runs it after `supabase start`, so the job log shows the four numbers (statements, branches, functions, lines) of each package.
+`pnpm coverage` runs the `coverage` scripts for these packages: api, web, engine, shared and design-tokens. The CI `e2e` job runs it after `supabase start`, so the job log shows the four numbers (statements, branches, functions, lines) of each package.
 
 - The api coverage runs the unit project and the db project together (`apps/api/vitest.coverage.config.ts`) and counts both. The repos and the encryption code run their SQL only in the db project. Start the local Supabase before you run it on your machine.
 
@@ -185,19 +185,36 @@ Tests find elements by `data-testid` only. Do not select by visible text, becaus
 
 ### In CI
 
-The `e2e` job in `.github/workflows/check.yml` runs at the same time as the `check` and `perf` jobs.
+`check.yml` runs when a pull request opens, reopens, gets a new commit or becomes ready for review.
 
-- It installs the Supabase CLI from a cache, runs `supabase start --workdir apps/e2e`, installs Chromium and runs `pnpm e2e`.
-- The job stops after 10 minutes.
-- When the job fails, it uploads the Playwright report and the traces as the `playwright-report` artifact.
-- The web deploy workflow calls `check.yml`, so a deploy waits for the `check`, `e2e` and `perf` jobs.
-- The `perf` job runs in parallel with the `e2e` job. See [Performance budgets](#performance-budgets).
-- On a pull request, the `perf` job runs only when the change touches `apps/web`, `apps/api`, `apps/e2e`, `packages`, the lockfile or `check.yml`.
-- The iOS simulator workflow runs on `main` and by hand, not on pull requests.
+- On a draft, only `lint-and-test` runs in this workflow. It runs `pnpm check` and `pnpm size`.
+  The skipped gate has the name `check-draft`, so it cannot satisfy the required `check`.
+- On ready pull requests, main pushes and deploy calls, `lint-and-test` runs `pnpm check:static`
+  and `pnpm size`. The static checks include the mobile and config tests.
+- In parallel, `e2e` starts Supabase, runs the other unit tests and database tests with
+  `pnpm coverage`, installs Chromium and runs `pnpm e2e`. The job has a 20-minute limit.
+  On failure, it uploads the Playwright report and traces as `playwright-report`.
+- On ready pull requests, `changes` selects [performance checks](#performance-budgets) for changes
+  to `apps/web`, `apps/api`, `apps/e2e`, `packages`, `pnpm-lock.yaml` or `check.yml`.
+- For ready pull requests from the same repository, except those from Dependabot, `changes`
+  selects Android for changes to `apps/mobile`, `apps/web`, `packages`, `android.yml` or `check.yml`.
+  Android also runs on matching main pushes and by hand. iOS runs on matching main pushes and by hand.
+- The ready PR gate reports `check` only after `changes`, `lint-and-test`, `e2e`, `perf` and Android
+  finish. The gate requires success from each job unless `changes` explicitly excluded a skipped
+  `perf` or Android job.
+- On every push to `main`, including in forks, `deploy-web.yml` calls `check.yml` once.
+  Deployment requires a successful `check` result and a run that has not been cancelled.
+  Static checks, coverage, e2e and perf must pass. Deploy jobs use `queue: max` to preserve
+  pending builds and run one at a time. On `main`, newer [web changes](DEPLOY.md#deploy-the-web)
+  cause a notice and skip the upload. A newer docs-only commit permits the upload.
+  Manual rollbacks from tags or other branches skip the comparison with `main` and log a notice.
+- The separate `pr-title` check runs when a pull request opens, reopens, changes title or becomes
+  ready for review, and on new commits to ready pull requests. Other edits and draft pushes skip
+  the job under a different name to preserve the previous result.
 
 ## Bundle size
 
-`pnpm size` builds the web app, then runs `scripts/bundle-size.mjs`. The CI `check` job runs it after `pnpm check`.
+`pnpm size` builds the web app, then runs `scripts/bundle-size.mjs`. The CI `lint-and-test` job runs it after `pnpm check` or `pnpm check:static`.
 
 - It measures the gzip size of each chunk in the Vite manifest of `apps/web`, and `web first load`, the sum of the files that `index.html` loads.
 - A chunk has a name from its source path (a route) or its chunk name (a shared chunk), never from its hash.
@@ -226,7 +243,9 @@ Update the baseline only when the growth is necessary, or when a chunk is new, r
 
 ## Performance budgets
 
-`pnpm perf` runs `apps/e2e/perf/budgets.spec.ts` with `apps/e2e/playwright.perf.config.ts`. The CI `perf` job runs it in parallel with the `e2e` job, after the `check` job.
+`pnpm perf` runs `apps/e2e/perf/budgets.spec.ts` with `apps/e2e/playwright.perf.config.ts`.
+When `changes` selects `perf`, it can run alongside `e2e` and `lint-and-test`.
+On ready pull requests, the `check` gate waits for the `perf` result.
 
 - It needs the local Supabase of the e2e suite (`supabase start --workdir apps/e2e`). The API is the same as in `pnpm e2e`: `CLAUDE_STUB=true` and no Claude key.
 - It builds the web app for production. `apps/e2e/perf/serve.ts` serves it with gzip on port 5174. A dev server or an uncompressed build gives scores that are too low.
