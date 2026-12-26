@@ -29,7 +29,6 @@ import { processReport, retryReport } from "../modules/reports/index.js";
 import * as reportsRepo from "../modules/reports/reports.repo.js";
 import { deleteReportById } from "../modules/reports/reports.service.js";
 import * as spend from "../modules/spend/index.js";
-import { resumeIfUnderBudget } from "./budget.js";
 import * as jobsRepo from "./jobs.repo.js";
 import { startWorker } from "./worker.js";
 
@@ -211,7 +210,9 @@ test("an operator retry at the limit survives a budget pause and a worker retry"
   await startWorker().stop();
   expect(await reportsRepo.findReportStatus(reportId)).toBe("paused");
   env.CLAUDE_MONTHLY_CAP_CENTS = cap;
-  await resumeIfUnderBudget();
+  const claim = vi.spyOn(jobsRepo, "claimJob").mockResolvedValueOnce(undefined);
+  onTestFinished(() => claim.mockRestore());
+  await startWorker().stop();
   await prioritizeQueuedReport(userId);
   create.mockRejectedValueOnce(new Error("Connection lost"));
   await startWorker().stop();
