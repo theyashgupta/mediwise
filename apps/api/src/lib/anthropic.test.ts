@@ -4,6 +4,7 @@ const message = {
   id: "msg_test",
   type: "message",
   role: "assistant",
+  usage: { input_tokens: 5, output_tokens: 1 },
   content: [{ type: "text", text: "Hi" }],
 };
 
@@ -65,6 +66,9 @@ test.each([
 
 test.each([
   { status: 408, attempts: 1, billed: true },
+  { status: 500, attempts: 1, billed: true },
+  { status: 502, attempts: 1, billed: true },
+  { status: 503, attempts: 1, billed: true },
   { status: 504, attempts: 1, billed: true },
   { status: 524, attempts: 1, billed: true },
   { status: 400, attempts: 1, billed: false },
@@ -84,6 +88,29 @@ test.each([
     expectBilling(await call.catch((error: unknown) => error), billed);
   },
 );
+
+test.each([
+  {
+    kind: "empty body",
+    response: new Response(null, {
+      headers: { "content-type": "application/json", "content-length": "0" },
+    }),
+  },
+  { kind: "non-JSON content type", response: new Response("Unavailable") },
+  {
+    kind: "broken JSON",
+    response: new Response("{", { headers: { "content-type": "application/json" } }),
+  },
+  { kind: "missing usage", response: Response.json({ ...message, usage: undefined }) },
+])("HTTP 200 with $kind takes one attempt and may be billed", async ({ response }) => {
+  const { fetch, create, expectBilling } = await setup();
+  fetch.mockResolvedValueOnce(response);
+
+  const call = create();
+  await expect(call).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expectBilling(await call.catch((error: unknown) => error), true);
+});
 
 test("the Claude client rejects without retrying when the response body fails", async () => {
   const { fetch, create, expectBilling } = await setup();
@@ -154,6 +181,25 @@ test.each([
   failureCase(systemError("EADDRNOTAVAIL", "connect"), 3, false),
   failureCase(systemError("ENETDOWN", "connect"), 3, false),
   failureCase(connectTimeout(), 3, false),
+  ...[
+    "UNABLE_TO_GET_ISSUER_CERT",
+    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "DEPTH_ZERO_SELF_SIGNED_CERT",
+    "SELF_SIGNED_CERT_IN_CHAIN",
+    "CERT_HAS_EXPIRED",
+    "CERT_NOT_YET_VALID",
+    "CERT_SIGNATURE_FAILURE",
+    "CERT_CHAIN_TOO_LONG",
+    "CERT_REVOKED",
+    "CERT_UNTRUSTED",
+    "CERT_REJECTED",
+    "INVALID_CA",
+    "PATH_LENGTH_EXCEEDED",
+    "INVALID_PURPOSE",
+    "HOSTNAME_MISMATCH",
+    "ERR_TLS_CERT_ALTNAME_INVALID",
+  ].map((code) => failureCase(Object.assign(new Error(code), { code }), 3, false)),
   failureCase(
     new AggregateError(
       [systemError("ETIMEDOUT", "connect"), systemError("ECONNREFUSED", "connect")],
@@ -166,9 +212,13 @@ test.each([
   failureCase(systemError("ENETUNREACH", "read"), 1, true),
   failureCase(systemError("ETIMEDOUT", "read"), 1, true),
   failureCase(systemError("EPIPE", "write"), 1, true),
-  ...["ECONNRESET", "UND_ERR_SOCKET", "UNKNOWN"].map((code) =>
-    failureCase(Object.assign(new Error(code), { code }), 1, true),
-  ),
+  ...[
+    "ECONNRESET",
+    "EPIPE",
+    "ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC",
+    "UND_ERR_SOCKET",
+    "UNKNOWN",
+  ].map((code) => failureCase(Object.assign(new Error(code), { code }), 1, true)),
   { kind: "bare fetch failure", error: new TypeError("fetch failed"), attempts: 1, billed: true },
   failureCase(
     new AggregateError(

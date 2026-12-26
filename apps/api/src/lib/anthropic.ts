@@ -7,13 +7,34 @@ type MessagesClient = {
   };
 };
 
-const uncertainStatuses = new Set([408, 504, 524]);
+const uncertainStatuses = new Set([408, 500, 502, 503, 504, 524]);
+const certificateErrors = new Set([
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "CERT_SIGNATURE_FAILURE",
+  "CERT_CHAIN_TOO_LONG",
+  "CERT_REVOKED",
+  "CERT_UNTRUSTED",
+  "CERT_REJECTED",
+  "INVALID_CA",
+  "PATH_LENGTH_EXCEEDED",
+  "INVALID_PURPOSE",
+  "HOSTNAME_MISMATCH",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
 
 function failedBeforeSend(cause: unknown) {
   if (typeof cause !== "object" || cause === null) return false;
   return (
     ("syscall" in cause && (cause.syscall === "connect" || cause.syscall === "getaddrinfo")) ||
-    ("code" in cause && cause.code === "UND_ERR_CONNECT_TIMEOUT")
+    ("code" in cause &&
+      typeof cause.code === "string" &&
+      (cause.code === "UND_ERR_CONNECT_TIMEOUT" || certificateErrors.has(cause.code)))
   );
 }
 
@@ -94,12 +115,18 @@ function createClient(): MessagesClient {
   return {
     messages: {
       async create(body) {
+        const request = client.messages.create(body);
         try {
-          return await client.messages.create(body);
+          await request.asResponse();
         } catch (error) {
           if (error instanceof ClaudeFetchFailed) throw error.connectionError;
           throw error;
         }
+        const message = await request.catch((cause: unknown) => {
+          throw new Error("Could not read the Claude response", { cause });
+        });
+        if (!message?.usage) throw new Error("Claude returned no usage");
+        return message;
       },
     },
   };
