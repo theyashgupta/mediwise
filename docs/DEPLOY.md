@@ -688,7 +688,7 @@ A late attempt by a second worker can return the credit for a completed read. St
 - Security headers on every response (`hono/secure-headers`), with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and HSTS for one year. See Security headers.
 - Request body limit of 100 KB. Files go to Supabase Storage through signed URLs, so the API receives JSON only.
 - `POST /reports`: 10 per hour per user. The 11th answers 429 with `Retry-After`.
-- `GET /share/:token`: 60 per hour per IP. The IP is the first address in `X-Forwarded-For`. A client can set that header, so this limit slows scraping only. The 256-bit token keeps a link secret.
+- `GET /share/:token` allows 60 views per hour per IP. The API reads the IP from `CF-Connecting-IP`. Requests with a missing or blank header share one `unknown` count. If the header is absent in production, all share views share a single limit of 60 per hour.
 - `DELETE /me` and `GET /me/export`: 5 per hour per user, each.
 - Each rate limit counts in the memory of one API process. Each limit keeps at most 10,000 keys and drops the longest idle key first. A restart resets the counts. With more than one instance, each instance counts on its own, so the real limit is the number of instances times the limit. Move the counts to Postgres before you add a second instance.
 - CORS allows the origins in `CORS_ORIGINS` only.

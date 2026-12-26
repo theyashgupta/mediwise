@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { hourlyLimit } from "./rate-limit.js";
+import { hourlyLimit, shareViewLimit } from "./rate-limit.js";
 
 const hourMs = 60 * 60 * 1000;
 
@@ -23,6 +23,14 @@ function createLimiter() {
   const app = new Hono().use(limit).get("*", (c) => c.body(null, 204));
   return { request: (key: string) => app.request(`/${key}`), keys: limit.keys };
 }
+
+test("share views without CF-Connecting-IP share one limit even when X-Forwarded-For changes", async () => {
+  const app = new Hono().use(shareViewLimit).get("/", (c) => c.body(null, 204));
+  const open = (attempt: number) =>
+    app.request("/", { headers: { "X-Forwarded-For": `198.51.100.${attempt}` } });
+  for (let i = 1; i <= 60; i++) expect((await open(i)).status).toBe(204);
+  expect((await open(61)).status).toBe(429);
+});
 
 test("a request for another key removes a key idle for exactly one hour", async () => {
   const { request, keys } = createLimiter();
