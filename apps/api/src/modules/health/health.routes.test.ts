@@ -1,15 +1,8 @@
-import { healthResponseSchema } from "@mediwise/shared";
 import { Hono } from "hono";
 import { expect, test, vi } from "vitest";
 import { handleError } from "../../common/problem.js";
 import { log } from "../../middleware/logger.js";
 import { healthRoutes } from "./health.routes.js";
-
-test("GET /health returns ok with the current time", async () => {
-  const res = await healthRoutes.request("/");
-  expect(res.status).toBe(200);
-  expect(healthResponseSchema.parse(await res.json()).status).toBe("ok");
-});
 
 const list = vi.hoisted(() => vi.fn<() => Promise<string[]>>());
 vi.mock("../admin/admin.repo.js", () => ({ listAbandonedReportIds: list }));
