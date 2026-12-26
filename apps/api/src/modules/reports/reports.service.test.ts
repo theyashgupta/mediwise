@@ -5,6 +5,7 @@ import {
   deleteReport,
   getReportDetail,
   isUnfinished,
+  markReportUploaded,
   translateReport,
 } from "./reports.service.js";
 
@@ -14,7 +15,15 @@ const edge = vi.hoisted(() => {
     queued.add("file");
     return { deletedCount: 1 };
   };
-  return { queued, drop, remove: vi.fn(), create: vi.fn(), saveTranslation: vi.fn() };
+  return {
+    queued,
+    drop,
+    remove: vi.fn(),
+    create: vi.fn(),
+    saveTranslation: vi.fn(),
+    findReportById: vi.fn(async () => ({ status: "draft" })),
+    listReportFiles: vi.fn(async () => [{ storagePath: "owner/id/0.pdf", size: 1 }]),
+  };
 });
 
 const oldFinding = Object.freeze({
@@ -41,6 +50,7 @@ vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge
 
 vi.mock("../findings/findings.repo.js", () => ({
   listFindings: async () => [oldFinding],
+  findVisits: async () => new Map(),
   findVisit: async (id: string) =>
     id === "translated"
       ? undefined
@@ -57,11 +67,8 @@ vi.mock("../links/links.repo.js", () => ({
 }));
 
 vi.mock("./reports.repo.js", () => ({
-  findReportById: async (_owner: string, id: string) => ({
-    id,
-    status: id === "id" ? "draft" : "done",
-  }),
-  listReportFiles: async () => [],
+  findReportById: edge.findReportById,
+  listReportFiles: edge.listReportFiles,
   listStudies: async () => [],
   listReportMarkers: async () => [],
   listFollowUps: async () => [],
@@ -70,6 +77,7 @@ vi.mock("./reports.repo.js", () => ({
     translations: id === "translated" ? { hi: { status: "done", text: hindi } } : undefined,
   }),
   saveTranslation: edge.saveTranslation,
+  queueDraftReport: async () => {},
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
   insertDraftReport: async () => {},
@@ -90,10 +98,13 @@ vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
 
 vi.mock("../../lib/storage.js", () => ({
   remove: edge.remove,
+  list: async () => [{ name: "0.pdf", metadata: { size: 1 } }],
   createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
 }));
 
 test("report detail hedges the stored link and doctor question with a visit sequence", async () => {
+  edge.findReportById.mockResolvedValueOnce({ status: "done" });
+  edge.listReportFiles.mockResolvedValueOnce([]);
   expect(await getReportDetail("owner", "old")).toMatchObject({
     findings: [{ title, body }],
     doctorQuestions: [question],
@@ -101,6 +112,8 @@ test("report detail hedges the stored link and doctor question with a visit sequ
 });
 
 test("detail without a visit uses the hedged English keys for Hindi lookup", async () => {
+  edge.findReportById.mockResolvedValueOnce({ status: "done" });
+  edge.listReportFiles.mockResolvedValueOnce([]);
   expect(await getReportDetail("owner", "translated", "hi")).toMatchObject({
     findings: [{ title: hindi[title], body: hindi[body] }],
     doctorQuestions: [hindi[question]],
@@ -108,6 +121,7 @@ test("detail without a visit uses the hedged English keys for Hindi lookup", asy
 });
 
 test("translation stores Hindi under the hedged finding and question", async () => {
+  edge.findReportById.mockResolvedValueOnce({ status: "done" });
   edge.create.mockResolvedValueOnce({
     content: [
       {
@@ -155,3 +169,20 @@ test.each(["report", "stale draft"])(
 test("only queued, paused and failed reports qualify for a refund check on deletion", () => {
   expect(reportStatuses.filter(isUnfinished)).toEqual(["queued", "paused", "failed"]);
 });
+
+test("a complete upload that stays a draft after confirmation requires a new upload", async () => {
+  await expect(markReportUploaded("owner", "id")).rejects.toMatchObject({
+    status: 409,
+    message: "This upload is too old. Upload the report again.",
+  });
+});
+
+test.each(["queued", "done"])(
+  "confirmation succeeds when another request already moved the draft to %s",
+  async (status) => {
+    edge.findReportById
+      .mockResolvedValueOnce({ status: "draft" })
+      .mockResolvedValueOnce({ status });
+    expect(await markReportUploaded("owner", "id")).toMatchObject({ status });
+  },
+);

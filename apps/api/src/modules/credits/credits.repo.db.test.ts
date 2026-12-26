@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { db } from "../../db/client.js";
@@ -8,6 +8,7 @@ import {
   chargeReport,
   getCreditBalance,
   getQuestionsLeft,
+  getQuestionState,
   refundReport,
   takeQuestionPack,
 } from "./credits.service.js";
@@ -118,6 +119,40 @@ test("a queued report keeps its credit when the user takes a question pack", asy
   await expect(takeQuestionPack(userId)).rejects.toMatchObject({ status: 402 });
   expect(await packRows(userId)).toEqual([]);
   expect(await getCreditBalance(userId)).toBe(1);
+});
+
+async function draftWithOneCredit(minutes: 59 | 61) {
+  const userId = randomUUID();
+  await insertGrant(userId, 1, "test grant");
+  const id = await newReport(userId);
+  await db
+    .update(reports)
+    .set({
+      status: "draft",
+      createdAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
+    })
+    .where(eq(reports.id, id));
+  return userId;
+}
+
+test("a 61-minute draft leaves the last credit available for questions", async () => {
+  const userId = await draftWithOneCredit(61);
+  expect(await getQuestionState(userId)).toEqual({ questionsLeft: 0, nextStep: "use_credit" });
+});
+
+test("a question pack spends the last credit once with a 61-minute draft", async () => {
+  const userId = await draftWithOneCredit(61);
+  expect(await takeQuestionPack(userId)).toEqual({ credits: 0, questionsLeft: 20 });
+  expect(await ledgerOf(userId)).toEqual([
+    { delta: -1, reason: "questions", reportId: null },
+    { delta: 1, reason: "grant", reportId: null },
+  ]);
+});
+
+test("a 59-minute draft reserves the last credit against a question pack", async () => {
+  const userId = await draftWithOneCredit(59);
+  await expect(takeQuestionPack(userId)).rejects.toMatchObject({ status: 402 });
+  expect(await ledgerOf(userId)).toEqual([{ delta: 1, reason: "grant", reportId: null }]);
 });
 
 test("a deleted report keeps its 5 free questions", async () => {

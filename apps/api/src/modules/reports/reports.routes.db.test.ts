@@ -1,0 +1,127 @@
+import { eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { randomUUID } from "node:crypto";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { handleError } from "../../common/problem.js";
+import { db } from "../../db/client.js";
+import { creditsLedger, jobs, profiles, reportFiles, reports } from "../../db/schema.js";
+import type { AuthEnv } from "../../middleware/auth.js";
+import { giveConsents } from "../consents/index.js";
+import { reportsRoutes } from "./reports.routes.js";
+
+const list = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/storage.js", () => ({ list }));
+
+const objects = [{ name: "0.pdf", metadata: { size: 1 } }];
+
+async function draft(minutes: 59 | 61) {
+  const userId = randomUUID();
+  const profileId = randomUUID();
+  const id = randomUUID();
+  await giveConsents(userId, ["health_data"]);
+  await db.insert(creditsLedger).values({ userId, reason: "grant", delta: 1 });
+  await db.insert(profiles).values({
+    id: profileId,
+    ownerUserId: userId,
+    name: "Test",
+    relation: "self",
+    ancestry: "unknown",
+  });
+  await db.insert(reports).values({
+    id,
+    profileId,
+    sourceKind: "pdf",
+    status: "draft",
+    createdAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
+  });
+  await db.insert(reportFiles).values({
+    reportId: id,
+    storagePath: `${userId}/${id}/0.pdf`,
+    mime: "application/pdf",
+    size: 1,
+  });
+  list.mockReset().mockResolvedValue(objects);
+  onTestFinished(async () => {
+    await db.delete(jobs).where(eq(jobs.userId, userId));
+  });
+
+  const app = new Hono<AuthEnv>()
+    .use(async (c, next) => {
+      c.set("userId", userId);
+      await next();
+    })
+    .route("/reports", reportsRoutes)
+    .onError(handleError);
+
+  return {
+    id,
+    confirm: () => app.request(`/reports/${id}/uploaded`, { method: "POST" }),
+    ledger: () => db.select().from(creditsLedger).where(eq(creditsLedger.userId, userId)),
+    queued: () => db.select().from(jobs).where(eq(jobs.userId, userId)),
+    expire: () =>
+      db
+        .update(reports)
+        .set({ createdAt: sql`statement_timestamp() - interval '61 minutes'` })
+        .where(eq(reports.id, id)),
+  };
+}
+
+test.each([
+  { files: "complete", minutes: 61 },
+  { files: "incomplete", minutes: 61 },
+  { files: "checked as the draft expires", minutes: 59 },
+] as const)(
+  "an expired draft requires a new upload when the files are $files",
+  async ({ files, minutes }) => {
+    const upload = await draft(minutes);
+    list.mockImplementationOnce(async () => {
+      if (minutes === 59) await upload.expire();
+      return files === "incomplete" ? [] : objects;
+    });
+    const before = await upload.ledger();
+    const response = await upload.confirm();
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      title: "This upload is too old. Upload the report again.",
+    });
+    const [row] = await db.select().from(reports).where(eq(reports.id, upload.id));
+    expect(row?.status).toBe("draft");
+    expect(await upload.queued()).toEqual([]);
+    expect(await upload.ledger()).toEqual(before);
+  },
+);
+
+test("a 59-minute draft with missing files stays a draft without a job or ledger change", async () => {
+  const upload = await draft(59);
+  list.mockResolvedValue([]);
+  const before = await upload.ledger();
+  const response = await upload.confirm();
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({ title: "Some files did not finish uploading" });
+  const [row] = await db.select().from(reports).where(eq(reports.id, upload.id));
+  expect(row?.status).toBe("draft");
+  expect(await upload.queued()).toEqual([]);
+  expect(await upload.ledger()).toEqual(before);
+});
+
+test("a 59-minute draft confirms and queues one job", async () => {
+  const upload = await draft(59);
+  const response = await upload.confirm();
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ id: upload.id, status: "queued" });
+  expect(await upload.queued()).toMatchObject([
+    { kind: "process_report", payload: { reportId: upload.id } },
+  ]);
+});
+
+test("confirming a queued report again after an hour returns 200 without another job", async () => {
+  const upload = await draft(59);
+  expect((await upload.confirm()).status).toBe(200);
+  await upload.expire();
+  const response = await upload.confirm();
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ id: upload.id, status: "queued" });
+  expect(await upload.queued()).toHaveLength(1);
+});

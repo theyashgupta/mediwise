@@ -265,16 +265,24 @@ function releaseAsk(userId: string, at: number) {
   if (index >= 0) asks.splice(index, 1);
 }
 
+function unwrap<T>(result: PromiseSettledResult<T>) {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 /** Reserve before awaiting to block concurrent bursts and release refusals so repeated 402s never become 429s. */
 async function assertCanAsk(userId: string) {
   if (recentAsks(userId).length >= questionsPerMinute) throw new AppError(429, minuteLimitCopy);
   const at = recordAsk(userId);
   try {
-    if ((await repo.countQuestionsToday(userId)) >= questionsPerDay) {
-      throw new AppError(429, dailyCapCopy);
-    }
-    if (await isOverBudget()) throw new AppError(503, unavailableCopy);
-    await assertQuestionLeft(userId);
+    const [daily, budget, quota] = await Promise.allSettled([
+      repo.countQuestionsToday(userId),
+      isOverBudget(),
+      assertQuestionLeft(userId),
+    ]);
+    if (unwrap(daily) >= questionsPerDay) throw new AppError(429, dailyCapCopy);
+    if (unwrap(budget)) throw new AppError(503, unavailableCopy);
+    unwrap(quota);
   } catch (error) {
     releaseAsk(userId, at);
     throw error;
@@ -297,10 +305,12 @@ function chargeRule(answer: AssistantAnswer, refusalKind: AssistantRefusalKind |
 export async function askQuestion(userId: string, profileId: string, body: AskQuestionInput) {
   const started = Date.now();
   await getOwnedProfile(userId, profileId);
-  if (isReviewRequired() && !(await hasConsent(userId, "assistant_review"))) {
-    throw new AppError(403, reviewConsentCopy);
-  }
-  const focusFound = body.reportId ? await repo.isProfileReport(profileId, body.reportId) : false;
+  const [consent, report] = await Promise.allSettled([
+    isReviewRequired() ? hasConsent(userId, "assistant_review") : true,
+    body.reportId ? repo.isProfileReport(profileId, body.reportId) : false,
+  ]);
+  if (!unwrap(consent)) throw new AppError(403, reviewConsentCopy);
+  const focusFound = unwrap(report);
   const base = {
     userId,
     profileId,
@@ -320,7 +330,11 @@ export async function askQuestion(userId: string, profileId: string, body: AskQu
   }
   await assertCanAsk(userId);
 
-  const stored = await repo.findSnapshot(profileId);
+  const [profile, questions] = await Promise.allSettled([
+    repo.findSnapshot(profileId),
+    repo.listQuestions(userId, profileId, historyRows),
+  ]);
+  const stored = unwrap(profile);
   if (!stored) throw new AppError(404, "We could not find this profile");
   const snapshot = withAge(stored, new Date().toISOString().slice(0, 10));
   if (snapshot.reports.length === 0) {
@@ -338,7 +352,7 @@ export async function askQuestion(userId: string, profileId: string, body: AskQu
     ),
   );
   const focus = body.reportId ? number.get(body.reportId) : undefined;
-  const history = (await repo.listQuestions(userId, profileId, historyRows))
+  const history = unwrap(questions)
     .filter(({ refusalKind, flaggedAt }) => refusalKind !== "emergency" && flaggedAt === null)
     .slice(0, historyPairs);
   const ask = askText(body.question, history, focus);

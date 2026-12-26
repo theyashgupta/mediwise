@@ -2,6 +2,8 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { assistantQuestions, jobs, paymentOrders, profiles, reports } from "../../db/schema.js";
 
+const monthStartWithBoundUnit = sql`date_trunc(${"month"}, now())`;
+
 /**
  * Jobs queued before MEDI-30 have no user ID, so use the report's owner.
  *
@@ -20,7 +22,7 @@ export async function listJobsThisMonth() {
     .from(jobs)
     .leftJoin(reports, sql`${reports.id}::text = ${jobs.payload}->>'reportId'`)
     .leftJoin(profiles, eq(profiles.id, reports.profileId))
-    .where(gte(jobs.updatedAt, sql`date_trunc('month', now())`));
+    .where(gte(jobs.updatedAt, monthStartWithBoundUnit));
 }
 
 /**
@@ -34,7 +36,7 @@ export async function listQuestionsThisMonth() {
   return db
     .select({ userId: assistantQuestions.userId, usage: assistantQuestions.usage })
     .from(assistantQuestions)
-    .where(gte(assistantQuestions.createdAt, sql`date_trunc('month', now())`));
+    .where(gte(assistantQuestions.createdAt, monthStartWithBoundUnit));
 }
 
 /** Gross revenue includes refunded orders. */
@@ -45,7 +47,7 @@ export async function findPurchasesThisMonth() {
       revenuePaise: sql<number>`coalesce(sum(${paymentOrders.amount}), 0)::int`,
     })
     .from(paymentOrders)
-    .where(gte(paymentOrders.paidAt, sql`date_trunc('month', now())`));
+    .where(gte(paymentOrders.paidAt, monthStartWithBoundUnit));
   return { purchases: row?.purchases ?? 0, revenuePaise: row?.revenuePaise ?? 0 };
 }
 

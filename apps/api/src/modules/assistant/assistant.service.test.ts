@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { AppError } from "../../common/errors.js";
 import { log } from "../../middleware/logger.js";
+import { dailyCapCopy, questionsPerDay, unavailableCopy } from "./assistant.copy.js";
 import type { StoredSnapshot } from "./assistant.repo.js";
 
 const ids = vi.hoisted(() => ({
@@ -54,10 +55,12 @@ const store = vi.hoisted(() => {
     day: [] as Record<string, unknown>[],
     facts: [] as Record<string, unknown>[],
     reviews: [] as { questionId: string; verdict: string }[],
+    isOverBudget: vi.fn(),
+    assertQuestionLeft: vi.fn(),
     repo: {
-      countQuestionsToday: async () => 0,
-      listQuestions: async () => [],
+      countQuestionsToday: vi.fn(),
       findSnapshot: vi.fn<() => Promise<StoredSnapshot>>(),
+      listQuestions: vi.fn(),
       insertQuestion: vi.fn(),
       insertClearedQuestion: vi.fn(),
       findCiteRows: vi.fn(async (userId: string) => (userId === "alice" ? owned : empty)),
@@ -73,13 +76,11 @@ const store = vi.hoisted(() => {
 
 vi.mock("./assistant.repo.js", () => store.repo);
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
-vi.mock("../credits/credits.repo.js", () => ({
-  findQuestionCounts: async () => ({ reads: 1, packs: 0, charged: 0 }),
+vi.mock("../spend/index.js", () => ({
+  isOverBudget: store.isOverBudget,
+  stepCostCents: () => 0,
 }));
-vi.mock("../spend/spend.repo.js", () => ({
-  listJobsThisMonth: async () => [],
-  listQuestionsThisMonth: async () => [],
-}));
+vi.mock("../credits/index.js", () => ({ assertQuestionLeft: store.assertQuestionLeft }));
 
 vi.mock("../profiles/profiles.repo.js", () => ({
   findProfileById: async () => ({ id: "profile" }),
@@ -106,8 +107,11 @@ beforeEach(() => {
   store.day = [];
   store.facts = [];
   store.reviews = [];
-  store.repo.findCiteRows.mockClear();
-  store.repo.findMarkerFacts.mockClear();
+  vi.clearAllMocks();
+  store.repo.countQuestionsToday.mockResolvedValue(0);
+  store.isOverBudget.mockResolvedValue(false);
+  store.assertQuestionLeft.mockResolvedValue(undefined);
+  store.repo.listQuestions.mockResolvedValue([]);
 });
 
 test("Claude receives the current scan link title and the original body with the catalog note", async () => {
@@ -317,4 +321,40 @@ test("A failed usage insert preserves the account deletion error and logs no que
   } finally {
     error.mockRestore();
   }
+});
+
+test.each([
+  { today: questionsPerDay, status: 429, message: dailyCapCopy },
+  { today: 0, status: 503, message: unavailableCopy },
+])("a $status takes priority over a fast quota rejection", async (limit) => {
+  const { today, status, message } = limit;
+  store.repo.countQuestionsToday.mockImplementationOnce(async () => {
+    await Promise.resolve();
+    return today;
+  });
+  store.isOverBudget.mockResolvedValueOnce(true);
+  store.assertQuestionLeft.mockRejectedValueOnce(
+    new AppError(402, "You have no questions left. Buy credits to ask more questions."),
+  );
+
+  const result = askQuestion("limited", "profile", { question: "What was my HbA1c?" });
+  await expect(result).rejects.toMatchObject({ status, message });
+  expect(store.assertQuestionLeft).toHaveBeenCalledOnce();
+  expect(store.repo.findSnapshot).not.toHaveBeenCalled();
+  expect(store.repo.listQuestions).not.toHaveBeenCalled();
+});
+
+test("a gated question skips caps, quota, snapshot and history", async () => {
+  store.repo.insertQuestion.mockResolvedValueOnce(
+    question("gated", "alice", [], { refusalKind: "emergency", answer: { sentences: [] } }),
+  );
+
+  const item = await askQuestion("alice", "profile", { question: "I have chest pain" });
+
+  expect(item.refusalKind).toBe("emergency");
+  expect(store.repo.countQuestionsToday).not.toHaveBeenCalled();
+  expect(store.isOverBudget).not.toHaveBeenCalled();
+  expect(store.assertQuestionLeft).not.toHaveBeenCalled();
+  expect(store.repo.findSnapshot).not.toHaveBeenCalled();
+  expect(store.repo.listQuestions).not.toHaveBeenCalled();
 });

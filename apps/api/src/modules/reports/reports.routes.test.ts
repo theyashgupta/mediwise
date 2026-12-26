@@ -93,6 +93,13 @@ const store = vi.hoisted(() => {
     credits,
     findingsRepo: {
       listFindings: async () => findingRows,
+      findVisits: async (ids: string[]) =>
+        new Map(
+          ids.flatMap((id) => {
+            const visit = visits.get(id);
+            return visit ? [[id, { profileId: aliceProfile, patterns: [], visit }] as const] : [];
+          }),
+        ),
       findVisit: async (id: string) => {
         const visit = visits.get(id);
         return visit && { profileId: aliceProfile, patterns: [], visit };
@@ -370,9 +377,13 @@ test("another user cannot read, confirm or delete a report", async () => {
 test("confirming before every file arrives, or with a different size, returns 409", async () => {
   const { body } = await create([photo, photo]);
   uploadAll(body.uploadUrls.slice(0, 1), [photo.size]);
-  expect((await call("POST", `/reports/${body.id}/uploaded`)).status).toBe(409);
+  const missing = await call("POST", `/reports/${body.id}/uploaded`);
+  expect(missing.status).toBe(409);
+  expect(await missing.json()).toMatchObject({ title: "Some files did not finish uploading" });
   uploadAll(body.uploadUrls, [photo.size, 9 * mb]);
-  expect((await call("POST", `/reports/${body.id}/uploaded`)).status).toBe(409);
+  const wrongSize = await call("POST", `/reports/${body.id}/uploaded`);
+  expect(wrongSize.status).toBe(409);
+  expect(await wrongSize.json()).toMatchObject({ title: "Some files did not finish uploading" });
   expect(store.jobs).toEqual([]);
 });
 

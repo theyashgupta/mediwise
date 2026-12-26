@@ -9,6 +9,7 @@ import {
   isNull,
   lt,
   ne,
+  not,
   notInArray,
   type SQL,
   sql,
@@ -22,6 +23,7 @@ import {
   type Tx,
 } from "../../db/deleted-accounts.js";
 import {
+  expiredDraft,
   findCreditUsage,
   markerLabName,
   openReport,
@@ -61,7 +63,7 @@ const unfinishedJobsOf = (reportIds: string[]) =>
 
 export async function findReportById(ownerUserId: string, id: string) {
   const [row] = await db
-    .select(reportColumns)
+    .select({ ...reportColumns, expiredDraft })
     .from(reports)
     .where(and(eq(reports.id, id), ownedBy(ownerUserId)));
   return row && openReport(await cipherFor(ownerUserId))(row);
@@ -602,7 +604,14 @@ export async function queueDraftReport(ownerUserId: string, id: string) {
     const updated = await tx
       .update(reports)
       .set({ status: "queued" })
-      .where(and(eq(reports.id, id), eq(reports.status, "draft"), ownedBy(ownerUserId)))
+      .where(
+        and(
+          eq(reports.id, id),
+          eq(reports.status, "draft"),
+          not(expiredDraft),
+          ownedBy(ownerUserId),
+        ),
+      )
       .returning({ id: reports.id });
     if (updated.length === 0) return;
     await tx.insert(jobs).values({
