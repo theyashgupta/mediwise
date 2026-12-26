@@ -3,7 +3,7 @@ import { db } from "../../db/client.js";
 import { isAccountDeleted, lockUserCredits } from "../../db/deleted-accounts.js";
 import { assistantQuestions, jobs, paymentOrders, profiles, reports } from "../../db/schema.js";
 
-const monthStartWithBoundUnit = sql`date_trunc(${"month"}, now())`;
+const monthStart = sql`date_trunc('month', now())`;
 
 export async function listUserJobsLastDay(userId: string) {
   return db
@@ -34,7 +34,7 @@ export async function listJobsThisMonth() {
     .from(jobs)
     .leftJoin(reports, sql`${reports.id}::text = ${jobs.payload}->>'reportId'`)
     .leftJoin(profiles, eq(profiles.id, reports.profileId))
-    .where(gte(jobs.updatedAt, monthStartWithBoundUnit));
+    .where(gte(jobs.updatedAt, monthStart));
 }
 
 /**
@@ -48,7 +48,7 @@ export async function listQuestionsThisMonth() {
   return db
     .select({ userId: assistantQuestions.userId, usage: assistantQuestions.usage })
     .from(assistantQuestions)
-    .where(gte(assistantQuestions.createdAt, monthStartWithBoundUnit));
+    .where(gte(assistantQuestions.createdAt, monthStart));
 }
 
 /** Gross revenue includes refunded orders. */
@@ -59,7 +59,7 @@ export async function findPurchasesThisMonth() {
       revenuePaise: sql<number>`coalesce(sum(${paymentOrders.amount}), 0)::int`,
     })
     .from(paymentOrders)
-    .where(gte(paymentOrders.paidAt, monthStartWithBoundUnit));
+    .where(gte(paymentOrders.paidAt, monthStart));
   return { purchases: row?.purchases ?? 0, revenuePaise: row?.revenuePaise ?? 0 };
 }
 

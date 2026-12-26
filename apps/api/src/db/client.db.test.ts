@@ -143,6 +143,7 @@ const userId = randomUUID();
 const poolSize = 10;
 
 beforeAll(async () => {
+  await db.$client`select 'done'::job_status`;
   await Promise.all(Array.from({ length: poolSize }, () => db.$client`select 1`));
 }, 15_000);
 
@@ -163,19 +164,21 @@ function parameterizedQueries(count: number) {
   return Array.from({ length: count }, (_, i) => db.$client`select ${i}::int`);
 }
 
-test("a parameterized query can pipeline behind a parameterless query in a full pool", async () => {
+test("the database client never pipelines queries in a full pool", async () => {
   proxy.start();
   await Promise.all([db.$client`select 1`, ...parameterizedQueries(poolSize)]);
-  const mixed = proxy.stop();
-  expect(mixed.queries).toBe(poolSize + 1);
-  expect(mixed.pipelined).toHaveLength(1);
+  expect(proxy.stop()).toEqual({ queries: poolSize + 1, pipelined: [] });
 
   proxy.start();
   await Promise.all(parameterizedQueries(poolSize + 1));
   expect(proxy.stop()).toEqual({ queries: poolSize + 1, pipelined: [] });
+
+  proxy.start();
+  await Promise.all(Array.from({ length: poolSize + 1 }, () => db.$client`select ${"x"}::text`));
+  expect(proxy.stop()).toEqual({ queries: poolSize + 1, pipelined: [] });
 }, 15_000);
 
-test("monthly spend reads keep subsequent queries from pipelining in a full pool", async () => {
+test("monthly spend reads run without pipelining in a full pool", async () => {
   proxy.start();
   const spend = Array.from({ length: 4 }, () => [
     listJobsThisMonth(),
