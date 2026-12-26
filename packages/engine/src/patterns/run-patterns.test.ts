@@ -372,11 +372,11 @@ describe("runLinks", () => {
       "fatty liver" + " ".repeat(20000) + "x",
       "fatty liver" + ")".repeat(20000) + "x",
     ];
-    const start = performance.now();
+    const start = Date.now();
     for (const impression of impressions) {
       runLinks(output, [{ id: "scan-1", kind: "ultrasound", impression }]);
     }
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(Date.now() - start).toBeLessThan(500);
   });
 });
 
