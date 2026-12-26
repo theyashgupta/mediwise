@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { derived, type EngineValue, markers, studyMarkers } from "@mediwise/engine";
 import { type PageClass, type StudyKind, studyKinds } from "@mediwise/shared";
 import { z } from "zod";
+import { redraft } from "../../common/redraft.js";
 import { callTool, type ReportPage, type StepUsage } from "../extraction/index.js";
 
 export type StudyPage = { page: ReportPage; pageClass: PageClass; pageIndex: number };
@@ -175,20 +176,9 @@ export async function readStudies(pages: StudyPage[], usage: StepUsage) {
   if (pages.length === 0) return none;
   const blocks = pageBlocks(pages);
   const ask = "Record every study on these pages with the record_studies tool.";
-  let errors = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const input = await callTool(
-      studiesTool,
-      studiesSystem,
-      [
-        ...blocks,
-        {
-          type: "text",
-          text: errors ? `${ask}\n\nYour previous call failed validation:\n${errors}` : ask,
-        },
-      ],
-      usage,
-    );
+  const draft = async (text: string) => {
+    const content = [...blocks, { type: "text" as const, text }];
+    const input = await callTool(studiesTool, studiesSystem, content, usage);
     const parsed = studiesSchema.safeParse(input);
     if (parsed.success) {
       const studies = parsed.data.studies.map((study): StudyDraft => {
@@ -212,12 +202,14 @@ export async function readStudies(pages: StudyPage[], usage: StepUsage) {
           }),
         };
       });
-      return { studies, ageYears: parsed.data.ageYears, labName: parsed.data.labName };
+      const { ageYears, labName } = parsed.data;
+      return { value: { studies, ageYears, labName } };
     }
-    errors =
+    const errors =
       input === undefined ? "No record_studies call was made." : z.prettifyError(parsed.error);
-  }
-  return none;
+    return { feedback: `Your previous call failed validation:\n${errors}` };
+  };
+  return (await redraft(2, ask, draft)) ?? none;
 }
 
 export function isVital(key: string) {

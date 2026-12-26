@@ -315,6 +315,22 @@ describe("read", () => {
 });
 
 describe("intro", () => {
+  test("an intro that still cites an unknown marker after correction returns the engine text", async () => {
+    store.create.mockResolvedValue(intro([{ text: "TSH stayed optimal.", citedKeys: ["tsh"] }]));
+
+    const { body } = await writeIntro();
+
+    expect(store.create).toHaveBeenCalledTimes(2);
+    const retry = store.create.mock.calls[1]![0].messages[0].content[1].text as string;
+    expect(retry).toBe(
+      "Write the intro for this year in review with the write_intro tool.\n\n" +
+        "We rejected your previous write_intro call:\n" +
+        '- "TSH stayed optimal." It cites "tsh", which is not in this report.\n' +
+        "Call it again and fix every problem.",
+    );
+    expect(body.intro).toEqual(engineText);
+  });
+
   test("an intro that passes the validator is returned and cites only review markers", async () => {
     const { body } = await writeIntro();
     expect(body.intro).toEqual(goodIntro.map(({ text }) => text));

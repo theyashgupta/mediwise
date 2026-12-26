@@ -318,6 +318,28 @@ describe("ownership", () => {
 });
 
 describe("episode page", () => {
+  test("a summary that repeats test advice after correction returns the engine summary", async () => {
+    store.create.mockResolvedValue(
+      summary([{ text: "Retest TSH in six weeks.", citedKeys: ["tsh"] }]),
+    );
+    const id = await createWorkup();
+    const { body } = await call("GET", `/episodes/${id}`);
+
+    expect(store.create).toHaveBeenCalledTimes(2);
+    const retry = store.create.mock.calls[1]![0].messages[0].content[1].text as string;
+    expect(retry).toBe(
+      "Write the summary for this episode with the write_summary tool.\n\n" +
+        "We rejected your previous write_summary call:\n" +
+        '- "Retest TSH in six weeks." It suggests a test.\n' +
+        "Call it again and fix every problem.",
+    );
+    expect(body.summary).toEqual([
+      "This episode has 5 reports over 42 days.",
+      "1 marker has more than one value.",
+      "1 of them is improving.",
+    ]);
+  });
+
   test("the page shows the timeline, the repeated markers with a direction, and the summary", async () => {
     const id = await createWorkup();
     const { status, body } = await call("GET", `/episodes/${id}`);

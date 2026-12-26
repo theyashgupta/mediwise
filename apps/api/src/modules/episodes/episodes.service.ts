@@ -10,6 +10,7 @@ import {
 import type { EpisodeFields } from "@mediwise/shared";
 import { z } from "zod";
 import { AppError } from "../../common/errors.js";
+import { redraft } from "../../common/redraft.js";
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { callTool, type StepUsage, stepUsage } from "../extraction/index.js";
@@ -253,40 +254,35 @@ function validateSummary(sentences: Sentence[], allowed: Set<string>): Problem[]
   return problems;
 }
 
-/** Retry once with validation feedback before falling back. */
 async function writeSummary(facts: string, keys: string[], usage: StepUsage) {
   const allowed = new Set(keys);
   const tool = summaryTool(keys);
   const factsBlock: Anthropic.TextBlockParam = { type: "text", text: facts };
   const ask = "Write the summary for this episode with the write_summary tool.";
-  const draft = async (text: string) => {
+  const rejected: Problem[] = [];
+  const result = await redraft(2, ask, async (text) => {
     const input = await callTool(tool, system, [factsBlock, { type: "text", text }], usage);
     const parsed = summarySchema.safeParse(input);
-    if (!parsed.success) {
+    let problems: Problem[];
+    if (parsed.success) {
+      const { sentences } = parsed.data;
+      problems = validateSummary(sentences, allowed);
+      if (problems.length === 0) return { value: sentences.map(({ text }) => text) };
+    } else {
       const message =
         input === undefined ? "No write_summary call was made." : z.prettifyError(parsed.error);
-      return { sentences: null, problems: [{ message }] as Problem[] };
+      problems = [{ message }];
     }
+    rejected.push(...problems);
+    const reasons = problems.map(({ message, index }) =>
+      index === undefined ? message : `"${parsed.data?.sentences[index]?.text}" ${message}`,
+    );
     return {
-      sentences: parsed.data.sentences,
-      problems: validateSummary(parsed.data.sentences, allowed),
+      feedback: `We rejected your previous write_summary call:\n${reasons.map((reason) => `- ${reason}`).join("\n")}\nCall it again and fix every problem.`,
     };
-  };
-
-  const first = await draft(ask);
-  if (first.sentences && first.problems.length === 0) {
-    return first.sentences.map(({ text }) => text);
-  }
-  const reasons = first.problems.map(({ message, index }) =>
-    index === undefined ? message : `"${first.sentences?.[index]?.text}" ${message}`,
-  );
-  const second = await draft(
-    `${ask}\n\nWe rejected your previous write_summary call:\n${reasons.map((reason) => `- ${reason}`).join("\n")}\nCall it again and fix every problem.`,
-  );
-  if (second.sentences && second.problems.length === 0) {
-    return second.sentences.map(({ text }) => text);
-  }
-  log.warn("Episode summary rejected twice", [...first.problems, ...second.problems]);
+  });
+  if (result) return result;
+  log.warn("Episode summary rejected twice", rejected);
   return null;
 }
 

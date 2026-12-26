@@ -15,6 +15,22 @@ vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge
 
 beforeEach(() => edge.create.mockReset());
 
+test("two missing extraction calls give a 422 after one request to correct the report", async () => {
+  edge.create.mockResolvedValue({ content: [], usage: { input_tokens: 10, output_tokens: 0 } });
+
+  await expect(extractReport([{ text: "Test panel" }], stepUsage("stub"))).rejects.toMatchObject({
+    status: 422,
+    message: "We could not read the values in this report. Upload clearer photos or a PDF.",
+  });
+  expect(edge.create).toHaveBeenCalledTimes(2);
+  const retry = edge.create.mock.calls[1]![0] as { messages: { content: { text: string }[] }[] };
+  expect(retry.messages[0]?.content.at(-1)?.text).toBe(
+    "Record every test result printed in this report with the record_extraction tool.\n\n" +
+      "Your previous record_extraction call failed validation:\n" +
+      "No record_extraction call was made.\nCall it again with every test, corrected.",
+  );
+});
+
 test.each([
   ["13 - 17", { referenceLow: 13, referenceHigh: 17 }],
   ["4,000 - 11,000", { referenceLow: 4000, referenceHigh: 11000 }],
