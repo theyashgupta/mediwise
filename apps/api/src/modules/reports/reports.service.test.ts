@@ -1,5 +1,7 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
+import * as storage from "../../lib/storage.js";
+import * as repo from "./reports.repo.js";
 import {
   createReport,
   deleteReport,
@@ -141,6 +143,39 @@ test("translation stores Hindi under the hedged finding and question", async () 
     { hi: { status: "done", text: hindi } },
     expect.anything(),
   );
+});
+
+test("failed draft cleanup logs only the report id and error name and preserves the storage error", async () => {
+  const storageError = new Error("Signing failed");
+  const cleanupError = new TypeError("Draft deletion failed");
+  const signing = vi.spyOn(storage, "createSignedUploadUrl").mockRejectedValueOnce(storageError);
+  const deletion = vi.spyOn(repo, "deleteReport").mockRejectedValueOnce(cleanupError);
+  const lines: string[] = [];
+  const output = vi
+    .spyOn(console, "error")
+    .mockImplementation((...args) => lines.push(args.join(" ")));
+  try {
+    await expect(
+      createReport("owner", {
+        profileId: "profile",
+        files: [{ name: "report.pdf", mime: "application/pdf", size: 1024 }],
+      }),
+    ).rejects.toBe(storageError);
+    const path = signing.mock.calls[0]?.[0];
+    if (!path) throw new Error("Missing upload path");
+    const reportId = path.split("/")[1];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain("owner");
+    expect(lines[0]).not.toContain("report.pdf");
+    expect(lines[0]).not.toContain(path);
+    expect(lines[0]).not.toContain(cleanupError.message);
+    expect(lines[0]).not.toContain(storageError.message);
+    expect(lines[0]).toBe(`create_report report=${reportId} step=cleanup error=TypeError`);
+  } finally {
+    output.mockRestore();
+    deletion.mockRestore();
+    signing.mockRestore();
+  }
 });
 
 test.each(["report", "stale draft"])(
