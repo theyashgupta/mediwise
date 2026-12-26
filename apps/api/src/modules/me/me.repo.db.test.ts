@@ -176,6 +176,9 @@ test("account deletion removes the user's data key, so a leftover copy of the ci
 test("account deletion leaves no jobs row for the user, in any status, and keeps the jobs of another user", async () => {
   const owner = await ownerWithQuestions([]);
   const other = randomUUID();
+  onTestFinished(async () => {
+    await db.delete(jobs).where(eq(jobs.userId, other));
+  });
   const [profile] = await db
     .select({ id: profiles.id })
     .from(profiles)
