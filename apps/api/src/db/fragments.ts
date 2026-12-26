@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, not, sql } from "drizzle-orm";
 import { lockActiveAccount, type Tx } from "./deleted-accounts.js";
 import {
   assistantQuestions,
@@ -123,7 +123,11 @@ export async function refundHeldCredits(tx: Tx, ownerUserId: string, unfinished:
   }
 }
 
-/** Drafts, queued and paused reports claim balance until the job debits at startup. */
+export const expiredDraft = sql<boolean>`(
+  ${reports.status} = 'draft' and ${reports.createdAt} < statement_timestamp() - interval '1 hour'
+)`;
+
+/** Queued, paused and unexpired drafts claim balance; age uses the statement clock, after the lock wait. */
 export async function findCreditUsage(userId: string, tx: Pick<Tx, "select">) {
   const [ledger] = await tx
     .select({
@@ -137,7 +141,11 @@ export async function findCreditUsage(userId: string, tx: Pick<Tx, "select">) {
     .from(reports)
     .innerJoin(profiles, eq(profiles.id, reports.profileId))
     .where(
-      and(eq(profiles.ownerUserId, userId), inArray(reports.status, ["draft", "queued", "paused"])),
+      and(
+        eq(profiles.ownerUserId, userId),
+        inArray(reports.status, ["draft", "queued", "paused"]),
+        not(expiredDraft),
+      ),
     );
   return {
     balance: ledger?.balance ?? 0,

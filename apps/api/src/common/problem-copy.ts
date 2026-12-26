@@ -38,6 +38,9 @@ const hindi = {
     "अभी हम नई रिपोर्ट नहीं ले रहे हैं। बाद में फिर कोशिश करें।",
   ),
   "Some files did not finish uploading": review("कुछ फ़ाइलें पूरी तरह अपलोड नहीं हुईं।"),
+  "This upload is too old. Upload the report again.": review(
+    "यह अपलोड बहुत पुराना है। रिपोर्ट फिर से अपलोड करें।",
+  ),
   "This file is damaged or is not a PDF. Upload the report again.": review(
     "यह फ़ाइल खराब है या PDF नहीं है। रिपोर्ट फिर से अपलोड करें।",
   ),

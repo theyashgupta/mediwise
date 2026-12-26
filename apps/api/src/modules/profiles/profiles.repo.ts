@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, ne, not, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { lockActiveAccount } from "../../db/deleted-accounts.js";
-import { doneReportsOf, refundHeldCredits } from "../../db/fragments.js";
+import { doneReportsOf, expiredDraft, refundHeldCredits } from "../../db/fragments.js";
 import {
   assistantQuestions,
   clearedQuestion,
@@ -65,7 +65,7 @@ export async function listProfilesByOwner(ownerUserId: string) {
     db
       .select({ ...profileColumns, reportCount: count(reports.id), valueCount })
       .from(profiles)
-      .leftJoin(reports, eq(reports.profileId, profiles.id))
+      .leftJoin(reports, and(eq(reports.profileId, profiles.id), not(expiredDraft)))
       .where(eq(profiles.ownerUserId, ownerUserId))
       .groupBy(profiles.id)
       .orderBy(desc(profiles.isSelf), asc(profiles.createdAt)),

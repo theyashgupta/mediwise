@@ -1,6 +1,6 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
-import { createReport, deleteReport, isUnfinished } from "./reports.service.js";
+import { createReport, deleteReport, isUnfinished, markReportUploaded } from "./reports.service.js";
 
 const edge = vi.hoisted(() => {
   const queued = new Set<string>();
@@ -8,11 +8,14 @@ const edge = vi.hoisted(() => {
     queued.add("file");
     return { deletedCount: 1 };
   };
-  return { queued, drop, remove: vi.fn() };
+  const findReportById = vi.fn(async () => ({ status: "draft" }));
+  return { queued, drop, remove: vi.fn(), findReportById };
 });
 
 vi.mock("./reports.repo.js", () => ({
-  findReportById: async () => ({ status: "draft" }),
+  findReportById: edge.findReportById,
+  listReportFiles: async () => [{ storagePath: "owner/id/0.pdf", size: 1 }],
+  queueDraftReport: async () => {},
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
   insertDraftReport: async () => {},
@@ -33,6 +36,7 @@ vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
 
 vi.mock("../../lib/storage.js", () => ({
   remove: edge.remove,
+  list: async () => [{ name: "0.pdf", metadata: { size: 1 } }],
   createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
 }));
 
@@ -62,3 +66,20 @@ test.each(["report", "stale draft"])(
 test("only queued, paused and failed reports qualify for a refund check on deletion", () => {
   expect(reportStatuses.filter(isUnfinished)).toEqual(["queued", "paused", "failed"]);
 });
+
+test("a complete upload that stays a draft after confirmation requires a new upload", async () => {
+  await expect(markReportUploaded("owner", "id")).rejects.toMatchObject({
+    status: 409,
+    message: "This upload is too old. Upload the report again.",
+  });
+});
+
+test.each(["queued", "done"])(
+  "confirmation succeeds when another request already moved the draft to %s",
+  async (status) => {
+    edge.findReportById
+      .mockResolvedValueOnce({ status: "draft" })
+      .mockResolvedValueOnce({ status });
+    expect(await markReportUploaded("owner", "id")).toMatchObject({ status });
+  },
+);

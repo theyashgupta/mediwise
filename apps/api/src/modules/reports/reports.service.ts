@@ -51,7 +51,7 @@ const extensions: Record<ReportMime, string> = {
   "image/webp": "webp",
 };
 
-/** Upload links follow input order and last two hours. Drafts older than one hour are removed first because each draft holds a credit. */
+/** Upload links follow input order and last two hours, but a draft expires after one. */
 export async function createReport(userId: string, input: CreateReportInput) {
   if (env.CLAUDE_HARD_STOP) {
     throw new AppError(503, "We do not accept new reports at the moment. Try again later.");
@@ -91,9 +91,11 @@ export async function markReportUploaded(userId: string, id: string, locale: Tex
         object.name === posix.basename(file.storagePath) && object.metadata?.size === file.size,
     ),
   );
-  if (!complete) throw new AppError(409, "Some files did not finish uploading");
-  await repo.queueDraftReport(userId, id);
-  return getReport(userId, id, locale);
+  if (complete) await repo.queueDraftReport(userId, id);
+  const { report: current, expiredDraft } = await getReportWithExpiry(userId, id, locale);
+  if (current.status !== "draft") return current;
+  if (!complete && !expiredDraft) throw new AppError(409, "Some files did not finish uploading");
+  throw new AppError(409, "This upload is too old. Upload the report again.");
 }
 
 export async function listReports(
@@ -111,10 +113,18 @@ export async function listReports(
 }
 
 /** Return 404 for foreign reports to prevent ID probing. */
+async function getReportWithExpiry(userId: string, id: string, locale: TextLocale) {
+  const row = await repo.findReportById(userId, id);
+  if (!row) throw new AppError(404, "We could not find this report");
+  const { expiredDraft, ...report } = row;
+  return {
+    expiredDraft,
+    report: { ...report, error: report.error && problemText(report.error, locale) },
+  };
+}
+
 export async function getReport(userId: string, id: string, locale: TextLocale = "en") {
-  const report = await repo.findReportById(userId, id);
-  if (!report) throw new AppError(404, "We could not find this report");
-  return { ...report, error: report.error && problemText(report.error, locale) };
+  return (await getReportWithExpiry(userId, id, locale)).report;
 }
 
 /** Stored scores and statuses survive catalog changes, but settlement must reflect current links. */
