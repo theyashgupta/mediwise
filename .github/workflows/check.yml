@@ -34,6 +34,7 @@ jobs:
           cache: pnpm
       - run: sudo apt-get update && sudo apt-get install --yes poppler-utils
       - run: pnpm install --frozen-lockfile
+      - run: bash scripts/wake.test.sh
       - if: github.event.pull_request.draft
         run: pnpm check
       - if: ${{ !github.event.pull_request.draft }}

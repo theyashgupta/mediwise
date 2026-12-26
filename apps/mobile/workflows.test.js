@@ -261,6 +261,7 @@ test.each([
   ["e2e_1", "pnpm coverage", "env.SHARD == '1'"],
   ["e2e_1", `pnpm e2e ${shardFlag}`, ""],
   ["perf", "pnpm perf", ""],
+  ["static", "bash scripts/wake.test.sh", ""],
   ["static", "pnpm size", ""],
   ["static", "pnpm check", "github.event.pull_request.draft"],
   ["static", "pnpm check:static", ready],
