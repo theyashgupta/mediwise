@@ -208,7 +208,13 @@ export function resetApp() {
   toast.getToasts().forEach(({ id }) => toast.dismiss(id));
   cleanup();
   queryClient.clear();
-  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
+  if (vi.isFakeTimers()) {
+    try {
+      vi.runOnlyPendingTimers();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
   localStorage.clear();
   vi.unstubAllGlobals();
 }

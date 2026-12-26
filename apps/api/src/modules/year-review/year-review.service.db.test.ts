@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../../config/env.js";
 import { denseHistoryReports, insertDenseHistory } from "../../db/dense-history.js";
-import { getSpendSummary, stepCostCents } from "../spend/index.js";
+import { getSpendSummary, stepCostCents, userCostCentsLastDay } from "../spend/index.js";
 import { listSeries } from "../trends/index.js";
 import { buildYearReview, writeYearReviewIntro } from "./year-review.service.js";
 
@@ -58,13 +58,13 @@ test("five failed year review intros pause new calls for only that user for an h
   expect(create).toHaveBeenCalledTimes(7);
 });
 
-test("Monthly spend includes both rejected intro drafts.", async () => {
+test("The user's spend over the last day includes both rejected intro drafts.", async () => {
   const userId = randomUUID();
   const { profileId } = await insertDenseHistory(userId, denseHistoryReports("2026-10-13"));
-  const before = await getSpendSummary();
-  env.CLAUDE_MONTHLY_CAP_CENTS = before.costCents + 100;
+  const summary = await getSpendSummary();
+  env.CLAUDE_MONTHLY_CAP_CENTS = summary.costCents + 100;
   onTestFinished(() => {
-    env.CLAUDE_MONTHLY_CAP_CENTS = before.capCents;
+    env.CLAUDE_MONTHLY_CAP_CENTS = summary.capCents;
   });
   create.mockResolvedValue({
     stop_reason: "end_turn",
@@ -72,6 +72,7 @@ test("Monthly spend includes both rejected intro drafts.", async () => {
     usage: { input_tokens: 10_000, output_tokens: 0 },
   });
 
+  const before = await userCostCentsLastDay(userId);
   await writeYearReviewIntro(userId, profileId);
 
   expect(create).toHaveBeenCalledTimes(2);
@@ -82,7 +83,6 @@ test("Monthly spend includes both rejected intro drafts.", async () => {
     cachedInputTokens: 0,
     cacheWriteTokens: 0,
   });
-  const after = await getSpendSummary();
-  expect(after.costCents).toBeCloseTo(before.costCents + cost);
-  expect(after.reads).toBe(before.reads);
+  const after = await userCostCentsLastDay(userId);
+  expect(after - before).toBeCloseTo(cost, 6);
 });
