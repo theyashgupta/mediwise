@@ -211,6 +211,33 @@ test("body edits and draft pushes leave the previous title result intact", () =>
 
 const ready = "${{ !github.event.pull_request.draft }}";
 
+test.each([
+  ["e2e", "pnpm coverage", ""],
+  ["e2e", "pnpm e2e", ""],
+  ["perf", "pnpm perf", ""],
+  ["static", "pnpm size", ""],
+  ["static", "pnpm check", "github.event.pull_request.draft"],
+  ["static", "pnpm check:static", ready],
+])("%s runs exactly the expected step for %s", (job, command, condition) => {
+  const run = `run: ${command}`;
+  const expected = condition ? `if: ${condition}\n        ${run}` : run;
+  function verify(workflow) {
+    const steps = block(workflow, job).split(/^      - /m).slice(1);
+    expect(steps.map((step) => step.trimEnd())).toContain(expected);
+  }
+  verify(check);
+  const step = `      - ${expected}\n`;
+  rejectsChanges(check, verify, [
+    [step, ""],
+    [step, `${step}        if: false\n`],
+    [step, `${step}        continue-on-error: true\n`],
+  ]);
+  if (condition) {
+    const opposite = condition === ready ? "github.event.pull_request.draft" : ready;
+    rejectsChanges(check, verify, [[step, step.replace(condition, opposite)]]);
+  }
+});
+
 function expectChecks(workflow) {
   expect(block(workflow, "pull_request")).toBe(
     "    types: [opened, synchronize, reopened, ready_for_review]",
@@ -219,13 +246,8 @@ function expectChecks(workflow) {
   const lint = block(workflow, "static");
   expect(lint).toMatch(/^    name: lint-and-test$/m);
   expect(lint).not.toMatch(/^    if:/m);
-  expect(lint).toContain("      - if: github.event.pull_request.draft\n        run: pnpm check\n");
-  expect(lint).toContain(`      - if: ${ready}\n        run: pnpm check:static\n`);
-  expect(lint).toMatch(/^      - run: pnpm size$/m);
   const e2e = block(workflow, "e2e");
   expect(e2e.startsWith(`    if: ${ready}\n`)).toBe(true);
-  expect(e2e).toMatch(/^      - run: pnpm coverage$/m);
-  expect(e2e).toMatch(/^      - run: pnpm e2e\n(?! {8})/m);
   const changes = block(workflow, "changes");
   expect(changes.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(changes).toContain("      web: ${{ steps.diff.outputs.web }}");
@@ -240,7 +262,6 @@ function expectChecks(workflow) {
     "    needs: changes\n" +
       "    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.web == 'true' }}\n",
   );
-  expect(block(workflow, "perf")).toMatch(/^      - run: pnpm perf\n(?! {8})/m);
   expect(block(workflow, "android")).toBe(`    needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android.yml
@@ -254,16 +275,7 @@ test("drafts run all unit tests and other runs split them between static and cov
     ["  pull_request:", "  pull_request:\n    paths: [apps/**]"],
     ["  static:", "  check:\n  static:"],
     ["lint-and-test", "check"],
-    ["- if: github.event.pull_request.draft", `- if: ${ready}`],
-    [`- if: ${ready}`, "- if: github.event.pull_request.draft"],
-    ["pnpm check:static", "pnpm check"],
-    ["pnpm size", "true"],
     [`e2e:\n    if: ${ready}`, "e2e:"],
-    ["pnpm coverage", "true"],
-    ["      - run: pnpm e2e\n", ""],
-    ["      - run: pnpm perf\n", ""],
-    ["- run: pnpm e2e\n", "- run: pnpm e2e\n        if: false\n"],
-    ["- run: pnpm perf\n", "- run: pnpm perf\n        if: false\n"],
     [`changes:\n    if: ${ready}`, "changes:"],
     ["steps.diff.outputs.web", "steps.diff.outputs.android"],
     ["steps.diff.outputs.android", "steps.diff.outputs.web"],
