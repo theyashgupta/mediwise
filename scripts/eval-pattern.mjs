@@ -383,6 +383,7 @@ function run() {
       run: { type: "boolean" },
       web: { type: "boolean" },
       history: { type: "boolean" },
+      nocard: { type: "boolean" },
       change: { type: "string" },
       runs: { type: "string" },
       only: { type: "string" },

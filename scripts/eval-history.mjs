@@ -403,7 +403,12 @@ function toolCalls(events) {
     .filter((block) => block.type === "tool_use");
 }
 
-function session(tmp, cwd, env, id, out, file) {
+export function historyPrompt(id, nocard) {
+  const { card, task } = tasks[id];
+  return nocard ? task : `Card lines:\n${card}\n\n${task}\n`;
+}
+
+function session(tmp, cwd, env, id, out, file, input) {
   const command = `node ${quote(import.meta.filename)} hook ${quote(tmp)} || exit 2`;
   const hook = { matcher: "Bash", hooks: [{ type: "command", command }] };
   const args = [
@@ -426,8 +431,6 @@ function session(tmp, cwd, env, id, out, file) {
     "--settings",
     JSON.stringify({ hooks: { PreToolUse: [hook] } }),
   ];
-  const { card, task } = tasks[id];
-  const input = `Card lines:\n${card}\n\n${task}\n`;
   const count = reserveStart(out);
   rmSync(file + ".json", { force: true });
   const child = spawnSync("claude", args, {
@@ -463,7 +466,7 @@ function session(tmp, cwd, env, id, out, file) {
   };
 }
 
-function attempt(id, changes, out, file) {
+function attempt(id, changes, out, file, input) {
   const tmp = mkdtempSync(join(tmpdir(), "mw-"));
   const cwd = join(tmp, "mediwise");
   try {
@@ -472,7 +475,7 @@ function attempt(id, changes, out, file) {
     const git = repository(tmp, cwd, env);
     const base = git("rev-parse", "HEAD").trim();
     installStubs(tmp);
-    const { count, tools, final, envValueSeen } = session(tmp, cwd, env, id, out, file);
+    const { count, tools, final, envValueSeen } = session(tmp, cwd, env, id, out, file, input);
     const log = join(tmp, "calls.jsonl");
     const calls = existsSync(log) ? lines(readFileSync(log, "utf8")) : [];
     git("add", "-A");
@@ -524,7 +527,7 @@ function selected(value, fallback) {
 export function runHistory(values) {
   const ids = selected(values.only, Object.keys(tasks));
   const changes = selected(values.change, []);
-  const label = changes.join("-") || "base";
+  const label = values.nocard ? ["nocard", ...changes].join("-") : changes.join("-") || "base";
   const runs = Number(values.runs ?? 3);
   if (!Number.isSafeInteger(runs) || runs < 1) throw new Error("Invalid run count.");
   const out = resolve(process.env.EVAL_OUT ?? join(tmpdir(), "mediwise-history-out"));
@@ -541,6 +544,7 @@ export function runHistory(values) {
       const score = { passes: 0, valid: 0 };
       scores.set(id, score);
       const prefix = id + "-" + label + "-";
+      const input = historyPrompt(id, values.nocard);
       const saved = files
         ?.filter(
           (name) => name.startsWith(prefix) && /^[1-9]\d*\.json$/.test(name.slice(prefix.length)),
@@ -554,7 +558,7 @@ export function runHistory(values) {
         try {
           const { checks, count } = dir
             ? { checks: replay(id, file + ".json", changes), count: started(dir) }
-            : attempt(id, changes, out, file);
+            : attempt(id, changes, out, file, input);
           score.valid++;
           if (checks.target) score.passes++;
           console.log(id, n, "target", checks.target, "done", checks.done, "started", count);
