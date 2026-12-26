@@ -169,3 +169,89 @@ test("a successful upload returns the report id without deleting the report", as
   });
   expect(requests()).toEqual(["POST /reports", confirm]);
 });
+
+async function failedPhotoUpload() {
+  const files = ["first.jpg", "second.jpg"].map(
+    (name) => new File(["photo"], name, { type: "image/jpeg" }),
+  );
+  const uploads: {
+    fail: () => void;
+    progress: (loaded: number) => void;
+    aborted: () => boolean;
+  }[] = [];
+  let selected = files;
+  fakeNetwork({
+    "POST /reports": () => ({
+      id,
+      uploadUrls: selected.map((photo) => `https://storage.example/${photo.name}`),
+    }),
+    [remove]: () => new Response(null, { status: 204 }),
+  });
+  vi.stubGlobal(
+    "XMLHttpRequest",
+    class {
+      upload: { onprogress?: (event: ProgressEvent) => void } = {};
+      onerror?: () => void;
+      onabort?: () => void;
+      open = vi.fn();
+      setRequestHeader = vi.fn();
+      abort = vi.fn(() => this.onabort?.());
+      send() {
+        const { onprogress } = this.upload;
+        if (!onprogress) throw new Error("Missing upload progress handler");
+        uploads.push({
+          fail: () => this.onerror?.(),
+          progress: (loaded) =>
+            onprogress(new ProgressEvent("progress", { lengthComputable: true, loaded, total: 4 })),
+          aborted: () => this.abort.mock.calls.length > 0,
+        });
+      }
+    },
+  );
+  const { result } = renderHook(useUploadReport, {
+    wrapper: ({ children }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
+  });
+  await act(async () => {
+    const attempt = result.current.upload.mutateAsync({ ...input, files });
+    await vi.waitFor(() => expect(uploads).toHaveLength(2));
+    uploads[0]?.fail();
+    await expect(attempt).rejects.toThrow(getT().reports.upload.errors.offline("first.jpg"));
+  });
+  const second = uploads[1];
+  if (!second) throw new Error("Missing second upload");
+
+  async function retry(count: number) {
+    selected = files.slice(0, count);
+    await act(async () => {
+      if (count < files.length) result.current.upload.reset();
+      result.current.upload.mutate({ ...input, files: selected });
+      await vi.waitFor(() => expect(uploads).toHaveLength(2 + count));
+      uploads[2]?.progress(1);
+      uploads[3]?.progress(2);
+    });
+  }
+
+  return { result, second, retry };
+}
+
+test("late progress from a removed photo does not crash a one-photo retry", async () => {
+  const { result, second, retry } = await failedPhotoUpload();
+  await retry(1);
+  expect(result.current.progress).toEqual([0.25]);
+  act(() => second.progress(3));
+  expect(result.current.progress).toEqual([0.25]);
+});
+
+test("late progress from a failed attempt leaves both retry fractions unchanged", async () => {
+  const { result, second, retry } = await failedPhotoUpload();
+  await retry(2);
+  expect(result.current.progress).toEqual([0.25, 0.5]);
+  act(() => second.progress(3));
+  expect(result.current.progress).toEqual([0.25, 0.5]);
+});
+
+test("a failed photo upload aborts the other open upload", async () => {
+  const { second } = await failedPhotoUpload();
+  expect(second.aborted()).toBe(true);
+});
