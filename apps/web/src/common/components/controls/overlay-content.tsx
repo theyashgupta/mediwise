@@ -31,9 +31,7 @@ function useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus }: FocusProps): Focu
     },
     onCloseAutoFocus: (event) => {
       onCloseAutoFocus?.(event);
-      if (event.defaultPrevented || !opener.current?.isConnected) return;
-      event.preventDefault();
-      opener.current.focus();
+      if (!event.defaultPrevented) opener.current?.focus({ preventScroll: true });
     },
   };
 }

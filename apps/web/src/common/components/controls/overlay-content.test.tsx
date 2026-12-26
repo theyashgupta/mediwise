@@ -3,13 +3,23 @@ import { setLocale } from "@/common/hooks/use-locale";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test } from "vitest";
-import { Dialog, DialogContent as DefaultDialog, DialogTitle } from "@/components/ui/dialog";
-import { Sheet, SheetContent as DefaultSheet, SheetTitle } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent as DefaultDialog,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent as DefaultSheet,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { DialogContent, SheetContent } from "./overlay-content";
 
-for (const [Root, Title, Default, Content] of [
-  [Dialog, DialogTitle, DefaultDialog, DialogContent],
-  [Sheet, SheetTitle, DefaultSheet, SheetContent],
+for (const [Root, Title, Default, Content, Trigger] of [
+  [Dialog, DialogTitle, DefaultDialog, DialogContent, DialogTrigger],
+  [Sheet, SheetTitle, DefaultSheet, SheetContent, SheetTrigger],
 ] as const) {
   test(`${Root.name} preserves the English close button and localizes it unless hidden`, async () => {
     const view = render(
@@ -63,6 +73,30 @@ for (const [Root, Title, Default, Content] of [
       fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       await waitFor(() => expect(document.activeElement).toBe(opener));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test(`${Root.name} gives focus to its trigger when a click did not focus it, as in Safari`, async () => {
+    const view = render(
+      <>
+        <button>Elsewhere</button>
+        <Root>
+          <Trigger>Open</Trigger>
+          <Content aria-describedby={undefined}>
+            <Title>Title</Title>
+          </Content>
+        </Root>
+      </>,
+    );
+    try {
+      screen.getByRole("button", { name: "Elsewhere" }).focus();
+      const trigger = screen.getByRole("button", { name: "Open" });
+      fireEvent.click(trigger);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
     } finally {
       view.unmount();
     }
