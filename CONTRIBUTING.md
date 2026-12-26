@@ -40,8 +40,8 @@ Copy the env files with `cp`. Do not paste their values into an issue, a commit 
 
 Read `lint-and-test` for static results on every pull request and push to `main`. Static checks run only in CI, so do not run them on your machine.
 
-Drafts run `pnpm check`. Ready pull requests and main pushes run `pnpm check:static` and two `e2e`
-shards. Only shard 1 runs `pnpm coverage`. On ready pull requests, the
+Drafts run `pnpm check`. Ready pull requests and main pushes run `pnpm check:static`, `e2e_1`
+and `e2e_2`. Only `e2e_1` runs `pnpm coverage`. On ready pull requests, the
 [`check` gate](docs/testing.md#in-ci) requires `changes`, `lint-and-test` and both shards to pass.
 It also requires `perf` and Android when `changes` selects them. iOS runs independently for eligible
 mobile or iOS workflow changes, nightly and by hand. The separate `pr-title` check skips drafts
@@ -61,7 +61,7 @@ pnpm --filter @mediwise/api test
 
 Run `pnpm format` before you commit. On a machine with 8 GB of RAM, do not run the tests and `pnpm dev` at the same time.
 
-On ready pull requests and main pushes, CI runs the end-to-end suite after coverage in the `e2e` job. The suite covers sign-up, adding a profile, uploading a sample, opening the report, doctor export and CSV, and signing out. It runs against a local Supabase and never calls Claude. Run it on your machine before you change a page in the main flow:
+On ready pull requests and main pushes, CI splits the end-to-end suite between `e2e_1` and `e2e_2`. The suite covers sign-up, adding a profile, uploading a sample, opening the report, doctor export and CSV, and signing out. It runs against a local Supabase and never calls Claude. Run it on your machine before you change a page in the main flow:
 
 ```sh
 supabase start --workdir apps/e2e

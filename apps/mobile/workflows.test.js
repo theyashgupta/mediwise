@@ -128,11 +128,13 @@ ${iosPaths}
   schedule:
     - cron: "30 20 * * *"
   workflow_dispatch:`);
-  expect(block(workflow, "simulator").replace(/\n +/g, " ")).toContain(
+  expect(checkJobs(workflow)).toEqual(["simulator"]);
+  const header = block(workflow, "simulator").split("\n    runs-on:")[0];
+  expect(header.replace(/\n +/g, " ")).toBe(
     "    if: >- github.event_name != 'pull_request' || " +
       "(!github.event.pull_request.draft && " +
       "github.event.pull_request.head.repo.full_name == github.repository && " +
-      "github.actor != 'dependabot[bot]') ",
+      "github.actor != 'dependabot[bot]')",
   );
   expectCheckPolicy(workflow);
 }
@@ -148,6 +150,8 @@ test("iOS runs for eligible mobile changes, nightly and by request", () => {
     ['  schedule:\n    - cron: "30 20 * * *"\n', ""],
     ["workflow_dispatch:", ""],
     ["!github.event.pull_request.draft &&", ""],
+    ["'dependabot[bot]')", "$& || github.event.pull_request.draft"],
+    ["jobs:", "jobs:\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true"],
     ["head.repo.full_name", "base.repo.full_name"],
     ["github.actor !=", "github.actor =="],
     ["cancel-in-progress: ${{ github.event_name == 'pull_request' }}", "cancel-in-progress: true"],
@@ -211,7 +215,10 @@ function expectTitle(workflow) {
   const condition =
     "!github.event.pull_request.draft && " +
     "(github.event.action != 'edited' || github.event.changes.title)";
-  const job = block(workflow, "title").replace(/\n +/g, " ");
+  const titleJob = block(workflow, "title");
+  expect(findStep(titleJob, "amannn/action-semantic-pull-request")).not.toMatch(/^ *if:/m);
+  expect(workflow).not.toMatch(/^ *(?:- )?(?:continue-on-error|concurrency):/m);
+  const job = titleJob.replace(/\n +/g, " ");
   expect(job).toContain(`    if: >- \${{ ${condition} }} `);
   expect(job).toContain(` name: >- \${{ ${condition} && 'pr-title' || 'title-skipped' }} `);
 }
@@ -226,40 +233,63 @@ test("body edits and drafts leave the previous title result intact", () => {
     ["!github.event.pull_request.draft &&", ""],
     ["'title-skipped'", "'pr-title'"],
     ["changes.title) &&", "changes.title) ||"],
+    ["        env:", "        if: false\n$&"],
+    ["        env:", "        continue-on-error: true\n$&"],
+    ["jobs:", "concurrency:\n  group: title\n  cancel-in-progress: true\njobs:"],
   ]);
 });
 
 const ready = "${{ !github.event.pull_request.draft }}";
-const shardFlag = "--shard=${{ matrix.shard }}/${{ strategy.job-total }}";
+const shardFlag = "--shard=${{ env.SHARD }}/2";
+
+test.each([
+  ["../../package.json", "pnpm --filter @mediwise/e2e e2e"],
+  ["../e2e/package.json", "playwright test"],
+])("the e2e script in %s forwards shard arguments and failures", (path, expected) => {
+  const { scripts } = JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const verify = (command) => expect(command).toBe(expected);
+  verify(scripts.e2e);
+  rejectsChanges(scripts.e2e, verify, [
+    [expected, "$& tests/overflow.spec.ts"],
+    [expected, "$& || true"],
+  ]);
+});
 
 function expectShards(workflow) {
-  const e2e = block(workflow, "e2e");
-  expect(workflow.match(/^ {4}strategy:/gm)).toEqual(["    strategy:"]);
-  expect(e2e.split("    strategy:\n")[1].split(/^ {4}\S/m)[0]).toBe(
-    "      fail-fast: false\n      matrix:\n        shard: [1, 2]\n",
-  );
-  expect(findStep(e2e, "supabase start")).not.toMatch(/^ *(?:if|continue-on-error):/m);
-  const upload = findStep(e2e, "actions/upload-artifact");
-  expect(upload.split("\n")).toContain("          name: playwright-report-${{ matrix.shard }}");
+  expect(workflow).not.toMatch(/^ {4}strategy:/m);
+  const header = `    if: ${ready}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_CLI_VERSION: 2.120.0`;
+  const first = block(workflow, "e2e_1");
+  expect(first.split(/^ {6}- /m)[0]).toBe(`${header}
+      SHARD: 1
+    steps: &e2e_steps
+`);
+  expect(block(workflow, "e2e_2")).toBe(`${header}
+      SHARD: 2
+    steps: *e2e_steps`);
+  expect(findStep(first, "supabase start")).not.toMatch(/^ *(?:if|continue-on-error):/m);
+  const upload = findStep(first, "actions/upload-artifact");
+  expect(upload.split("\n")).toContain("          name: playwright-report-${{ env.SHARD }}");
 }
 
-test("only e2e splits into two shards with separate Supabase instances and reports", () => {
+test("two independent e2e jobs share steps and upload separate reports", () => {
   expectShards(check);
   rejectsChanges(check, expectShards, [
-    ["fail-fast: false", "fail-fast: true"],
-    ["[1, 2]", "[1]"],
-    ["[1, 2]", "[1, 2, 3]"],
-    ["[1, 2]", "[1, 2]\n        exclude: [{ shard: 2 }]"],
-    ["[1, 2]", "[1, 2]\n        include: [{ shard: 3 }]"],
+    ["SHARD: 2", "SHARD: 1"],
     ["  perf:", "  perf:\n    strategy:\n      matrix:\n        shard: [1, 2]"],
-    ["name: Start Supabase", "name: Start Supabase\n        if: matrix.shard == 1"],
-    ["playwright-report-${{ matrix.shard }}", "playwright-report"],
+    ["steps: *e2e_steps", "steps:\n      - run: pnpm e2e"],
+    ["name: Start Supabase", "name: Start Supabase\n        if: env.SHARD == '1'"],
+    ["playwright-report-${{ env.SHARD }}", "playwright-report"],
+    [`e2e_1:\n    if: ${ready}`, "e2e_1:"],
   ]);
 });
 
 test.each([
-  ["e2e", "pnpm coverage", "matrix.shard == 1"],
-  ["e2e", `pnpm e2e ${shardFlag}`, ""],
+  ["e2e_1", "pnpm coverage", "env.SHARD == '1'"],
+  ["e2e_1", `pnpm e2e ${shardFlag}`, ""],
   ["perf", "pnpm perf", ""],
   ["static", "pnpm size", ""],
   ["static", "pnpm check", "github.event.pull_request.draft"],
@@ -283,13 +313,12 @@ test.each([
   if (command === "pnpm coverage") {
     rejectsChanges(check, verify, [
       [step, "      - run: pnpm coverage\n"],
-      [condition, "matrix.shard == 3"],
+      [condition, "env.SHARD == '3'"],
     ]);
   } else if (command.endsWith(shardFlag)) {
     rejectsChanges(check, verify, [
       [` ${shardFlag}`, ""],
-      ["${{ strategy.job-total }}", "2"],
-      ["${{ strategy.job-total }}", "3"],
+      [shardFlag, "--shard=${{ env.SHARD }}/3"],
     ]);
   } else if (condition) {
     const opposite = condition === ready ? "github.event.pull_request.draft" : ready;
@@ -305,8 +334,6 @@ function expectChecks(workflow) {
   const lint = block(workflow, "static");
   expect(lint).toMatch(/^ {4}name: lint-and-test$/m);
   expect(lint).not.toMatch(/^ {4}if:/m);
-  const e2e = block(workflow, "e2e");
-  expect(e2e.startsWith(`    if: ${ready}\n`)).toBe(true);
   const changes = block(workflow, "changes");
   expect(changes.startsWith(`    if: ${ready}\n`)).toBe(true);
   expect(changes).toContain("      web: ${{ steps.diff.outputs.web }}");
@@ -334,7 +361,6 @@ test("drafts run all unit tests and other runs split them between static and cov
     ["  pull_request:", "  pull_request:\n    paths: [apps/**]"],
     ["  static:", "  check:\n  static:"],
     ["lint-and-test", "check"],
-    [`e2e:\n    if: ${ready}`, "e2e:"],
     [`changes:\n    if: ${ready}`, "changes:"],
     ["steps.diff.outputs.web", "steps.diff.outputs.android"],
     ["steps.diff.outputs.android", "steps.diff.outputs.web"],
@@ -462,6 +488,7 @@ function expectGate(workflow) {
   );
   expect(gate.match(/^ {6}- .+$/gm)).toEqual(["      - shell: bash"]);
   const step = findStep(gate, "shell: bash");
+  expect(step).not.toMatch(/^ *if:/m);
   for (const job of guards) {
     expect(step).toContain(`          ${job.toUpperCase()}: \${{ needs.${job}.result }}\n`);
   }
@@ -474,6 +501,7 @@ test("only ready pull requests report the check gate after all guards finish", (
   rejectsChanges(check, expectGate, [
     ["'check-draft'", "'check'"],
     ["perf, android]", "perf]"],
+    ["e2e_1, e2e_2,", "e2e_1,"],
     ["  gate:", "  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 0\n  gate:"],
     ["always() && ", ""],
     ["'pull_request' && !github.event.pull_request.draft", "'pull_request'"],
@@ -481,6 +509,7 @@ test("only ready pull requests report the check gate after all guards finish", (
     ["WEB: ${{ needs.changes.outputs.web", "WEB: ${{ needs.changes.outputs.android"],
     ["BUILD_ANDROID:", "BUILD:"],
     ["- shell: bash", "- shell: sh"],
+    ["- shell: bash", "$&\n        if: false"],
   ]);
 });
 

@@ -35,17 +35,15 @@ jobs:
       # Builds web only, and fails when a chunk grows over 10% against scripts/bundle-size.json.
       - run: pnpm size
 
-  e2e:
+  # Use two jobs because rerunning one matrix shard can hide a failure in the other.
+  e2e_1:
     if: ${{ !github.event.pull_request.draft }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       SUPABASE_CLI_VERSION: 2.120.0
-    steps:
+      SHARD: 1
+    steps: &e2e_steps
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -81,18 +79,27 @@ jobs:
           done
       # Prints the coverage summary of every package and fails when one drops below its threshold.
       # The api coverage runs the unit and db tests together, the db tests in their own database on this Supabase.
-      - if: matrix.shard == 1
+      - if: env.SHARD == '1'
         run: pnpm coverage
       - run: pnpm --filter @mediwise/e2e exec playwright install --with-deps chromium
-      - run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: pnpm e2e --shard=${{ env.SHARD }}/2
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ env.SHARD }}
           path: |
             apps/e2e/playwright-report
             apps/e2e/test-results
           retention-days: 14
+
+  e2e_2:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_CLI_VERSION: 2.120.0
+      SHARD: 2
+    steps: *e2e_steps
 
   # The perf job runs on a pull request only when the change can move a Lighthouse number.
   changes:
@@ -167,7 +174,7 @@ jobs:
           curl --fail --silent --show-error --location "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_amd64.tar.gz" | tar -xz -C ~/.supabase-cli
       - run: echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
-      # The API runs with CLAUDE_STUB=true and no ANTHROPIC_API_KEY, as in the e2e job.
+      # The API runs with CLAUDE_STUB=true and no ANTHROPIC_API_KEY, as in both e2e jobs.
       - name: Start Supabase
         run: |
           for attempt in 1 2 3 4; do
@@ -201,7 +208,7 @@ jobs:
   gate:
     # GitHub treats skipped jobs as passing, so drafts need a separate name.
     name: ${{ github.event.pull_request.draft && 'check-draft' || 'check' }}
-    needs: [changes, static, e2e, perf, android]
+    needs: [changes, static, e2e_1, e2e_2, perf, android]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
@@ -209,13 +216,15 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           STATIC: ${{ needs.static.result }}
-          E2E: ${{ needs.e2e.result }}
+          E2E_1: ${{ needs.e2e_1.result }}
+          E2E_2: ${{ needs.e2e_2.result }}
           PERF: ${{ needs.perf.result }}
           ANDROID: ${{ needs.android.result }}
           WEB: ${{ needs.changes.outputs.web }}
           BUILD_ANDROID: ${{ needs.changes.outputs.android }}
         run: |
-          [[ "$CHANGES" == success && "$STATIC" == success && "$E2E" == success ]] || exit 1
+          [[ "$CHANGES" == success && "$STATIC" == success ]] || exit 1
+          [[ "$E2E_1" == success && "$E2E_2" == success ]] || exit 1
           [[ "$PERF" == success || ( "$PERF" == skipped && "$WEB" == false ) ]] || exit 1
           [[ "$ANDROID" == success || \
             ( "$ANDROID" == skipped && "$BUILD_ANDROID" == false ) ]] || exit 1
