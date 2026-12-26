@@ -61,10 +61,40 @@ In Supabase, add `me.theyashgupta.mediwise.test://auth/callback**` to the redire
 ## Render free: sleep and wake
 
 - Render stops a free web service after 15 minutes with no incoming request.
-- The next request wakes it. That first request can take up to a minute. The web waits for the answer.
+- The next request wakes it. That first request can take up to a minute. The web waits for the answer. Render can refuse the wake (see below).
 - The job worker sleeps with the API. A report upload wakes the API, and the web asks for the report status while it waits, so the API stays awake until the report is done.
 - A job cut off by a stop is claimed again after 10 minutes.
 - The rate limits count in memory, so a stop resets them (see Production limits in the API).
+
+### Render refuses to wake the API
+
+On 2026-12-26 Render did not wake the production API for about 30 minutes. `mediwise-api-dev` did not wake in 100 seconds.
+
+- The requests to the production API got status 429 with the header `x-render-routing: hibernate-rate-limited`. They did not reach the app.
+- The answer can also be a Cloudflare challenge page (header `cf-mitigated: challenge`).
+- The Render [free service docs](https://render.com/docs/free) do not name this header, a 429 or a wake limit.
+- Other projects report that Render sends it in front of a sleeping free service. Some link it to repeated or parallel requests ([report 1](https://github.com/W1neSkin/pdf-epub-converter/pull/5), [report 2](https://github.com/fredokim/boilplate-react/pull/3)). We found no statement from Render about this.
+- The cause of our failure is not known. The 2 candidates are 14 deploys in about 2 hours, and our health requests (about 1 each 10 minutes, plus retries).
+
+Fix: start a new full deploy of the live commit in Render. On 2026-12-26 the Render API call "trigger deploy" did this for `mediwise-api` (all times UTC):
+
+- 05:49:03: deploy `dep-dcnlajqvcj2c73e30pc0` started (trigger `api`, the same commit `6c7f2fad`, full build, no cache clear).
+- 05:50:01: the deploy was live.
+- About 05:52: `/health` answered 200 to an outside request.
+- About 06:13: 1 request after 21 idle minutes woke the API normally (200 in 37.6 seconds).
+
+In the dashboard, the nearest option is Manual Deploy, then Deploy latest commit. Use it only if the latest commit is the live commit. If it is not, for example after a rollback or a failed deploy, use the Render API call "trigger deploy" (`POST /services/{serviceId}/deploys`) with `commitId` set to the live commit. Without `commitId`, the call deploys the latest commit. The API call does not turn off automatic deploys, but Deploy a specific commit in the dashboard does ([Render deploy docs](https://render.com/docs/deploys)). Restart service and the dashboard options were not tried for this failure.
+
+### Health check rule
+
+This rule applies to each check by a person or an agent.
+
+1. Read the deploy state on the Deploys page of the service in Render. A live deploy does not show that the instance is awake.
+2. Send at most 1 outside request, with a long timeout: `curl -i -m 120 https://mediwise-api-ij2v.onrender.com/health`. A retry counts as a request.
+3. If the answer is 429 with `hibernate-rate-limited`, or a page with `cf-mitigated: challenge`, stop the requests and use the fix above.
+4. If the request times out, do not send it again. A timeout does not prove that Render refused the wake. Find the cause in the Render logs. If they show no cause, use the fix above.
+
+`scripts/smoke.sh` and the Keep-alive workflow do not follow this rule yet. Each sends more than 1 request to the API, and `curl` retries a 429. Do not run them by hand while Render refuses to wake the API.
 
 ## Keep the free projects awake
 
