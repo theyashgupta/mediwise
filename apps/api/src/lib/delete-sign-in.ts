@@ -5,7 +5,7 @@ export async function deleteSignIn(userId: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Sign-in deletion timed out")), 3000);
+      timer = setTimeout(() => reject(new Error("Sign-in deletion timed out")), 6000);
     });
     const { error } = await Promise.race([supabase.auth.admin.deleteUser(userId), timeout]);
     if (!error || error.code === "user_not_found") return;
