@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./build/tokens.ts",
     "./tokens.css": "./build/tokens.css"
   },
   "scripts": {

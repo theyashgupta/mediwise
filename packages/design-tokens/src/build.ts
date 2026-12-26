@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 import StyleDictionary from "style-dictionary";
-import { cssFormat, nativeFormat } from "./formats.ts";
+import { cssFormat } from "./formats.ts";
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 
 /**
- * Creates the Style Dictionary that turns `tokens/*.json` into `build/tokens.css` and `build/tokens.ts`.
+ * Creates the Style Dictionary that turns `tokens/*.json` into `build/tokens.css`.
  */
 export function createDictionary() {
   const dictionary = new StyleDictionary({
@@ -16,19 +16,11 @@ export function createDictionary() {
         buildPath: `${packageRoot}build/`,
         files: [{ destination: "tokens.css", format: "mediwise/css" }],
       },
-      native: {
-        buildPath: `${packageRoot}build/`,
-        files: [{ destination: "tokens.ts", format: "mediwise/native" }],
-      },
     },
   });
   dictionary.registerFormat({
     name: "mediwise/css",
     format: ({ dictionary: { allTokens } }) => cssFormat(allTokens),
-  });
-  dictionary.registerFormat({
-    name: "mediwise/native",
-    format: ({ dictionary: { allTokens } }) => nativeFormat(allTokens),
   });
   return dictionary;
 }
