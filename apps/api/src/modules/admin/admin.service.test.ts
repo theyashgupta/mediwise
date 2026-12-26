@@ -109,6 +109,15 @@ test("a failed read gets a fixed error class, never its raw error text", () => {
   );
   expect(errorClass("This file is already in your reports.", null)).toBe("duplicate");
   expect(errorClass("You have no report credits left.", null)).toBe("no_credits");
+  expect(
+    errorClass("You reached your limit for reading reports today. Try again tomorrow.", null),
+  ).toBe("daily_limit");
+  expect(
+    errorClass("We could not read this report. Upload clearer photos or a smaller PDF.", null),
+  ).toBe("read_stopped");
+  expect(
+    errorClass("These files are larger than 40 MB together. Upload a smaller PDF.", null),
+  ).toBe("too_large");
   const generic = "We could not read this report. Try again in a few minutes.";
   expect(errorClass(generic, "529 Overloaded")).toBe("upstream");
   expect(errorClass(generic, "The worker stopped while running this job")).toBe("worker_stopped");

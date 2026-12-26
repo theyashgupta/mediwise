@@ -163,7 +163,9 @@ async function sortFiles(report: StoredReport, usage: StepUsage, reclassify: boo
     let firstFailure: { error: unknown } | undefined;
     for (const [i, result] of results.entries()) {
       if (result.status === "rejected") {
-        firstFailure ??= { error: result.reason };
+        if (!firstFailure || result.reason instanceof ReadStoppedError) {
+          firstFailure = { error: result.reason };
+        }
         continue;
       }
       const { file, sha256, pages } = prepared[i]!;

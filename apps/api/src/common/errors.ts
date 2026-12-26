@@ -8,6 +8,7 @@ export class ReadStoppedError extends Error {
         ? "You reached your limit for reading reports today. Try again tomorrow."
         : "We could not read this report. Upload clearer photos or a smaller PDF.";
     super(message);
+    this.name = "ReadStoppedError";
   }
 }
 

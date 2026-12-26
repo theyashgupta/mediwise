@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 import { beforeEach, expect, test, vi } from "vitest";
+import { ReadStoppedError } from "../../common/errors.js";
 import { reportUsage } from "../extraction/index.js";
 import { processReport, readReport } from "./process-report.service.js";
 
@@ -352,6 +353,18 @@ test("classification of ten photos peaks at four concurrent calls", async () => 
   await expect(processReport("r", reportUsage())).rejects.toBe(extractionError);
   expect(calls).toHaveLength(10);
   expect(timing.peak).toBe(4);
+});
+
+test("a stopped read takes precedence over a network error in the same batch", async () => {
+  await photos([1, 2, 3]);
+  const stopped = new ReadStoppedError("refusal");
+  stubClassification((photo) => {
+    if (photo === 2) throw new Error("Connection lost");
+    if (photo === 3) throw stopped;
+    return "lab_panel";
+  });
+  await expect(processReport("r", reportUsage())).rejects.toBe(stopped);
+  expect(stopped.name).toBe("ReadStoppedError");
 });
 
 test("a refusal preserves usage from slower siblings and stops the next batch", async () => {

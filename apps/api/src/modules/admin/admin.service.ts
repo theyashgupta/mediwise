@@ -31,6 +31,8 @@ export function errorClass(reportError: string | null, jobError: string | null) 
     [/no lab values|could not read the values/i, "no_values"],
     [/already in your reports/i, "duplicate"],
     [/larger than/i, "too_large"],
+    [/limit for reading reports today/i, "daily_limit"],
+    [/clearer photos or a smaller PDF/i, "read_stopped"],
     [/date of birth/i, "missing_birth_date"],
     [/credit/i, "no_credits"],
   ];
