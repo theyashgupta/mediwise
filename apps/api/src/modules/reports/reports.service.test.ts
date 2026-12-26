@@ -1,6 +1,7 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
 import * as storage from "../../lib/storage.js";
+import { assertCanRetryReport } from "../credits/index.js";
 import * as repo from "./reports.repo.js";
 import {
   createReport,
@@ -8,6 +9,7 @@ import {
   getReportDetail,
   isUnfinished,
   markReportUploaded,
+  retryReport,
   translateReport,
 } from "./reports.service.js";
 
@@ -80,6 +82,7 @@ vi.mock("./reports.repo.js", () => ({
   }),
   saveTranslation: edge.saveTranslation,
   queueDraftReport: async () => {},
+  requeueFailedReport: vi.fn(),
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
   insertDraftReport: async () => {},
@@ -103,6 +106,14 @@ vi.mock("../../lib/storage.js", () => ({
   list: async () => [{ name: "0.pdf", metadata: { size: 1 } }],
   createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
 }));
+
+test("a failed report is requeued with the owner's daily retry check", async () => {
+  edge.findReportById
+    .mockResolvedValueOnce({ status: "failed" })
+    .mockResolvedValueOnce({ status: "queued" });
+  await retryReport("owner", "id");
+  expect(repo.requeueFailedReport).toHaveBeenCalledWith("owner", "id", assertCanRetryReport);
+});
 
 test("report detail hedges the stored link and doctor question with a visit sequence", async () => {
   edge.findReportById.mockResolvedValueOnce({ status: "done" });

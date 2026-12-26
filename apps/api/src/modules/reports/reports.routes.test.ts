@@ -42,6 +42,9 @@ const store = vi.hoisted(() => {
   const links: object[] = [];
   const insights: { current?: object; usage?: object } = {};
   const credits = new Map<string, { balance: number; readsToday: number }>();
+  const waiting = (owner: string) =>
+    reports.filter((r) => r.owner === owner && ["draft", "queued", "paused"].includes(r.status))
+      .length;
   const view = ({
     id,
     profileId,
@@ -142,9 +145,7 @@ const store = vi.hoisted(() => {
       ) => {
         check({
           ...(credits.get(owner) ?? { balance: 0, readsToday: 0 }),
-          waiting: reports.filter(
-            (r) => r.owner === owner && ["draft", "queued", "paused"].includes(r.status),
-          ).length,
+          waiting: waiting(owner),
         });
         reports.push({ ...report, owner, status: "draft", createdAt: new Date() });
         files.push(...reportFiles.map((file) => ({ ...file, reportId: report.id })));
@@ -208,7 +209,12 @@ const store = vi.hoisted(() => {
         const report = reports.find((stored) => stored.id === id);
         if (report && !report.titleEdited) report.title = title;
       },
-      requeueFailedReport: async (owner: string, id: string) => {
+      requeueFailedReport: async (
+        owner: string,
+        id: string,
+        check: (uploads: number, waiting: number) => void,
+      ) => {
+        check(credits.get(owner)?.readsToday ?? 0, waiting(owner));
         const report = find(owner, id);
         if (report?.status !== "failed") return;
         report.status = "queued";
@@ -1088,6 +1094,18 @@ test("a marker that is not in the report, or a report of another user, returns 4
   expect((await call("GET", `/reports/${body.id}/markers/ldl_cholesterol`)).status).toBe(404);
   expect((await call("GET", `/reports/${body.id}/markers/tsh`, "bob")).status).toBe(404);
   expect((await call("GET", `/reports/${body.id}/markers/TSH`)).status).toBe(400);
+});
+
+test("a retry at the daily read limit returns 429 and leaves the report failed", async () => {
+  const { body } = await create([pdf]);
+  const report = store.reports.find((r) => r.id === body.id);
+  if (report) report.status = "failed";
+  store.credits.set("alice", { balance: 1, readsToday: 10 });
+
+  const res = await call("POST", `/reports/${body.id}/retry`);
+  expect(res.status).toBe(429);
+  expect(report?.status).toBe("failed");
+  expect(store.jobs).toEqual([]);
 });
 
 test("retrying a failed report queues it again, and any other status returns 409", async () => {

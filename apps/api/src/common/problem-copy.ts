@@ -95,6 +95,9 @@ const hindi = {
   "You can add 5 reports in one day. Try again tomorrow.": review(
     "आप एक दिन में 5 रिपोर्ट जोड़ सकते हैं। कल फिर कोशिश करें।",
   ),
+  "You reached the limit of 10 report reads in one day. Try again tomorrow.": review(
+    "आपने एक दिन में 10 बार रिपोर्ट पढ़वाने की सीमा पूरी कर ली है। कल फिर कोशिश करें।",
+  ),
   "You have no free credits.": review("आपके पास इस्तेमाल के लिए कोई क्रेडिट नहीं बचा।"),
   "You have no free credits. Buy credits to get more questions.": review(
     "आपके पास इस्तेमाल के लिए कोई क्रेडिट नहीं बचा। और सवाल पूछने के लिए क्रेडिट खरीदें।",
