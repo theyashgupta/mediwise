@@ -41,12 +41,21 @@ test("the default database stays after the run", async () => {
 });
 
 test.each([
-  ["TEST_DATABASE_NAME", "mine", "mine"],
-  ["LAB_PORT", "4810", "mediwise_test_4810"],
-])("a database named by %s is dropped after the run", async (variable, value, name) => {
+  ["TEST_DATABASE_NAME", "mine", /^mine$/],
+  ["LAB_PORT", "4810", /^mediwise_test_[0-9a-f]{8}$/],
+])("a database named by %s is dropped after the run", async (variable, value, pattern) => {
   vi.stubEnv(variable, value);
-  expect(await run()).toBe(name);
+  const name = await run();
+  expect(name).toMatch(pattern);
   expect(statements).toEqual([drop(name), `create database ${name}`, drop(name)]);
+});
+
+test("the lab name comes from the folder, not from the port", async () => {
+  vi.stubEnv("LAB_PORT", "4810");
+  const first = await run();
+  vi.resetModules();
+  vi.stubEnv("LAB_PORT", "4820");
+  expect(await run()).toBe(first);
 });
 
 test("TEST_DATABASE_NAME wins over LAB_PORT", async () => {

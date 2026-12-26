@@ -1,20 +1,27 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 import type { TestProject } from "vitest/node";
 
 const sharedName = "mediwise_test";
 
 /**
- * Picks the database name: `TEST_DATABASE_NAME`, else one for each lab workspace.
+ * Picks the database name: `TEST_DATABASE_NAME`, else one for each lab folder.
  *
  * @remarks
- * Every run drops its database first, so two runs with one name break each other. `LAB_PORT` is set only on the lab Mac.
+ * Every run drops its database first, so two runs with one name break each other. `LAB_PORT` marks the lab Mac, but two folders there can get the same port.
  */
 function databaseName() {
   const { TEST_DATABASE_NAME, LAB_PORT } = process.env;
-  return TEST_DATABASE_NAME || (LAB_PORT ? `${sharedName}_${LAB_PORT}` : sharedName);
+  if (TEST_DATABASE_NAME) return TEST_DATABASE_NAME;
+  if (!LAB_PORT) return sharedName;
+  const folder = createHash("sha256")
+    .update(import.meta.dirname)
+    .digest("hex")
+    .slice(0, 8);
+  return `${sharedName}_${folder}`;
 }
 
 const testDatabase = databaseName();
