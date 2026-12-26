@@ -70,6 +70,27 @@ test("an episode update encrypts the fields it sets and leaves the others as the
   });
 });
 
+test("moving the earliest report to a new episode advances the original episode's start date", async () => {
+  const { profileId } = await ownedProfile();
+  const { id: episodeId } = await insertEpisode(
+    { profileId, name: "May tests", note: null, startedOn: "2025-05-01" },
+    [],
+  );
+  const earlierId = randomUUID();
+  const report = { profileId, episodeId, status: "done", sourceKind: "pdf" } as const;
+  const rows = [
+    { ...report, id: earlierId, collectedAt: "2025-05-01" },
+    { ...report, collectedAt: "2025-05-09" },
+  ];
+  await db.insert(reports).values(rows);
+
+  await insertEpisode({ profileId, name: "Thyroid tests", note: null, startedOn: "2025-05-01" }, [
+    earlierId,
+  ]);
+
+  expect((await rawEpisode(episodeId)).startedOn).toBe("2025-05-09");
+});
+
 test("another owner gets no episode", async () => {
   const { profileId } = await ownedProfile();
   const { id } = await insertEpisode(

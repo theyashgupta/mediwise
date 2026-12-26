@@ -84,6 +84,9 @@ export async function updateEpisode(
 ) {
   const episode = await repo.findOwnedEpisode(userId, id);
   if (!episode) throw notFound();
+  if (patch.name === undefined && patch.note === undefined && patch.endedOn === undefined) {
+    return { id };
+  }
   if (patch.endedOn && patch.endedOn < episode.startedOn) {
     throw new AppError(422, "Select an end date on or after the start date");
   }

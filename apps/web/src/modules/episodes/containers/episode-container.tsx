@@ -71,6 +71,8 @@ export function EpisodeContainer() {
           busy={update.isPending}
           failed={update.isError}
           deleting={remove.isPending}
+          deleteFailed={remove.isError}
+          onClearDeleteError={remove.reset}
           onSave={(fields) =>
             update.mutate(
               { id: episodeId, ...fields },

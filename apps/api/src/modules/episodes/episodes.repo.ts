@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { lockActiveAccount } from "../../db/deleted-accounts.js";
+import { lockActiveAccount, type Tx } from "../../db/deleted-accounts.js";
 import { reportColumns, visitDate } from "../../db/fragments.js";
 import { type CachedSentences, episodes, profiles, reports } from "../../db/schema.js";
 import { type Cipher, cipherFor, cipherForEpisode, cipherForProfile } from "../../db/user-keys.js";
@@ -80,6 +80,14 @@ export async function listOwnedReports(ownerUserId: string, ids: string[]) {
     .where(and(inArray(reports.id, ids), eq(profiles.ownerUserId, ownerUserId)));
 }
 
+async function recomputeEpisodeStart(tx: Tx, episodeId: string) {
+  const oldest = sql`coalesce((select min(${visitDate}::date) from ${reports} where ${reports.episodeId} = ${episodeId}), ${episodes.startedOn})`;
+  await tx
+    .update(episodes)
+    .set({ startedOn: sql`least(${oldest}, coalesce(${episodes.endedOn}, ${oldest}))` })
+    .where(eq(episodes.id, episodeId));
+}
+
 export async function insertEpisode(
   row: { profileId: string; name: string; note: string | null; startedOn: string },
   reportIds: string[],
@@ -95,7 +103,13 @@ export async function insertEpisode(
     await lockActiveAccount(tx, profile.owner);
     const [episode] = await tx.insert(episodes).values(values).returning({ id: episodes.id });
     if (!episode) throw new Error("insert into episodes returned no row");
+    const previous = await tx
+      .selectDistinct({ episodeId: episodes.id })
+      .from(reports)
+      .innerJoin(episodes, eq(episodes.id, reports.episodeId))
+      .where(inArray(reports.id, reportIds));
     await tx.update(reports).set({ episodeId: episode.id }).where(inArray(reports.id, reportIds));
+    for (const { episodeId } of previous) await recomputeEpisodeStart(tx, episodeId);
     return episode;
   });
 }
@@ -164,13 +178,7 @@ export async function setReportEpisode(
       .set({ episodeId: episode?.id ?? null })
       .where(eq(reports.id, reportId));
     const left = before?.episodeId;
-    if (leftEpisode(left)) {
-      const oldest = sql`coalesce((select min(${visitDate}::date) from ${reports} where ${reports.episodeId} = ${left}), ${episodes.startedOn})`;
-      await tx
-        .update(episodes)
-        .set({ startedOn: sql`least(${oldest}, coalesce(${episodes.endedOn}, ${oldest}))` })
-        .where(eq(episodes.id, left));
-    }
+    if (leftEpisode(left)) await recomputeEpisodeStart(tx, left);
     if (episode) {
       await tx
         .update(episodes)

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormError } from "@/modules/auth";
 import { EpisodeFields } from "./episode-fields";
 
 type EpisodeSettingsProps = {
@@ -20,6 +21,8 @@ type EpisodeSettingsProps = {
   busy: boolean;
   failed: boolean;
   deleting: boolean;
+  deleteFailed: boolean;
+  onClearDeleteError: () => void;
   onSave: (fields: { name: string; note: string }) => void;
   onToggleEnd: () => void;
   onDelete: () => void;
@@ -32,6 +35,8 @@ export function EpisodeSettings({
   busy,
   failed,
   deleting,
+  deleteFailed,
+  onClearDeleteError,
   onSave,
   onToggleEnd,
   onDelete,
@@ -41,6 +46,11 @@ export function EpisodeSettings({
   const [note, setNote] = useState(savedNote ?? "");
   const [confirming, setConfirming] = useState(false);
   const changed = name.trim() !== savedName || note.trim() !== (savedNote ?? "");
+
+  function openDeleteDialog() {
+    if (deleteFailed) onClearDeleteError();
+    setConfirming(true);
+  }
 
   return (
     <Section id="episode-settings" title={t.title} className="print:hidden">
@@ -65,7 +75,7 @@ export function EpisodeSettings({
           <Button type="button" variant="outline" disabled={busy} onClick={onToggleEnd}>
             {ended ? t.reopen : t.end}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
+          <Button type="button" variant="ghost" onClick={openDeleteDialog}>
             {t.delete}
           </Button>
         </div>
@@ -75,15 +85,23 @@ export function EpisodeSettings({
           </p>
         )}
       </form>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
+      <Dialog
+        open={confirming}
+        onOpenChange={(open) => {
+          if (!deleting) setConfirming(open);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t.deleteDialog.title}</DialogTitle>
             <DialogDescription>{t.deleteDialog.description}</DialogDescription>
           </DialogHeader>
+          {deleteFailed && <FormError message={t.deleteDialog.failed} />}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">{t.deleteDialog.cancel}</Button>
+              <Button variant="outline" disabled={deleting}>
+                {t.deleteDialog.cancel}
+              </Button>
             </DialogClose>
             <Button variant="destructive" onClick={onDelete} disabled={deleting}>
               {deleting ? t.deleteDialog.deleting : t.deleteDialog.confirm}

@@ -38,7 +38,7 @@ export function useEpisodeMutations() {
     create: useMutation({ mutationFn: createEpisode, onSuccess }),
     dismiss: useMutation({ mutationFn: dismissProposal, onSuccess }),
     update: useMutation({ mutationFn: updateEpisode, onSuccess }),
-    remove: useMutation({ mutationFn: deleteEpisode, onSuccess }),
+    remove: useMutation({ mutationFn: deleteEpisode, networkMode: "always", onSuccess }),
     setReport: useMutation({ mutationFn: setReportEpisode, onSuccess }),
   };
 }
