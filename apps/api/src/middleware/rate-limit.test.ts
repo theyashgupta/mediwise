@@ -112,3 +112,20 @@ test("long keys that differ only in the last character have separate counts", as
   expect((await request(second)).status).toBe(204);
   expect((await request(second)).status).toBe(429);
 });
+
+test("a Hindi rate limit keeps its translated detail and translates the title", async () => {
+  const limit = hourlyLimit({
+    perHour: 1,
+    method: "GET",
+    key: () => "one",
+    detail: { en: "Try again later.", hi: "बाद में फिर से कोशिश करें।" },
+  });
+  const app = new Hono().use(limit).get("/", (c) => c.body(null, 204));
+  await app.request("/");
+  const res = await app.request("/", { headers: { "Accept-Language": "hi" } });
+  expect(await res.json()).toMatchObject({
+    status: 429,
+    title: "बहुत ज़्यादा अनुरोध आए हैं।",
+    detail: "बाद में फिर से कोशिश करें।",
+  });
+});

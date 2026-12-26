@@ -15,6 +15,7 @@ import {
   type TextLocale,
   typicalGapDays,
 } from "@mediwise/engine";
+import { problemText } from "../../common/problem-copy.js";
 import { listFindings } from "../findings/index.js";
 import { loadSequence, settleStored } from "../links/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
@@ -158,13 +159,17 @@ async function buildOverview(userId: string, profileId: string, locale: TextLoca
  */
 export async function getDashboard(userId: string, profileId: string, locale: TextLocale = "en") {
   await getOwnedProfile(userId, profileId);
-  const [recent, done, processingCount, newestByMarker, overview] = await Promise.all([
+  const [reports, done, processingCount, newestByMarker, overview] = await Promise.all([
     repo.listRecentReports(userId, profileId, recentLimit),
     repo.listLatestDoneReports(userId, profileId, latestLimit),
     repo.countReportsInProgress(userId, profileId),
     repo.listLatestAssessedByMarker(userId, profileId),
     buildOverview(userId, profileId, locale),
   ]);
+  const recent = reports.map((report) => ({
+    ...report,
+    error: report.error && problemText(report.error, locale),
+  }));
   const isFullPanel = (report: { mappedCount: number }) => report.mappedCount >= leadMinMarkers;
   const leadIndex = Math.max(
     done.findIndex((report) => report.score !== null && isFullPanel(report)),

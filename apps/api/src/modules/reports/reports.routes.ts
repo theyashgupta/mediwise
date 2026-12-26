@@ -20,16 +20,16 @@ import {
 export const reportsRoutes = new Hono<AuthEnv>()
   .get("/", validate("query", listReportsQuerySchema), async (c) => {
     const { profileId, cursor } = c.req.valid("query");
-    return c.json(await listReports(c.var.userId, profileId, cursor));
+    return c.json(await listReports(c.var.userId, profileId, cursor, requestLocale(c)));
   })
   .post("/", validate("json", createReportSchema), async (c) =>
     c.json(await createReport(c.var.userId, c.req.valid("json")), 201),
   )
   .post("/:id/uploaded", validate("param", idParamsSchema), async (c) =>
-    c.json(await markReportUploaded(c.var.userId, c.req.valid("param").id)),
+    c.json(await markReportUploaded(c.var.userId, c.req.valid("param").id, requestLocale(c))),
   )
   .post("/:id/retry", validate("param", idParamsSchema), async (c) =>
-    c.json(await retryReport(c.var.userId, c.req.valid("param").id)),
+    c.json(await retryReport(c.var.userId, c.req.valid("param").id, requestLocale(c))),
   )
   .get("/:id", validate("param", idParamsSchema), async (c) =>
     c.json(await getReportDetail(c.var.userId, c.req.valid("param").id, requestLocale(c))),

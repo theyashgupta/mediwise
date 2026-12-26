@@ -701,3 +701,10 @@ test("a profile with yearly reports has a typical gap of about a year", async ()
   const [row] = await (await client.dashboard.family.$get()).json();
   expect(row?.typicalGapDays).toBe(371);
 });
+
+test("the dashboard translates stored failures only for Hindi reads", async () => {
+  const error = "This file is already in your reports.";
+  store.reports.push({ ...done("failed", "2026-01-01", 0), status: "failed", error });
+  expect((await body("hi")).recent[0]?.error).toBe("यह फ़ाइल पहले से आपकी रिपोर्ट में है।");
+  expect((await body()).recent[0]?.error).toBe(error);
+});

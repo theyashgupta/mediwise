@@ -25,6 +25,7 @@ import type { CreateReportInput, PageClass, ReportMime, ReportStatus } from "@me
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { AppError } from "../../common/errors.js";
+import { problemText } from "../../common/problem-copy.js";
 import { env } from "../../config/env.js";
 import { createSignedUploadUrl, list } from "../../lib/storage.js";
 import { assertHealthDataConsent } from "../consents/index.js";
@@ -78,8 +79,8 @@ export async function createReport(userId: string, input: CreateReportInput) {
 }
 
 /** Verify declared sizes because signed URLs cannot enforce them. */
-export async function markReportUploaded(userId: string, id: string) {
-  const report = await getReport(userId, id);
+export async function markReportUploaded(userId: string, id: string, locale: TextLocale = "en") {
+  const report = await getReport(userId, id, locale);
   if (report.status !== "draft") return report;
   await assertHealthDataConsent(userId);
   const files = await repo.listReportFiles(id);
@@ -92,25 +93,33 @@ export async function markReportUploaded(userId: string, id: string) {
   );
   if (!complete) throw new AppError(409, "Some files did not finish uploading");
   await repo.queueDraftReport(userId, id);
-  return getReport(userId, id);
+  return getReport(userId, id, locale);
 }
 
-export async function listReports(userId: string, profileId: string, cursor?: string) {
+export async function listReports(
+  userId: string,
+  profileId: string,
+  cursor?: string,
+  locale: TextLocale = "en",
+) {
   const rows = await repo.listReportsByProfile(userId, profileId, pageSize + 1, cursor);
-  const items = rows.slice(0, pageSize);
+  const items = rows.slice(0, pageSize).map((report) => ({
+    ...report,
+    error: report.error && problemText(report.error, locale),
+  }));
   return { items, nextCursor: rows.length > pageSize ? (items.at(-1)?.cursor ?? null) : null };
 }
 
 /** Return 404 for foreign reports to prevent ID probing. */
-export async function getReport(userId: string, id: string) {
+export async function getReport(userId: string, id: string, locale: TextLocale = "en") {
   const report = await repo.findReportById(userId, id);
   if (!report) throw new AppError(404, "We could not find this report");
-  return report;
+  return { ...report, error: report.error && problemText(report.error, locale) };
 }
 
 /** Stored scores and statuses survive catalog changes, but settlement must reflect current links. */
 export async function getReportDetail(userId: string, id: string, locale: TextLocale = "en") {
-  const report = await getReport(userId, id);
+  const report = await getReport(userId, id, locale);
   const done = report.status === "done";
   const [storedFiles, storedStudies, storedFindings, sequence, links] = await Promise.all([
     repo.listReportFiles(id),
@@ -585,13 +594,13 @@ export async function backfillReportTitles() {
   return ids.length;
 }
 
-export async function retryReport(userId: string, id: string) {
+export async function retryReport(userId: string, id: string, locale: TextLocale = "en") {
   const report = await getReport(userId, id);
   if (report.status !== "failed")
     throw new AppError(409, "You can retry only a report that failed");
   await assertHealthDataConsent(userId);
   await repo.requeueFailedReport(userId, id);
-  return getReport(userId, id);
+  return getReport(userId, id, locale);
 }
 
 export function isUnfinished(status: ReportStatus) {

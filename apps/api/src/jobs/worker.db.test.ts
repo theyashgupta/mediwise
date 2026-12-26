@@ -164,7 +164,9 @@ test("reclaim retries the failed status write without reading the image again", 
 
 test.each([402, 409] as const)("AppError %i fails on the first attempt", async (status) => {
   const { id, userId, download } = await filmJob(0);
-  download.mockRejectedValueOnce(new AppError(status, "Download rejected"));
+  const message =
+    status === 402 ? "You have no report credits left." : "This file is already in your reports.";
+  download.mockRejectedValueOnce(new AppError(status, message));
 
   await startWorker().stop();
 
@@ -175,7 +177,7 @@ test.each([402, 409] as const)("AppError %i fails on the first attempt", async (
 
 test.each([
   new Error("Download failed"),
-  new AppError(503, "Storage unavailable"),
+  new AppError(503, "Service Unavailable"),
   Object.assign(new Error("Provider rate limit"), { status: 429 }),
 ])("the first attempt queues a retry and keeps the debit for %s", async (error) => {
   const started = Date.now();
