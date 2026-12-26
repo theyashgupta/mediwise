@@ -156,6 +156,10 @@ const store = vi.hoisted(() => {
 
 vi.mock("../profiles/profiles.repo.js", () => store.profilesRepo);
 vi.mock("../findings/findings.repo.js", () => store.findingsRepo);
+vi.mock("../spend/spend.repo.js", () => ({
+  listJobsThisMonth: async () => [],
+  listQuestionsThisMonth: async () => [],
+}));
 vi.mock("./episodes.repo.js", () => store.repo);
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
 

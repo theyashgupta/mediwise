@@ -17,7 +17,7 @@ import { callTool, type StepUsage, stepUsage } from "../extraction/index.js";
 import { findVisit } from "../findings/index.js";
 import { validateNarrative } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { stepCostCents } from "../spend/index.js";
+import { isOverBudget, stepCostCents } from "../spend/index.js";
 import * as repo from "./episodes.repo.js";
 
 const maxSummarySentences = 4;
@@ -297,6 +297,7 @@ async function summaryFor(
   const model = env.ANTHROPIC_NARRATIVE_MODEL;
   const hash = createHash("sha256").update(`${model}\n${system}\n${facts}`).digest("hex");
   if (cached?.hash === hash) return cached.sentences ?? engineSummary(episode);
+  if (await isOverBudget()) return engineSummary(episode);
 
   const keys = [
     ...episode.repeated.map(({ markerKey }) => markerKey),
