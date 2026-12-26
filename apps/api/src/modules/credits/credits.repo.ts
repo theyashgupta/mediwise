@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   isAccountDeleted,
@@ -12,7 +12,7 @@ import {
   findCreditUsage as readCreditUsage,
   findQuestionCounts as readQuestionCounts,
 } from "../../db/fragments.js";
-import { creditsLedger, profiles, reports } from "../../db/schema.js";
+import { creditsLedger, jobs, profiles, reports } from "../../db/schema.js";
 
 export { lockUserCredits, type Tx };
 
@@ -73,8 +73,28 @@ export async function debitReportCredit(
   });
 }
 
-/** The debit identifies the owner even after report deletion. */
-export async function refundReportCredit(reportId: string, skipRefund: (held: number) => boolean) {
+async function lockOpenJob(tx: Tx, claim?: { id: string; attempts: number }) {
+  if (!claim) return true;
+  const [job] = await tx
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, claim.id),
+        ne(jobs.status, "done"),
+        or(ne(jobs.status, "failed"), eq(jobs.attempts, claim.attempts)),
+      ),
+    )
+    .for("update");
+  return Boolean(job);
+}
+
+/** A failed job can outlive a successful retry, so only its final attempt can refund. */
+export async function refundReportCredit(
+  reportId: string,
+  skipRefund: (held: number) => boolean,
+  claim?: { id: string; attempts: number },
+) {
   await db.transaction(async (tx) => {
     const [debit] = await tx
       .select({ userId: creditsLedger.userId })
@@ -85,6 +105,8 @@ export async function refundReportCredit(reportId: string, skipRefund: (held: nu
     if (!userId) return;
     await lockUserCredits(tx, userId);
     if (await isAccountDeleted(userId, tx)) return;
+    const open = await lockOpenJob(tx, claim);
+    if (!open) return;
     const [row] = await tx
       .select({ held: balance })
       .from(creditsLedger)

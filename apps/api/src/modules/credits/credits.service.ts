@@ -59,8 +59,8 @@ export async function chargeReport(reportId: string, source?: "job") {
   return result !== "deleted";
 }
 
-export async function refundReport(reportId: string) {
-  await repo.refundReportCredit(reportId, (held) => held >= 0);
+export async function refundReport(reportId: string, claim?: { id: string; attempts: number }) {
+  await repo.refundReportCredit(reportId, (held) => held >= 0, claim);
 }
 
 type QuestionsNextStep = "use_credit" | "buy" | "add_report";

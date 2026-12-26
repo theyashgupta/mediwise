@@ -114,6 +114,7 @@ The app pins `@supabase/auth-js` to version 2.120.1. After an API 401, the `sign
 - Migration 0031 filled `jobs.user_id` for older jobs from the payload or the report owner.
 - Account deletion removes jobs without usage or token counts. For other jobs, it replaces the job ID and clears the user ID, payload and error.
 - Completed reads still count. Unfinished jobs become failed. The original update time keeps Claude spend in the same month.
+- If a read is still running when its job is deleted, a `lost_usage` job keeps the tokens that this attempt used. It never has a report id. For a deleted account, it also has no user id.
 
 ### JSON data download (MEDI-273)
 
