@@ -50,7 +50,7 @@ const extensions: Record<ReportMime, string> = {
   "image/webp": "webp",
 };
 
-/** Upload links follow input order and last two hours, but the next listing cleans up drafts older than one hour. */
+/** Upload links follow input order and last two hours. Drafts older than one hour are removed first because each draft holds a credit. */
 export async function createReport(userId: string, input: CreateReportInput) {
   if (env.CLAUDE_HARD_STOP) {
     throw new AppError(503, "We do not accept new reports at the moment. Try again later.");
@@ -66,6 +66,7 @@ export async function createReport(userId: string, input: CreateReportInput) {
     name: file.name,
   }));
   const sourceKind = files[0]?.mime === "application/pdf" ? "pdf" : "photos";
+  await deleteStaleDrafts(userId);
   await repo.insertDraftReport(
     userId,
     { id, profileId: input.profileId, sourceKind },
@@ -95,7 +96,6 @@ export async function markReportUploaded(userId: string, id: string) {
 }
 
 export async function listReports(userId: string, profileId: string, cursor?: string) {
-  await deleteStaleDrafts(userId);
   const rows = await repo.listReportsByProfile(userId, profileId, pageSize + 1, cursor);
   const items = rows.slice(0, pageSize);
   return { items, nextCursor: rows.length > pageSize ? (items.at(-1)?.cursor ?? null) : null };
