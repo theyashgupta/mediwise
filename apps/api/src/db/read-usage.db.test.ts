@@ -52,11 +52,12 @@ test("a read keeps only model and token counts through retries and deletion", as
   const result = { status: "done", error: null } as const;
   const extra = { ...counts, rejections: ["test reason"], dropped: ["test text"] };
   const first = { ...usage, extract: extra };
-  await updateJob(id, { ...result, ...usageTotals(first), usage: first }, false);
+  const job = { id, attempts: 0 };
+  await updateJob(job, { ...result, ...usageTotals(first), usage: first }, false);
   expect(await rows()).toEqual([{ id, reportId, createdAt, usage }]);
 
   const replacement = { ...usage, extract: { ...counts, inputTokens: 42 } };
-  await updateJob(id, { ...result, ...usageTotals(replacement), usage: replacement }, false);
+  await updateJob(job, { ...result, ...usageTotals(replacement), usage: replacement }, false);
   const expected = [{ id, reportId, createdAt, usage: replacement }];
   expect(await rows()).toEqual(expected);
 

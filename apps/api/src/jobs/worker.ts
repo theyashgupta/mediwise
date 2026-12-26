@@ -4,7 +4,7 @@ import { logAlerts } from "../modules/admin/index.js";
 import { type ReportUsage, reportUsage, usageTotals } from "../modules/extraction/index.js";
 import { sweepIfDue } from "../modules/retention/index.js";
 import { parkIfOverBudget, resumeIfUnderBudget } from "./budget.js";
-import { claimJob, type Job, updateJob } from "./jobs.repo.js";
+import { claimJob, type Job, refreshJobClaim, updateJob } from "./jobs.repo.js";
 import {
   failProcessReport,
   finishedProcessReport,
@@ -36,7 +36,7 @@ async function runJob(job: Job) {
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
   const finish = async () => {
-    await updateJob(job.id, { status: "done", error: null, ...tokens() }, false);
+    await updateJob(job, { status: "done", error: null, ...tokens() }, false);
     log.info(`${line} status=done`);
   };
   try {
@@ -47,6 +47,10 @@ async function runJob(job: Job) {
     await handler.run(job.payload, usage);
     await finish();
   } catch (error) {
+    if (!(await refreshJobClaim(job))) {
+      log.warn(`${line} status=superseded error=${errorMessage(error)}`);
+      return;
+    }
     const message = errorMessage(error);
     const final =
       !handler ||
@@ -73,7 +77,7 @@ async function runJob(job: Job) {
       return finish();
     }
     await updateJob(
-      job.id,
+      job,
       {
         status,
         error: message,
@@ -103,7 +107,7 @@ async function tick() {
     if (!job) return;
     if (job.kind === "process_report" && (await finishedProcessReport(job.payload))) {
       await updateJob(
-        job.id,
+        job,
         {
           status: "done",
           error: null,

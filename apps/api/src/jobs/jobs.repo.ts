@@ -32,8 +32,19 @@ export async function claimJob() {
   });
 }
 
+type JobClaim = Pick<Job, "id" | "attempts">;
+
+export async function refreshJobClaim(job: JobClaim) {
+  const [row] = await db
+    .update(jobs)
+    .set({ updatedAt: sql`now()` })
+    .where(and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts), eq(jobs.status, "running")))
+    .returning({ id: jobs.id });
+  return Boolean(row);
+}
+
 export async function updateJob(
-  id: string,
+  job: JobClaim,
   result: Pick<Job, "status" | "error" | "usage" | "inputTokens" | "outputTokens"> &
     Partial<Pick<Job, "attempts">>,
   retry: boolean,
@@ -41,5 +52,5 @@ export async function updateJob(
   await db
     .update(jobs)
     .set({ ...result, updatedAt: sql`now()`, ...(retry && { runAfter: retryDelay }) })
-    .where(eq(jobs.id, id));
+    .where(and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts)));
 }

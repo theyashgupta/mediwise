@@ -686,7 +686,7 @@ Run these from `apps/api` with the target environment loaded.
 
 | Command | What it does |
 |---|---|
-| `pnpm db:reread-reports` | Stop the other workers first, see [Before a re-read](#before-a-re-read). The command reads `done` reports again with Claude. The command does not read a report again if one of its `process_report` jobs is unfinished. It also does not read a report again if its latest job failed. It logs the error and counts the report as failed for this run. It classifies the pages of every file again (one Haiku call per file) and stores the new classes. Add `--keep-classes` to use the stored classes. One Claude extraction and one narrative call per report. A report that fails stays `done` with its old results. |
+| `pnpm db:reread-reports` | See [Before a re-read](#before-a-re-read). The command reads `done` reports again with Claude. The command does not read a report again if one of its `process_report` jobs is unfinished. It also does not read a report again if its latest job failed. It logs the error and counts the report as failed for this run. It classifies the pages of every file again (one Haiku call per file) and stores the new classes. Add `--keep-classes` to use the stored classes. One Claude extraction and one narrative call per report. A report that fails stays `done` with its old results. |
 | `pnpm db:backfill-titles` | Sets the title of every `done` report from the title rule: the dates, then the blood panel and the study types. It does not change a title that the user wrote. It makes no Claude call. |
 | `pnpm db:claim-dev-data <user-id>` | Moves every profile of `DEV_USER_ID` to a Supabase user, and encrypts the moved text again with the key of that user. Dev only. |
 | `pnpm db:encrypt-backfill` | Encrypts each plaintext value of the encrypted columns, 500 rows at a time. It skips values that are already ciphertext. Add `count` to only count the plaintext values left. It exits 1 while a value is left. It reads no `.env` file. |
@@ -694,14 +694,9 @@ Run these from `apps/api` with the target environment loaded.
 
 ### Before a re-read
 
-A late attempt by a second worker can return the credit for a completed read. Stop each worker that uses the same database.
+First, update or stop each local API that runs an old build with `RUN_WORKER=true` on this database.
 
-1. In Render, open the API service that uses this database: `mediwise-api` or `mediwise-api-dev`.
-2. Set `RUN_WORKER` to `false` and deploy.
-3. Stop each local API that uses this database with `RUN_WORKER=true`.
-4. Wait until the log of each old process shows `worker stopped`, or until the process ends.
-5. Run the command.
-6. Set `RUN_WORKER` back to `true` in Render and deploy.
+Workers on the current build can stay on. Only the newest attempt of a job can return the credit for that read.
 
 ## Logs
 
