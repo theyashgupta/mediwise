@@ -768,6 +768,7 @@ Workers on the current build can stay on. A late attempt that fails cannot retur
 - `GET /share/:token` allows 60 views per hour per IPv4 address or IPv6 /64 prefix. A `HEAD` request counts as a view. The API reads the IP from `CF-Connecting-IP`. Requests with a missing or blank header share one `unknown` count. If the header is absent in production, all share views share a single limit of 60 per hour. The 256-bit token keeps a link secret.
 - `DELETE /me` and `GET /me/export` each allow 5 requests per hour per user. A `HEAD /me/export` request also counts toward the export limit.
 - Each rate limit counts in the memory of one API process. Each limit keeps at most 10,000 keys and drops the longest idle key first. A restart resets the counts. With more than one instance, each instance counts on its own, so the real limit is the number of instances times the limit. Move the counts to Postgres before you add a second instance.
+- Each API process keeps a paid call queue for each account in memory. With multiple instances, one account can run paid calls in parallel and exceed the monthly cap by more. Add a database lock before you add a second instance.
 - CORS allows the origins in `CORS_ORIGINS` only.
 
 ## Security headers

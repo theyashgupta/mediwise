@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { handleError } from "../../common/problem.js";
 import type { AuthEnv } from "../../middleware/auth.js";
+import { yearReviewRoutes } from "../year-review/index.js";
 import { episodesRoutes, profileEpisodesRoutes, reportEpisodeRoutes } from "./episodes.routes.js";
 
 const ids = vi.hoisted(() => ({
@@ -165,6 +166,18 @@ vi.mock("../spend/spend.repo.js", () => ({
   listJobsThisMonth: async () => [...store.jobs],
   listQuestionsThisMonth: async () => [],
 }));
+vi.mock("../trends/trends.repo.js", () => ({
+  listDoneReports: async (owner: string, profileId: string) =>
+    store.reports
+      .filter((r) => r.owner === owner && r.profileId === profileId && r.status === "done")
+      .map(({ id, date }) => ({ id, collectedAt: date, score: null, labNames: [] })),
+  listMarkerRows: async () => [],
+}));
+vi.mock("../links/links.repo.js", () => ({ listProfileLinks: async () => [] }));
+vi.mock("../year-review/year-review.repo.js", () => ({
+  findIntro: async () => null,
+  saveIntro: async () => {},
+}));
 vi.mock("./episodes.repo.js", () => store.repo);
 vi.mock("../../lib/anthropic.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/anthropic.js")>()),
@@ -177,6 +190,7 @@ const app = new Hono<AuthEnv>()
     await next();
   })
   .route("/profiles", profileEpisodesRoutes)
+  .route("/profiles", yearReviewRoutes)
   .route("/episodes", episodesRoutes)
   .route("/reports", reportEpisodeRoutes)
   .onError(handleError);
@@ -200,9 +214,9 @@ async function call(method: string, path: string, body?: unknown, user = "alice"
   return { status: res.status, body: (res.status === 204 ? {} : await res.json()) as Body };
 }
 
-function summary(sentences: { text: string; citedKeys: string[] }[]) {
+function summary(sentences: { text: string; citedKeys: string[] }[], name = "write_summary") {
   return {
-    content: [{ type: "tool_use", id: "toolu_1", name: "write_summary", input: { sentences } }],
+    content: [{ type: "tool_use", id: "toolu_1", name, input: { sentences } }],
     stop_reason: "tool_use",
     usage: { input_tokens: 1200, output_tokens: 90 },
   };
@@ -331,6 +345,28 @@ describe("ownership", () => {
   });
 });
 
+async function queueBehindIntro(id: string) {
+  vi.useFakeTimers();
+  const sentences = [{ text: "This review covers six reports.", citedKeys: [] }];
+  const intro = summary(sentences, "write_intro");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  store.create.mockReturnValueOnce(pending.then(() => intro));
+  const review = call("POST", `/profiles/${ids.profile}/year-review/intro`);
+  onTestFinished(async () => {
+    vi.useRealTimers();
+    release();
+    await review;
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(store.create).toHaveBeenCalledTimes(1);
+  const page = call("GET", `/episodes/${id}`);
+  await vi.advanceTimersByTimeAsync(0);
+  return { release, review, page };
+}
+
 describe("episode page", () => {
   test("two rejected summaries log both problems in order and return the engine summary", async ({
     onTestFinished,
@@ -391,6 +427,114 @@ describe("episode page", () => {
     expect(prompt).toContain("tsh | Thyroid stimulating hormone");
     expect(prompt).not.toContain(note);
     expect(prompt).not.toContain("Thyroid workup");
+  });
+
+  test("a summary saved during the wait is returned at timeout without another call", async () => {
+    const id = await createWorkup();
+    await call("GET", `/episodes/${id}`);
+    const episode = store.episodes[0]!;
+    const saved = episode.summary;
+    expect(saved).not.toBeNull();
+    episode.summary = null;
+    store.create.mockClear();
+
+    const { release, review, page } = await queueBehindIntro(id);
+    episode.summary = saved;
+    await vi.advanceTimersByTimeAsync(10_001);
+    const { status, body } = await page;
+    expect(status).toBe(200);
+    expect(body.summary).toEqual(goodSummary.map(({ text }) => text));
+
+    release();
+    await review;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.create).toHaveBeenCalledTimes(1);
+  });
+
+  test("a timeout returns an uncached engine summary of the current reports", async () => {
+    const id = await createWorkup();
+    const { release, review, page } = await queueBehindIntro(id);
+    const removed = await call("PUT", `/reports/${ids.reports[2]}/episode`, { episodeId: null });
+    expect(removed.status).toBe(200);
+    store.episodes[0]!.summary = { hash: "old", sentences: ["Old."] };
+    await vi.advanceTimersByTimeAsync(10_001);
+    const { status, body } = await page;
+    expect(status).toBe(200);
+    expect(body.timeline.map((row) => row.date)).toEqual(dates.filter((_, index) => index !== 2));
+    expect(body.summary).toEqual([
+      "This episode has 4 reports over 42 days.",
+      "1 marker has more than one value.",
+      "1 of them is improving.",
+    ]);
+
+    release();
+    await review;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.create).toHaveBeenCalledTimes(1);
+    const text = "This episode has four reports.";
+    store.create.mockResolvedValueOnce(summary([{ text, citedKeys: [] }]));
+    const reopened = await call("GET", `/episodes/${id}`);
+    expect(reopened.body.summary).toEqual([text]);
+    expect(store.create).toHaveBeenCalledTimes(2);
+  });
+
+  test("a report removed during the wait leaves the prompt and the episode page", async () => {
+    const id = await createWorkup();
+    const { release, page } = await queueBehindIntro(id);
+    const removed = await call("PUT", `/reports/${ids.reports[0]}/episode`, { episodeId: null });
+    expect(removed.status).toBe(200);
+    const text = "This episode has four reports.";
+    store.create.mockResolvedValueOnce(summary([{ text, citedKeys: [] }]));
+    release();
+
+    const { status, body } = await page;
+    expect(status).toBe(200);
+    expect(store.create).toHaveBeenCalledTimes(2);
+    const facts = store.create.mock.calls[1]![0].messages[0].content[0].text as string;
+    expect(facts).toContain("3.9");
+    expect(facts).not.toContain("4.6");
+    expect(body.summary).toEqual([text]);
+    expect(body.timeline.map((row) => row.date)).toEqual(dates.slice(1));
+    expect(body.repeated).toMatchObject([
+      { markerKey: "tsh", points: tsh.slice(1).map((value) => ({ value })) },
+    ]);
+    await call("GET", `/episodes/${id}`);
+    expect(store.create).toHaveBeenCalledTimes(2);
+  });
+
+  test("an episode emptied during the wait needs no Claude call", async () => {
+    const id = await createWorkup();
+    const { release, page } = await queueBehindIntro(id);
+    for (const reportId of ids.reports) {
+      await call("PUT", `/reports/${reportId}/episode`, { episodeId: null });
+    }
+    release();
+    const { body } = await page;
+    expect(body.timeline).toEqual([]);
+    expect(body.summary).toEqual(["This episode has no reports yet."]);
+    expect(store.create).toHaveBeenCalledTimes(1);
+  });
+
+  test("an episode deleted during the wait returns 404", async () => {
+    const id = await createWorkup();
+    const { release, page } = await queueBehindIntro(id);
+    await call("DELETE", `/episodes/${id}`);
+    release();
+    expect((await page).status).toBe(404);
+    expect(store.create).toHaveBeenCalledTimes(1);
+  });
+
+  test("a year review and an episode share one paid call near the monthly cap", async () => {
+    const id = await createWorkup();
+    store.jobs.push({ outputTokens: env.CLAUDE_MONTHLY_CAP_CENTS * 1000 - 1 });
+    const { release, review, page } = await queueBehindIntro(id);
+    release();
+
+    expect((await review).status).toBe(200);
+    const { status, body } = await page;
+    expect(status).toBe(200);
+    expect(body.summary[0]).toBe("This episode has 5 reports over 42 days.");
+    expect(store.create).toHaveBeenCalledTimes(1);
   });
 
   test("parallel opens of one episode get the same summary with one Claude call", async () => {
