@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useState } from "react";
+import { FormError } from "@/common/components/form-error";
 import { Section } from "@/common/components/section";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
@@ -104,11 +105,7 @@ export function ReportEpisode({
           </Button>
         </form>
       )}
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {text.failed}
-        </p>
-      )}
+      {failed && <FormError message={text.failed} />}
     </>
   );
 

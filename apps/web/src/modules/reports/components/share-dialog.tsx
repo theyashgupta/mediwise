@@ -1,3 +1,4 @@
+import { FormError } from "@/common/components/form-error";
 import { DialogContent } from "@/common/components/controls/overlay-content";
 import { Copy, LoaderCircle, MessageCircle } from "lucide-react";
 import { useT } from "@/common/hooks/use-locale";
@@ -41,11 +42,7 @@ export function ShareDialog({
           <DialogTitle>{t.reports.share.button}</DialogTitle>
           <DialogDescription>{t.reports.share.description}</DialogDescription>
         </DialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FormError message={error} />}
         {!link && !error && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" aria-hidden />

@@ -136,6 +136,37 @@ describe("validateNarrative", () => {
 });
 
 describe("writeNarrative", () => {
+  test("a sentence that still cites an unknown key after correction gives no narrative", async () => {
+    const unknown = { ...good, citedKeys: ["ldl_cholesterol"] };
+    edge.create
+      .mockResolvedValueOnce(toolUse([headline, unknown]))
+      .mockResolvedValueOnce(toolUse([unknown]));
+    const usage: NarrativeUsage = stepUsage("stub");
+
+    expect(await writeNarrative(output, profile, usage)).toBeNull();
+    expect(edge.create).toHaveBeenCalledTimes(2);
+    expect(request(1).messages[0]?.content[1]?.text).toBe(
+      "We rejected these sentences of your narrative. Write a new version of each one that keeps its meaning and passes every rule.\n" +
+        '1. [What looks good] "Your HbA1c is optimal." cites {ldl_cholesterol}. It cites "ldl_cholesterol", which is not in this report.\n' +
+        "Call write_narrative with exactly 1 sentences, one for each, in this order.",
+    );
+    expect(usage.rejections).toEqual(["unknown_key", "unknown_key"]);
+  });
+
+  test("a missing headline triggers one full rewrite before the narrative falls back to null", async () => {
+    edge.create.mockResolvedValue(toolUse([good]));
+    const usage: NarrativeUsage = stepUsage("stub");
+
+    expect(await writeNarrative(output, profile, usage)).toBeNull();
+    expect(edge.create).toHaveBeenCalledTimes(2);
+    expect(request(1).messages[0]?.content[1]?.text).toBe(
+      "Write the narrative for this report with the write_narrative tool.\n\n" +
+        "We rejected your previous write_narrative call:\n- Write a headline sentence.\n" +
+        "Call it again and fix every problem.",
+    );
+    expect(usage.rejections).toEqual(["sections", "sections"]);
+  });
+
   test("Claude gets the report key list, cached, and the sentences come back grouped by section", async () => {
     edge.create.mockResolvedValueOnce(toolUse([headline, good, stands, next]));
     const usage: NarrativeUsage = stepUsage("claude-haiku-5-5");

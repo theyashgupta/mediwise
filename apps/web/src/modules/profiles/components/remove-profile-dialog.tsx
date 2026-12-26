@@ -1,3 +1,4 @@
+import { FormError } from "@/common/components/form-error";
 import { DialogContent } from "@/common/components/controls/overlay-content";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
@@ -34,11 +35,7 @@ export function RemoveProfileDialog({
           <DialogTitle>{text.title(name ?? "")}</DialogTitle>
           <DialogDescription>{text.description}</DialogDescription>
         </DialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FormError message={error} />}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">{text.cancel}</Button>

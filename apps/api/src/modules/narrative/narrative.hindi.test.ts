@@ -110,6 +110,22 @@ describe("validateHindi", () => {
 describe("writeHindi", () => {
   beforeEach(() => edge.create.mockReset());
 
+  test("an item missing after both corrections leaves the report in English", async () => {
+    edge.create.mockResolvedValue(toolUse([hindi[0]!]));
+    const usage: HindiUsage = stepUsage("stub");
+
+    expect(await writeHindi(english, names, usage)).toBeNull();
+    expect(edge.create).toHaveBeenCalledTimes(3);
+    const retry = edge.create.mock.calls[1]![0] as { messages: { content: { text: string }[] }[] };
+    expect(retry.messages[0]?.content[1]?.text).toBe(
+      "We rejected these items. Write a new Hindi text for each one that passes every rule.\n" +
+        "2. English: Vitamin D may be low. Retest it in 8 to 12 weeks.\n" +
+        "   Your Hindi: none\n   Write item 2 exactly once.\n" +
+        "Call write_hindi with exactly these numbers: 2.",
+    );
+    expect(usage.rejections).toEqual(Array(3).fill("Write item 2 exactly once."));
+  });
+
   test("a passing call returns each English text with its Hindi text and counts the tokens", async () => {
     edge.create.mockResolvedValueOnce(toolUse(hindi));
     const usage = stepUsage("claude-haiku-5-5");

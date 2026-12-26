@@ -1,4 +1,5 @@
 import { FileSpreadsheet } from "lucide-react";
+import { FormError } from "@/common/components/form-error";
 import { useT } from "@/common/hooks/use-locale";
 import { Button } from "@/common/components/controls/button";
 
@@ -31,11 +32,7 @@ export function ProfileCsvButton({
         </Button>
         <span className="text-sm text-muted-foreground">{caption}</span>
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FormError message={error} />}
     </div>
   );
 }
