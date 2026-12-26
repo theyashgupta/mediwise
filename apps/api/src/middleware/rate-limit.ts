@@ -19,7 +19,7 @@ type HourlyLimit<C extends Context> = {
 export function hourlyLimit<C extends Context>({ perHour, method, key, detail }: HourlyLimit<C>) {
   const seenAt = new Map<string, number[]>();
   const limit = async (c: C, next: Next) => {
-    if (c.req.method !== method) return next();
+    if ((c.req.method === "HEAD" ? "GET" : c.req.method) !== method) return next();
     const now = Date.now();
     const cutoff = now - hourMs;
     for (const [storedId, timestamps] of seenAt) {
@@ -45,9 +45,9 @@ export function hourlyLimit<C extends Context>({ perHour, method, key, detail }:
   return Object.assign(limit, { keys: () => [...seenAt.keys()] });
 }
 
-/** Render appends to spoofable forwarded headers, so throttling only slows scraping and secrecy relies on 256-bit tokens. */
+/** Cloudflare sets CF-Connecting-IP on public requests to Render and rejects client-supplied copies. */
 function clientIp(c: Context) {
-  return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return c.req.header("CF-Connecting-IP")?.trim() || "unknown";
 }
 
 /** Each report costs a Claude call, so limit spend per account. */
