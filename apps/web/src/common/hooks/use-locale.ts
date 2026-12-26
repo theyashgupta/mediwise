@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/auth-js";
 import { useSyncExternalStore } from "react";
+import { createListeners } from "@/common/utils/listeners";
 import {
   defaultLocale,
   intlTag,
@@ -13,7 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { tryStorage } from "@/common/utils/try-storage";
 
 const storageKey = "locale";
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 let current: Locale = defaultLocale;
 let preference: Locale | undefined;
 let accountSave = Promise.resolve();
@@ -26,12 +27,8 @@ let accountLocaleReady = Promise.resolve();
  * Storage can throw in private windows, so a failure means the default.
  */
 function readLocale(): Locale {
-  try {
-    const stored = localStorage.getItem(storageKey);
-    return isLocale(stored) ? stored : defaultLocale;
-  } catch {
-    return defaultLocale;
-  }
+  const stored = tryStorage(() => localStorage.getItem(storageKey), null);
+  return isLocale(stored) ? stored : defaultLocale;
 }
 
 /** The router may already have removed a landing language from the URL before React starts. */
@@ -70,7 +67,7 @@ async function applyLocale(requested: Locale) {
   current = locale;
   if (changed) void queryClient.invalidateQueries();
   document.documentElement.lang = locale;
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
 /**
@@ -133,14 +130,7 @@ export function waitForAccountLocale() {
 }
 
 export function useLocale() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getLocale,
-    getLocale,
-  );
+  return useSyncExternalStore(subscribe, getLocale, getLocale);
 }
 
 export function useT() {

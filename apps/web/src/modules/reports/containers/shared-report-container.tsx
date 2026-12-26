@@ -1,12 +1,13 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { Link2Off } from "lucide-react";
-import { getIntlTag, useT } from "@/common/hooks/use-locale";
+import { useT } from "@/common/hooks/use-locale";
+import { formatShortLocalDate } from "@/common/utils/date";
 import { EmptyState } from "@/common/components/empty-state";
 import { ErrorState } from "@/common/components/error-state";
 import { LoadingState } from "@/common/components/loading-state";
 import { ProblemError } from "@/common/utils/problem-error";
 import { ReportExport } from "../components/report-export";
-import { dateOptions, sharedPersonDetails } from "../config/export";
+import { sharedPersonDetails } from "../config/export";
 import { shareDate } from "../config/share";
 import { useSharedReport } from "../hooks/use-shares";
 
@@ -37,7 +38,7 @@ function Content() {
       report={report}
       earlier={earlier}
       person={sharedPersonDetails(person)}
-      generatedOn={new Date().toLocaleDateString(getIntlTag(), dateOptions)}
+      generatedOn={formatShortLocalDate(new Date())}
       firstName={person.firstName}
       onPrint={() => window.print()}
       notice={t.reports.share.endsOn(shareDate(expiresAt))}

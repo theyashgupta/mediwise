@@ -1,27 +1,6 @@
 import { z } from "zod";
 
 export type { NativeBridge } from "./native-bridge.js";
-export type {
-  CalibratedRange,
-  Coverage,
-  DerivedResult,
-  EngineInput,
-  EngineOutput,
-  EngineProfile,
-  EngineValue,
-  FollowUp,
-  FollowUpKind,
-  LabRange,
-  MarkerResult,
-  MarkerStatus,
-  MoveFirst,
-  Score,
-  Suggestion,
-  SuggestionKind,
-  Tier,
-  UnmappedValue,
-  Unmeasured,
-} from "@mediwise/engine";
 
 export const healthResponseSchema = z.object({
   status: z.literal("ok"),
@@ -41,9 +20,6 @@ export const ancestries = [
   "mixed",
   "unknown",
 ] as const;
-export type Relation = (typeof relations)[number];
-export type Sex = (typeof sexes)[number];
-export type Ancestry = (typeof ancestries)[number];
 
 export const maxProfilesPerUser = 8;
 
@@ -71,7 +47,7 @@ const profileFieldsSchema = z.object({
   guardianConfirmed: z.boolean().optional(),
 });
 
-export const adultAge = 18;
+const adultAge = 18;
 
 /**
  * Tells whether a person born on this ISO date is younger than 18 on `today`.
@@ -227,7 +203,6 @@ export const reportFilesSchema = z
       issue("These files are larger than 100 MB together");
     }
   });
-export type ReportFile = z.infer<typeof reportFileSchema>;
 
 /** Body of `POST /reports`. */
 export const createReportSchema = z.object({ profileId: z.uuid(), files: reportFilesSchema });
@@ -303,7 +278,6 @@ export type RequiredConsentKind = (typeof requiredConsentKinds)[number];
 export const giveConsentsSchema = z.object({
   kinds: z.array(z.enum(consentKinds)).min(1, "Choose at least one consent"),
 });
-export type GiveConsentsInput = z.infer<typeof giveConsentsSchema>;
 
 /** Removes zero-width characters and outer whitespace, so a question of only invisible characters reads as empty. */
 export function cleanQuestion(text: string) {

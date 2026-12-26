@@ -1,12 +1,13 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { createListeners } from "@/common/utils/listeners";
 
 const labels = new Map<string, string>();
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 let snapshot: ReadonlyMap<string, string> = new Map();
 
 function publish() {
   snapshot = new Map(labels);
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
 /**
@@ -25,11 +26,5 @@ export function useCrumbLabel(path: string, label: string | null | undefined) {
 }
 
 export function useCrumbLabels() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => snapshot,
-  );
+  return useSyncExternalStore(subscribe, () => snapshot);
 }

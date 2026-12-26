@@ -18,6 +18,7 @@ import { urineMarkers } from "./markers/urine.js";
 import { vitalMarkers } from "./markers/vitals.js";
 import { vitaminMarkers } from "./markers/vitamins.js";
 import type { Category, Marker } from "./schema.js";
+import { studyMarkers } from "./studies.js";
 
 export const markers: Marker[] = [
   ...metabolicMarkers,
@@ -38,6 +39,14 @@ export const markers: Marker[] = [
   ...vitalMarkers,
   ...otherMarkers,
 ];
+
+export const catalogByKey: ReadonlyMap<string, Marker> = new Map(
+  [...markers, ...derived].map((entry) => [entry.key, entry]),
+);
+
+export const catalogWithStudiesByKey: ReadonlyMap<string, Marker> = new Map(
+  [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
+);
 
 export const coreMarkerKeys = markers.filter((marker) => marker.core).map((marker) => marker.key);
 

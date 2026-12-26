@@ -1,6 +1,6 @@
 import { FlaskConical, type LucideIcon, Pill, RotateCw } from "lucide-react";
 import { getIntlTag, getT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortLocalDate, formatShortPlainDate } from "@/common/utils/date";
 import type { Status } from "@/common/utils/status";
 import type { FollowUp, MarkerFilter } from "../types";
 
@@ -49,10 +49,7 @@ export function conditionValue(value: number | string, unit: string) {
  * `collectedAt` is a plain date, so it is read in UTC to keep the day from shifting.
  */
 export function formatReportDate(collectedAt: string | null, createdAt: string) {
-  const options = { day: "numeric", month: "short", year: "numeric" } as const;
-  return collectedAt
-    ? formatPlainDate(collectedAt, options)
-    : new Date(createdAt).toLocaleDateString(getIntlTag(), options);
+  return collectedAt ? formatShortPlainDate(collectedAt) : formatShortLocalDate(createdAt);
 }
 
 export const markerFilters = ["all", "risk", "watch", "optimal"] as const satisfies MarkerFilter[];

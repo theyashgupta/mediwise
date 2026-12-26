@@ -1,10 +1,8 @@
 import { getIntlTag, getT } from "@/common/hooks/use-locale";
-import { formatPlainDate } from "@/common/utils/date";
+import { formatShortPlainDate } from "@/common/utils/date";
 import { formatRange } from "@/common/utils/range-scale";
 import type { Profile } from "@/modules/profiles";
 import type { EarlierValue, ExportDetail, MarkerRow } from "../types";
-
-export const dateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
 
 /** Writes a stored range as text for the export table, or a dash when the lab printed none. */
 export function rangeText(range: MarkerRow["labRange"]) {
@@ -31,7 +29,7 @@ export function profileDetails(profile: Profile | undefined): ExportDetail[] {
     [t.reports.export.name, profile?.name],
     [
       birthDateTerm(profile?.dateOfBirthApproximate),
-      profile?.dateOfBirth ? formatPlainDate(profile.dateOfBirth, dateOptions) : null,
+      profile?.dateOfBirth ? formatShortPlainDate(profile.dateOfBirth) : null,
     ],
     [t.reports.export.sex, profile?.sex ? t.profiles.sex[profile.sex] : null],
   ];

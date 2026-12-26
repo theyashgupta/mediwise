@@ -1,10 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import {
-  derived,
+  catalogByKey,
   type EngineOutput,
   type EngineProfile,
   hindiSentences,
-  markers,
 } from "@mediwise/engine";
 import { type Narrative, narrativeHeadings } from "@mediwise/shared";
 import { z } from "zod";
@@ -15,7 +14,6 @@ const maxWords = 20;
 export const diagnosisWords = /\byou have\b|\bdiagnos|\bdisease\b/i;
 const markerCounts = /(?<![.,\d])\b(\d+)\s+of\s+(\d+)\b(?![.,]\d)/gi;
 const rawKey = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/i;
-const names = new Map([...markers, ...derived].map((entry) => [entry.key, entry.name]));
 const statusOrder = { risk: 0, watch: 1, optimal: 2, unknown: 3 };
 
 /** Flat sentence positions let partial retries replace failures in place. */
@@ -222,7 +220,7 @@ function reportFacts(output: EngineOutput, profile: EngineProfile) {
     "Markers (key | name | value | status | optimal range):",
     ...results.map(
       (result) =>
-        `${result.markerKey} | ${names.get(result.markerKey)} | ${result.value} ${result.unit} | ${result.status === "unknown" ? "no status" : result.status} | ${range(result.calibrated?.optimalLow, result.calibrated?.optimalHigh)}`,
+        `${result.markerKey} | ${catalogByKey.get(result.markerKey)?.name} | ${result.value} ${result.unit} | ${result.status === "unknown" ? "no status" : result.status} | ${range(result.calibrated?.optimalLow, result.calibrated?.optimalHigh)}`,
     ),
   ];
   return lines.join("\n");

@@ -9,7 +9,7 @@ import { alertHeadlineStart } from "../findings.js";
 import { followUpTemplates } from "../follow-ups.js";
 import { categorySchema } from "./schema.js";
 import { hindiGroups, hindiPatternText } from "./hi/index.js";
-import { derived, markers, studyMarkers } from "./index.js";
+import { catalogWithStudiesByKey } from "./index.js";
 import { hindiSentences, markerText } from "./text.js";
 
 const fieldNames = {
@@ -32,9 +32,6 @@ function pair(label: string, english: string, hindi: string) {
  * The list is generated from the code, and a test fails when the committed copy differs, so it never drifts from the shipped text.
  */
 export function hindiReviewMarkdown(): string {
-  const entries = new Map(
-    [...markers, ...derived, ...studyMarkers].map((entry) => [entry.key, entry]),
-  );
   const out = [
     "# Hindi catalog review",
     "",
@@ -51,7 +48,7 @@ export function hindiReviewMarkdown(): string {
   for (const [group, texts] of Object.entries(hindiGroups)) {
     out.push(`## Group: ${group}`, "");
     for (const [key, hindi] of Object.entries(texts)) {
-      const entry = entries.get(key);
+      const entry = catalogWithStudiesByKey.get(key);
       if (!entry) continue;
       const english = markerText(entry, "en");
       out.push(
@@ -109,7 +106,7 @@ export function hindiReviewMarkdown(): string {
     ["retest", "ldl_cholesterol"],
     ["measure", "insulin_fasting"],
   ] as const) {
-    const entry = entries.get(key)!;
+    const entry = catalogWithStudiesByKey.get(key)!;
     const english = { kind, markerKey: key, ...followUpTemplates[kind](entry) };
     const hindi = localizeFollowUp(english, "hi");
     for (const part of ["title", "why", "next"] as const) {
