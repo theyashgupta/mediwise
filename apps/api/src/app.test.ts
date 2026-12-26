@@ -93,11 +93,35 @@ test.each(["https://app.mediwise.theyashgupta.me", "https://mediwise.pages.dev"]
   },
 );
 
-test("CORS gives no allow header to an origin outside the list", async () => {
-  const res = await app.request("/health", {
+const requestedHeaders = ["authorization", "content-type", "accept-language"];
+
+function preflight(origin: string) {
+  return app.request("/me", {
     method: "OPTIONS",
-    headers: { Origin: "https://evil.example.com", "Access-Control-Request-Method": "GET" },
+    headers: {
+      Origin: origin,
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": requestedHeaders.join(","),
+    },
   });
+}
+
+test("CORS allows a listed origin to cache the /me preflight for two hours", async () => {
+  const origin = "https://mediwise.pages.dev";
+  const res = await preflight(origin);
+  const allowedHeaders = res.headers.get("Access-Control-Allow-Headers");
+  expect(res.status).toBe(204);
+  expect(res.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+  expect(allowedHeaders?.toLowerCase().split(/,\s*/)).toEqual(
+    expect.arrayContaining(requestedHeaders),
+  );
+  expect(res.headers.get("Access-Control-Max-Age")).toBe("7200");
+  expect(res.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+  expect(res.headers.get("Vary")?.toLowerCase().split(/,\s*/)).toContain("origin");
+});
+
+test("CORS gives no allow header to an origin outside the list", async () => {
+  const res = await preflight("https://evil.example.com");
   expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
 });
 

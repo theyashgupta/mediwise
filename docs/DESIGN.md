@@ -580,7 +580,7 @@ Other audits did not cost points: render-blocking CSS is 160 ms (our CSS) and 0 
 | 1 | The page area under the header is at least one screen high (`min-h-svh`), so the footer starts under the first screen. Home also showed two shifts of its own: the install banner (Chrome fires `beforeinstallprompt` at any time) and the family list (its own request) came in above or beside the loading state. Both now show when the dashboard request is done. |
 | 2 | `apps/web/package.json` has `"sideEffects": ["**/*.css"]`. The bundler then drops each barrel export that a route file does not use, and each route loads its own code. First load is 272 kB (was 481 kB). Recharts loads only on the pages that draw a chart. |
 | 3, 5 | The report renders the header and the summary first. The sections under the summary render after the first paint (`AfterFirstPaint`, `useDeferredValue` with an initial value), so React splits that work into short tasks. The LCP element is in the summary. |
-| 4 | The API compresses responses (`hono/compress`, gzip) and allows a browser to keep a CORS preflight for 10 minutes (`maxAge: 600`). |
+| 4 | The API compresses responses (`hono/compress`, gzip). It allows a browser to keep a CORS preflight response for up to 2 hours (`maxAge: 7200`). |
 
 Not done, because the measurement did not show a need: a second request for the study text and the translations (the report request takes 35 ms), lazy dialogs, preconnect (each script comes from the cache), font changes (the web fonts did not shift the page after change 1), image sizes and unused CSS (both audits pass).
 
