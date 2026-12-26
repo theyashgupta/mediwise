@@ -43,18 +43,20 @@ export function useUploadReport() {
       setProgress(files.map(() => 0));
       if (pendingDeletes.size) await Promise.all([...pendingDeletes].map(deleteDraft));
       const { id, uploadUrls } = await createReport({ profileId, files: described });
+      const controller = new AbortController();
       try {
         await Promise.all(
           files.map((file, i) => {
             const url = uploadUrls[i];
             const mime = described[i]?.mime;
             if (!url || !mime) throw new Error(getT().reports.upload.errors.failed);
-            return uploadFile(url, file, mime, (fraction) =>
+            return uploadFile(url, file, mime, controller.signal, (fraction) =>
               setProgress((current) => current.with(i, fraction)),
             );
           }),
         );
       } catch (error) {
+        controller.abort();
         await deleteDraft(id);
         throw error;
       }

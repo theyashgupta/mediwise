@@ -29,6 +29,7 @@ import { AppError } from "../../common/errors.js";
 import { problemText } from "../../common/problem-copy.js";
 import { env } from "../../config/env.js";
 import { createSignedUploadUrl, list } from "../../lib/storage.js";
+import { log } from "../../middleware/logger.js";
 import { assertHealthDataConsent } from "../consents/index.js";
 import { assertCanAddReport } from "../credits/index.js";
 import { listFindings } from "../findings/index.js";
@@ -79,7 +80,10 @@ export async function createReport(userId: string, input: CreateReportInput) {
     const uploads = await Promise.all(files.map((file) => createSignedUploadUrl(file.storagePath)));
     return { id, uploadUrls: uploads.map((upload) => upload.signedUrl) };
   } catch (error) {
-    await deleteReportById(userId, id).catch(() => undefined);
+    await deleteReportById(userId, id).catch((cleanupError: unknown) => {
+      const name = cleanupError instanceof Error ? cleanupError.name : "unknown";
+      log.error(`create_report report=${id} step=cleanup error=${name}`);
+    });
     throw error;
   }
 }

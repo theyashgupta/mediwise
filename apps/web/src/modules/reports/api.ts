@@ -105,19 +105,22 @@ export function uploadFile(
   url: string,
   file: File,
   mime: string,
+  signal: AbortSignal,
   onProgress: (fraction: number) => void,
 ) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    signal.addEventListener("abort", () => xhr.abort());
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Type", mime);
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(event.loaded / event.total);
+      if (!signal.aborted && event.lengthComputable) onProgress(event.loaded / event.total);
     };
     const { errors } = getT().reports.upload;
     xhr.onload = () =>
       xhr.status < 300 ? resolve() : reject(new Error(errors.notUploaded(file.name)));
     xhr.onerror = () => reject(new Error(errors.offline(file.name)));
+    xhr.onabort = () => reject(signal.reason);
     xhr.send(file);
   });
 }
