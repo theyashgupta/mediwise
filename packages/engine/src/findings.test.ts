@@ -72,6 +72,22 @@ describe("buildFindings on the 2024 and 2025 visits", () => {
     for (const fact of link.facts) expect(fact).not.toContain(ultrasound.impression);
   });
 
+  test.each(["watch", "risk"] as const)(
+    "a %s study measurement sends only the printed measurement fact",
+    (status) => {
+      const study = {
+        ...ultrasound,
+        impression: "Grade I fatty liver.",
+        measurements: [{ key: "liver_length", value: 18, unit: "cm", status }],
+      };
+      const result = buildFindings({ ...current, markers: [], studies: [study] }, [], []);
+      expect(result.findings.find(({ kind }) => kind === "study")).toMatchObject({
+        citedStudyIds: [study.id],
+        facts: [`The ultrasound printed Liver length as 18 cm, which has ${status} status.`],
+      });
+    },
+  );
+
   test("no finding cites a marker or a study that is not in either visit", () => {
     const keys = new Set([...previous.markers, ...current.markers].map((row) => row.markerKey));
     const studyIds = new Set(current.studies.map(({ id }) => id));

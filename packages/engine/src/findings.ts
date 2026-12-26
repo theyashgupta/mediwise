@@ -230,10 +230,7 @@ function studyFindings(current: Visit): Draft[] {
           title: `${name} ${printed} has ${status} status`,
           citedKeys: [],
           citedStudyIds: [study.id],
-          facts: [
-            `The ${study.kind} printed ${name} as ${printed}, which has ${status} status.`,
-            `The ${study.kind} impression reads: ${study.impression ?? "none"}`,
-          ],
+          facts: [`The ${study.kind} printed ${name} as ${printed}, which has ${status} status.`],
         },
       ];
     }),

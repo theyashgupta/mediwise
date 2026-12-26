@@ -375,7 +375,12 @@ export async function findCiteRows(
     ids.findings.length === 0
       ? none
       : db
-          .select({ id: findings.id, reportId: findings.reportId, title: findings.title })
+          .select({
+            id: findings.id,
+            reportId: findings.reportId,
+            kind: findings.kind,
+            title: findings.title,
+          })
           .from(findings)
           .innerJoin(reports, eq(reports.id, findings.reportId))
           .innerJoin(profiles, eq(profiles.id, reports.profileId))

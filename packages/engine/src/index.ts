@@ -76,6 +76,7 @@ export { coverageCap, sameScoreScale, scoreFormula } from "./score.js";
 export { deviation, matchRange, trendDirection } from "./status.js";
 export type * from "./types.js";
 export { alertHeadline, alertHeadlineStart, buildFindings } from "./findings.js";
+export { hedgeStoredFinding, hedgeStoredQuestion, scanClaim } from "./stored-links.js";
 export {
   daysBetween,
   openQuestions,

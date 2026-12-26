@@ -1,6 +1,13 @@
 import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
-import { createReport, deleteReport, isUnfinished, markReportUploaded } from "./reports.service.js";
+import {
+  createReport,
+  deleteReport,
+  getReportDetail,
+  isUnfinished,
+  markReportUploaded,
+  translateReport,
+} from "./reports.service.js";
 
 const edge = vi.hoisted(() => {
   const queued = new Set<string>();
@@ -8,13 +15,68 @@ const edge = vi.hoisted(() => {
     queued.add("file");
     return { deletedCount: 1 };
   };
-  const findReportById = vi.fn(async () => ({ status: "draft" }));
-  return { queued, drop, remove: vi.fn(), findReportById };
+  return {
+    queued,
+    drop,
+    remove: vi.fn(),
+    create: vi.fn(),
+    saveTranslation: vi.fn(),
+    findReportById: vi.fn(async () => ({ status: "draft" })),
+    listReportFiles: vi.fn(async () => [{ storagePath: "owner/id/0.pdf", size: 1 }]),
+  };
 });
+
+const oldFinding = Object.freeze({
+  kind: "link",
+  severity: "watch",
+  title: "Fatty liver on the scan",
+  body: "Read the results.",
+  citedKeys: ["alt"],
+  citedStudyIds: ["study-1"],
+});
+const oldQuestion = "My scan shows a fatty liver. Which tests should I repeat, and when?";
+const title = "Scan report mentions a fatty liver";
+const body =
+  "Read the results. The scan report mentions a fatty liver. Read the scan report to see what it says.";
+const question =
+  "My scan report mentions a fatty liver. What does it say, and do I need more tests?";
+const hindi = {
+  [title]: "स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है।",
+  [body]: "नतीजे पढ़ें। स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है। रिपोर्ट पढ़ें।",
+  [question]: "मेरी स्कैन रिपोर्ट में फैटी लिवर का ज़िक्र है। क्या मुझे और टेस्ट कराने हैं?",
+};
+
+vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+
+vi.mock("../findings/findings.repo.js", () => ({
+  listFindings: async () => [oldFinding],
+  findVisits: async () => new Map(),
+  findVisit: async (id: string) =>
+    id === "translated"
+      ? undefined
+      : {
+          profileId: "profile",
+          visit: { date: "2025-01-01", labName: null, markers: [], studies: [] },
+        },
+}));
+
+vi.mock("../links/links.repo.js", () => ({
+  listLinks: async () => [],
+  listReportsAfter: async () => [],
+  listVisitDates: async () => [],
+}));
 
 vi.mock("./reports.repo.js", () => ({
   findReportById: edge.findReportById,
-  listReportFiles: async () => [{ storagePath: "owner/id/0.pdf", size: 1 }],
+  listReportFiles: edge.listReportFiles,
+  listStudies: async () => [],
+  listReportMarkers: async () => [],
+  listFollowUps: async () => [],
+  findReportInsights: async (id: string) => ({
+    doctorQuestions: [oldQuestion],
+    translations: id === "translated" ? { hi: { status: "done", text: hindi } } : undefined,
+  }),
+  saveTranslation: edge.saveTranslation,
   queueDraftReport: async () => {},
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
@@ -39,6 +101,47 @@ vi.mock("../../lib/storage.js", () => ({
   list: async () => [{ name: "0.pdf", metadata: { size: 1 } }],
   createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
 }));
+
+test("report detail hedges the stored link and doctor question with a visit sequence", async () => {
+  edge.findReportById.mockResolvedValueOnce({ status: "done" });
+  edge.listReportFiles.mockResolvedValueOnce([]);
+  expect(await getReportDetail("owner", "old")).toMatchObject({
+    findings: [{ title, body }],
+    doctorQuestions: [question],
+  });
+});
+
+test("detail without a visit uses the hedged English keys for Hindi lookup", async () => {
+  edge.findReportById.mockResolvedValueOnce({ status: "done" });
+  edge.listReportFiles.mockResolvedValueOnce([]);
+  expect(await getReportDetail("owner", "translated", "hi")).toMatchObject({
+    findings: [{ title: hindi[title], body: hindi[body] }],
+    doctorQuestions: [hindi[question]],
+  });
+});
+
+test("translation stores Hindi under the hedged finding and question", async () => {
+  edge.findReportById.mockResolvedValueOnce({ status: "done" });
+  edge.create.mockResolvedValueOnce({
+    content: [
+      {
+        type: "tool_use",
+        id: "toolu_1",
+        name: "write_hindi",
+        input: { items: Object.values(hindi).map((text, i) => ({ n: i + 1, text })) },
+      },
+    ],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 400, output_tokens: 80 },
+  });
+
+  expect(await translateReport("owner", "old")).toEqual({ status: "done" });
+  expect(edge.saveTranslation).toHaveBeenCalledWith(
+    "old",
+    { hi: { status: "done", text: hindi } },
+    expect.anything(),
+  );
+});
 
 test.each(["report", "stale draft"])(
   "%s deletion survives a storage outage and the next drain retries",

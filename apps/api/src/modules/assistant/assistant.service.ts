@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { patterns } from "@mediwise/engine";
+import { hedgeStoredFinding, patterns } from "@mediwise/engine";
 import type { AssistantAnswer, AssistantCite, AssistantRefusalKind } from "@mediwise/shared";
 import type { AssistantReviewVerdict } from "../../db/schema.js";
 import { AppError } from "../../common/errors.js";
@@ -77,7 +77,7 @@ async function withChips(userId: string, items: ReturnType<typeof toItem>[]) {
   });
   const reports = byId(rows.reports);
   const studies = byId(rows.studies);
-  const findings = byId(rows.findings);
+  const findings = byId(rows.findings.map(hedgeStoredFinding));
   const followUps = byId(rows.followUps);
   const episodes = byId(rows.episodes);
   const deleted = { label: null, labName: null, date: null, deleted: true };
@@ -342,7 +342,10 @@ export async function askQuestion(userId: string, profileId: string, body: AskQu
     logQuestion(row.id, "empty:not_in_data", [], null, started);
     return withChip(userId, row);
   }
-  const context = buildContext(snapshot);
+  const context = buildContext({
+    ...snapshot,
+    findings: snapshot.findings.map(hedgeStoredFinding),
+  });
   const number = new Map(
     [...context.refs].flatMap(([ref, { cite }]) =>
       cite.kind === "report" && cite.reportId ? [[cite.reportId, ref] as const] : [],

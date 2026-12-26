@@ -4,12 +4,14 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { AppError } from "../../common/errors.js";
 import { log } from "../../middleware/logger.js";
 import { dailyCapCopy, questionsPerDay, unavailableCopy } from "./assistant.copy.js";
+import type { StoredSnapshot } from "./assistant.repo.js";
 
 const ids = vi.hoisted(() => ({
   report: "e1000000-0000-4000-8000-000000000001",
   otherReport: "e1000000-0000-4000-8000-000000000002",
   study: "51000000-0000-4000-8000-000000000001",
   finding: "f1000000-0000-4000-8000-000000000001",
+  scanLink: "f1000000-0000-4000-8000-000000000002",
   followUp: "f2000000-0000-4000-8000-000000000001",
   episode: "ep000000-0000-4000-8000-000000000001",
 }));
@@ -35,12 +37,21 @@ const store = vi.hoisted(() => {
         labName: "Lakeview Imaging Centre",
       },
     ],
-    findings: [{ id: ids.finding, reportId: ids.report, title: "HbA1c is in the watch range" }],
+    findings: [
+      {
+        id: ids.finding,
+        reportId: ids.report,
+        kind: "change",
+        title: "HbA1c is in the watch range",
+      },
+      { id: ids.scanLink, reportId: ids.report, kind: "link", title: "Kidney stone on the scan" },
+    ],
     followUps: [{ id: ids.followUp, reportId: ids.report, title: "Retest HbA1c" }],
     episodes: [{ id: ids.episode, name: "Thyroid workup", startedOn: "2026-08-01" }],
   };
   const empty = { reports: [], studies: [], findings: [], followUps: [], episodes: [] };
   return {
+    create: vi.fn<(request: { messages: { content: { text: string }[] }[] }) => Promise<unknown>>(),
     day: [] as Record<string, unknown>[],
     facts: [] as Record<string, unknown>[],
     reviews: [] as { questionId: string; verdict: string }[],
@@ -48,7 +59,7 @@ const store = vi.hoisted(() => {
     assertQuestionLeft: vi.fn(),
     repo: {
       countQuestionsToday: vi.fn(),
-      findSnapshot: vi.fn(),
+      findSnapshot: vi.fn<() => Promise<StoredSnapshot>>(),
       listQuestions: vi.fn(),
       insertQuestion: vi.fn(),
       insertClearedQuestion: vi.fn(),
@@ -64,7 +75,11 @@ const store = vi.hoisted(() => {
 });
 
 vi.mock("./assistant.repo.js", () => store.repo);
-vi.mock("../spend/index.js", () => ({ isOverBudget: store.isOverBudget }));
+vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: store.create } } }));
+vi.mock("../spend/index.js", () => ({
+  isOverBudget: store.isOverBudget,
+  stepCostCents: () => 0,
+}));
 vi.mock("../credits/index.js", () => ({ assertQuestionLeft: store.assertQuestionLeft }));
 
 vi.mock("../profiles/profiles.repo.js", () => ({
@@ -93,6 +108,71 @@ beforeEach(() => {
   store.facts = [];
   store.reviews = [];
   vi.clearAllMocks();
+  store.repo.countQuestionsToday.mockResolvedValue(0);
+  store.isOverBudget.mockResolvedValue(false);
+  store.assertQuestionLeft.mockResolvedValue(undefined);
+  store.repo.listQuestions.mockResolvedValue([]);
+});
+
+test("Claude receives the current scan link title and the original body with the catalog note", async () => {
+  store.repo.findSnapshot.mockResolvedValueOnce({
+    person: { dateOfBirth: null, sex: "female", ancestry: "south_asian" },
+    reports: [
+      {
+        id: ids.report,
+        date: "2026-08-04",
+        createdAt: new Date("2026-08-05T00:00:00Z"),
+        labName: null,
+        score: null,
+        tier: null,
+        coverage: null,
+        verdict: null,
+        patterns: [],
+        episodeId: null,
+      },
+    ],
+    findings: [
+      {
+        id: ids.scanLink,
+        reportId: ids.report,
+        kind: "link",
+        severity: "watch",
+        title: "Fatty liver on the scan",
+        body: "Read the results.",
+        citedKeys: [],
+        citedStudyIds: [],
+        rank: 0,
+      },
+    ],
+    markers: [],
+    studies: [],
+    followUps: [],
+    links: [],
+    episodes: [],
+  });
+  store.create.mockRejectedValueOnce(new Error("offline"));
+  store.repo.insertQuestion.mockResolvedValueOnce(question("q1", "alice", []));
+
+  await askQuestion("alice", "profile", { question: "What does my report say?" });
+
+  const context = store.create.mock.calls[0]?.[0].messages[0]?.content[0]?.text;
+  expect(context).toContain(
+    "Scan report mentions a fatty liver. Read the results. " +
+      "The scan report mentions a fatty liver. Read the scan report to see what it says.",
+  );
+  expect(context).not.toContain("Fatty liver on the scan");
+});
+
+test("a citation to an old scan link displays the current title", async () => {
+  store.day = [
+    question("q1", "alice", [{ kind: "finding", reportId: ids.report, target: ids.scanLink }]),
+  ];
+  const [item] = await loadReviewDay("2026-10-13", () => true);
+  expect(item?.sentences[0]?.cites[0]).toMatchObject({
+    target: ids.scanLink,
+    label: "Scan report mentions a kidney stone",
+    deleted: false,
+  });
 });
 
 test("every cite kind gets the label, lab and date its chip shows", async () => {

@@ -4,12 +4,28 @@ import { stepUsage } from "../extraction/index.js";
 import {
   findingExamples,
   type FindingsUsage,
+  listFindings,
   validateFindingBody,
   writeFindings,
 } from "./findings.service.js";
 
 const edge = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("../../lib/anthropic.js", () => ({ anthropic: { messages: { create: edge.create } } }));
+vi.mock("./findings.repo.js", () => ({
+  listFindings: async (reportId: string) => [
+    {
+      kind: "link",
+      severity: "watch",
+      title: "Kidney stone on the scan",
+      body:
+        reportId === "old-claim"
+          ? "The ultrasound shows a kidney stone. Read the results."
+          : "Read the results.",
+      citedKeys: ["calcium"],
+      citedStudyIds: [studyId],
+    },
+  ],
+}));
 
 const studyId = "0e1d07e4-9ec8-4911-bc9b-4c6cedd86675";
 const allowed = new Set(["tsh", "vitamin_d", "triglycerides", "hba1c", "alt"]);
@@ -102,7 +118,70 @@ const liverBody = {
 
 beforeEach(() => edge.create.mockReset());
 
+test("listFindings hedges an old kidney stone link for every reader", async () => {
+  expect(await listFindings("old")).toMatchObject([
+    {
+      title: "Scan report mentions a kidney stone",
+      body:
+        "Read the results. The scan report mentions a kidney stone. " +
+        "Read the scan report to see what it says.",
+    },
+  ]);
+});
+
+test("listFindings hides a scan claim and keeps the remaining sentence", async () => {
+  const [finding] = await listFindings("old-claim");
+  expect(finding?.body).toBe(
+    "Read the results. The scan report mentions a kidney stone. " +
+      "Read the scan report to see what it says.",
+  );
+});
+
 describe("validateFindingBody", () => {
+  const scanKeys = new Set([...allowed, "study_1", "liver_length"]);
+
+  test.each([
+    "The ultrasound shows grade I fatty liver.",
+    "The scan shows a kidney stone.",
+    "Your CT scan confirms a stone.",
+    "The scan report shows a fatty liver.",
+    "The ultrasound of the abdomen shows fatty liver.",
+    "Sonography showed a stone.",
+    "The X-ray reveals a stone.",
+    "MRI findings revealed a stone.",
+    "Imaging confirmed a stone.",
+    "CT detects a stone.",
+    "The scan detected a stone.",
+    "Read the report. The scan found a stone.",
+    "The scan finds a kidney stone.",
+    "The scan findings show a fatty liver.",
+    "Your scans show a kidney stone.",
+    "The ultrasound also shows a kidney stone.",
+    "The ultrasound of your liver shows fatty liver.",
+    "The ultrasound of the right kidney shows a stone.",
+    "The scan result shows a fatty liver.",
+    "Your scan results show a kidney stone.",
+    "Your ultrasounds show a kidney stone.",
+    "The X-rays show a stone.",
+    "The ultrasound of both kidneys shows a stone.",
+    "The scan clearly shows a stone.",
+  ])('only scan_claim rejects "%s"', (body) => {
+    const problems = validateFindingBody({ body, citedKeys: ["study_1"] }, scanKeys);
+    expect(problems.map(({ rule }) => rule)).toEqual(["scan_claim"]);
+  });
+
+  test.each([
+    "The scan report mentions a fatty liver.",
+    "Read the scan report to see what it says.",
+    "Speak with your doctor about the scan result.",
+    "The ultrasound printed Liver span as 16 cm.",
+    "Your lab report shows a high value.",
+    "The scan report prints this line.",
+    "Ask if another scan can confirm it.",
+  ])('the validator accepts "%s"', (body) => {
+    expect(validateFindingBody({ body, citedKeys: ["study_1"] }, scanKeys)).toEqual([]);
+  });
+
   test("a short body that cites keys in either visit passes", () => {
     expect(validateFindingBody(tshBody, allowed)).toEqual([]);
   });
@@ -144,11 +223,11 @@ describe("validateFindingBody", () => {
       validateFindingBody({ body, citedKeys: ["study_1"] }, new Set(["study_1"]), [settlement]).map(
         ({ rule }) => rule,
       );
-    expect(rules("The ultrasound shows a mass in the right adnexa.")).toEqual([
+    expect(rules("The report mentions a mass in the right adnexa.")).toEqual([
       "settled_as_current",
     ]);
     expect(rules("The report of 24 Mar 2025 settles the mass line.")).toEqual([]);
-    expect(rules("The later ultrasound shows no mass.")).toEqual([]);
+    expect(rules("The later report shows no mass.")).toEqual([]);
   });
 
   test("a sentence that names a settled marker as current is rejected", () => {
@@ -165,9 +244,34 @@ describe("validateFindingBody", () => {
     const keys = new Set([...allowed, "study_1"]);
     for (const example of findingExamples) expect(validateFindingBody(example, keys)).toEqual([]);
   });
+
+  test("the study example leaves scan wording to the engine", () => {
+    const studies = findingExamples.filter(({ citedKeys }) => citedKeys.includes("study_1"));
+    expect(studies.length).toBeGreaterThan(0);
+    for (const { body } of studies) {
+      expect(body).not.toMatch(
+        /\b(scans?|ultrasounds?|fatty\s+liver|stones?|steatosis|calculus|CT)\b/i,
+      );
+    }
+  });
+
+  test("the old study example fails even with valid citations and marker values", () => {
+    const example = {
+      ...liverBody,
+      body: "The ultrasound shows grade I fatty liver. Your triglycerides and HbA1c are optimal.",
+    };
+    expect(validateFindingBody(example, scanKeys).map(({ rule }) => rule)).toEqual(["scan_claim"]);
+  });
 });
 
 describe("writeFindings", () => {
+  test("the system prompt directs Claude to attribute printed text to the scan report", async () => {
+    edge.create.mockResolvedValueOnce(toolUse([{ ...liverBody, number: 1 }]));
+    await writeFindings([liver], [visit], stepUsage("claude-haiku-5-5"));
+    expect(request(0).system[0]?.text).toContain("The scan report prints");
+    expect(request(0).system[0]?.text).toMatch(/^13\..*\b(anything|measurements?)\b/im);
+  });
+
   test("after one retry missing bodies use their own fallback or disappear", async () => {
     edge.create.mockResolvedValue(toolUse([liverBody]));
     const usage: FindingsUsage = stepUsage("stub");
@@ -258,7 +362,7 @@ describe("writeFindings", () => {
   test("a settled finding reaches the prompt as settled, and a body that calls it current is retried", async () => {
     const current = {
       number: 3,
-      body: "The ultrasound shows a mass in the right adnexa.",
+      body: "The report mentions a mass in the right adnexa.",
       citedKeys: ["study_1"],
     };
     const fixed = {
