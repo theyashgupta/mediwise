@@ -1,0 +1,197 @@
+MEDI-266: lines where main gives a scan link and the branch gives none. A vertical bar is a line break. All lines are made up.
+
+TRUE FINDINGS LOST (34)
+Fatty liver, ascites: nil
+Fatty liver, ascites absent
+Mild fatty liver, gall bladder absent
+Diffuse hepatic steatosis, focal lesion: nil
+Right renal calculus, hydronephrosis: nil
+Left renal calculus, right kidney absent
+Moderate fatty liver, GB calculi: none
+Grade 1 fatty liver.|Nil
+Grade 1 fatty liver.|None
+Fatty liver, otherwise nil
+Fatty liver, nil else
+Fatty liver, nil
+Absent gall bladder with fatty liver
+Fatty liver with absent gall bladder
+Post cholecystectomy status with absent gall bladder and fatty liver
+Fatty liver, Hepatitis B negative
+Fatty liver, rule out hepatitis
+Fatty liver;|no focal lesion
+Grade 1 fatty liver with nil focal lesion
+Fatty liver with negative Murphy's sign
+Grade 1 fatty liver. Nil.
+Ascites: No|Grade 1 fatty liver
+Hydronephrosis: no|Right renal calculus 5 mm
+Nil ascites, grade 1 fatty liver
+Gall bladder free of calculi, grade 1 fatty liver
+Right renal calculus, measuring 5 mm, hydronephrosis: nil
+Bilateral renal calculi, largest 7 mm, hydronephrosis nil
+Fatty liver, Gr I, ascites: nil
+Hepatic steatosis S2, focal lesion absent
+Right renal calculus 5 mm unchanged from previous scan
+Known case of diabetes with fatty liver
+Grade 1 fatty liver ? NAFLD
+Fatty liver with gall bladder removed
+Renal calculus:|Right: nil|Left: 5 mm
+
+INTENDED REMOVALS: negated, past, query or ambiguous (158)
+Liver free of fatty infiltration
+Fatty infiltration: nil
+Fatty infiltration: absent
+Fatty liver: nil
+Fatty infiltration: none
+Liver free of focal lesion, fatty infiltration or calculus
+Fatty liver and ascites: nil
+Fatty infiltration, focal lesion: nil
+Fatty liver:|Nil
+Fatty liver.|Nil
+Renal calculus over 3 mm, hydronephrosis: nil
+Renal calculus above 3 mm, hydronephrosis: nil
+Renal calculus >3 mm, hydronephrosis: nil
+Renal calculus <3 mm, hydronephrosis: nil
+Renal calculus, hydronephrosis - nil
+Renal calculus > 3 mm, hydronephrosis: nil
+Fatty liver ruled out
+Fatty liver excluded
+Fatty liver has been excluded
+Fatty liver has resolved
+Resolved fatty liver
+Previously seen fatty liver has resolved
+Interval resolution of fatty liver
+Previously noted renal calculus has passed
+History of renal calculus
+H/o renal calculus
+Known case of renal calculus, post PCNL
+Past history of renal calculi, kidneys normal
+Status post removal of left renal calculus
+Fatty liver: negative
+Fatty liver - negative
+Fatty liver: nil.
+Fatty liver: N
+Fatty liver: absent.
+Fatty liver: Nil significant
+Fatty liver|Not seen
+Renal calculi:|Right: nil|Left: nil
+Renal calculus:|Right kidney - none|Left kidney - none
+Renal calculus:|No
+Renal calculus:|No evidence
+Renal calculus:|None seen
+Renal calculus:|Nil seen
+Renal calculus:|Absent bilaterally
+Renal calculus:|Negative
+Renal calculus. None seen.
+Renal calculus: none seen
+Renal calculus, none seen
+Renal calculus, nil
+Renal calculus, hydronephrosis none seen
+Fatty infiltration, focal lesion: none seen
+Fatty infiltration, focal lesion: absent in both lobes
+Fatty liver, focal lesion: nil significant
+Liver shows no focal lesion|or fatty infiltration
+No evidence of focal lesion,|fatty infiltration or biliary dilatation
+No hydronephrosis;|renal calculus or mass
+No evidence of:|- Hydronephrosis|- Renal calculus|- Mass
+No evidence of|renal calculus
+Kidneys are normal with no|renal calculus
+Absence of hydronephrosis;|renal calculus
+Unlikely to be fatty liver
+Fatty liver unlikely
+Fatty liver is unlikely
+Fatty liver cannot be excluded
+? Fatty liver
+Rule out fatty liver
+R/o renal calculus
+To rule out renal calculus
+Clinical indication: renal calculus
+Indication: rule out renal calculus. Kidneys normal
+Liver is clear of fatty infiltration
+Neither fatty liver nor ascites
+Neither renal calculus nor hydronephrosis seen
+Nor fatty liver
+Kidneys are normal, never had renal calculus
+Fatty liver isn't seen
+There isn't any renal calculus
+Fatty liver isn't present
+Fatty liver wasn't seen
+Lack of fatty infiltration
+Liver lacks fatty infiltration
+Non-visualisation of renal calculus
+Non-fatty liver
+Nonfatty liver
+Non fatty liver
+Fatty liver -ve
+Fatty liver (-)
+Fatty liver (nil)
+Fatty liver [absent]
+Renal calculus (none)
+Fatty infiltration, focal lesion (nil)
+Fatty liver, ascites: nil bilaterally
+Fatty liver: nil / absent
+Fatty liver, now resolved
+Fatty liver, resolved
+Fatty liver, previously noted, has resolved
+Fatty liver, previously noted, is absent
+Fatty liver, since resolved
+Fatty liver, hepatomegaly, neither seen
+Compared to prior scan, the fatty liver has resolved
+Fatty liver; absent
+Fatty liver; none seen
+Fatty liver; ruled out
+Fatty liver; is absent
+Fatty liver; nil seen
+Fatty liver.|Not seen
+Fatty liver.|No.
+Fatty liver -|Nil
+Fatty liver|: Nil
+Fatty liver|- Nil
+Fatty liver:|- Nil
+Fatty liver:|: nil
+Fatty liver:|(nil)
+Fatty liver:||Nil
+Fatty liver:|Not seen
+Fatty liver, focal lesion:|Nil
+Renal calculus,|hydronephrosis: nil
+Renal calculus,|hydronephrosis: not seen
+Renal calculus,|hydronephrosis not seen
+Renal calculus or|hydronephrosis is not seen
+Renal calculus and|hydronephrosis are absent
+Previously reported fatty liver|is not seen now
+Previously reported fatty liver|is no longer seen
+Previously reported fatty liver|has resolved
+Fatty liver|was not seen
+Renal calculus|could not be seen
+Fatty liver was suspected clinically. Scan is normal
+Normal liver, fatty infiltration absent
+Family history of fatty liver
+Renal calculus seen in previous scan
+Right renal calculus removed
+Stone free, prior renal calculus
+Kidneys devoid of renal calculus
+W/o fatty liver
+Nil hydronephrosis, renal calculus
+Nil fatty liver
+Hydronephrosis, renal calculus: nil
+Hydronephrosis: nil, renal calculus: nil
+Free from fatty infiltration
+Liver is free from fatty infiltration
+Kidneys free from hydronephrosis, renal calculus
+Renal calculus: undetected
+Fatty liver: normal
+Exclude fatty liver
+Fatty liver, absent on this scan
+Fatty liver, none on this scan
+Fatty liver, nil on this scan
+Renal calculus or cyst over 5 mm, hydronephrosis absent
+Fatty liver absent.Spleen normal
+Fatty liver:|Not found
+Fatty liver:|Not observed
+Renal calculus:|Both kidneys nil
+Renal calculi:|Not seen in either kidney
+Fatty liver: Nil|Ascites: Nil
+Fatty liver = nil
+Fatty liver:|Normal
+Renal calculus:|N
+Renal calculus:|-ve
+Renal calculus:|(-)
