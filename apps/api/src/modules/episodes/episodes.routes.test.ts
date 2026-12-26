@@ -453,6 +453,7 @@ describe("episode page", () => {
     const { release, review, page } = await queueBehindIntro(id);
     const removed = await call("PUT", `/reports/${ids.reports[2]}/episode`, { episodeId: null });
     expect(removed.status).toBe(200);
+    store.episodes[0]!.summary = { hash: "old", sentences: ["Old."] };
     await vi.advanceTimersByTimeAsync(10_001);
     const { status, body } = await page;
     expect(status).toBe(200);
