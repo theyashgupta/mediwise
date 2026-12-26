@@ -43,6 +43,18 @@ export async function renewClaim(job: JobClaim) {
   return result.count > 0;
 }
 
+export async function saveJobUsage(
+  job: JobClaim,
+  totals: Pick<Job, "usage" | "inputTokens" | "outputTokens">,
+) {
+  const claim = and(eq(jobs.id, job.id), eq(jobs.attempts, job.attempts));
+  const rows = await db
+    .update(jobs)
+    .set(totals)
+    .where(and(claim, eq(jobs.status, "running")));
+  return rows.count;
+}
+
 export async function updateJob(
   job: JobClaim,
   result: Pick<Job, "status" | "error"> &

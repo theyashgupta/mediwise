@@ -167,6 +167,106 @@ async function expectStoppedRead({ id, reportId, userId }: FilmJob, error: strin
   ]);
 }
 
+const dailyLimitMessage = "You reached your limit for reading reports today. Try again tomorrow.";
+
+function outputTokensFor(cents: number) {
+  const price = spend.stepCostCents({ ...reportUsage().extract, outputTokens: 1_000_000 });
+  return Math.ceil((cents * 1_000_000) / price);
+}
+
+function classifyLab(cents: number) {
+  const outputTokens = outputTokensFor(cents);
+  create.mockResolvedValueOnce({
+    content: [{ type: "tool_use", name: "classify_pages", input: { pages: ["lab_panel"] } }],
+    usage: { input_tokens: 0, output_tokens: outputTokens },
+  });
+  return outputTokens;
+}
+
+const refusedExtraction = {
+  stop_reason: "refusal",
+  content: [],
+  usage: { input_tokens: 0, output_tokens: 500 },
+};
+
+test("classification cost counts while extraction is pending", async () => {
+  const { id, userId } = await unclassifiedFilm();
+  const outputTokens = classifyLab(10);
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  create.mockImplementationOnce(async () => {
+    await blocked;
+    return refusedExtraction;
+  });
+  const finished = startWorker().stop();
+  try {
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+    expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(10, 8);
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+    expect(job).toMatchObject({
+      status: "running",
+      outputTokens,
+      usage: { classify: { outputTokens } },
+    });
+  } finally {
+    release();
+    await finished;
+  }
+});
+
+test("a usage save failure logs the step and lets the read finish", async () => {
+  const { id, reportId } = await unclassifiedFilm();
+  const save = vi.spyOn(jobsRepo, "saveJobUsage").mockRejectedValueOnce(new Error("Write failed"));
+  const errors = vi.spyOn(log, "error");
+  onTestFinished(() => {
+    save.mockRestore();
+    errors.mockRestore();
+  });
+  await startWorker().stop();
+
+  expect(errors).toHaveBeenCalledWith(
+    `worker job=${id} kind=process_report attempt=1 step=save_usage error=Write failed`,
+  );
+  expect(await reportsRepo.findReportStatus(reportId)).toBe("done");
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ status: "done", attempts: 1, inputTokens: 12, outputTokens: 5 });
+});
+
+test("a stale attempt counts classification and extraction once each", async () => {
+  const { id, userId } = await unclassifiedFilm();
+  const outputTokens = classifyLab(10);
+  create.mockImplementationOnce(async () => {
+    await db
+      .update(jobs)
+      .set({ updatedAt: sql`now() - interval '11 minutes'` })
+      .where(eq(jobs.id, id));
+    await jobsRepo.claimJob();
+    return refusedExtraction;
+  });
+  await startWorker().stop();
+
+  const rows = await db.select().from(jobs).where(eq(jobs.userId, userId));
+  expect(rows.find((row) => row.id === id)).toMatchObject({ attempts: 2, status: "running" });
+  expect(rows.reduce((sum, row) => sum + (row.outputTokens ?? 0), 0)).toBe(
+    outputTokens + refusedExtraction.usage.output_tokens,
+  );
+  const extract = { ...reportUsage().extract, outputTokens: refusedExtraction.usage.output_tokens };
+  const cost = 10 + spend.stepCostCents(extract);
+  expect(await spend.userCostCentsLastDay(userId)).toBeCloseTo(cost, 8);
+});
+
+test("classification at 60% of the daily limit still allows extraction", async () => {
+  await unclassifiedFilm();
+  classifyLab(spend.userDailyCostCapCents * 0.6);
+  create.mockResolvedValueOnce(refusedExtraction);
+  await startWorker().stop();
+
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create.mock.calls[1]![0]).toMatchObject({ tools: [{ name: "record_extraction" }] });
+});
+
 test("lost usage at the daily limit stops the first attempt before Claude and refunds it", async () => {
   const film = await unclassifiedFilm(spend.userDailyCostCapCents);
   await startWorker().stop();
@@ -210,6 +310,63 @@ async function prioritizeQueuedReport(userId: string) {
       and(eq(jobs.userId, userId), eq(jobs.kind, "process_report"), eq(jobs.status, "queued")),
     );
 }
+
+test("an operator retry marks the job already queued by the user", async () => {
+  const { userId, reportId } = await failedFilmAtLimit();
+  await reportsRepo.requeueFailedReport(userId, reportId, assertCanRetryReport);
+  await reportsRepo.requeueFailedReport(userId, reportId, () => {}, true);
+
+  const queued = await db
+    .select()
+    .from(jobs)
+    .where(and(eq(jobs.userId, userId), eq(jobs.status, "queued")));
+  expect(queued).toMatchObject([{ payload: { userId, reportId, operatorRetry: true } }]);
+});
+
+test.each([
+  { reason: "daily limit", error: dailyLimitMessage, expected: dailyLimitMessage },
+  {
+    reason: "provider failure",
+    error: "Provider rate limit exceeded",
+    expected: "We could not read this report. Try again in a few minutes.",
+  },
+])("reclaim shows the safe report message for a $reason", async ({ error, expected }) => {
+  const { id, userId, reportId } = await filmJob(3);
+  await db.update(jobs).set({ error }).where(eq(jobs.id, id));
+  await startWorker().stop();
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(job).toMatchObject({ attempts: 4, status: "failed" });
+  expect(await reportsRepo.findReportById(userId, reportId)).toMatchObject({
+    status: "failed",
+    error: expected,
+  });
+});
+
+test("reclaim hides a storage error that matches a problem message", async () => {
+  const { id, userId, reportId, download } = await filmJob(1);
+  download.mockRejectedValueOnce(new Error("Service Unavailable"));
+  await startWorker().stop();
+  const [retry] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(retry).toMatchObject({ status: "queued", attempts: 2 });
+
+  await prioritizeQueuedReport(userId);
+  expect(await jobsRepo.claimJob()).toMatchObject({ id, attempts: 3 });
+  await db
+    .update(jobs)
+    .set({ updatedAt: sql`now() - interval '11 minutes'` })
+    .where(eq(jobs.id, id));
+  await startWorker().stop();
+
+  expect(await reportsRepo.findReportById(userId, reportId)).toMatchObject({
+    status: "failed",
+    error: "We could not read this report. Try again in a few minutes.",
+  });
+  expect(retry?.error).toBe("Internal: Service Unavailable");
+  const [reclaimed] = await db.select().from(jobs).where(eq(jobs.id, id));
+  expect(reclaimed).toMatchObject({ status: "failed", attempts: 4 });
+  expect(download).toHaveBeenCalledTimes(1);
+});
 
 test("an operator retry at the limit survives a budget pause and a worker retry", async () => {
   const { userId, reportId, profileId } = await failedFilmAtLimit();
@@ -424,6 +581,7 @@ test.each([
   { step: "findings", calls: ["record_studies"] },
 ])("losing the claim before $step leaves the report unfinished", async ({ step, calls }) => {
   const { film, inputs } = await filmForStep(step);
+  await db.update(jobs).set({ usage: null }).where(eq(jobs.id, film.id));
   const paid: string[] = [];
   let reclaimed: jobsRepo.Job | undefined;
   create.mockImplementation(async ({ tools }: { tools: { name: string }[] }) => {
@@ -448,8 +606,10 @@ test.each([
   expect(await reportsRepo.findReportStatus(film.reportId)).toBe("processing");
   const rows = await db.select().from(jobs).where(eq(jobs.userId, film.userId));
   expect(rows.find((row) => row.id === film.id)).toEqual(reclaimed);
+  expect(reclaimed?.inputTokens ?? 0).toBe(7 * (calls.length - 1));
+  expect(reclaimed?.outputTokens ?? 0).toBe(5 * (calls.length - 1));
   expect(rows.filter((row) => row.kind === "lost_usage")).toMatchObject([
-    { inputTokens: 7 * calls.length, outputTokens: 5 * calls.length },
+    { inputTokens: 7, outputTokens: 5 },
   ]);
   expect(info).toHaveBeenCalledWith(
     `worker job=${film.id} kind=process_report attempt=1 status=stale`,

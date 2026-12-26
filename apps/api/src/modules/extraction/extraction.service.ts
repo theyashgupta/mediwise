@@ -25,9 +25,9 @@ import {
   renderPdfHeader,
   renderPdfPage,
 } from "../../lib/poppler.js";
-import { stepCostCents, userCostCentsLastDay, userDailyCostCapCents } from "../spend/index.js";
+import { isAtDailyCostLimit } from "../spend/index.js";
 import { checkedLabName } from "./extraction.header.js";
-import { addUsage, type ReportUsage, type StepUsage, usageDifference } from "./extraction.usage.js";
+import { addUsage, type ReportUsage, type StepUsage } from "./extraction.usage.js";
 
 export type ReportFileData = { mime: string; data: Buffer };
 export type ReportPage = { text: string; header?: Buffer } | { mime: string; image: Buffer };
@@ -131,20 +131,21 @@ const mappingTool: Anthropic.Tool = {
   input_schema: z.toJSONSchema(mapMarkersSchema) as Anthropic.Tool.InputSchema,
 };
 
-const jobRead = new AsyncLocalStorage<{
-  userId: string;
-  usage: ReportUsage;
-  before: ReportUsage;
-  operatorRetry: boolean;
-}>();
+type JobReadOptions = {
+  jobId?: string;
+  operatorRetry?: boolean;
+  saveUsage?: () => Promise<void>;
+};
+
+const jobRead = new AsyncLocalStorage<JobReadOptions & { userId: string; usage: ReportUsage }>();
 
 export function withJobRead<T>(
   userId: string,
   usage: ReportUsage,
   read: () => Promise<T>,
-  operatorRetry = false,
+  options: JobReadOptions = {},
 ) {
-  return jobRead.run({ userId, usage, before: structuredClone(usage), operatorRetry }, read);
+  return jobRead.run({ userId, usage, ...options }, read);
 }
 
 /** Sonnet 5.5 rejects disabled and requires between_tools. */
@@ -166,11 +167,8 @@ export async function callTool(
 ) {
   await assertJobClaim("paid");
   const job = jobRead.getStore();
-  if (job && !job.operatorRetry) {
-    const stored = await userCostCentsLastDay(job.userId);
-    const added = usageDifference(job.usage, job.before);
-    const cost = Object.values(added).reduce((sum, step) => sum + stepCostCents(step), stored);
-    if (cost >= userDailyCostCapCents) throw new ReadStoppedError("daily_limit");
+  if (job && !job.operatorRetry && (await isAtDailyCostLimit(job.userId, job.usage, job.jobId))) {
+    throw new ReadStoppedError("daily_limit");
   }
   const response = await anthropic.messages.create({
     model: usage.model,
@@ -183,6 +181,7 @@ export async function callTool(
     metadata: claudeMetadata(),
   });
   addUsage(usage, response.usage);
+  await job?.saveUsage?.();
   if (job && (response.stop_reason === "refusal" || response.stop_reason === "max_tokens")) {
     throw new ReadStoppedError(response.stop_reason);
   }

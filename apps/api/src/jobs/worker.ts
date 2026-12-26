@@ -1,4 +1,5 @@
 import { AppError, ClaimLostError, ReadStoppedError } from "../common/errors.js";
+import { isProblemText } from "../common/problem-copy.js";
 import { jobClaim } from "../lib/job-claim.js";
 import { errorMessage, log } from "../middleware/logger.js";
 import { logAlerts } from "../modules/admin/index.js";
@@ -17,6 +18,7 @@ import {
   type Job,
   type JobClaim,
   renewClaim,
+  saveJobUsage,
   updateJob,
 } from "./jobs.repo.js";
 import {
@@ -27,7 +29,12 @@ import {
 } from "./process-report.job.js";
 
 type Handler = {
-  run: (payload: unknown, usage: ReportUsage, claim: JobClaim) => Promise<void>;
+  run: (
+    payload: unknown,
+    usage: ReportUsage,
+    claim: JobClaim,
+    saveUsage: () => Promise<void>,
+  ) => Promise<void>;
   fail: (payload: unknown, error: unknown, claim: JobClaim) => Promise<void>;
 };
 
@@ -48,12 +55,25 @@ const lastFailureAttempt = 9;
  */
 async function runJob(job: Job) {
   const handler = handlers[job.kind];
-  const before = structuredClone(job.usage);
+  let before = structuredClone(job.usage);
   const usage = job.usage ?? reportUsage();
   const tokens = () => ({ usage, ...usageTotals(usage) });
   const line = `worker job=${job.id} kind=${job.kind} attempt=${job.attempts}`;
   const recordStaleUsage = () =>
     recordUsage(job.userId, usageDifference(usage, before), undefined, line);
+  let pending = Promise.resolve();
+  const saveUsage = () => {
+    const snapshot = structuredClone(usage);
+    pending = pending.then(async () => {
+      try {
+        const saved = await saveJobUsage(job, { usage: snapshot, ...usageTotals(snapshot) });
+        if (saved) before = snapshot;
+      } catch (error) {
+        log.error(`${line} step=save_usage error=${errorMessage(error)}`);
+      }
+    });
+    return pending;
+  };
   const write = async (result: Parameters<typeof updateJob>[1], retry: boolean) => {
     const written = await updateJob(job, result, retry);
     if (written) return true;
@@ -76,7 +96,9 @@ async function runJob(job: Job) {
   try {
     if (!handler) throw new Error(`No handler for job kind ${job.kind}`);
     if (job.attempts > maxAttempts) {
-      throw new Error(job.error ?? "The worker stopped while running this job");
+      const stored = job.error ?? "The worker stopped while running this job";
+      if (isProblemText(stored)) throw new AppError(422, stored);
+      throw new Error(stored);
     }
     const timer = setInterval(() => {
       void renewClaim(job).catch((error: unknown) => {
@@ -93,7 +115,7 @@ async function runJob(job: Job) {
           }
           return true;
         },
-        () => handler.run(job.payload, usage, job),
+        () => handler.run(job.payload, usage, job, saveUsage),
       );
     } finally {
       clearInterval(timer);
@@ -137,10 +159,14 @@ async function runJob(job: Job) {
       log.warn(`${line} report=done error=${detail}`);
       return finish(detail);
     }
+    const stored =
+      !(error instanceof AppError) && !(error instanceof ReadStoppedError) && isProblemText(message)
+        ? `Internal: ${message}`
+        : message;
     const written = await write(
       {
         status,
-        error: message,
+        error: stored,
         ...tokens(),
         ...(status === "running" && { attempts: Math.max(job.attempts, maxAttempts) }),
       },

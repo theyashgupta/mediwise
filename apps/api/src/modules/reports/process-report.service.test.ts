@@ -153,7 +153,7 @@ const files = vi.hoisted(() => ({
   }[],
   raw: new Map<string, Buffer>(),
   skipped: new Map<string, string>(),
-  failSaveId: "",
+  saveErrors: new Map<string, Error>(),
   saveError: new TypeError("Save failed"),
   known: false,
   queued: new Set<string>(),
@@ -177,7 +177,8 @@ vi.mock("./reports.repo.js", () => ({
   updateReportFile: async (id: string, row: { skipReason?: string }) => {
     files.saved.push(id);
     if (files.missing) return false;
-    if (id === files.failSaveId) throw files.saveError;
+    const error = files.saveErrors.get(id);
+    if (error) throw error;
     if (!row.skipReason) return true;
     files.skipped.set(id, row.skipReason);
     files.events.push(row.skipReason);
@@ -211,7 +212,7 @@ beforeEach(() => {
   files.downloads = 0;
   files.upload.mockReset();
   files.skipped.clear();
-  files.failSaveId = "";
+  files.saveErrors.clear();
   files.known = false;
   files.events.length = 0;
   files.queued.clear();
@@ -522,7 +523,7 @@ test.each([
 ])("$rule", async ({ stop, network, save }) => {
   await photos([1, 2, 3, 4]);
   const identity = save === 1 ? 2 : 1;
-  if (save !== null) files.failSaveId = `file-${save}`;
+  if (save !== null) files.saveErrors.set(`file-${save}`, files.saveError);
   const stopped = new ReadStoppedError("refusal");
   const errors = vi.spyOn(log, "error");
   onTestFinished(() => {
@@ -542,6 +543,21 @@ test.each([
   if (save !== null && stop !== null) {
     expect(errors).toHaveBeenCalledWith("process_report report=r step=sort error=TypeError");
   }
+});
+
+test("two failed saves log both error names without their messages", async () => {
+  await photos([1, 2, 3]);
+  stubClassification();
+  files.saveErrors.set("file-1", files.saveError);
+  files.saveErrors.set("file-2", new RangeError("Second save failed"));
+  const errors = vi.spyOn(log, "error");
+  onTestFinished(() => errors.mockRestore());
+
+  await expect(processReport("r", reportUsage())).rejects.toBe(files.saveError);
+  expect(errors.mock.calls).toEqual([
+    ["process_report report=r step=sort error=TypeError"],
+    ["process_report report=r step=sort error=RangeError"],
+  ]);
 });
 
 test("a refusal preserves usage from slower siblings and stops the next batch", async () => {

@@ -595,7 +595,14 @@ export async function requeueFailedReport(
       .set({ status: "queued", error: null })
       .where(and(eq(reports.id, id), eq(reports.status, "failed"), ownedBy(ownerUserId)))
       .returning({ id: reports.id });
-    if (updated.length === 0) return;
+    if (updated.length === 0) {
+      if (!operatorRetry) return;
+      await tx
+        .update(jobs)
+        .set({ payload: sql`jsonb_set(${jobs.payload}, '{operatorRetry}', 'true'::jsonb)` })
+        .where(and(eq(jobs.userId, ownerUserId), unfinishedJobsOf([id])));
+      return;
+    }
     check(uploads, waiting);
     await retireJobs(tx, unfinishedJobsOf([id]), ownerUserId);
     await tx.insert(jobs).values({
