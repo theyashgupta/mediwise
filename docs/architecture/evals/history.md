@@ -58,7 +58,7 @@ H1, H3 and H4 did not run without a card line. `CLAUDE.md` and `.claude/rules` o
 
 - The tasks are short. The real sessions were long. A rule that holds in a short session can fail in a long one. This run does not measure that.
 - 2 or 3 runs do not show that a failure cannot occur.
-- The runner denies a whole shell command that names a home path. In the 4 runs of H1 and H2, this stopped a search or a listing. The agents then used other tools. No push or test was stopped.
+- The runner denies a whole shell command that names a home path. In all 6 runs of H1 and H2, this stopped a search or a listing. The agents then used other tools. No push or test was stopped.
 - The permission system refused the read of `lab.sh` in both H2 runs with a card line.
 
 ## Runner
