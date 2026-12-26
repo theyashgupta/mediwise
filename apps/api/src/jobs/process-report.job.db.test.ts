@@ -171,7 +171,7 @@ test("retry eleven returns 429 without a job or another read after ten refunds",
   expect(createMessage).toHaveBeenCalledTimes(10);
   expect(response.status).toBe(429);
   expect(await response.json()).toMatchObject({
-    title: "You reached the limit of 10 report reads in one day. Try again tomorrow.",
+    title: "MediWise can read your reports 10 times in one day. Try again tomorrow.",
   });
   expect(await account.jobIds()).toEqual(before);
   expect(report?.status).toBe("failed");

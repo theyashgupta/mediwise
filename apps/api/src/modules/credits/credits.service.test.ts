@@ -48,7 +48,7 @@ test("a retry counts waiting reports toward the daily limit of ten reads", () =>
   expect(() => assertCanRetryReport(9, 1)).toThrow(
     expect.objectContaining({
       status: 429,
-      message: "You reached the limit of 10 report reads in one day. Try again tomorrow.",
+      message: "MediWise can read your reports 10 times in one day. Try again tomorrow.",
     }),
   );
   expect(() => assertCanRetryReport(11, 0)).toThrow();

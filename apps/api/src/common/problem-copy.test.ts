@@ -17,7 +17,7 @@ test("the expired upload message tells Hindi readers to upload the report again"
 });
 
 test("the Hindi retry limit message tells readers to try again tomorrow", () => {
-  const message = "You reached the limit of 10 report reads in one day. Try again tomorrow.";
+  const message = "MediWise can read your reports 10 times in one day. Try again tomorrow.";
   expect(problemText(message, "hi")).toContain("कल फिर कोशिश करें।");
 });
 

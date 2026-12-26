@@ -33,7 +33,7 @@ export function assertCanRetryReport(uploads: number, waiting: number) {
   if (uploads + waiting >= dailyReadLimitForRetry) {
     throw new AppError(
       429,
-      `You reached the limit of ${dailyReadLimitForRetry} report reads in one day. Try again tomorrow.`,
+      `MediWise can read your reports ${dailyReadLimitForRetry} times in one day. Try again tomorrow.`,
     );
   }
 }
