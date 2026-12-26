@@ -8,7 +8,14 @@ import { env } from "../../config/env.js";
 import { log } from "../../middleware/logger.js";
 import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/index.js";
 import { type NarrativeProblem, validateNarrative } from "../narrative/index.js";
-import { isOverBudget, recordUsage, runPaidCall, stepCostCents } from "../spend/index.js";
+import {
+  atClaudeFailureLimit,
+  isOverBudget,
+  recordUsage,
+  runPaidCall,
+  trackClaudeFailures,
+  stepCostCents,
+} from "../spend/index.js";
 import { listSeries, verdictChange, visitDate } from "../trends/index.js";
 import * as repo from "./year-review.repo.js";
 
@@ -280,10 +287,12 @@ export async function writeYearReviewIntro(userId: string, profileId: string) {
     await loadReview(userId, profileId);
     const stored = await cachedIntro(profileId, review, hash);
     if (stored) return { ...review, intro: stored };
-    if (await isOverBudget()) return { ...review, intro: engineIntro(review) };
+    if (atClaudeFailureLimit(userId) || (await isOverBudget())) {
+      return { ...review, intro: engineIntro(review) };
+    }
     const usage = stepUsage(model);
     try {
-      const sentences = await writeIntro(facts, keys, usage);
+      const sentences = await trackClaudeFailures(userId, writeIntro(facts, keys, usage));
       await repo.saveIntro(profileId, { hash, sentences });
       return { ...review, intro: sentences ?? engineIntro(review) };
     } catch (error) {

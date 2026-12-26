@@ -26,6 +26,38 @@ test("audit row 20: the year in review score compares the two full panels, not t
   });
 });
 
+test("five failed year review intros pause new calls for only that user for an hour", async () => {
+  const history = denseHistoryReports("2026-10-13");
+  async function reader() {
+    const userId = randomUUID();
+    const { profileId } = await insertDenseHistory(userId, history);
+    return () => writeYearReviewIntro(userId, profileId);
+  }
+  const read = await reader();
+  const other = await reader();
+  const cap = env.CLAUDE_MONTHLY_CAP_CENTS;
+  const hour = 3_600_000;
+  const start = Date.now() - 2 * hour;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  onTestFinished(() => {
+    clock.mockRestore();
+    env.CLAUDE_MONTHLY_CAP_CENTS = cap;
+    create.mockReset();
+  });
+  env.CLAUDE_MONTHLY_CAP_CENTS = Number.MAX_SAFE_INTEGER;
+  create.mockReset().mockRejectedValue(new Error("Offline"));
+
+  for (let i = 0; i < 5; i++) await read();
+  expect(create).toHaveBeenCalledTimes(5);
+  expect((await read()).intro[0]).toBe("This review covers 12 reports from 3 labs.");
+  expect(create).toHaveBeenCalledTimes(5);
+  await other();
+  expect(create).toHaveBeenCalledTimes(6);
+  clock.mockReturnValue(start + hour);
+  await read();
+  expect(create).toHaveBeenCalledTimes(7);
+});
+
 test("Monthly spend includes both rejected intro drafts.", async () => {
   const userId = randomUUID();
   const { profileId } = await insertDenseHistory(userId, denseHistoryReports("2026-10-13"));

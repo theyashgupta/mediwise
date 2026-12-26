@@ -171,6 +171,36 @@ function mockHindiDraft() {
   });
 }
 
+test("five failed translations pause new calls for one user but keep stored Hindi", async ({
+  onTestFinished,
+}) => {
+  const hour = 3_600_000;
+  const start = Date.now() - 2 * hour;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  onTestFinished(() => {
+    clock.mockRestore();
+    edge.create.mockReset();
+  });
+  const translate = (user = "reader", id = "old") => {
+    edge.findReportById.mockResolvedValueOnce({ status: "done" });
+    return translateReport(user, id);
+  };
+  const failure = new Error("Offline");
+  edge.create.mockReset().mockRejectedValue(failure);
+  for (let i = 0; i < 5; i++) await expect(translate()).rejects.toBe(failure);
+  await expect(translate()).rejects.toMatchObject({
+    status: 503,
+    message: "We cannot write the Hindi text at the moment. Try again later.",
+  });
+  await expect(translate("reader", "translated")).resolves.toEqual({ status: "done" });
+  expect(edge.create).toHaveBeenCalledTimes(5);
+  await expect(translate("other")).rejects.toBe(failure);
+  expect(edge.create).toHaveBeenCalledTimes(6);
+  clock.mockReturnValue(start + hour);
+  await expect(translate()).rejects.toBe(failure);
+  expect(edge.create).toHaveBeenCalledTimes(7);
+});
+
 test("translation stores Hindi under the hedged finding and question", async () => {
   mockHindiDraft();
   expect(await translateReport("owner", "old")).toEqual({ status: "done" });

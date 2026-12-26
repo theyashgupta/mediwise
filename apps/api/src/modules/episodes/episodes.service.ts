@@ -17,7 +17,14 @@ import { callTool, reportUsage, type StepUsage, stepUsage } from "../extraction/
 import { findVisit } from "../findings/index.js";
 import { validateNarrative } from "../narrative/index.js";
 import { getOwnedProfile } from "../profiles/index.js";
-import { isOverBudget, recordUsage, runPaidCall, stepCostCents } from "../spend/index.js";
+import {
+  atClaudeFailureLimit,
+  isOverBudget,
+  recordUsage,
+  runPaidCall,
+  trackClaudeFailures,
+  stepCostCents,
+} from "../spend/index.js";
 import * as repo from "./episodes.repo.js";
 
 const maxSummarySentences = 4;
@@ -308,10 +315,10 @@ async function summaryFor(
     const stored = await repo.findOwnedEpisode(userId, id);
     if (!stored) throw notFound();
     if (stored.summary?.hash === hash) return stored.summary.sentences ?? engineSummary(episode);
-    if (await isOverBudget()) return engineSummary(episode);
+    if (atClaudeFailureLimit(userId) || (await isOverBudget())) return engineSummary(episode);
     const usage = stepUsage(model);
     try {
-      const sentences = await writeSummary(facts, keys, usage);
+      const sentences = await trackClaudeFailures(userId, writeSummary(facts, keys, usage));
       await repo.saveSummary(id, { hash, sentences });
       return sentences ?? engineSummary(episode);
     } catch (error) {
