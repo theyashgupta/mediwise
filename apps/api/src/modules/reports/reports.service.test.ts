@@ -1,6 +1,6 @@
-import { reportStatuses } from "@mediwise/shared";
+import { policyVersion, reportStatuses } from "@mediwise/shared";
 import { expect, test, vi } from "vitest";
-import { deleteReport, isUnfinished, listReports } from "./reports.service.js";
+import { createReport, deleteReport, isUnfinished } from "./reports.service.js";
 
 const edge = vi.hoisted(() => {
   const queued = new Set<string>();
@@ -15,7 +15,15 @@ vi.mock("./reports.repo.js", () => ({
   findReportById: async () => ({ status: "draft" }),
   deleteReport: edge.drop,
   deleteDraftsCreatedBefore: edge.drop,
-  listReportsByProfile: async () => [],
+  insertDraftReport: async () => {},
+}));
+
+vi.mock("../profiles/profiles.repo.js", () => ({
+  findProfileById: async () => ({ id: "profile" }),
+}));
+
+vi.mock("../consents/consents.repo.js", () => ({
+  listConsentsByUser: async () => [{ kind: "health_data", policyVersion, withdrawnAt: null }],
 }));
 
 vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
@@ -23,7 +31,10 @@ vi.mock("../storage-deletions/storage-deletions.repo.js", () => ({
   finishDeletions: async () => {},
 }));
 
-vi.mock("../../lib/storage.js", () => ({ remove: edge.remove }));
+vi.mock("../../lib/storage.js", () => ({
+  remove: edge.remove,
+  createSignedUploadUrl: async () => ({ signedUrl: "https://storage/upload" }),
+}));
 
 test.each(["report", "stale draft"])(
   "%s deletion survives a storage outage and the next drain retries",
@@ -34,7 +45,12 @@ test.each(["report", "stale draft"])(
       .mockRejectedValueOnce(new Error("offline"))
       .mockImplementation(async (paths: string[]) => paths.forEach((p) => objects.delete(p)));
     if (kind === "report") await deleteReport("owner", "id");
-    else await listReports("owner", "profile");
+    else {
+      await createReport("owner", {
+        profileId: "profile",
+        files: [{ name: "report.pdf", mime: "application/pdf", size: 1024 }],
+      });
+    }
     expect(objects.size).toBe(1);
     expect(edge.queued.has("file")).toBe(true);
     const { drainStorageDeletions } = await import("../storage-deletions/index.js");
